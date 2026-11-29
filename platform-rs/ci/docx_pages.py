@@ -1,0 +1,87 @@
+"""The running header, page by page (item 9): what the old header showed, what the new one shows, and whether either names a resource before its
+first page in that language.
+
+Inputs are plain data so this is testable without Word or LibreOffice: the Heading 1 titles of the document in order, the page each is on (found in
+the pages' text by `locate_titles`), and, for the new header, the header line of each page as LibreOffice rendered it.
+
+`word_styleref` is Word's rule for the field the old header used, `STYLEREF "heading 1"` (Microsoft's documentation: the first paragraph in the style on
+the current page; if there is none, search from the top of the page BACKWARDS to the start of the document, then FORWARDS from the bottom of the
+page). That rule, applied to the real document's pagination, is the reproduction of the captain's observation; it is a model of Word, not Word.
+
+mypy --strict clean, no typing.Any.
+"""
+
+from __future__ import annotations
+
+
+def locate_titles(titles: list[str], pages: list[list[str]]) -> list[int]:
+    """The page (0-based) of each title in document order: scan forward over the pages' body lines (the first line of each page is its header)."""
+    found: list[int] = []
+    page = 0
+    for title in titles:
+        for p in range(page, len(pages)):
+            if any(line.strip() == title for line in pages[p][1:]):
+                found.append(p)
+                page = p
+                break
+        else:
+            found.append(page)  # not found: keep the position (the caller reports unmatched titles through the page numbers)
+    return found
+
+
+def word_styleref(titles: list[str], title_pages: list[int], n_pages: int) -> list[str]:
+    """What STYLEREF "heading 1" shows on each page."""
+    shown: list[str] = []
+    for p in range(n_pages):
+        on_page = [t for t, tp in zip(titles, title_pages, strict=True) if tp == p]
+        before = [t for t, tp in zip(titles, title_pages, strict=True) if tp < p]
+        after = [t for t, tp in zip(titles, title_pages, strict=True) if tp > p]
+        shown.append(on_page[0] if on_page else before[-1] if before else after[0] if after else "")
+    return shown
+
+
+def languages(titles: list[str]) -> list[int]:
+    """The language run of each title: a title that already appeared in the current run starts the next language."""
+    out: list[int] = []
+    seen: set[str] = set()
+    lang = 0
+    for t in titles:
+        if t in seen:
+            lang += 1
+            seen = set()
+        seen.add(t)
+        out.append(lang)
+    return out
+
+
+def first_pages(titles: list[str], title_pages: list[int]) -> dict[tuple[int, str], int]:
+    """(language run, title) -> the first page that title occurs on."""
+    first: dict[tuple[int, str], int] = {}
+    for lang, t, p in zip(languages(titles), titles, title_pages, strict=True):
+        first.setdefault((lang, t), p)
+    return first
+
+
+def page_language(p: int, titles: list[str], title_pages: list[int]) -> int:
+    langs = languages(titles)
+    before = [lang for lang, tp in zip(langs, title_pages, strict=True) if tp <= p]
+    return before[-1] if before else 0
+
+
+def early_reports(shown: list[str], titles: list[str], title_pages: list[int]) -> list[tuple[int, str, int]]:
+    """(page, title shown, the first page that title has in that page's language) for every page whose header names a resource before it occurs."""
+    first = first_pages(titles, title_pages)
+    out: list[tuple[int, str, int]] = []
+    for p, name in enumerate(shown):
+        if not name:
+            continue
+        lang = page_language(p, titles, title_pages)
+        at = first.get((lang, name))
+        if at is None or p < at:
+            out.append((p, name, at if at is not None else -1))
+    return out
+
+
+def header_resource(line: str, known: list[str]) -> str:
+    """The resource a page's header line names ('' when none): the known title found in it."""
+    return next((t for t in sorted(known, key=len, reverse=True) if t in line), "")

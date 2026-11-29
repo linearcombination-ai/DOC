@@ -60,6 +60,7 @@ services:
     environment:
       PYWORKER_CONCURRENCY: ${PYWORKER_CONCURRENCY:-2}
       PYWORKER_DRAIN_SECONDS: "120"
+      DOCX_KEEP_JOBS: ${DOCX_KEEP_JOBS:-}  # CI only: keep a copy of each docx job's parts (ci/docx_real.py)
     volumes:
       - output:/app/document_output
     restart: unless-stopped

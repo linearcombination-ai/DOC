@@ -134,6 +134,13 @@ def run_job(job: Json, fault: str | None) -> Json:
     out_path = Path(_str(job, "output_path"))
     parts = _parts(job)
     book, t1, t2 = _str(job, "book_name"), _str(job, "title1"), _str(job, "title2")
+    keep = os.environ.get("DOCX_KEEP_JOBS", "")  # a copy of every DocxJob, for CI to rerun another generator on the same parts (ci/docx_real.py)
+    if keep:
+        try:
+            Path(keep).mkdir(parents=True, exist_ok=True)
+            (Path(keep) / f"{int(time.time() * 1000)}-{job_id or 'job'}.json").write_text(json.dumps(job), encoding="utf-8")
+        except OSError as e:
+            _log("warn", "docx_keep_failed", request_id, job_id, message=str(e))
     _log("info", "docx_start", request_id, job_id, parts=len(parts))
 
     pidfile = os.environ.get("DOCX_WORKER_PIDFILE", "") if fault is not None else ""

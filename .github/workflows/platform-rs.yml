@@ -3,7 +3,8 @@
 # FastAPI + Celery stack in the same run (see platform-rs/docs/P7-PLAN.md, section 4).
 #
 # Which jobs run: a push runs `static`, `rust` and `stack` (build + smoke). Markers in the head commit message add more: [e2e] the API end-to-end
-# jobs on both stacks, [e2e-ui] the frontend tests on both stacks, [ops] the operations scenarios, [all] everything. workflow_dispatch takes the
+# jobs on both stacks, [e2e-ui] the frontend tests on both stacks (and the New Testament tab screenshots), [ops] the operations scenarios, [e2e-native] the
+# native Rust suite compared with DOC's pytest, [all66] the all-66-books test, [docx] the docx checks on real ceb+en content, [all] everything. workflow_dispatch takes the
 # `jobs` input instead (it only works for a workflow file on the default branch, so on this experiment branch the markers are the way).
 #
 # The CI scripts under platform-rs/ci (wait-healthy, smoke, ops, loadgen, e2e_table, stats) and the shape of the end-to-end jobs follow the
@@ -18,7 +19,7 @@ on:
   workflow_dispatch:
     inputs:
       jobs:
-        description: "Which jobs: all, static, rust, stack (build + smoke), e2e-api, e2e-ui, ops (a comma list also works)"
+        description: "Which jobs: all, static, rust, stack (build + smoke), e2e-api, e2e-ui, ops, e2e-native, all66, docx (a comma list also works)"
         required: false
         default: all
 
@@ -47,6 +48,9 @@ jobs:
       e2e_api: ${{ steps.sel.outputs.e2e_api }}
       e2e_ui: ${{ steps.sel.outputs.e2e_ui }}
       ops: ${{ steps.sel.outputs.ops }}
+      e2e_native: ${{ steps.sel.outputs.e2e_native }}
+      all66: ${{ steps.sel.outputs.all66 }}
+      docx: ${{ steps.sel.outputs.docx }}
     steps:
       - id: sel
         env:
@@ -60,13 +64,18 @@ jobs:
             case "$MSG" in *"[e2e]"*) want="$want,e2e-api";; esac
             case "$MSG" in *"[e2e-ui]"*) want="$want,e2e-ui";; esac
             case "$MSG" in *"[ops]"*) want="$want,ops";; esac
+            # the native suite is compared with DOC's pytest run of the same tests in the same run: it brings the API end-to-end jobs along
+            case "$MSG" in *"[e2e-native]"*) want="$want,e2e-api,e2e-native";; esac
+            case "$MSG" in *"[all66]"*) want="$want,all66";; esac
+            case "$MSG" in *"[docx]"*) want="$want,docx";; esac
           fi
           has() { case ",$want," in *,all,*|*,"$1",*) echo true;; *) echo false;; esac; }
           # the stack job (build + smoke) is also needed by every end-to-end job
-          stack=$(has stack); [ "$(has e2e-api)" = true ] && stack=true; [ "$(has e2e-ui)" = true ] && stack=true; [ "$(has ops)" = true ] && stack=true
+          stack=$(has stack); for j in e2e-api e2e-ui ops e2e-native all66 docx; do [ "$(has $j)" = true ] && stack=true; done
           {
             echo "static=$(has static)"; echo "rust=$(has rust)"; echo "stack=$stack"
             echo "e2e_api=$(has e2e-api)"; echo "e2e_ui=$(has e2e-ui)"; echo "ops=$(has ops)"
+            echo "e2e_native=$(has e2e-native)"; case ",$want," in *,all66,*) echo "all66=true";; *) echo "all66=false";; esac  # slow: only when named, not by [all]; echo "docx=$(has docx)"
           } >> "$GITHUB_OUTPUT"
           echo "selected: $want" | tee -a "$GITHUB_STEP_SUMMARY"
 
@@ -100,10 +109,11 @@ jobs:
         working-directory: platform-rs
         run: |
           curl -fsSL https://raw.githubusercontent.com/compose-spec/compose-spec/main/schema/compose-spec.json -o "$RUNNER_TEMP/compose-spec.json"
-          python ci/check_compose.py "$RUNNER_TEMP/compose-spec.json" docker-compose.yml docker-compose.e2e.yml ci/baseline-e2e.yml ci/docker-compose.doc-baseline.yml ci/docker-compose.doc-ui-baseline.yml
+          python ci/check_compose.py "$RUNNER_TEMP/compose-spec.json" docker-compose.yml docker-compose.e2e.yml docker-compose.ui-tests.yml ci/baseline-e2e.yml ci/docker-compose.doc-baseline.yml ci/docker-compose.doc-ui-baseline.yml
           python ci/check_build_paths.py docker-compose.yml
           docker compose -f docker-compose.yml config --quiet
           docker compose -f docker-compose.yml -f docker-compose.e2e.yml config --quiet
+          docker compose -f docker-compose.yml -f docker-compose.ui-tests.yml --profile ui config --quiet
       - name: shell scripts
         working-directory: platform-rs
         run: |
@@ -112,8 +122,14 @@ jobs:
       - name: mypy --strict, no typing.Any
         working-directory: platform-rs
         run: |
-          MYPYPATH=python/docx mypy --strict python/seam_server.py python/docx_worker.py python/pdf_worker.py e2e/e2e_remote.py ci/check_compose.py ci/check_build_paths.py ci/e2e_table.py ci/loadgen.py ci/stats_summary.py
+          MYPYPATH=python/docx mypy --strict python/seam_server.py python/docx_worker.py python/pdf_worker.py e2e/e2e_remote.py ci/check_compose.py ci/check_build_paths.py ci/e2e_table.py ci/loadgen.py ci/stats_summary.py \
+            ci/docx_check.py ci/docx_pages.py ci/docx_real.py ci/native_parity.py python/tests/docx_fixture.py python/tests/test_docx_items.py python/tests/test_docx_pages.py python/tests/test_native_parity.py
           python ci/check_no_any.py python ci e2e scripts
+      - name: Python tests of the docx writer (items 2, 8, 9, 10) and of the CI comparison scripts
+        working-directory: platform-rs
+        run: |
+          pip install --quiet pytest
+          python -m pytest python/tests -q
 
   # ---------------------------------------------------------------------------------------------------------------------------------------------
   # The Rust workspace: clippy, the whole test suite against a real Valkey (the binary the stack runs) and a real Python seam service.
@@ -775,5 +791,285 @@ jobs:
         if: always()
         with:
           name: ops-results
+          path: ci-out
+          retention-days: 14
+
+  # ---------------------------------------------------------------------------------------------------------------------------------------------
+  # The native end-to-end suite (doc-e2e, Rust): DOC's tests/e2e/doc as data, run in parallel against the Rust stack, and the comparison with DOC's own
+  # pytest run of the same tests (the e2e-api-rs job of this run): same pass/skip table, every test mapped.
+  # ---------------------------------------------------------------------------------------------------------------------------------------------
+  e2e-native:
+    name: Native Rust e2e suite on the Rust stack
+    needs: [plan, build]
+    if: ${{ always() && needs.build.result == 'success' && needs.plan.outputs.e2e_native == 'true' }}
+    runs-on: ubuntu-24.04
+    timeout-minutes: 45
+    steps:
+      - uses: actions/checkout@v4
+      - name: Toolchain and kitchen (the workspace needs its path dependency to resolve)
+        run: |
+          rustup toolchain install "$RUST_VERSION" --profile minimal
+          rustup default "$RUST_VERSION"
+          git clone --depth 1 --branch "$KITCHEN_REF" "$KITCHEN_REPO" platform-rs/_exp/kitchen
+      - uses: actions/cache@v4
+        with:
+          path: |
+            ~/.cargo/registry
+            ~/.cargo/git
+            platform-rs/target
+          key: cargo-native-${{ runner.os }}-${{ env.RUST_VERSION }}-${{ hashFiles('platform-rs/Cargo.lock') }}
+          restore-keys: cargo-native-${{ runner.os }}-${{ env.RUST_VERSION }}-
+      - name: Build doc-e2e
+        working-directory: platform-rs
+        run: cargo build --release -p doc-e2e --locked
+      - uses: actions/download-artifact@v4
+        with:
+          pattern: "image-*"
+          path: ${{ runner.temp }}/images
+          merge-multiple: true
+      - name: Load images
+        run: for f in "${{ runner.temp }}"/images/*.tar; do docker load -i "$f"; done
+      - name: Start the stack
+        working-directory: platform-rs
+        run: |
+          mkdir -p ../ci-out
+          docker compose up -d --no-build valkey pyworker api worker gateway
+          bash ci/wait-healthy.sh 300 valkey pyworker api worker gateway
+      - name: The native suite
+        working-directory: platform-rs
+        run: |
+          start=$(date +%s)
+          set +e
+          ./target/release/doc-e2e run --catalogue e2e-native/catalogue.json --api http://localhost:5005 --files http://localhost:8089 \
+            --concurrency "${NATIVE_CONCURRENCY:-8}" --junit ../ci-out/junit.xml --markdown ../ci-out/native.md 2>&1 | tee ../ci-out/native.txt
+          code=${PIPESTATUS[0]}
+          echo "native_seconds=$(( $(date +%s) - start )) exit=$code" | tee ../ci-out/timing.txt "$GITHUB_STEP_SUMMARY"
+          exit "$code"
+      - name: Logs
+        if: always()
+        working-directory: platform-rs
+        run: |
+          mkdir -p ../ci-out
+          docker compose ps -a > ../ci-out/compose-ps.txt
+          docker compose logs --no-color --timestamps > ../ci-out/compose-logs.txt 2>&1
+      - name: Tear down
+        if: always()
+        working-directory: platform-rs
+        run: docker compose down -v
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: native-rs
+          path: ci-out
+          retention-days: 14
+
+  e2e-native-report:
+    name: Native suite against DOC's pytest, same tests
+    needs: [plan, e2e-native, e2e-api-rs]
+    if: ${{ always() && needs.e2e-native.result != 'skipped' && needs.e2e-api-rs.result != 'skipped' }}
+    runs-on: ubuntu-24.04
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/download-artifact@v4
+        with:
+          pattern: "{e2e-rs-*,native-rs}"
+          path: ${{ runner.temp }}/results
+      - name: Compare
+        working-directory: platform-rs
+        run: |
+          mkdir -p ../ci-out ${{ runner.temp }}/pytest
+          for g in 1 2 3; do mkdir -p "${{ runner.temp }}/pytest/$g"; cp ${{ runner.temp }}/results/e2e-rs-$g/*.xml "${{ runner.temp }}/pytest/$g/" 2>/dev/null || true; done
+          set +e
+          python3 ci/native_parity.py --pytest "${{ runner.temp }}/pytest" --native ${{ runner.temp }}/results/native-rs --out ../ci-out/parity.md --mapping ../ci-out/mapping.tsv | tee -a "$GITHUB_STEP_SUMMARY"
+          code=${PIPESTATUS[0]}
+          {
+            echo; echo '### Time'
+            echo "native: $(cat ${{ runner.temp }}/results/native-rs/timing.txt)"
+            for g in 1 2 3; do echo "pytest group $g: $(cat ${{ runner.temp }}/results/e2e-rs-$g/timing.txt 2>/dev/null)"; done
+          } | tee -a ../ci-out/parity.md "$GITHUB_STEP_SUMMARY"
+          exit "$code"
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: native-parity
+          path: ci-out
+          retention-days: 14
+
+  # ---------------------------------------------------------------------------------------------------------------------------------------------
+  # The all-66-books test (item 1): ceb and en, every book, every resource type each offers, one request; slow, so its own job (marker [all66], never
+  # started by [all]). More memory for the worker and the Python service than the defaults: the document is the largest the API takes.
+  # ---------------------------------------------------------------------------------------------------------------------------------------------
+  all66:
+    name: All 66 books, ceb and en, every resource type
+    needs: [plan, build]
+    if: ${{ always() && needs.build.result == 'success' && needs.plan.outputs.all66 == 'true' }}
+    runs-on: ubuntu-24.04
+    timeout-minutes: 120
+    env:
+      WORKER_MEM: 4g
+      PYWORKER_MEM: 6g
+      API_MEM: 1g
+    steps:
+      - uses: actions/checkout@v4
+      - name: Toolchain and kitchen
+        run: |
+          rustup toolchain install "$RUST_VERSION" --profile minimal
+          rustup default "$RUST_VERSION"
+          git clone --depth 1 --branch "$KITCHEN_REF" "$KITCHEN_REPO" platform-rs/_exp/kitchen
+      - uses: actions/cache@v4
+        with:
+          path: |
+            ~/.cargo/registry
+            ~/.cargo/git
+            platform-rs/target
+          key: cargo-native-${{ runner.os }}-${{ env.RUST_VERSION }}-${{ hashFiles('platform-rs/Cargo.lock') }}
+          restore-keys: cargo-native-${{ runner.os }}-${{ env.RUST_VERSION }}-
+      - name: Build doc-e2e
+        working-directory: platform-rs
+        run: cargo build --release -p doc-e2e --locked
+      - uses: actions/download-artifact@v4
+        with:
+          pattern: "image-*"
+          path: ${{ runner.temp }}/images
+          merge-multiple: true
+      - name: Load images
+        run: for f in "${{ runner.temp }}"/images/*.tar; do docker load -i "$f"; done
+      - name: Start the stack
+        working-directory: platform-rs
+        run: |
+          mkdir -p ../ci-out
+          docker compose up -d --no-build valkey pyworker api worker gateway
+          bash ci/wait-healthy.sh 300 valkey pyworker api worker gateway
+          bash ci/stats-sampler.sh ../ci-out/stats.csv 10 &
+      - name: The all-66-books test
+        working-directory: platform-rs
+        run: |
+          start=$(date +%s)
+          set +e
+          ./target/release/doc-e2e all66 --langs ceb,en --docx --timeout 6000 --api http://localhost:5005 --files http://localhost:8089 2>&1 | tee ../ci-out/all66.txt
+          code=${PIPESTATUS[0]}
+          echo "all66_seconds=$(( $(date +%s) - start )) exit=$code" | tee ../ci-out/timing.txt
+          { echo '### All 66 books'; echo '```'; cat ../ci-out/all66.txt ../ci-out/timing.txt; echo '```'; } >> "$GITHUB_STEP_SUMMARY"
+          exit "$code"
+      - name: Logs
+        if: always()
+        working-directory: platform-rs
+        run: |
+          mkdir -p ../ci-out
+          docker compose ps -a > ../ci-out/compose-ps.txt
+          docker compose logs --no-color --timestamps --tail=5000 > ../ci-out/compose-logs.txt 2>&1
+          docker stats --no-stream --format 'table {{.Name}}\t{{.MemUsage}}\t{{.MemPerc}}' > ../ci-out/stats-end.txt 2>&1 || true
+      - name: Tear down
+        if: always()
+        working-directory: platform-rs
+        run: docker compose down -v
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: all66
+          path: ci-out
+          retention-days: 14
+
+  # ---------------------------------------------------------------------------------------------------------------------------------------------
+  # The docx items on real content (2, 8, 9, 10): ceb + en, Luke, every resource type; the new generator and the generator of the commit before these
+  # changes run over the same parts, so the difference is the change.
+  # ---------------------------------------------------------------------------------------------------------------------------------------------
+  docx:
+    name: Docx on real ceb+en content (title page, blank page, header, links)
+    needs: [plan, build]
+    if: ${{ always() && needs.build.result == 'success' && needs.plan.outputs.docx == 'true' }}
+    runs-on: ubuntu-24.04
+    timeout-minutes: 60
+    env:
+      OLD_REF: b9d74bb1864351623949ae66e3e49cde4e1898a7
+      DOCX_KEEP_JOBS: /app/document_output/kept
+      PYWORKER_MEM: 4g
+      WORKER_MEM: 2g
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+      - name: The generator of the commit before the changes, and LibreOffice for the page report
+        run: |
+          mkdir -p "$RUNNER_TEMP/old"
+          git archive "$OLD_REF" platform-rs/python/docx | tar -x -C "$RUNNER_TEMP/old"
+          sudo apt-get update -qq && sudo apt-get install -y -qq --no-install-recommends libreoffice-writer poppler-utils fonts-noto-core > /dev/null
+          soffice --version
+      - uses: actions/download-artifact@v4
+        with:
+          pattern: "image-*"
+          path: ${{ runner.temp }}/images
+          merge-multiple: true
+      - name: Load images
+        run: for f in "${{ runner.temp }}"/images/*.tar; do docker load -i "$f"; done
+      - name: Start the stack
+        working-directory: platform-rs
+        run: |
+          mkdir -p ../ci-out
+          docker compose up -d --no-build valkey pyworker api worker gateway
+          bash ci/wait-healthy.sh 300 valkey pyworker api worker gateway
+      - name: ceb + en, Luke, every resource type
+        working-directory: platform-rs
+        run: |
+          python3 ci/docx_real.py --api http://localhost:5005 --files http://localhost:8089 --out ../ci-out/docx --old-src "$RUNNER_TEMP/old/platform-rs/python/docx" 2>&1 | tee ../ci-out/docx-real.txt
+      - name: Logs
+        if: always()
+        working-directory: platform-rs
+        run: |
+          mkdir -p ../ci-out
+          docker compose logs --no-color --timestamps --tail=3000 > ../ci-out/compose-logs.txt 2>&1
+      - name: Tear down
+        if: always()
+        working-directory: platform-rs
+        run: docker compose down -v
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: docx-real
+          path: ci-out
+          retention-days: 14
+
+  # ---------------------------------------------------------------------------------------------------------------------------------------------
+  # The choose-books page at three widths: the New Testament tab's label fits (item 7); screenshots are the artifact.
+  # ---------------------------------------------------------------------------------------------------------------------------------------------
+  ui-layout:
+    name: Choose-books page at 375, 640 and 1280 px (screenshots)
+    needs: [plan, build, build-ui-tests]
+    if: ${{ always() && needs.build.result == 'success' && needs.build-ui-tests.result == 'success' && needs.plan.outputs.e2e_ui == 'true' }}
+    runs-on: ubuntu-24.04
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/download-artifact@v4
+        with:
+          pattern: "{image-*,uiimage-tests}"
+          path: ${{ runner.temp }}/images
+          merge-multiple: true
+      - name: Load images
+        run: for f in "${{ runner.temp }}"/images/*.tar; do docker load -i "$f"; done
+      - name: Start the stack
+        working-directory: platform-rs
+        run: |
+          mkdir -p -m 0777 ../ci-out ../shots
+          docker compose up -d --no-build
+          bash ci/wait-healthy.sh 300 valkey pyworker api worker gateway frontend
+      - name: Playwright, the tab test with screenshots (through the one-command compose file of the README, item 6)
+        working-directory: platform-rs
+        run: |
+          set +e
+          UI_RESULTS_DIR="$PWD/../shots" docker compose -f docker-compose.yml -f docker-compose.ui-tests.yml --profile ui run --rm --no-deps ui-tests \
+            npx playwright test --reporter=list nt_tab 2>&1 | tee ../ci-out/playwright.txt
+          code=${PIPESTATUS[0]}
+          find ../shots -name '*.png' | sort | tee ../ci-out/screenshots.txt
+          cp -r ../shots ../ci-out/shots
+          exit "$code"
+      - name: Tear down
+        if: always()
+        working-directory: platform-rs
+        run: docker compose down -v
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: ui-layout
           path: ci-out
           retention-days: 14
