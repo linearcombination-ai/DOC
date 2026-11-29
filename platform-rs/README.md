@@ -41,6 +41,21 @@ Optional settings (environment or a `.env` file next to `docker-compose.yml`, se
 | `docs/COMPARISON.md` | evidence tables, same headings as the TypeScript build's file |
 | `README.p6.md` | the P6 readme (running the shell without containers) |
 
+## The captain's second round (branch `exp/platform-rs`, task doc-fb-rs)
+
+Ten items of feedback after trying this build; what was done for each, how to run it, and the CI run that proves it are in the report (`data/doc-fb-rs/report.md`). The parts you can run yourself:
+
+| Item | Where | Run it |
+|---|---|---|
+| 1. all 66 books, `ceb` + `en`, every resource type | `crates/doc-e2e/src/all66.rs` | stack up, then `cargo run --release -p doc-e2e -- all66 --langs ceb,en --docx` (slow: its own CI job, marker `[all66]`) |
+| 4. native end-to-end suite | `crates/doc-e2e`, `e2e-native/catalogue.json` (DOC's `tests/e2e/doc` as data), `e2e/record_catalogue.py` (writes it) | stack up, then `cargo run --release -p doc-e2e -- run --catalogue e2e-native/catalogue.json --concurrency 8`; DOC's pytest stays runnable as the oracle (`docker-compose.e2e.yml`); CI job `e2e-native` compares the two tables |
+| 2, 8, 9, 10. docx title page, blank page, running header, links | `python/docx/`, tests in `python/tests/`, checks in `ci/docx_check.py` | `python -m pytest python/tests`; `python ci/docx_check.py FILE.docx` on any docx; CI job `docx` runs ceb+en Luke with every resource type through the old and the new generator |
+| 3. chapter labels option removed | `../frontend/src/routes/settings/` | the API field `use_chapter_labels` is still accepted (default `false`) |
+| 6. DOC's Playwright tests, one command | `docker-compose.ui-tests.yml` | `docker compose -f docker-compose.yml -f docker-compose.ui-tests.yml --profile ui run --rm ui-tests` (Linux host networking; see the file) |
+| 7. New Testament tab | `../frontend/src/routes/books/+page.svelte`, test `../frontend/tests/e2e/nt_tab_test.ts` | CI job `ui-layout` writes screenshots at 375, 640 and 1280 px |
+
+Items 5 (semicolon-free TypeScript) and the TypeScript side of 6 belong to the other build.
+
 ## Evidence
 
 CI runs on the fork (`linearcombination-ai/DOC`, workflow `platform-rs`, branch `exp/platform-rs`): images are built on the runner (never pushed), the stack is brought up with `docker compose`, and DOC's own tests run against it next to the same tests on DOC's FastAPI + Celery stack, in the same run:
