@@ -1,0 +1,23 @@
+# DOC's own Playwright frontend tests (frontend/tests/e2e) against this stack, one command (item 6 of the captain's second round):
+#
+#   docker compose -f docker-compose.yml -f docker-compose.ui-tests.yml --profile ui up -d --build      # the stack (once)
+#   docker compose -f docker-compose.yml -f docker-compose.ui-tests.yml --profile ui run --rm ui-tests  # all of DOC's UI tests
+#   docker compose -f docker-compose.yml -f docker-compose.ui-tests.yml --profile ui run --rm ui-tests npx playwright test doc_test_3   # one file
+#
+# The tests have http://localhost:8001 written into them, so the runner shares the host's network (network_mode: host: Linux, or Docker Desktop with
+# host networking enabled); the stack's ports are the ones published by docker-compose.yml. Screenshots and traces land in ./ui-results.
+# The image is DOC's own frontend/testsDockerfile, unchanged.
+services:
+  ui-tests:
+    image: wycliffeassociates/doc-ui-tests:local
+    profiles: ["ui"]
+    build:
+      context: ../frontend
+      dockerfile: testsDockerfile
+    network_mode: host
+    ipc: host
+    environment:
+      CI: "true"
+      PLAYWRIGHT_SHARD: ${PLAYWRIGHT_SHARD:-1/1}
+    volumes:
+      - ${UI_RESULTS_DIR:-./ui-results}:/app/test-results
