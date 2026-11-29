@@ -70,7 +70,11 @@ pub async fn run_entry(api: &Api, e: &Entry) -> Outcome {
 }
 
 pub async fn run_all(api: &Api, entries: &[Entry], concurrency: usize) -> Vec<TestResult> {
-    let mut results: Vec<TestResult> = stream::iter(entries.iter())
+    // the biggest requests first: they are the long ones, and starting them last leaves the whole run waiting for one
+    let mut order: Vec<&Entry> = entries.iter().collect();
+    let weight = |e: &Entry| -> usize { e.calls.iter().filter_map(|c| c.json.get("resource_requests").and_then(|r| r.as_array()).map(Vec::len)).sum() };
+    order.sort_by_key(|e| std::cmp::Reverse(weight(e)));
+    let mut results: Vec<TestResult> = stream::iter(order)
         .map(|e| async move {
             let started = Instant::now();
             let outcome = run_entry(api, e).await;

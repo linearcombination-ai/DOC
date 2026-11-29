@@ -40,6 +40,18 @@ def word_styleref(titles: list[str], title_pages: list[int], n_pages: int) -> li
     return shown
 
 
+def word_section_header(titles: list[str], title_pages: list[int], pages: list[list[str]]) -> list[str]:
+    """What the new header shows on each page under Word's rule for headers of continuous sections: the section that begins the page, that is the
+    resource of the last Heading 1 before the page, or the Heading 1 that opens the page (its first body line). INFERRED: a model of Word over LibreOffice's
+    pagination (LibreOffice itself shows only the first section's header on every page, so its rendering cannot be used for this)."""
+    shown: list[str] = []
+    for p, lines in enumerate(pages):
+        opening = next((t for t, tp in zip(titles, title_pages, strict=True) if tp == p and len(lines) > 1 and lines[1].strip() == t), "")
+        before = [t for t, tp in zip(titles, title_pages, strict=True) if tp < p]
+        shown.append(opening or (before[-1] if before else ""))
+    return shown
+
+
 def languages(titles: list[str]) -> list[int]:
     """The language run of each title: a title that already appeared in the current run starts the next language."""
     out: list[int] = []
@@ -54,28 +66,36 @@ def languages(titles: list[str]) -> list[int]:
     return out
 
 
-def first_pages(titles: list[str], title_pages: list[int]) -> dict[tuple[int, str], int]:
+def split_languages(titles: list[str], first_only: set[str]) -> list[int]:
+    """The language of each title when the first language has titles the second lacks (`first_only`, e.g. Translation Questions for ceb against en):
+    the second language starts after the last of those. Titles repeat in every chapter of a by-chapter document, so `languages` cannot tell."""
+    idx = [i for i, t in enumerate(titles) if t in first_only]
+    boundary = idx[-1] + 1 if idx else len(titles)
+    return [0 if i < boundary else 1 for i in range(len(titles))]
+
+
+def first_pages(titles: list[str], title_pages: list[int], langs: list[int] | None = None) -> dict[tuple[int, str], int]:
     """(language run, title) -> the first page that title occurs on."""
     first: dict[tuple[int, str], int] = {}
-    for lang, t, p in zip(languages(titles), titles, title_pages, strict=True):
+    for lang, t, p in zip(langs if langs is not None else languages(titles), titles, title_pages, strict=True):
         first.setdefault((lang, t), p)
     return first
 
 
-def page_language(p: int, titles: list[str], title_pages: list[int]) -> int:
-    langs = languages(titles)
+def page_language(p: int, titles: list[str], title_pages: list[int], langs: list[int] | None = None) -> int:
+    langs = langs if langs is not None else languages(titles)
     before = [lang for lang, tp in zip(langs, title_pages, strict=True) if tp <= p]
     return before[-1] if before else 0
 
 
-def early_reports(shown: list[str], titles: list[str], title_pages: list[int]) -> list[tuple[int, str, int]]:
+def early_reports(shown: list[str], titles: list[str], title_pages: list[int], langs: list[int] | None = None) -> list[tuple[int, str, int]]:
     """(page, title shown, the first page that title has in that page's language) for every page whose header names a resource before it occurs."""
-    first = first_pages(titles, title_pages)
+    first = first_pages(titles, title_pages, langs)
     out: list[tuple[int, str, int]] = []
     for p, name in enumerate(shown):
         if not name:
             continue
-        lang = page_language(p, titles, title_pages)
+        lang = page_language(p, titles, title_pages, langs)
         at = first.get((lang, name))
         if at is None or p < at:
             out.append((p, name, at if at is not None else -1))

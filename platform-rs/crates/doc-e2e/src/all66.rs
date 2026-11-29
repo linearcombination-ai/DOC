@@ -158,6 +158,17 @@ pub async fn run(api: &Api, langs: &[String], docx: bool) -> Result<Report, Stri
     } else {
         ok = false;
         lines.push(format!("FAIL {} books missing from the html: {}", missing.len(), missing.join(", ")));
+        // what the document says about them: its findings file (what was left out, repaired or substituted, in words)
+        match api.file_text(&key, "findings.json").await {
+            Ok(f) => {
+                for m in &missing {
+                    let book = m.split('/').next_back().unwrap_or("");
+                    let hits: Vec<&str> = f.split("},").filter(|e| e.contains(&format!("\"{book}\""))).take(3).collect();
+                    lines.push(format!("  findings for {m}: {}", hits.join(" | ").chars().take(600).collect::<String>()));
+                }
+            }
+            Err(e) => lines.push(format!("  (no findings file: {e})")),
+        }
     }
     if let Some(task) = docx_task {
         let key = api.wait(&task).await?;
