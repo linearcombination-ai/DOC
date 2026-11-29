@@ -48,8 +48,9 @@ CI runs on the fork (`linearcombination-ai/DOC`, workflow `platform-ts`, branch 
 
 | DOC's own tests | this build | DOC's FastAPI stack |
 |---|---|---|
-| `tests/e2e/doc` (pytest, 466 test cases, DOC's CI marker expression) | **334 passed, 0 failed, 132 skipped** | 334 / 0 / 132 (0 tests differ) |
-| Playwright `frontend/tests/e2e/doc_test_*.ts` (28) | **18 passed, 0 failed, 10 skipped** | 18 / 0 / 10 |
+| `tests/e2e/doc` (pytest, 458 entries: 454 tests and 4 modules skipped as a whole, DOC's CI marker expression) | **334 passed, 0 failed, 124 skipped** | 334 / 0 / 124 (0 tests differ) |
+| the same tests as the native TypeScript suite (`e2e/`) | **334 / 0 / 124, every one of the 458 entries as in pytest** | 334 / 0 / 124 (same, run against DOC's stack) |
+| Playwright `frontend/tests/e2e/doc_test_*.ts` (28 of DOC's plus 3 new: the New Testament tab at three widths) | **21 passed, 0 failed, 10 skipped** | 21 / 0 / 10 |
 
 Run: https://github.com/linearcombination-ai/DOC/actions/runs/45729013524 . The operations scenarios (SIGTERM drain, a crashed container, Valkey restart, 24 documents at once, rollback to another image tag, a 10-minute soak) and every number (image sizes, build and CI times, memory per container) are in `docs/COMPARISON.md`. Operating the containers: `docs/RUNBOOK.md`, section 0.
 
