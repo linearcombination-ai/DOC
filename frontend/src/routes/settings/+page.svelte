@@ -18,7 +18,6 @@
     showBcBookIntroStore,
     showBcChapterCommentaryStore,
     showRgChapterCommentaryStore,
-    useChapterLabelsStore,
     useSectionVisualSeparatorStore,
     usePrinceStore,
     useTwoColumnLayoutForTnNotesStore,
@@ -373,14 +372,6 @@
       {#if showAdvanced}
         <h3 class="mb-2 mt-2 text-2xl text-[#33445C]">Optional Settings</h3>
         <div class="ml-4">
-          {#if showUsfmSettingsAsOption && !$layoutForPrintStore}
-            <div class="mb-2 mt-6 flex">
-              <Switch bind:checked={$useChapterLabelsStore} id="use-chapter-labels" />
-              <span class="ml-2 text-xl text-[#33445C]"
-                >Use chapter labels, e.g., 'Chapter 1' instead of '1'</span
-              >
-            </div>
-          {/if}
           {#if !$layoutForPrintStore}
             <div class="mb-2 mt-6 flex">
               <Switch

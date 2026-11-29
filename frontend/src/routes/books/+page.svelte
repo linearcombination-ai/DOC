@@ -147,7 +147,7 @@
             </label>
             <div class="ml-2 hidden sm:flex" role="group">
               <button
-                class="h-10 w-36 rounded-l-md border-x-2
+                class="h-10 min-w-[9rem] shrink-0 whitespace-nowrap px-3 rounded-l-md border-x-2
                               border-b-2 border-t-2 border-[#015ad9]
                               bg-[#015ad9] text-xl font-medium
                               leading-tight text-white transition duration-150 ease-in-out hover:bg-[#015ad9] focus:bg-[#015ad9] focus:outline-none focus:ring-0 active:bg-[#015ad9]"
@@ -156,7 +156,7 @@
                 Old Testament
               </button>
               <button
-                class="h-10 w-36 rounded-r-md border-x-2 border-b-2
+                class="h-10 min-w-[9rem] shrink-0 whitespace-nowrap px-3 rounded-r-md border-x-2 border-b-2
                        border-t-2 border-[#015ad9] bg-white text-xl font-medium leading-tight text-[#33445c] transition duration-150 ease-in-out hover:bg-white focus:bg-white focus:outline-none focus:ring-0 active:bg-white"
                 on:click={() => (showOldTestament = false)}
               >
@@ -239,13 +239,13 @@
             </label>
             <div class="ml-2 hidden sm:flex" role="group">
               <button
-                class="h-10 w-36 rounded-l-md border-x-2 border-b-2 border-t-2 border-[#015ad9] bg-white text-xl font-medium leading-tight text-[#33445c] transition duration-150 ease-in-out hover:bg-white focus:bg-white focus:outline-none focus:ring-0 active:bg-white"
+                class="h-10 min-w-[9rem] shrink-0 whitespace-nowrap px-3 rounded-l-md border-x-2 border-b-2 border-t-2 border-[#015ad9] bg-white text-xl font-medium leading-tight text-[#33445c] transition duration-150 ease-in-out hover:bg-white focus:bg-white focus:outline-none focus:ring-0 active:bg-white"
                 on:click={() => (showOldTestament = true)}
               >
                 Old Testament
               </button>
               <button
-                class="h-10 w-36 rounded-r-md border-x-2 border-b-2
+                class="h-10 min-w-[9rem] shrink-0 whitespace-nowrap px-3 rounded-r-md border-x-2 border-b-2
                         border-r-2 border-t-2 border-[#015ad9] bg-[#015ad9] text-xl font-medium leading-tight text-white transition duration-150 ease-in-out hover:bg-[#015ad9] focus:bg-[#015ad9] focus:outline-none focus:ring-0 active:bg-[#feeed8]"
                 on:click={() => (showOldTestament = false)}
               >

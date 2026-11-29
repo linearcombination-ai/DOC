@@ -115,9 +115,9 @@ def sect(profile: Profile, cover: bool, header: str, footer: str) -> str:
 
 def document_xml(profile: Profile, title1: str, title2: str, title3: str) -> str:
     body = [
-        para("Title", title1),
-        para("Subtitle", title2),
-        para("Subtitle", title3),
+        # the language strings are all Title paragraphs: the second one must look like the first (bold, size, style), as in the PDF
+        # where both are the same heading level. (An empty title3 stays an empty paragraph.)
+        *(para("Title", t) if t else para("Subtitle") for t in (title1, title2, title3)),
         para("Subtitle"),
         para("Subtitle"),
         para("Normal"),
@@ -139,8 +139,7 @@ def document_xml(profile: Profile, title1: str, title2: str, title3: str) -> str
         page_break(),
         para("BodyText", runs=field(r'TOC \o "1-2" \h \z \u', "Right-click to update field (doing so will insert table of contents).")),
         para("BodyText"),
-        page_break(),
-        para("BodyText", "Page left intentionally blank"),
+        # the section break that ends the front matter follows the table of contents directly (no "Page left intentionally blank" page)
         f'<w:p><w:pPr><w:pStyle w:val="BodyText"/>{sect(profile, True, "rIdH1", "rIdF1")}</w:pPr></w:p>',
         para("PlainHyperlink", " "),
         para("Normal"),
