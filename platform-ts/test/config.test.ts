@@ -5,6 +5,7 @@
 import { execFileSync, spawn } from "node:child_process"
 import { existsSync, mkdirSync, mkdtempSync, readdirSync, rmSync, utimesSync, writeFileSync } from "node:fs"
 import { connect } from "node:net"
+import { connect as tlsConnect } from "node:tls"
 import { tmpdir } from "node:os"
 import { dirname, join } from "node:path"
 import { Redis } from "ioredis"
@@ -160,7 +161,7 @@ describe("Redis authentication and TLS", () => {
     void redis
   })
 
-  it("TLS: a Redis built with TLS answers on its TLS port with the CA from REDIS_TLS_CA and refuses an untrusted certificate; plain connections are not offered", async () => {
+  it("TLS: a Redis built with TLS answers on its TLS port with the CA from REDIS_TLS_CA and refuses an untrusted certificate; plain connections are not offered", async (ctx) => {
     const d = tmp()
     const run = (args: string[]): void => void execFileSync("openssl", args, { stdio: "ignore", cwd: d })
     run(["req", "-x509", "-newkey", "rsa:2048", "-nodes", "-keyout", "ca.key", "-out", "ca.crt", "-days", "2", "-subj", "/CN=doc-test-ca"])
@@ -209,6 +210,14 @@ describe("Redis authentication and TLS", () => {
         if (up) break
         await new Promise((r) => setTimeout(r, 50))
       }
+      // a server binary built without TLS (the official Valkey image's, the one CI uses) cannot answer a TLS handshake: that is a property of the binary, not of this build, so say so and skip
+      const handshake = await new Promise<string>((resolve) => {
+        const probe = tlsConnect({ host: "127.0.0.1", port, rejectUnauthorized: false })
+        probe.once("secureConnect", () => (probe.destroy(), resolve("ok")))
+        probe.once("error", (e) => resolve(e.message))
+      })
+      if (handshake !== "ok")
+        ctx.skip(`this Redis/Valkey binary has no TLS (the handshake failed: ${handshake.slice(0, 80)}); run with REDIS_SERVER_BIN set to a TLS build`)
       const env = { REDIS_URL: `rediss://127.0.0.1:${port}/0`, REDIS_TLS_CA: join(d, "ca.crt"), REDIS_PASSWORD: "s3cret" }
       const jobs = loadJobConfig(env)
       expect(describeRedis(jobs)).toEqual({ host: "127.0.0.1", port: String(port), db: "0", tls: true, auth: true, verify: true })

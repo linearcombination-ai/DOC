@@ -177,6 +177,7 @@ jobs:
       - name: Run the whole suite
         working-directory: platform-ts
         run: |
+          set -o pipefail  # a failing test fails the step (the tee below used to hide the exit code)
           export REDIS_SERVER_BIN="$HOME/bin/valkey-server"
           mkdir -p ../ci-out
           npx vitest run --reporter=verbose --reporter=junit --outputFile.junit=../ci-out/vitest-junit.xml 2>&1 | tee ../ci-out/vitest.txt
@@ -558,11 +559,11 @@ jobs:
           merge-multiple: true
       - name: Load images
         run: for f in "${{ runner.temp }}"/images/*.tar; do docker load -i "$f"; done
-      - name: Start this build's stack (4 concurrent jobs and 4 Python processes for the 4 CPUs of the runner; the stack's default is 2 and 2)
+      - name: Start this build's stack (8 concurrent jobs, so clones and PDF work overlap, and 4 Python processes for the 4 CPUs of the runner; the stack's default is 2 and 2)
         if: ${{ matrix.stack == 'ts' }}
         working-directory: platform-ts
         env:
-          WORKER_CONCURRENCY: "4"
+          WORKER_CONCURRENCY: "8"
           DOCX_POOL_SIZE: "4"
           WORKER_MEM_LIMIT: 6g
         run: |
@@ -583,7 +584,7 @@ jobs:
         env:
           E2E_BASE_URL: http://localhost:5005
           E2E_FILES_URL: http://localhost:8089
-          E2E_CONCURRENCY: "12"
+          E2E_CONCURRENCY: "24"
         run: |
           start=$(date +%s)
           set +e
