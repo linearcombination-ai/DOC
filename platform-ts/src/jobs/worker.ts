@@ -5,6 +5,7 @@ import { join } from "node:path"
 import { UnrecoverableError, Worker, type Job } from "bullmq"
 import { Telemetry, type WorkerBeat } from "../obs/telemetry.ts"
 import { noMetrics, type Metrics } from "../obs/metrics.ts"
+import { deadlineScale, resourceCount, scaled } from "./deadlines.ts"
 import { classify, JobError } from "./errors.ts"
 import { runDocumentJob, type JobContext, type PipelineDeps } from "./pipeline.ts"
 import { backoffMs } from "./queue.ts"
@@ -171,7 +172,7 @@ async function processJob(deps: PipelineDeps, job: Job<JobData, string>, metrics
     jobId: job.id ?? "unknown",
     attempt,
     maxAttempts,
-    signal: AbortSignal.timeout(jobs.JOB_DEADLINE_MS),
+    signal: AbortSignal.timeout(scaled(jobs.JOB_DEADLINE_MS, deadlineScale(resourceCount(parsed.data.request), jobs.DEADLINE_SCALE_BASE_RESOURCES))),
     async setState(stage: Stage) {
       await job.updateProgress({ state: stage, attempt })
       jlog.info({ stage, key: parsed.data.key }, "stage")

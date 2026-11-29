@@ -7,8 +7,10 @@
  * (`docx`, the default, or `html`), E2E_ALL_BOOKS_ALLOW_MISSING=1 to accept a language that does not offer all 66 books (the request then covers what it offers).
  *
  * What it asserts: every one of the 66 book codes is offered by every language (or the missing ones are listed and the test fails); the request is accepted and
- * the task ends in SUCCESS; the finished docx is a valid package (a zip whose word/document.xml and every other XML part parse), and every requested
- * (language, book) is present in it, found by the book's localized name in a Heading 1 or, for resources without one, by the verse markers of its scripture in the HTML.
+ * the task ends in SUCCESS; the finished docx is a valid package (a zip with a complete word/document.xml and well-formed parts), it has verses, and every book
+ * is present: the document holds exactly as many scripture chapters as the requested books have (1189 for the whole Bible, times the number of languages).
+ * A book cannot be found by its name (the catalog's name and the name printed from the USFM differ for some books, e.g. ceb `num`), so chapters are counted.
+ * The names that do not occur in the text are listed as information.
  */
 import { mkdirSync, writeFileSync } from "node:fs"
 import { unzipSync, strFromU8 } from "fflate"
@@ -27,6 +29,8 @@ type Named = [string, string][]
 export interface Plan {
   langs: string[]
   books: string[]
+  /** Scripture chapters the request covers: the chapters of every book each language offers, summed over the languages. */
+  chapters: number
   requests: { lang_code: string; resource_type: string; book_code: string }[]
   missing: Record<string, string[]>
   names: Record<string, Record<string, string>>
@@ -36,12 +40,14 @@ export interface Plan {
 /** Ask the API what the wizard would offer: the 66 book codes, each language's books and the resource types it offers for all of them. */
 export async function plan(api: Api, langs: string[], allowMissing: boolean): Promise<Plan> {
   const chapters = await api.request("GET", "/chapters_in_books")
-  const books = Object.keys(chapters.json as Record<string, unknown>)
+  const chapterLists = chapters.json as Record<string, unknown[]>
+  const books = Object.keys(chapterLists)
   if (books.length !== 66) throw new Error(`/chapters_in_books lists ${books.length} books, expected 66`)
   const missing: Record<string, string[]> = {}
   const names: Record<string, Record<string, string>> = {}
   const types: Record<string, string[]> = {}
   const requests: Plan["requests"] = []
+  let chapterTotal = 0
   for (const lang of langs) {
     const offered = (await api.request("GET", `/book_codes_for_lang/${encodeURIComponent(lang)}`)).json as Named
     names[lang] = Object.fromEntries(offered)
@@ -51,16 +57,17 @@ export async function plan(api: Api, langs: string[], allowMissing: boolean): Pr
     if (rt.status !== 200) throw new Error(`/resource_types/${lang} answered ${rt.status}: ${rt.text.slice(0, 200)}`)
     types[lang] = (rt.json as Named).map(([code]) => code)
     for (const type of types[lang] ?? []) for (const book of usable) requests.push({ lang_code: lang, resource_type: type, book_code: book })
+    chapterTotal += usable.reduce((n, b) => n + (chapterLists[b]?.length ?? 0), 0)
   }
   const lacking = Object.entries(missing).filter(([, m]) => m.length > 0)
   if (lacking.length > 0 && !allowMissing) {
     throw new Error(`not all 66 books are offered: ${lacking.map(([l, m]) => `${l} lacks ${m.length} (${m.join(" ")})`).join("; ")}`)
   }
-  return { langs, books, requests, missing, names, types }
+  return { langs, books, chapters: chapterTotal, requests, missing, names, types }
 }
 
 /** The text of a docx package (word/document.xml), after proving every XML part in it parses. Throws when the package is not valid. */
-export function docxText(bytes: Uint8Array): { text: string; parts: number } {
+export function docxText(bytes: Uint8Array): { text: string; parts: number; chapters: number; verses: number } {
   const files = unzipSync(bytes)
   const documentXml = files["word/document.xml"]
   if (!documentXml) throw new Error("no word/document.xml in the docx")
@@ -76,7 +83,9 @@ export function docxText(bytes: Uint8Array): { text: string; parts: number } {
   const doc = strFromU8(documentXml)
   if (!doc.trimEnd().endsWith("</w:document>")) throw new Error("word/document.xml is truncated")
   const text = [...doc.matchAll(/<w:t(?: [^>]*)?>([^<]*)<\/w:t>/g)].map((m) => m[1] ?? "").join("\n")
-  return { text, parts }
+  const chapters = (doc.match(/<w:pStyle w:val="UlbChapterNumber"\/>/g) ?? []).length
+  const verses = (doc.match(/<w:rStyle w:val="VerseNumber"\/>/g) ?? []).length
+  return { text, parts, chapters, verses }
 }
 
 async function main(): Promise<number> {
@@ -99,37 +108,41 @@ async function main(): Promise<number> {
       document_request_source: "test",
       resource_requests: p.requests,
     }
-    const { key } = await api.makeDocument("/documents", body)
+    const { key } = await api.makeDocument(format === "docx" ? "/documents_docx" : "/documents", body)
     console.log(`finished: ${key} after ${((Date.now() - t0) / 1000).toFixed(0)} s`)
-    const html = await api.file(key, "html")
-    if (!html) throw new Error(`HTML output ${key}.html does not exist`)
-    const htmlText = new TextDecoder().decode(html.bytes)
-    runHtmlCheck("verses", htmlText)
-    const problems: string[] = []
-    let docText = ""
+    let text = ""
+    let chapters = 0
+    let verses = 0
     if (format === "docx") {
       const docx = await api.file(key, "docx")
       if (!docx) throw new Error(`docx output ${key}.docx does not exist`)
       const parsed = docxText(docx.bytes)
-      docText = parsed.text
+      text = parsed.text
+      chapters = parsed.chapters
+      verses = parsed.verses
       console.log(
-        `docx: ${(docx.bytes.byteLength / 1048576).toFixed(1)} MB, ${parsed.parts} XML parts, ${(parsed.text.length / 1048576).toFixed(1)} MB of text`,
+        `docx: ${(docx.bytes.byteLength / 1048576).toFixed(1)} MB, ${parsed.parts} XML parts, ${(parsed.text.length / 1048576).toFixed(1)} MB of text, ${chapters} chapters, ${verses} verse numbers`,
       )
+    } else {
+      const html = await api.file(key, "html")
+      if (!html) throw new Error(`HTML output ${key}.html does not exist`)
+      text = new TextDecoder().decode(html.bytes)
+      runHtmlCheck("verses", text)
+      chapters = (text.match(/class="chaptermarker"/g) ?? []).length
+      verses = (text.match(/class="versemarker"/g) ?? []).length
+      console.log(`html: ${(html.bytes.byteLength / 1048576).toFixed(1)} MB, ${chapters} chapters, ${verses} verse numbers`)
     }
-    // every (language, book) present: the book's localized name as a heading, else (resources that print none) nothing is claimed; report what was found
-    const haystack = format === "docx" ? docText : htmlText
-    for (const lang of p.langs) {
-      for (const book of p.books) {
-        if (p.missing[lang]?.includes(book)) continue
-        const name = p.names[lang]?.[book] ?? book
-        if (!haystack.includes(name)) problems.push(`${lang} ${book} (${name})`)
-      }
-    }
-    if (problems.length > 0)
+    if (verses === 0) throw new Error("the document has no verses")
+    if (chapters !== p.chapters)
       throw new Error(
-        `${problems.length} of ${p.langs.length * p.books.length} language/book pairs are not in the document: ${problems.slice(0, 30).join(", ")}`,
+        `the document has ${chapters} scripture chapters, the request covers ${p.chapters} (${p.langs.length} languages, ${p.books.length} books): some books are missing or doubled`,
       )
-    console.log(`all ${p.langs.length * p.books.length} language/book pairs are in the document`)
+    const unnamed: string[] = []
+    for (const lang of p.langs)
+      for (const book of p.books) if (!p.missing[lang]?.includes(book) && !text.includes(p.names[lang]?.[book] ?? book)) unnamed.push(`${lang} ${book}`)
+    console.log(
+      `all ${p.chapters} chapters of ${p.langs.length} languages x ${p.books.length} books are in the document${unnamed.length ? ` (information: the catalog name of ${unnamed.join(", ")} does not occur in the text; the books print their own name)` : ""}`,
+    )
   } catch (e) {
     message = e instanceof Error ? e.message : String(e)
     console.log(`FAILED: ${message}`)

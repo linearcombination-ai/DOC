@@ -107,7 +107,7 @@ jobs:
         run: |
           npm ci --no-audit --no-fund
           npx tsc --noEmit
-          if grep -rnE ':\s*any\s*[;,)=|>\]\[]|\bas any\b|<any>|\bany\[\]' src test tools scripts --include=*.ts; then echo "found any"; exit 1; fi
+          if grep -rnE ':\s*any\s*[;,)=|>\]\[]|\bas any\b|<any>|\bany\[\]' src test tools scripts e2e --include=*.ts; then echo "found any"; exit 1; fi
       - name: Prettier (no semicolons; .prettierrc.json)
         working-directory: platform-ts
         run: npx prettier --check "src/**/*.ts" "test/**/*.ts" "tools/**/*.ts" "scripts/**/*.ts" "e2e/**/*.ts" vitest.config.ts
