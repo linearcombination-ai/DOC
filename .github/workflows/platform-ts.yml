@@ -559,7 +559,7 @@ jobs:
           merge-multiple: true
       - name: Load images
         run: for f in "${{ runner.temp }}"/images/*.tar; do docker load -i "$f"; done
-      - name: Start this build's stack (4 concurrent jobs and 4 Python processes for the 4 CPUs of the runner; the stack's default is 2 and 2. 8 jobs was measured and is slower: the PDF work queues behind the same 4 processes)
+      - name: Start this build's stack (4 concurrent jobs and 4 Python processes for the 4 CPUs of the runner, the stack default is 2 and 2; 8 jobs was measured and is slower)
         if: ${{ matrix.stack == 'ts' }}
         working-directory: platform-ts
         env:
