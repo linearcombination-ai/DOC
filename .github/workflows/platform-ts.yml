@@ -531,7 +531,7 @@ jobs:
   # FastAPI stack, and the report job compares both with DOC's pytest outcomes, test by test.
   # ---------------------------------------------------------------------------------------------------------------------------------------------
   e2e-native:
-    name: DOC e2e, native TypeScript suite, on the ${{ matrix.stack }} stack
+    name: DOC e2e, native TypeScript suite, on the ${{ matrix.stack }} stack (shard ${{ matrix.shard }}/3)
     needs: [plan, build, build-baseline]
     if: ${{ always() && needs.build.result == 'success' && needs.build-baseline.result == 'success' && needs.plan.outputs.e2e_native == 'true' }}
     runs-on: ubuntu-24.04
@@ -540,6 +540,7 @@ jobs:
       fail-fast: false
       matrix:
         stack: [ts, doc]
+        shard: [1, 2, 3]
     env:
       IMAGE_TAG: local
       COMPOSE_DOC: docker compose -f docker-compose.yml -f docker-compose.api-test.yml -f platform-ts/ci/docker-compose.doc-baseline.yml
@@ -557,9 +558,13 @@ jobs:
           merge-multiple: true
       - name: Load images
         run: for f in "${{ runner.temp }}"/images/*.tar; do docker load -i "$f"; done
-      - name: Start this build's stack
+      - name: Start this build's stack (4 concurrent jobs and 4 Python processes for the 4 CPUs of the runner; the stack's default is 2 and 2)
         if: ${{ matrix.stack == 'ts' }}
         working-directory: platform-ts
+        env:
+          WORKER_CONCURRENCY: "4"
+          DOCX_POOL_SIZE: "4"
+          WORKER_MEM_LIMIT: 6g
         run: |
           for i in api worker gateway frontend; do docker tag "doc-ts/$i:ci" "doc-ts/$i:local"; done
           mkdir -p ../ci-out
@@ -578,13 +583,13 @@ jobs:
         env:
           E2E_BASE_URL: http://localhost:5005
           E2E_FILES_URL: http://localhost:8089
-          E2E_CONCURRENCY: "8"
+          E2E_CONCURRENCY: "12"
         run: |
           start=$(date +%s)
           set +e
-          node e2e/run-doc-cases.ts --junit ../ci-out/junit-native.xml 2>&1 | tee ../ci-out/native.txt
+          node e2e/run-doc-cases.ts --shard ${{ matrix.shard }}/3 --junit ../ci-out/junit-native.xml 2>&1 | tee ../ci-out/native.txt
           code=${PIPESTATUS[0]}
-          echo "native_seconds=$(( $(date +%s) - start )) exit=$code stack=${{ matrix.stack }}" | tee ../ci-out/timing.txt "$GITHUB_STEP_SUMMARY"
+          echo "native_seconds=$(( $(date +%s) - start )) exit=$code stack=${{ matrix.stack }} shard=${{ matrix.shard }}/3" | tee ../ci-out/timing.txt "$GITHUB_STEP_SUMMARY"
           exit "$code"
       - name: Logs and state
         if: always()
@@ -602,7 +607,7 @@ jobs:
       - uses: actions/upload-artifact@v4
         if: always()
         with:
-          name: e2e-native-${{ matrix.stack }}
+          name: e2e-native-${{ matrix.stack }}-${{ matrix.shard }}
           path: ci-out
           retention-days: 14
 
@@ -620,8 +625,8 @@ jobs:
       - name: Pass tables and the mapping of every test
         run: |
           mkdir -p ci-out native-ts native-doc pytest-doc pytest-ts
-          cp results/e2e-native-ts/junit-native.xml native-ts/ 2>/dev/null || true
-          cp results/e2e-native-doc/junit-native.xml native-doc/ 2>/dev/null || true
+          for d in results/e2e-native-ts-*; do [ -f "$d/junit-native.xml" ] && cp "$d/junit-native.xml" "native-ts/$(basename "$d").xml"; done
+          for d in results/e2e-native-doc-*; do [ -f "$d/junit-native.xml" ] && cp "$d/junit-native.xml" "native-doc/$(basename "$d").xml"; done
           for d in results/e2e-doc-*; do [ -f "$d/junit.xml" ] && cp "$d/junit.xml" "pytest-doc/$(basename "$d").xml"; done
           for d in results/e2e-ts-*; do [ -f "$d/junit.xml" ] && cp "$d/junit.xml" "pytest-ts/$(basename "$d").xml"; done
           {
@@ -630,7 +635,7 @@ jobs:
             echo; echo "## Native TypeScript suite on DOC's own stack, against DOC's pytest on DOC's own stack (is the port faithful?)"
             python3 platform-ts/ci/e2e_table.py --ts native-doc --doc pytest-doc --ts-label "native on DOC stack" --doc-label "DOC pytest on DOC stack" --out ci-out/native-doc-vs-pytest-doc.md --map-out ci-out/map-native-doc-vs-pytest-doc.md | head -60
             echo; echo "## Wall time"; echo '```'
-            cat results/e2e-native-ts/timing.txt results/e2e-native-doc/timing.txt results/e2e-ts-*/timing.txt results/e2e-doc-*/timing.txt 2>/dev/null
+            cat results/e2e-native-ts-*/timing.txt results/e2e-native-doc-*/timing.txt results/e2e-ts-*/timing.txt results/e2e-doc-*/timing.txt 2>/dev/null
             echo '```'
           } | tee ci-out/summary.md >> "$GITHUB_STEP_SUMMARY"
           # the gate: every test has the same outcome on both sides (pass/skip table identical)
@@ -798,7 +803,8 @@ jobs:
         working-directory: platform-ts
         run: |
           cp ui-results/*.xml ../ci-out/ 2>/dev/null || true
-          mkdir -p ../ci-out/screenshots && find ui-results/test-results -name '*.png' -exec cp {} ../ci-out/screenshots/ \; 2>/dev/null || true
+          mkdir -p ../ci-out/screenshots
+          find ui-results/test-results -name '*.png' -exec cp {} ../ci-out/screenshots/ \; 2>/dev/null || true
           docker compose ps -a > ../ci-out/compose-ps.txt
           docker compose logs --no-color --timestamps > ../ci-out/compose-logs.txt 2>&1
       - name: Tear down
@@ -853,7 +859,8 @@ jobs:
         if: always()
         run: |
           cp e2e-results/*.xml ci-out/ 2>/dev/null || true
-          mkdir -p ci-out/screenshots && find e2e-results/test-results -name '*.png' -exec cp {} ci-out/screenshots/ \; 2>/dev/null || true
+          mkdir -p ci-out/screenshots
+          find e2e-results/test-results -name '*.png' -exec cp {} ci-out/screenshots/ \; 2>/dev/null || true
           $COMPOSE ps -a > ci-out/compose-ps.txt
           $COMPOSE logs --no-color --timestamps --tail=2000 > ci-out/compose-logs.txt 2>&1
       - name: Tear down

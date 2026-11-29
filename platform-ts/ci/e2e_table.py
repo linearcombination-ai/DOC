@@ -25,7 +25,7 @@ class Outcome:
 
 def module_of(classname: str) -> str:
     """`tests.e2e.doc.test_api.TestX` or `tests.e2e.doc.test_api` -> `test_api.py`; a Playwright class name containing `doc_test_3.ts` -> `doc_test_3.ts`."""
-    playwright = re.search(r"[A-Za-z_]+_test(?:_\d+)?\.ts", classname)
+    playwright = re.search(r"[A-Za-z0-9_]+_test[A-Za-z0-9_]*\.ts", classname)
     if playwright:
         return playwright.group(0)
     parts = classname.split(".")
