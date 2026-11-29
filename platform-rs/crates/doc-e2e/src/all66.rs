@@ -169,6 +169,22 @@ pub async fn run(api: &Api, langs: &[String], docx: bool) -> Result<Report, Stri
             }
             Err(e) => lines.push(format!("  (no findings file: {e})")),
         }
+        // is it the book or the combination? ask for each missing book's scripture alone and look for its verses
+        for m in missing.iter().take(8) {
+            let (lang, book) = m.split_once('/').unwrap_or(("", m.as_str()));
+            let Some(sel) = selection.iter().find(|s| s.lang == lang && s.book == book) else { continue };
+            let Some(usfm) = sel.types.iter().find(|t| t.as_str() == "ulb").cloned() else { continue };
+            let one = json!({"email_address": null, "assembly_strategy_kind": "lbo", "assembly_layout_kind": "1c", "layout_for_print": false, "generate_pdf": false,
+                "generate_epub": false, "generate_docx": false, "resource_requests": [{"lang_code": lang, "resource_type": usfm, "book_code": book}]});
+            let verdict = async {
+                let task = api.submit("/documents", &one).await?;
+                let k = api.wait(&task).await?;
+                let h = api.file_text(&k, "html").await?;
+                let anchors = h.matches(&format!("id=\"{lang}-")).count();
+                Ok::<String, String>(format!("{} bytes, {} id anchors, versemarkers: {}, with_verses: {}", h.len(), anchors, h.matches("class=\"versemarker\"").count(), checks::with_verses(&h).is_ok()))
+            };
+            lines.push(format!("  alone {m} (ulb): {}", verdict.await.unwrap_or_else(|e| format!("error {e}"))));
+        }
     }
     if let Some(task) = docx_task {
         let key = api.wait(&task).await?;
