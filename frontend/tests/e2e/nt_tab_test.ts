@@ -10,7 +10,7 @@ for (const width of widths) {
     await page.goto('http://localhost:8001/languages')
     await page.getByText('English').first().click()
     await page.getByRole('button', { name: 'Next' }).click()
-    await page.getByText('Mateo').or(page.getByText('Matthew')).first().waitFor({ timeout: 120000 })
+    await page.getByText('Genesis').first().waitFor({ timeout: 120000 })
     await page.screenshot({ path: testInfo.outputPath(`books-${width}.png`), fullPage: true })
     await testInfo.attach(`books-${width}`, { path: testInfo.outputPath(`books-${width}.png`), contentType: 'image/png' })
 
