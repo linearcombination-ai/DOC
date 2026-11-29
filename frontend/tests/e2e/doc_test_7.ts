@@ -11,9 +11,8 @@ test('visibility of optional settings based on resources chosen', async ({ page 
   await page.getByRole('button', { name: 'Next' }).click()
   await page.getByRole('radio', { name: 'PDF' }).click()
   await page.getByRole('button', { name: '▶ Show Optional Settings' }).click()
-  await expect(page.getByRole('main')).toContainText(
-    "Use chapter labels, e.g., 'Chapter 1' instead of '1'"
-  )
+  // the "use chapter labels" option was removed from the settings page (it is not a requirement)
+  await expect(page.getByRole('main')).not.toContainText('Use chapter labels')
   await expect(page.getByRole('main')).toContainText('Show visual separator')
   await expect(page.getByRole('main')).toContainText('Include TN book intro')
   await expect(page.getByRole('main')).toContainText('Include TN chapter intro')
@@ -21,9 +20,8 @@ test('visibility of optional settings based on resources chosen', async ({ page 
   await page.getByLabel('Translation Notes tn').uncheck()
   await page.getByRole('button', { name: 'Next' }).click()
   await page.getByRole('button', { name: '▶ Show Optional Settings' }).click()
-  await expect(page.getByRole('main')).toContainText(
-    "Use chapter labels, e.g., 'Chapter 1' instead of '1'"
-  )
+  // the "use chapter labels" option was removed from the settings page (it is not a requirement)
+  await expect(page.getByRole('main')).not.toContainText('Use chapter labels')
   await expect(page.getByRole('main')).not.toContainText('Include TN book intro')
   await expect(page.getByRole('main')).not.toContainText('Include TN chapter intro')
   await expect(page.getByRole('main')).toContainText('Show visual separator')

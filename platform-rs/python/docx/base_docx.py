@@ -4,6 +4,7 @@ field, two sections, header/footer parts. Only zipfile + string XML."""
 import io
 import re
 import zipfile
+from collections.abc import Sequence
 from pathlib import Path
 from xml.sax.saxutils import escape
 
@@ -102,11 +103,12 @@ def page_break() -> str:
     return '<w:p><w:r><w:br w:type="page"/></w:r></w:p>'
 
 
-def sect(profile: Profile, cover: bool, header: str, footer: str) -> str:
+def sect(profile: Profile, cover: bool, header: str, footer: str, continuous: bool = False) -> str:
     pg = profile.page
     w, h = (11907, 16839) if cover else (tw(pg.width_in), tw(pg.height_in))
+    kind = '<w:type w:val="continuous"/>' if continuous else ""
     return (
-        f'<w:sectPr><w:headerReference w:type="default" r:id="{header}"/><w:footerReference w:type="default" r:id="{footer}"/>'
+        f'<w:sectPr><w:headerReference w:type="default" r:id="{header}"/><w:footerReference w:type="default" r:id="{footer}"/>{kind}'
         f'<w:pgSz w:w="{w}" w:h="{h}"/><w:pgMar w:top="{tw(pg.top_in)}" w:right="{tw(pg.right_in)}" '
         f'w:bottom="{tw(pg.bottom_in)}" w:left="{tw(pg.left_in)}" w:header="{tw(pg.header_in)}" '
         f'w:footer="{tw(pg.footer_in)}" w:gutter="0"/><w:cols w:space="720"/></w:sectPr>'
@@ -116,8 +118,9 @@ def sect(profile: Profile, cover: bool, header: str, footer: str) -> str:
 def document_xml(profile: Profile, title1: str, title2: str, title3: str) -> str:
     body = [
         para("Title", title1),
-        para("Subtitle", title2),
-        para("Subtitle", title3),
+        # the second language string is a Title paragraph too: the same bold, size and style as the first (the PDF puts both in <h2>)
+        para("Title", title2),
+        para("Title", title3) if title3 else para("Subtitle"),
         para("Subtitle"),
         para("Subtitle"),
         para("Normal"),
@@ -139,8 +142,6 @@ def document_xml(profile: Profile, title1: str, title2: str, title3: str) -> str
         page_break(),
         para("BodyText", runs=field(r'TOC \o "1-2" \h \z \u', "Right-click to update field (doing so will insert table of contents).")),
         para("BodyText"),
-        page_break(),
-        para("BodyText", "Page left intentionally blank"),
         f'<w:p><w:pPr><w:pStyle w:val="BodyText"/>{sect(profile, True, "rIdH1", "rIdF1")}</w:pPr></w:p>',
         para("PlainHyperlink", " "),
         para("Normal"),
@@ -152,19 +153,28 @@ def hdr(tag: str, content: str) -> str:
     return f'<?xml version="1.0" encoding="UTF-8" standalone="yes"?><w:{tag} {W}>{content}</w:{tag}>'
 
 
-def build_base(profile: Profile, title1: str, title2: str, title3: str = "", book: str = "") -> bytes:
-    # P3b: the running header of the sample, "Book [tab] first resource on the page [tab] chapter", as fields:
-    # STYLEREF "heading 1" is the first Heading 1 on the page (the resource title); the chapter is the last
-    # drop-cap chapter number paragraph (style "ULB Chapter Number") at or before the page.
+def header_part(index: int) -> str:
+    """Part name of the running header written for the index-th resource title (header1 and header2 are the cover's and the default)."""
+    return f"header{index + 3}.xml"
+
+
+def running_header(book: str, resource: str) -> str:
+    """The running header of the sample, "Book [tab] resource [tab] chapter". The resource is STATIC text, one header per resource title
+    (a section per resource run, see gen_docx): a STYLEREF "heading 1" field reports the first Heading 1 on the page and, on a page without one,
+    searches FORWARD when no Heading 1 precedes it, so pages before a language's first resource title reported the next resource title
+    (item 9). The chapter is the last drop-cap chapter number paragraph (style "ULB Chapter Number") at or before the page."""
     tab = "<w:r><w:tab/></w:r>"
-    running = para(
+    name = f'<w:r><w:t xml:space="preserve">{escape(resource)}</w:t></w:r>' if resource else ""
+    return para(
         "Header",
         extra_ppr="",
-        runs=f'<w:r><w:t xml:space="preserve">{escape(book)}</w:t></w:r>{tab}'
-        + field('STYLEREF  "heading 1"  \\* MERGEFORMAT', "Translation Notes")
-        + tab
+        runs=f'<w:r><w:t xml:space="preserve">{escape(book)}</w:t></w:r>{tab}' + name + tab
         + field('STYLEREF  "ULB Chapter Number"  \\* MERGEFORMAT', "1"),
     )
+
+
+def build_base(profile: Profile, title1: str, title2: str, title3: str = "", book: str = "", resource_titles: Sequence[str] = ()) -> bytes:
+    running = running_header(book, "")
     page_x_of_y = para(
         "Footer", extra_ppr='<w:jc w:val="center"/>',
         runs=anchored_logo("rIdI2") + '<w:r><w:t xml:space="preserve">Page </w:t></w:r>' + field("PAGE  \\* Arabic  \\* MERGEFORMAT", "1", "<w:b/><w:bCs/>")
@@ -181,7 +191,8 @@ def build_base(profile: Profile, title1: str, title2: str, title3: str = "", boo
             f'<Override PartName="/word/settings.xml" ContentType="{CT}.settings+xml"/>'
             f'<Override PartName="/word/header1.xml" ContentType="{CT}.header+xml"/>'
             f'<Override PartName="/word/header2.xml" ContentType="{CT}.header+xml"/>'
-            f'<Override PartName="/word/footer1.xml" ContentType="{CT}.footer+xml"/>'
+            + "".join(f'<Override PartName="/word/{header_part(i)}" ContentType="{CT}.header+xml"/>' for i in range(len(resource_titles)))
+            + f'<Override PartName="/word/footer1.xml" ContentType="{CT}.footer+xml"/>'
             f'<Override PartName="/word/footer2.xml" ContentType="{CT}.footer+xml"/>'
             '<Override PartName="/docProps/core.xml" ContentType="application/vnd.openxmlformats-package.core-properties+xml"/></Types>'
         ),
@@ -201,7 +212,8 @@ def build_base(profile: Profile, title1: str, title2: str, title3: str = "", boo
             f'<Relationship Id="rIdT" Type="{REL}/settings" Target="settings.xml"/>'
             f'<Relationship Id="rIdH1" Type="{REL}/header" Target="header1.xml"/>'
             f'<Relationship Id="rIdH2" Type="{REL}/header" Target="header2.xml"/>'
-            f'<Relationship Id="rIdF1" Type="{REL}/footer" Target="footer1.xml"/>'
+            + "".join(f'<Relationship Id="rIdHR{i}" Type="{REL}/header" Target="{header_part(i)}"/>' for i in range(len(resource_titles)))
+            + f'<Relationship Id="rIdF1" Type="{REL}/footer" Target="footer1.xml"/>'
             f'<Relationship Id="rIdF2" Type="{REL}/footer" Target="footer2.xml"/>'
             f'<Relationship Id="rIdL1" Type="{REL}/hyperlink" Target="http://creativecommons.org/licenses/by-sa/4.0/" TargetMode="External"/>'
             f'<Relationship Id="rIdL2" Type="{REL}/hyperlink" Target="https://BibleInEveryLanguage.org" TargetMode="External"/>'
@@ -228,6 +240,8 @@ def build_base(profile: Profile, title1: str, title2: str, title3: str = "", boo
     with zipfile.ZipFile(buf, "w", zipfile.ZIP_DEFLATED) as z:
         for name, xml in parts.items():
             z.writestr(name, xml)
+        for i, title in enumerate(resource_titles):
+            z.writestr(f"word/{header_part(i)}", hdr("hdr", running_header(book, title)))
         z.write(MEDIA / "image1.png", "word/media/image1.png")
         z.write(MEDIA / "image2.png", "word/media/image2.png")
     return buf.getvalue()
