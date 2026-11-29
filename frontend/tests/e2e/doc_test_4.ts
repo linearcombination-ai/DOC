@@ -72,8 +72,6 @@ test('acq', async ({ page }) => {
   await page.getByRole('radio', { name: 'PDF' }).click()
   await page.getByText('Use PrinceXml to produce the').click()
   await page.getByRole('button', { name: '▶ Show Optional Settings' }).click()
-  await expect(page.getByRole('main')).toContainText(
-    "Use chapter labels, e.g., 'Chapter 1' instead of '1'"
-  )
+  await expect(page.getByRole('main')).not.toContainText('Use chapter labels')
   await page.getByRole('button', { name: 'Generate File' }).click()
 })

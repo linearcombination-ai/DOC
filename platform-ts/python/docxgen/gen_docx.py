@@ -6,13 +6,17 @@ The base document (styles, numbering, front matter, header and footer parts) is 
 table in `profile_look.py` by `base_docx.build_base`, with no template file and no docxtpl; the body is built
 here from the semantic classes the core emits (`h1.resource-title`, `p.indented`, `p.ulb-text`, ...), mapped
 to styles by one table (`STYLE_FOR`). The same table drives the PDF CSS (`style_table.css`).
-What it does not do is listed in the report (hyperlinks are plain text, no section breaks, no highlights).
+Links: `<a href="#id">` becomes an internal hyperlink to a bookmark written where an element carries that `id` (the way the PDF's
+internal anchors work: Translation Words entries, cross-references); `<a href="https://...">` becomes an external hyperlink. An internal
+link whose target is not in the document is left as plain text and reported as a warning.
+What it does not do is listed in the report (no highlights).
 mypy --strict clean, no typing.Any.
 """
 
 from __future__ import annotations
 
 import argparse
+import hashlib
 import io
 import json
 import re
@@ -43,9 +47,42 @@ BLOCKS = {"h1", "h2", "h3", "h4", "h5", "h6", "p", "li"}
 FRAME = '<w:framePr w:dropCap="drop" w:lines="2" w:hSpace="72" w:wrap="around" w:vAnchor="text" w:hAnchor="text"/>'
 
 
+REL_HYPERLINK = "http://schemas.openxmlformats.org/officeDocument/2006/relationships/hyperlink"
+LINK_RPR = '<w:rPr><w:rStyle w:val="PlainHyperlinkChar0"/></w:rPr>'
+ID_RE = re.compile(r"""\bid\s*=\s*(?:"([^"]*)"|'([^']*)')""")
+
+
+def bookmark_name(anchor: str) -> str:
+    """A Word bookmark name for an HTML id: letters, digits and underscores, starts with a letter, at most 40 characters, and the same id always
+    gives the same name (a hash suffix keeps two ids that differ only in punctuation or length apart)."""
+    safe = re.sub(r"[^A-Za-z0-9_]", "_", anchor)[:20]
+    return f"doc_{safe}_{hashlib.sha1(anchor.encode('utf-8')).hexdigest()[:10]}"
+
+
+def known_ids(parts: list[dict[str, object]]) -> set[str]:
+    """Every `id` attribute value in the parts' HTML: the targets an internal link can point at."""
+    found: set[str] = set()
+    for part in parts:
+        c = part.get("content")
+        if isinstance(c, str):
+            for m in ID_RE.finditer(c):
+                found.add(m.group(1) or m.group(2) or "")
+    found.discard("")
+    return found
+
+
 class Body(HTMLParser):
-    def __init__(self) -> None:
+    def __init__(self, anchors: set[str] | None = None) -> None:
         super().__init__(convert_charrefs=True)
+        self.anchors = anchors or set()
+        self.cur_ids: list[str] = []  # ids seen inside the open block (and before it, when they sat on a wrapper element)
+        self.bookmarked: set[str] = set()
+        self.next_bookmark_id = 100
+        self.link: tuple[str, str] | None = None  # ("anchor", bookmark name) or ("rid", relationship id) while inside an <a>
+        self.link_runs: list[str] = []
+        self.rels: list[tuple[str, str]] = []  # (relationship id, external URL)
+        self.links_internal = 0
+        self.links_external = 0
         self.xml: list[str] = []
         self.cur: tuple[str, str] | None = None
         self.runs: list[str] = []
@@ -59,6 +96,9 @@ class Body(HTMLParser):
     # numbering: every <ol> gets its own w:num so numbering restarts at 1
     def handle_starttag(self, tag: str, attrs: list[tuple[str, str | None]]) -> None:
         cls = next((v or "" for k, v in attrs if k == "class"), "")
+        element_id = next((v or "" for k, v in attrs if k == "id"), "")
+        if tag == "a":
+            self._open_link(next((v or "" for k, v in attrs if k == "href"), ""))
         if tag in ("ol", "ul"):
             self.list_kind = tag
             if tag == "ol":
@@ -71,14 +111,51 @@ class Body(HTMLParser):
         elif tag == "sup":
             self.sup = True
         elif tag == "br":
-            self.runs.append("<w:r><w:br/></w:r>")
+            self._add("<w:r><w:br/></w:r>")
+        if element_id:
+            self.cur_ids.append(element_id)
+
+    def _open_link(self, href: str) -> None:
+        self.link = None
+        if self.cur is None:
+            return
+        if href.startswith("#"):
+            target = href[1:]
+            if target in self.anchors:
+                self.link = ("anchor", bookmark_name(target))
+            else:
+                self.warnings.append(f"internal link to #{target} has no target in the document; left as text")
+        elif href.startswith(("http://", "https://", "mailto:")):
+            rid = f"rIdLink{len(self.rels) + 1}"
+            self.rels.append((rid, href))
+            self.link = ("rid", rid)
+        self.link_runs = []
+
+    def _close_link(self) -> None:
+        if self.link is not None:
+            kind, value = self.link
+            attr = "w:anchor" if kind == "anchor" else "r:id"
+            if self.link_runs:
+                self.runs.append(f'<w:hyperlink {attr}="{value}" w:history="1">{"".join(self.link_runs)}</w:hyperlink>')
+                if kind == "anchor":
+                    self.links_internal += 1
+                else:
+                    self.links_external += 1
+        self.link = None
+        self.link_runs = []
+
+    def _add(self, run: str) -> None:
+        (self.link_runs if self.link is not None else self.runs).append(run)
 
     def handle_endtag(self, tag: str) -> None:
-        if tag == "sup":
+        if tag == "a":
+            self._close_link()
+        elif tag == "sup":
             self.sup = False
         elif tag in ("ol", "ul"):
             self.list_kind = ""
         elif tag in BLOCKS and self.cur and self.cur[0] == tag:
+            self._close_link()
             self._emit()
             self.cur = None
 
@@ -87,13 +164,13 @@ class Body(HTMLParser):
             return
         for i, piece in enumerate(re.split(r"(\t)", data)):
             if piece == "\t":
-                self.runs.append("<w:r><w:tab/></w:r>")
+                self._add("<w:r><w:tab/></w:r>")
             elif piece:
                 text = piece.replace("\n", " ")
-                if not text.strip() and not self.runs:
+                if not text.strip() and not self.runs and not self.link_runs:
                     continue
-                rpr = '<w:rPr><w:rStyle w:val="VerseNumber"/></w:rPr>' if self.sup else ""
-                self.runs.append(f'<w:r>{rpr}<w:t xml:space="preserve">{escape(text)}</w:t></w:r>')
+                rpr = LINK_RPR if self.link is not None else ('<w:rPr><w:rStyle w:val="VerseNumber"/></w:rPr>' if self.sup else "")
+                self._add(f'<w:r>{rpr}<w:t xml:space="preserve">{escape(text)}</w:t></w:r>')
             _ = i
 
     def _emit(self) -> None:
@@ -113,7 +190,21 @@ class Body(HTMLParser):
         if style == "LineSpace":
             runs = ""
         if style == "Heading1" or runs.strip() or style in ("LineSpace",):
-            self.xml.append(f"<w:p><w:pPr>{ppr}</w:pPr>{runs}</w:p>")
+            self.xml.append(f"<w:p><w:pPr>{ppr}</w:pPr>{self._bookmarked(runs)}</w:p>")
+        self.cur_ids = []
+
+    def _bookmarked(self, runs: str) -> str:
+        """The runs wrapped in one bookmark per `id` of the element (the target of an internal link), the first holder of an id wins."""
+        starts, ends = "", ""
+        for element_id in self.cur_ids:
+            if element_id in self.bookmarked or element_id not in self.anchors:
+                continue
+            self.bookmarked.add(element_id)
+            n = self.next_bookmark_id
+            self.next_bookmark_id += 1
+            starts += f'<w:bookmarkStart w:id="{n}" w:name="{bookmark_name(element_id)}"/>'
+            ends += f'<w:bookmarkEnd w:id="{n}"/>'
+        return f"{starts}{runs}{ends}"
 
 
 def numbering_patch(xml: str, nums: list[int]) -> str:
@@ -132,7 +223,7 @@ def numbering_patch(xml: str, nums: list[int]) -> str:
 
 def build(parts: list[dict[str, object]], book: str, title1: str, title2: str) -> tuple[bytes, list[str]]:
     base = base_docx.build_base(LOOK, title1, title2, "", book)
-    p = Body()
+    p = Body(known_ids(parts))
     for part in parts:
         c = part.get("content")
         if isinstance(c, str):
@@ -152,6 +243,9 @@ def build(parts: list[dict[str, object]], book: str, title1: str, title2: str) -
                 data = styles_xml(LOOK).encode("utf-8")
             elif info.filename == "word/numbering.xml":
                 data = numbering_patch(data.decode("utf-8"), p.nums).encode("utf-8")
+            elif info.filename == "word/_rels/document.xml.rels" and p.rels:
+                rels = "".join(f'<Relationship Id="{rid}" Type="{REL_HYPERLINK}" Target="{escape(url, {chr(34): "&quot;"})}" TargetMode="External"/>' for rid, url in p.rels)
+                data = data.decode("utf-8").replace("</Relationships>", rels + "</Relationships>").encode("utf-8")
             z.writestr(info.filename, data)
     return out.getvalue(), p.warnings
 
