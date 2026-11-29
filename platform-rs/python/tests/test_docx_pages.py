@@ -49,3 +49,16 @@ def test_locate_titles_scans_forward_and_ignores_the_header_line() -> None:
 def test_header_resource_reads_the_name_from_the_line() -> None:
     assert dp.header_resource("Luke   Translation Questions   2", TITLES) == "Translation Questions"
     assert dp.header_resource("Luke      1", TITLES) == ""
+
+
+def test_section_headers_follow_the_page_start() -> None:
+    titles = ["A", "B"]
+    pages = [["hdr", "x"], ["hdr", "A", "text"], ["hdr", "more"], ["hdr", "tail", "B", "y"], ["hdr", "B2"]]
+    title_pages = [1, 3]
+    # page 0: before any title; page 1: A opens it; page 2: A continues; page 3: B starts lower down, A still holds the top; page 4: B
+    assert dp.word_section_header(titles, title_pages, pages) == ["", "A", "A", "A", "B"]
+
+
+def test_split_languages_uses_the_first_languages_own_titles() -> None:
+    titles = ["ULB", "TN", "TQ", "ULB", "TN", "TQ", "TN", "BC", "ULB"]
+    assert dp.split_languages(titles, {"TQ"}) == [0, 0, 0, 0, 0, 0, 1, 1, 1]

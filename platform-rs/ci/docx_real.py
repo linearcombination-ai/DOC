@@ -196,18 +196,22 @@ def main() -> int:
     else:
         old_pages_of_titles = docx_pages.locate_titles(titles, pages_old)
         shown_old = docx_pages.word_styleref(titles, old_pages_of_titles, len(pages_old))
-        early_old = docx_pages.early_reports(shown_old, titles, old_pages_of_titles)
-        new_pages_of_titles = docx_pages.locate_titles(titles, pages_new)
-        shown_new = [docx_pages.header_resource(p[0], sorted(set(titles))) for p in pages_new]
-        early_new = docx_pages.early_reports(shown_new, titles, new_pages_of_titles)
+        names = {"tn": "Translation Notes", "tq": "Translation Questions", "tw": "Translation Words", "ulb": "Unlocked Literal Bible", "bc": "Bible Commentary", "tn-condensed": "Condensed Translation Notes"}
+        per_lang = {lang: {names[t] for t in resource_types(a.api, lang, a.book) if t in names} for lang in a.langs.split(",")}
+        first_lang, second_lang = a.langs.split(",")[0], a.langs.split(",")[1]
+        langs = docx_pages.split_languages(titles, per_lang[first_lang] - per_lang[second_lang])
+        early_old = docx_pages.early_reports(shown_old, titles, old_pages_of_titles, langs)
+        shown_new = docx_pages.word_section_header(titles, old_pages_of_titles, pages_old)
+        early_new = docx_pages.early_reports(shown_new, titles, old_pages_of_titles, langs)
         say(f"old docx: {len(pages_old)} pages in LibreOffice; under Word's STYLEREF rule {len(early_old)} pages name a resource before its first page in that language")
         for p, name, at in early_old[:12]:
             say(f"  page {p + 1}: header shows {name!r}, its first page in that language is {at + 1 if at >= 0 else 'none'}")
-        say(f"new docx: {len(pages_new)} pages in LibreOffice; {len(early_new)} pages name a resource before its first page (LibreOffice's rendering of the section headers)")
+        say(f"new docx (section headers, Word's rule modelled over the same pages): {len(early_new)} pages name a resource before its first page")
         for p, name, at in early_new[:12]:
             say(f"  page {p + 1}: header shows {name!r}, its first page in that language is {at + 1 if at >= 0 else 'none'}")
+        say("(LibreOffice does not switch headers at a continuous section break; its rendering of the new docx shows the first header on every page, see new-header-lines.txt)")
         report["early_old"] = len(early_old)
-        report["early_new_libreoffice"] = len(early_new)
+        report["early_new_model"] = len(early_new)
         (out / "old-header-lines.txt").write_text("\n".join(f"{i + 1}: {p[0]}" for i, p in enumerate(pages_old)), encoding="utf-8")
         (out / "new-header-lines.txt").write_text("\n".join(f"{i + 1}: {p[0]}" for i, p in enumerate(pages_new)), encoding="utf-8")
     (out / "summary.md").write_text("\n".join(lines) + "\n", encoding="utf-8")
