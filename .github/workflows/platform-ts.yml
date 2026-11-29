@@ -584,7 +584,8 @@ jobs:
         env:
           E2E_BASE_URL: http://localhost:5005
           E2E_FILES_URL: http://localhost:8089
-          E2E_CONCURRENCY: "12"
+          # DOC's own stack takes 4 at a time (what its pytest run uses: xdist auto on 4 CPUs); at 12 it once answered one request with an empty document (its worker logged "HTTP request failed: Expecting value" from the USFM parser) and the run failed on that
+          E2E_CONCURRENCY: ${{ matrix.stack == 'ts' && '12' || '4' }}
         run: |
           start=$(date +%s)
           set +e
