@@ -1,9 +1,9 @@
-import { z } from "zod";
-import { ConfigError, parseEnv } from "../util/configError.ts";
+import { z } from "zod"
+import { ConfigError, parseEnv } from "../util/configError.ts"
 
-const Int = (def: number) => z.coerce.number().int().positive().default(def);
-const NonNeg = (def: number) => z.coerce.number().int().nonnegative().default(def);
-const Bool = z.enum(["true", "false", "1", "0"]).transform((v) => v === "true" || v === "1");
+const Int = (def: number) => z.coerce.number().int().positive().default(def)
+const NonNeg = (def: number) => z.coerce.number().int().nonnegative().default(def)
+const Bool = z.enum(["true", "false", "1", "0"]).transform((v) => v === "true" || v === "1")
 
 /** Everything the job runner reads from the environment, validated once at start (API and worker both). */
 export const JobEnvSchema = z.object({
@@ -22,8 +22,14 @@ export const JobEnvSchema = z.object({
   REDIS_CONNECT_TIMEOUT_MS: Int(10_000),
 
   /** BullMQ key prefix: a separate prefix (or DB) keeps these keys away from Celery's on a shared Redis. */
-  QUEUE_PREFIX: z.string().regex(/^[A-Za-z0-9_-]{1,40}$/, "letters, digits, - and _ only, at most 40").default("docp6"),
-  QUEUE_NAME: z.string().regex(/^[A-Za-z0-9_-]{1,40}$/, "letters, digits, - and _ only, at most 40").default("documents"),
+  QUEUE_PREFIX: z
+    .string()
+    .regex(/^[A-Za-z0-9_-]{1,40}$/, "letters, digits, - and _ only, at most 40")
+    .default("docp6"),
+  QUEUE_NAME: z
+    .string()
+    .regex(/^[A-Za-z0-9_-]{1,40}$/, "letters, digits, - and _ only, at most 40")
+    .default("documents"),
 
   /** Where finished documents are placed (DOC's DOCUMENT_OUTPUT_DIR). */
   DOCUMENT_OUTPUT_DIR: z.string().default("document_output"),
@@ -133,20 +139,20 @@ export const JobEnvSchema = z.object({
 
   /** Heartbeat interval and expiry for worker liveness in Redis. */
   HEARTBEAT_INTERVAL_MS: Int(5_000),
-});
+})
 
-export type JobConfig = z.infer<typeof JobEnvSchema>;
+export type JobConfig = z.infer<typeof JobEnvSchema>
 
 export function loadJobConfig(env: NodeJS.ProcessEnv = process.env): JobConfig {
-  const jobs = parseEnv(JobEnvSchema, env);
-  const problems = crossChecks(jobs);
-  if (problems.length > 0) throw new ConfigError(problems);
-  return jobs;
+  const jobs = parseEnv(JobEnvSchema, env)
+  const problems = crossChecks(jobs)
+  if (problems.length > 0) throw new ConfigError(problems)
+  return jobs
 }
 
 /** Relations between settings that each pass on their own but cannot work together. */
 export function crossChecks(j: JobConfig): string[] {
-  const p: string[] = [];
+  const p: string[] = []
   const stages: [string, number][] = [
     ["STAGE_LOCATE_DEADLINE_MS", j.STAGE_LOCATE_DEADLINE_MS],
     ["STAGE_PROVISION_DEADLINE_MS", j.STAGE_PROVISION_DEADLINE_MS],
@@ -154,22 +160,31 @@ export function crossChecks(j: JobConfig): string[] {
     ["STAGE_ASSEMBLE_DEADLINE_MS", j.STAGE_ASSEMBLE_DEADLINE_MS],
     ["STAGE_DOCX_DEADLINE_MS", j.STAGE_DOCX_DEADLINE_MS],
     ["STAGE_EMAIL_DEADLINE_MS", j.STAGE_EMAIL_DEADLINE_MS],
-  ];
-  for (const [name, ms] of stages) if (ms > j.JOB_DEADLINE_MS) p.push(`${name}=${ms} is longer than JOB_DEADLINE_MS=${j.JOB_DEADLINE_MS}: the job deadline would always fire first`);
-  if (j.JOB_BACKOFF_BASE_MS > j.JOB_BACKOFF_CAP_MS) p.push(`JOB_BACKOFF_BASE_MS=${j.JOB_BACKOFF_BASE_MS} is larger than JOB_BACKOFF_CAP_MS=${j.JOB_BACKOFF_CAP_MS}`);
-  if (j.STALLED_INTERVAL_MS > j.LOCK_DURATION_MS) p.push(`STALLED_INTERVAL_MS=${j.STALLED_INTERVAL_MS} is larger than LOCK_DURATION_MS=${j.LOCK_DURATION_MS}: a dead worker would be noticed later than its lock expires`);
-  if (j.OUTPUT_RETENTION_MINUTES !== 0 && j.OUTPUT_RETENTION_MINUTES < j.OUTPUT_TTL_MINUTES) p.push(`OUTPUT_RETENTION_MINUTES=${j.OUTPUT_RETENTION_MINUTES} is below OUTPUT_TTL_MINUTES=${j.OUTPUT_TTL_MINUTES}: documents would be deleted while still considered fresh`);
-  if (j.CLONE_LOCK_LEASE_MS < 2 * j.CLONE_LOCK_POLL_MS) p.push(`CLONE_LOCK_LEASE_MS=${j.CLONE_LOCK_LEASE_MS} must be at least twice CLONE_LOCK_POLL_MS=${j.CLONE_LOCK_POLL_MS}`);
-  if (j.DOCX_MODE === "persistent" && j.DOCX_POOL_SIZE < 1) p.push("DOCX_POOL_SIZE must be at least 1 in persistent mode");
-  if (j.REDIS_TLS_CERT !== "" && j.REDIS_TLS_KEY === "") p.push("REDIS_TLS_CERT is set without REDIS_TLS_KEY");
-  if (j.REDIS_TLS_KEY !== "" && j.REDIS_TLS_CERT === "") p.push("REDIS_TLS_KEY is set without REDIS_TLS_CERT");
+  ]
+  for (const [name, ms] of stages)
+    if (ms > j.JOB_DEADLINE_MS) p.push(`${name}=${ms} is longer than JOB_DEADLINE_MS=${j.JOB_DEADLINE_MS}: the job deadline would always fire first`)
+  if (j.JOB_BACKOFF_BASE_MS > j.JOB_BACKOFF_CAP_MS)
+    p.push(`JOB_BACKOFF_BASE_MS=${j.JOB_BACKOFF_BASE_MS} is larger than JOB_BACKOFF_CAP_MS=${j.JOB_BACKOFF_CAP_MS}`)
+  if (j.STALLED_INTERVAL_MS > j.LOCK_DURATION_MS)
+    p.push(
+      `STALLED_INTERVAL_MS=${j.STALLED_INTERVAL_MS} is larger than LOCK_DURATION_MS=${j.LOCK_DURATION_MS}: a dead worker would be noticed later than its lock expires`,
+    )
+  if (j.OUTPUT_RETENTION_MINUTES !== 0 && j.OUTPUT_RETENTION_MINUTES < j.OUTPUT_TTL_MINUTES)
+    p.push(
+      `OUTPUT_RETENTION_MINUTES=${j.OUTPUT_RETENTION_MINUTES} is below OUTPUT_TTL_MINUTES=${j.OUTPUT_TTL_MINUTES}: documents would be deleted while still considered fresh`,
+    )
+  if (j.CLONE_LOCK_LEASE_MS < 2 * j.CLONE_LOCK_POLL_MS)
+    p.push(`CLONE_LOCK_LEASE_MS=${j.CLONE_LOCK_LEASE_MS} must be at least twice CLONE_LOCK_POLL_MS=${j.CLONE_LOCK_POLL_MS}`)
+  if (j.DOCX_MODE === "persistent" && j.DOCX_POOL_SIZE < 1) p.push("DOCX_POOL_SIZE must be at least 1 in persistent mode")
+  if (j.REDIS_TLS_CERT !== "" && j.REDIS_TLS_KEY === "") p.push("REDIS_TLS_CERT is set without REDIS_TLS_KEY")
+  if (j.REDIS_TLS_KEY !== "" && j.REDIS_TLS_CERT === "") p.push("REDIS_TLS_KEY is set without REDIS_TLS_CERT")
   try {
-    const url = new URL(j.REDIS_URL);
-    if (url.protocol !== "redis:" && url.protocol !== "rediss:") p.push(`REDIS_URL must start with redis:// or rediss://, got ${url.protocol}//`);
+    const url = new URL(j.REDIS_URL)
+    if (url.protocol !== "redis:" && url.protocol !== "rediss:") p.push(`REDIS_URL must start with redis:// or rediss://, got ${url.protocol}//`)
   } catch {
-    p.push("REDIS_URL is not a URL (expected redis://[user:password@]host:port/db)");
+    p.push("REDIS_URL is not a URL (expected redis://[user:password@]host:port/db)")
   }
-  if (j.SMTP_HOST === "" && (j.SMTP_USER !== "" || j.SMTP_PASSWORD !== "")) p.push("SMTP_USER or SMTP_PASSWORD is set but SMTP_HOST is empty");
-  if (j.SEND_EMAIL && j.SMTP_HOST === "") p.push("SEND_EMAIL is true but SMTP_HOST is empty");
-  return p;
+  if (j.SMTP_HOST === "" && (j.SMTP_USER !== "" || j.SMTP_PASSWORD !== "")) p.push("SMTP_USER or SMTP_PASSWORD is set but SMTP_HOST is empty")
+  if (j.SEND_EMAIL && j.SMTP_HOST === "") p.push("SEND_EMAIL is true but SMTP_HOST is empty")
+  return p
 }

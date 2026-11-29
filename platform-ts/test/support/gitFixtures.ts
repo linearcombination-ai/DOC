@@ -1,60 +1,72 @@
 /** Local git fixtures: bare "remote" repositories, a gitconfig that maps a fake host onto them, and a git wrapper that can fail. */
-import { execFileSync } from "node:child_process";
-import { chmodSync, existsSync, mkdirSync, mkdtempSync, writeFileSync } from "node:fs";
-import { tmpdir } from "node:os";
-import { dirname, join } from "node:path";
+import { execFileSync } from "node:child_process"
+import { chmodSync, existsSync, mkdirSync, mkdtempSync, writeFileSync } from "node:fs"
+import { tmpdir } from "node:os"
+import { dirname, join } from "node:path"
 
-export const HOST = "https://content.example.test/";
+export const HOST = "https://content.example.test/"
 
 export interface Fixtures {
-  root: string;
-  remotes: string;
-  gitConfig: string;
-  env: NodeJS.ProcessEnv;
+  root: string
+  remotes: string
+  gitConfig: string
+  env: NodeJS.ProcessEnv
   /** Create `<owner>/<name>` with the given files (path -> text); returns its URL on the fake host. */
-  makeRepo(owner: string, name: string, files: Record<string, string>): string;
+  makeRepo(owner: string, name: string, files: Record<string, string>): string
   /** Replace the content of a repository with a new commit. */
-  update(owner: string, name: string, files: Record<string, string>): void;
+  update(owner: string, name: string, files: Record<string, string>): void
 }
 
 function git(cwd: string, ...args: string[]): void {
-  execFileSync("git", args, { cwd, stdio: "ignore", env: { ...process.env, GIT_CEILING_DIRECTORIES: dirname(cwd), GIT_CONFIG_GLOBAL: "/dev/null", GIT_AUTHOR_NAME: "t", GIT_AUTHOR_EMAIL: "t@t", GIT_COMMITTER_NAME: "t", GIT_COMMITTER_EMAIL: "t@t" } });
+  execFileSync("git", args, {
+    cwd,
+    stdio: "ignore",
+    env: {
+      ...process.env,
+      GIT_CEILING_DIRECTORIES: dirname(cwd),
+      GIT_CONFIG_GLOBAL: "/dev/null",
+      GIT_AUTHOR_NAME: "t",
+      GIT_AUTHOR_EMAIL: "t@t",
+      GIT_COMMITTER_NAME: "t",
+      GIT_COMMITTER_EMAIL: "t@t",
+    },
+  })
 }
 
 export function createFixtures(): Fixtures {
-  const root = mkdtempSync(join(process.env["TMPDIR"] ?? tmpdir(), "doc-fx-"));
-  const remotes = join(root, "remotes");
-  mkdirSync(remotes);
-  const gitConfig = join(root, "gitconfig");
-  writeFileSync(gitConfig, `[url "file://${remotes}/"]\n\tinsteadOf = ${HOST}\n[init]\n\tdefaultBranch = master\n[protocol "file"]\n\tallow = always\n`);
-  const work = (owner: string, name: string): string => join(root, "work", owner, name);
+  const root = mkdtempSync(join(process.env["TMPDIR"] ?? tmpdir(), "doc-fx-"))
+  const remotes = join(root, "remotes")
+  mkdirSync(remotes)
+  const gitConfig = join(root, "gitconfig")
+  writeFileSync(gitConfig, `[url "file://${remotes}/"]\n\tinsteadOf = ${HOST}\n[init]\n\tdefaultBranch = master\n[protocol "file"]\n\tallow = always\n`)
+  const work = (owner: string, name: string): string => join(root, "work", owner, name)
   const commit = (owner: string, name: string, files: Record<string, string>): void => {
-    const w = work(owner, name);
-    mkdirSync(w, { recursive: true });
-    if (!existsSync(join(w, ".git"))) git(w, "init", "-q");
+    const w = work(owner, name)
+    mkdirSync(w, { recursive: true })
+    if (!existsSync(join(w, ".git"))) git(w, "init", "-q")
     for (const [path, text] of Object.entries(files)) {
-      mkdirSync(dirname(join(w, path)), { recursive: true });
-      writeFileSync(join(w, path), text);
+      mkdirSync(dirname(join(w, path)), { recursive: true })
+      writeFileSync(join(w, path), text)
     }
-    git(w, "add", "-A");
-    git(w, "commit", "-q", "--allow-empty", "-m", "c");
-    mkdirSync(join(remotes, owner), { recursive: true });
-    git(root, "clone", "-q", "--bare", w, join(remotes, owner, name));
-  };
+    git(w, "add", "-A")
+    git(w, "commit", "-q", "--allow-empty", "-m", "c")
+    mkdirSync(join(remotes, owner), { recursive: true })
+    git(root, "clone", "-q", "--bare", w, join(remotes, owner, name))
+  }
   return {
     root,
     remotes,
     gitConfig,
     env: { GIT_CONFIG_GLOBAL: gitConfig, GIT_CONFIG_NOSYSTEM: "1" },
     makeRepo(owner, name, files) {
-      commit(owner, name, files);
-      return `${HOST}${owner}/${name}`;
+      commit(owner, name, files)
+      return `${HOST}${owner}/${name}`
     },
     update(owner, name, files) {
-      execFileSync("rm", ["-rf", join(remotes, owner, name)]);
-      commit(owner, name, files);
+      execFileSync("rm", ["-rf", join(remotes, owner, name)])
+      commit(owner, name, files)
     },
-  };
+  }
 }
 
 /**
@@ -64,9 +76,9 @@ export function createFixtures(): Fixtures {
  * Everything else (rev-parse) goes to the real git.
  */
 export function makeFlakyGit(dir: string): { bin: string; setMode(mode: string): void; calls(): string[]; cloneCalls(): number } {
-  mkdirSync(dir, { recursive: true });
-  const bin = join(dir, "git-flaky");
-  writeFileSync(join(dir, "mode"), "ok");
+  mkdirSync(dir, { recursive: true })
+  const bin = join(dir, "git-flaky")
+  writeFileSync(join(dir, "mode"), "ok")
   writeFileSync(
     bin,
     `#!/usr/bin/env bash
@@ -91,28 +103,31 @@ case "$mode" in
   partial) mkdir -p "$dest/.git"; echo "ref: refs/heads/master" > "$dest/.git/HEAD"; echo half > "$dest/half.txt"; exit 0 ;;
 esac
 `,
-  );
-  chmodSync(bin, 0o755);
-  const read = (f: string): string => execFileSync("cat", [join(dir, f)], { encoding: "utf8" });
+  )
+  chmodSync(bin, 0o755)
+  const read = (f: string): string => execFileSync("cat", [join(dir, f)], { encoding: "utf8" })
   return {
     bin,
     setMode: (m) => {
-      writeFileSync(join(dir, "mode"), m);
-      execFileSync("bash", ["-c", `rm -f ${dir}/count.*`]);
+      writeFileSync(join(dir, "mode"), m)
+      execFileSync("bash", ["-c", `rm -f ${dir}/count.*`])
     },
     calls: () => {
       try {
-        return read("calls.log").trim().split("\n");
+        return read("calls.log").trim().split("\n")
       } catch {
-        return [];
+        return []
       }
     },
     cloneCalls: () => {
       try {
-        return read("calls.log").trim().split("\n").filter((l) => l.includes(" clone ") || l.startsWith("clone ") || l.includes("clone --")).length;
+        return read("calls.log")
+          .trim()
+          .split("\n")
+          .filter((l) => l.includes(" clone ") || l.startsWith("clone ") || l.includes("clone --")).length
       } catch {
-        return 0;
+        return 0
       }
     },
-  };
+  }
 }
