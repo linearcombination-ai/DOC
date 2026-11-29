@@ -10,7 +10,12 @@ import { Api } from "../e2e/lib/client.ts"
 import { bodyOf, checkWithBody, checkWithVerses, checkWithoutVerses, isWithinDistance } from "../e2e/lib/checks.ts"
 import { runCase, type Case, type CaseFile } from "../e2e/lib/cases.ts"
 import { junit } from "../e2e/lib/junit.ts"
-import { docxText, plan } from "../e2e/all-books.ts"
+import { execFileSync } from "node:child_process"
+import { mkdtempSync, writeFileSync } from "node:fs"
+import { tmpdir } from "node:os"
+import { join } from "node:path"
+import { unzipSync } from "fflate"
+import { docxText, plan, runningHeaderProblems } from "../e2e/all-books.ts"
 
 const here = dirname(fileURLToPath(import.meta.url))
 
@@ -202,5 +207,44 @@ describe("all-books", () => {
     expect(docxText(zip).text).toContain("Lucas")
     expect(() => docxText(zipSync({ "word/document.xml": strToU8(doc.replace("</w:document>", "")) }))).toThrow("truncated")
     expect(() => docxText(zipSync({ "other.xml": strToU8("<a/>") }))).toThrow("no word/document.xml")
+  })
+})
+
+describe("the running header check on a generated docx", () => {
+  const h1 = (t: string) => ({ content: `<h1 class="resource-title">${t}</h1>` })
+  const space = { content: '<p class="line-space"></p>' }
+  const parts = [
+    h1("Lucas"),
+    space,
+    h1("Unlocked Literal Bible"),
+    { content: '<p class="ulb-chapter-num">1</p><p class="ulb-text">text</p>' },
+    space,
+    h1("Translation Notes"),
+    { content: "<h2>Luke 1:1</h2><p>note</p>" },
+    space,
+    h1("Unlocked Literal Bible"),
+    { content: '<p class="ulb-text">more</p>' },
+  ]
+  const build = (): Uint8Array => {
+    const dir = mkdtempSync(join(tmpdir(), "docxcheck-"))
+    writeFileSync(join(dir, "parts.json"), JSON.stringify(parts))
+    execFileSync("python3", [join(here, "../python/docxgen/gen_docx.py"), join(dir, "parts.json"), join(dir, "out.docx"), "--book", "Luke"])
+    return new Uint8Array(readFileSync(join(dir, "out.docx")))
+  }
+  it("accepts what the generator writes", () => {
+    expect(runningHeaderProblems(unzipSync(build()))).toEqual([])
+  })
+  it("finds a header that names a resource too early", () => {
+    const files = unzipSync(build())
+    // swap the labels of the Unlocked Literal Bible and Translation Notes header parts
+    const rewrite = (name: string, from: string, to: string): void => {
+      files[name] = new TextEncoder().encode(new TextDecoder().decode(files[name]).replace(from, to))
+    }
+    for (const name of Object.keys(files).filter((n) => /^word\/headerL\d+\.xml$/.test(n))) {
+      const xml = new TextDecoder().decode(files[name])
+      if (xml.includes("Unlocked Literal Bible")) rewrite(name, "Unlocked Literal Bible", "Translation Notes")
+      else if (xml.includes("Translation Notes")) rewrite(name, "Translation Notes", "Unlocked Literal Bible")
+    }
+    expect(runningHeaderProblems(files).length).toBeGreaterThan(0)
   })
 })

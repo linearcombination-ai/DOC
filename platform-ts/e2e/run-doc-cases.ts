@@ -1,7 +1,7 @@
 /**
  * DOC's own end-to-end tests (tests/e2e/doc), as a native TypeScript suite.
  *
- *   node e2e/run-doc-cases.ts [--filter <regex>] [--concurrency <n>] [--junit <file>] [--cases <file>] [--list]
+ *   node e2e/run-doc-cases.ts [--filter <regex>] [--shard <i>/<n>] [--concurrency <n>] [--junit <file>] [--cases <file>] [--list]
  *
  * Environment: E2E_BASE_URL (the API, default http://localhost:5005), E2E_FILES_URL (the file server, default http://localhost:8089),
  * E2E_CONCURRENCY (default 8), E2E_CASE_TIMEOUT_S (default 600), TO_EMAIL_ADDRESS (default fake@example.com, DOC's .env value).
@@ -39,7 +39,11 @@ async function pool<T>(items: T[], size: number, fn: (item: T) => Promise<void>)
 async function main(): Promise<number> {
   const file: CaseFile = JSON.parse(readFileSync(arg("cases") ?? resolve(here, "cases.json"), "utf8"))
   const filter = arg("filter") ? new RegExp(arg("filter") as string) : null
-  const cases = file.cases.filter((c) => !filter || filter.test(c.id))
+  // --shard 2/3: every third case, starting at the second (round robin over the file's order, so the slow PDF cases spread evenly); the modules skipped as a whole are reported by shard 1
+  const shard = /^(\d+)\/(\d+)$/.exec(arg("shard") ?? "1/1")
+  if (!shard) throw new Error("--shard wants i/n, e.g. 2/3")
+  const [shardIndex, shardCount] = [Number(shard[1]) - 1, Number(shard[2])]
+  const cases = file.cases.filter((c, i) => (!filter || filter.test(c.id)) && i % shardCount === shardIndex)
   if (process.argv.includes("--list")) {
     for (const c of cases) console.log(`${c.status === "skip" ? "SKIP" : "RUN "} ${c.id}`)
     return 0
@@ -57,7 +61,7 @@ async function main(): Promise<number> {
     console.log(`${label.padEnd(8)} ${c.id} (${seconds.toFixed(1)} s)${outcome.status === "failed" ? `\n         ${outcome.message.split("\n")[0]}` : ""}`)
   })
   // a module skipped as a whole is one skipped entry with an empty class name, as pytest reports it (only when the whole run is selected)
-  if (!filter) {
+  if (!filter && shardIndex === 0) {
     for (const m of file.module_skips) rows.push({ classname: "", name: m, seconds: 0, outcome: { status: "skipped", message: "Skipping this module" } })
   }
   const count = (s: string): number => rows.filter((r) => r.outcome.status === s).length

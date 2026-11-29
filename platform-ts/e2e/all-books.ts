@@ -67,7 +67,7 @@ export async function plan(api: Api, langs: string[], allowMissing: boolean): Pr
 }
 
 /** The text of a docx package (word/document.xml), after proving every XML part in it parses. Throws when the package is not valid. */
-export function docxText(bytes: Uint8Array): { text: string; parts: number; chapters: number; verses: number } {
+export function docxText(bytes: Uint8Array): { text: string; parts: number; chapters: number; verses: number; files: Record<string, Uint8Array> } {
   const files = unzipSync(bytes)
   const documentXml = files["word/document.xml"]
   if (!documentXml) throw new Error("no word/document.xml in the docx")
@@ -85,7 +85,67 @@ export function docxText(bytes: Uint8Array): { text: string; parts: number; chap
   const text = [...doc.matchAll(/<w:t(?: [^>]*)?>([^<]*)<\/w:t>/g)].map((m) => m[1] ?? "").join("\n")
   const chapters = (doc.match(/<w:pStyle w:val="UlbChapterNumber"\/>/g) ?? []).length
   const verses = (doc.match(/<w:rStyle w:val="VerseNumber"\/>/g) ?? []).length
-  return { text, parts, chapters, verses }
+  return { text, parts, chapters, verses, files }
+}
+
+/**
+ * Item 9 on the real document: walk the body paragraph by paragraph, track which section each one is in (a paragraph that carries a sectPr ends its section) and
+ * the header text of that section (its header part, found through the relationships); every paragraph that is not a title must sit in a section whose header
+ * names the last Heading 1 before it. Returns what is wrong (empty when the running header is consistent).
+ */
+export function runningHeaderProblems(files: Record<string, Uint8Array>): string[] {
+  const rels = new Map<string, string>()
+  for (const m of strFromU8(files["word/_rels/document.xml.rels"] ?? new Uint8Array()).matchAll(/<Relationship [^>]*>/g)) {
+    const id = /Id="([^"]+)"/.exec(m[0])?.[1]
+    const target = /Target="([^"]+)"/.exec(m[0])?.[1]
+    if (id && target) rels.set(id, target)
+  }
+  const headerLabel = (rid: string): string => {
+    const part = files[`word/${rels.get(rid) ?? ""}`]
+    if (!part) return `?${rid}`
+    const texts = [...strFromU8(part).matchAll(/<w:t(?: [^>]*)?>([^<]*)<\/w:t>/g)].map((m) => m[1] ?? "")
+    return texts.find((t, i) => i > 0 && !/^\d+$/.test(t)) ?? ""
+  }
+  const doc = strFromU8(files["word/document.xml"] ?? new Uint8Array())
+  const body = doc.slice(doc.indexOf("<w:body>"))
+  const paragraphs = [...body.matchAll(/<w:p>([\s\S]*?)<\/w:p>/g)]
+  const problems: string[] = []
+  let lastTitle = ""
+  let pending: { style: string; text: string; title: string }[] = []
+  let sections = 0
+  for (const m of paragraphs) {
+    const xml = m[1] ?? ""
+    const style = /<w:pStyle w:val="([^"]+)"/.exec(xml)?.[1] ?? ""
+    const text = [...xml.matchAll(/<w:t(?: [^>]*)?>([^<]*)<\/w:t>/g)].map((t) => t[1] ?? "").join("")
+    if (style === "Heading1") lastTitle = text
+    pending.push({ style, text, title: lastTitle })
+    const sect = /<w:sectPr>[\s\S]*?<w:headerReference [^>]*r:id="([^"]+)"/.exec(xml)
+    if (sect) {
+      sections++
+      if (sections > 1) {
+        // section 1 is the front matter (cover); the sections after it are the body
+        const label = headerLabel(sect[1] ?? "")
+        for (const p of pending) {
+          if (p.style === "Heading1" || p.style === "LineSpace" || p.style === "" || p.text.trim() === "") continue
+          if (p.title !== label && problems.length < 20)
+            problems.push(`"${p.text.slice(0, 40)}" is under the title "${p.title}" but its section's header says "${label}"`)
+        }
+      }
+      pending = []
+    }
+  }
+  // the last section is closed by the body's own sectPr, after the last paragraph
+  const last = /<w:headerReference [^>]*r:id="([^"]+)"/.exec(doc.slice(doc.lastIndexOf("<w:sectPr>")))
+  if (last) {
+    const label = headerLabel(last[1] ?? "")
+    for (const p of pending) {
+      if (p.style === "Heading1" || p.style === "LineSpace" || p.style === "" || p.text.trim() === "") continue
+      if (p.title !== label && problems.length < 20)
+        problems.push(`"${p.text.slice(0, 40)}" is under the title "${p.title}" but its section's header says "${label}"`)
+    }
+  }
+  if (sections < 2) problems.push(`the body has ${sections} sections, expected one per resource run`)
+  return problems
 }
 
 async function main(): Promise<number> {
@@ -120,6 +180,9 @@ async function main(): Promise<number> {
       text = parsed.text
       chapters = parsed.chapters
       verses = parsed.verses
+      const headerProblems = runningHeaderProblems(parsed.files)
+      if (headerProblems.length > 0) throw new Error(`the running header is inconsistent: ${headerProblems.slice(0, 5).join("; ")}`)
+      console.log("running header: every paragraph sits in a section whose header names the last resource title before it")
       console.log(
         `docx: ${(docx.bytes.byteLength / 1048576).toFixed(1)} MB, ${parsed.parts} XML parts, ${(parsed.text.length / 1048576).toFixed(1)} MB of text, ${chapters} chapters, ${verses} verse numbers`,
       )
