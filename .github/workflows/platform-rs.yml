@@ -75,7 +75,7 @@ jobs:
           {
             echo "static=$(has static)"; echo "rust=$(has rust)"; echo "stack=$stack"
             echo "e2e_api=$(has e2e-api)"; echo "e2e_ui=$(has e2e-ui)"; echo "ops=$(has ops)"
-            echo "e2e_native=$(has e2e-native)"; case ",$want," in *,all66,*) echo "all66=true";; *) echo "all66=false";; esac  # slow: only when named, not by [all]; echo "docx=$(has docx)"
+            echo "e2e_native=$(has e2e-native)"; case ",$want," in *,all66,*) echo "all66=true";; *) echo "all66=false";; esac; echo "docx=$(has docx)"  # all66 is slow: only when named, not by [all]
           } >> "$GITHUB_OUTPUT"
           echo "selected: $want" | tee -a "$GITHUB_STEP_SUMMARY"
 
@@ -98,7 +98,7 @@ jobs:
           curl -fsSL -o /usr/local/bin/hadolint https://github.com/hadolint/hadolint/releases/download/v2.15.1/hadolint-linux-x86_64
           chmod +x /usr/local/bin/hadolint
           curl -fsSL https://github.com/rhysd/actionlint/releases/download/v1.7.12/actionlint_1.7.12_linux_amd64.tar.gz | tar -xz -C /usr/local/bin actionlint
-          pip install --quiet mypy==2.4.1 jsonschema pyyaml types-jsonschema types-PyYAML fastapi httpx weasyprint
+          pip install --quiet mypy==2.4.1 jsonschema pyyaml types-jsonschema types-PyYAML fastapi httpx weasyprint pytest
       - name: hadolint
         working-directory: platform-rs
         run: |
