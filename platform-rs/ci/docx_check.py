@@ -1,0 +1,226 @@
+"""Checks on a finished docx, from its XML alone (no Word needed): the four things the captain asked to look at in Word.
+
+    python ci/docx_check.py FILE.docx [--json]
+
+Checks (each returns a list of problems; empty means it passed):
+  title_page    the second language string on the title page has the same style, bold and size as the first (item 2)
+  no_blank_page the text "Page left intentionally blank" is not in the document (item 8)
+  headers       every running header names its resource as static text, and a section's header names exactly the resource whose Heading 1
+                starts the section (an empty name before the first Heading 1), so a resource is never reported on pages before its own
+                title: the languages' first resource never shows up early (item 9)
+  links         every w:hyperlink has somewhere to go (a bookmark of that name, or an external relationship), and the document has some (item 10)
+
+Standard library only. mypy --strict clean, no typing.Any.
+"""
+
+from __future__ import annotations
+
+import json
+import sys
+import zipfile
+from dataclasses import dataclass, field
+from pathlib import Path
+from xml.etree import ElementTree as ET
+
+W = "{http://schemas.openxmlformats.org/wordprocessingml/2006/main}"
+R = "{http://schemas.openxmlformats.org/officeDocument/2006/relationships}"
+PKG = "{http://schemas.openxmlformats.org/package/2006/relationships}"
+
+
+def text_of(el: ET.Element) -> str:
+    return "".join(t.text or "" for t in el.iter(f"{W}t"))
+
+
+@dataclass
+class Section:
+    header_rid: str
+    continuous: bool
+    first_h1: str  # text of the first Heading 1 paragraph in the section ("" if none)
+    h1s: list[str] = field(default_factory=list)
+
+
+@dataclass
+class Docx:
+    document: ET.Element
+    styles: ET.Element
+    rels: dict[str, tuple[str, str, bool]]  # id -> (type suffix, target, external)
+    parts: dict[str, bytes]
+
+    @staticmethod
+    def open(path: Path) -> Docx:
+        with zipfile.ZipFile(path) as z:
+            parts = {n: z.read(n) for n in z.namelist()}
+        rels: dict[str, tuple[str, str, bool]] = {}
+        for rel in ET.fromstring(parts["word/_rels/document.xml.rels"]).iter(f"{PKG}Relationship"):
+            rels[rel.get("Id", "")] = (rel.get("Type", "").rsplit("/", 1)[-1], rel.get("Target", ""), rel.get("TargetMode") == "External")
+        return Docx(ET.fromstring(parts["word/document.xml"]), ET.fromstring(parts["word/styles.xml"]), rels, parts)
+
+    def body(self) -> ET.Element:
+        body = self.document.find(f"{W}body")
+        assert body is not None
+        return body
+
+    def paragraphs(self) -> list[ET.Element]:
+        return list(self.body().iter(f"{W}p"))
+
+    def style_of(self, p: ET.Element) -> str:
+        s = p.find(f"{W}pPr/{W}pStyle")
+        return s.get(f"{W}val", "") if s is not None else ""
+
+    def style_props(self, style_id: str) -> tuple[bool, float]:
+        """(bold, size in points) of a paragraph style, following basedOn."""
+        bold, size = False, 11.0
+        chain: list[ET.Element] = []
+        wanted: str | None = style_id
+        while wanted:
+            found = next((s for s in self.styles.iter(f"{W}style") if s.get(f"{W}styleId") == wanted), None)
+            if found is None:
+                break
+            chain.append(found)
+            based = found.find(f"{W}basedOn")
+            wanted = based.get(f"{W}val") if based is not None else None
+        for st in reversed(chain):  # base first, derived last
+            b = st.find(f"{W}rPr/{W}b")
+            if b is not None:
+                bold = b.get(f"{W}val", "1") not in ("0", "false")
+            sz = st.find(f"{W}rPr/{W}sz")
+            if sz is not None:
+                size = int(sz.get(f"{W}val", "22")) / 2
+        return bold, size
+
+    def sections(self) -> list[Section]:
+        """The sections of the document in order: those closed by a paragraph's sectPr and the final one."""
+        out: list[Section] = []
+        cur = Section("", False, "")
+
+        def close(sect_pr: ET.Element) -> None:
+            nonlocal cur
+            ref = sect_pr.find(f"{W}headerReference")
+            cur.header_rid = ref.get(f"{R}id", "") if ref is not None else ""
+            typ = sect_pr.find(f"{W}type")
+            cur.continuous = typ is not None and typ.get(f"{W}val") == "continuous"
+            out.append(cur)
+            cur = Section("", False, "")
+
+        for p in self.body().findall(f"{W}p"):
+            if self.style_of(p) == "Heading1":
+                title = text_of(p).strip()
+                cur.h1s.append(title)
+                if not cur.first_h1:
+                    cur.first_h1 = title
+            sp = p.find(f"{W}pPr/{W}sectPr")
+            if sp is not None:
+                close(sp)
+        final = self.body().find(f"{W}sectPr")
+        assert final is not None
+        close(final)
+        return out
+
+    def header_text(self, rid: str) -> str:
+        target = self.rels[rid][1]
+        root = ET.fromstring(self.parts["word/" + target])
+        return text_of(root)
+
+
+def title_page(doc: Docx) -> list[str]:
+    """The paragraphs before the first page break: Title-style paragraphs must agree (item 2)."""
+    problems: list[str] = []
+    titles: list[ET.Element] = []
+    for p in doc.body().findall(f"{W}p"):
+        if p.find(f"{W}r/{W}br") is not None:
+            break
+        if text_of(p).strip() and doc.style_of(p) in ("Title", "Subtitle"):
+            titles.append(p)
+    if not titles:
+        return ["no title paragraph found"]
+    first = titles[0]
+    if doc.style_of(first) != "Title":
+        problems.append(f"first title string has style {doc.style_of(first)!r}, not Title")
+    ref = (doc.style_of(first), doc.style_props(doc.style_of(first)), first.find(f"{W}r/{W}rPr") is None)
+    for later in titles[1:]:
+        got = (doc.style_of(later), doc.style_props(doc.style_of(later)), later.find(f"{W}r/{W}rPr") is None)
+        if got != ref:
+            problems.append(f"title string {text_of(later)[:40]!r} differs from the first: {got} vs {ref}")
+    return problems
+
+
+def no_blank_page(doc: Docx) -> list[str]:
+    return [f"found {t!r}" for t in ["intentionally blank"] if t in "".join(text_of(p) for p in doc.paragraphs())]
+
+
+def headers(doc: Docx) -> list[str]:
+    problems: list[str] = []
+    secs = doc.sections()
+    # the cover section(s) come first (title page, licence, table of contents): those are the sections before the first one that has a
+    # chapter-number field in its header; only body sections are checked
+    body_secs = [s for s in secs if "STYLEREF" in doc.parts["word/" + doc.rels[s.header_rid][1]].decode("utf-8")]
+    if not body_secs:
+        return ["no body section with a running header"]
+    for i, s in enumerate(body_secs):
+        name = doc.header_text(s.header_rid)
+        raw = doc.parts["word/" + doc.rels[s.header_rid][1]].decode("utf-8")
+        if 'STYLEREF  "heading 1"' in raw:
+            problems.append(f"section {i}: the header still uses a STYLEREF field for the resource")
+        expected = s.first_h1
+        if expected and expected not in name:
+            problems.append(f"section {i}: header {name!r} does not name {expected!r}, the resource whose title starts the section")
+        if not expected:
+            # a section without a Heading 1 of its own (the pages before the first one) must not name any resource that appears later
+            later = {h for t in body_secs for h in t.h1s}
+            named = [h for h in later if h and h in name]
+            if named:
+                problems.append(f"section {i}: header {name!r} names {named} before their first title")
+        if i > 0 and not s.continuous:
+            problems.append(f"section {i} does not start continuously (it would start a new page)")
+    return problems
+
+
+def links(doc: Docx) -> list[str]:
+    problems: list[str] = []
+    bookmarks = {b.get(f"{W}name", "") for b in doc.body().iter(f"{W}bookmarkStart")}
+    hyper = list(doc.body().iter(f"{W}hyperlink"))
+    if not hyper:
+        problems.append("the document has no hyperlinks")
+    for h in hyper:
+        anchor, rid = h.get(f"{W}anchor"), h.get(f"{R}id")
+        if anchor is not None and anchor not in bookmarks:
+            problems.append(f"hyperlink to bookmark {anchor!r} has no bookmark")
+        elif anchor is None and (rid is None or rid not in doc.rels or not doc.rels[rid][2]):
+            problems.append(f"hyperlink {text_of(h)[:30]!r} has neither an anchor nor an external relationship")
+        if not text_of(h).strip():
+            problems.append("a hyperlink without text")
+    return problems
+
+
+def link_counts(doc: Docx) -> dict[str, int]:
+    hyper = list(doc.body().iter(f"{W}hyperlink"))
+    internal = sum(1 for h in hyper if h.get(f"{W}anchor") is not None)
+    return {"internal": internal, "external": len(hyper) - internal, "bookmarks": len(list(doc.body().iter(f"{W}bookmarkStart")))}
+
+
+CHECKS = {"title_page": title_page, "no_blank_page": no_blank_page, "headers": headers, "links": links}
+
+
+def run_all(path: Path) -> dict[str, list[str]]:
+    doc = Docx.open(path)
+    return {name: fn(doc) for name, fn in CHECKS.items()}
+
+
+def main(argv: list[str]) -> int:
+    path = Path(argv[0])
+    results = run_all(path)
+    doc = Docx.open(path)
+    summary = {"checks": results, "links": link_counts(doc), "sections": len(doc.sections())}
+    if "--json" in argv:
+        print(json.dumps(summary, indent=2))
+    else:
+        for name, problems in results.items():
+            print(("PASS " if not problems else "FAIL ") + name)
+            for pr in problems[:20]:
+                print("   ", pr)
+        print("links:", summary["links"], "sections:", summary["sections"])
+    return 1 if any(results.values()) else 0
+
+
+if __name__ == "__main__":
+    raise SystemExit(main(sys.argv[1:]))

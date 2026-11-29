@@ -71,7 +71,6 @@ test('optional settings', async ({ page }) => {
   await page.getByRole('radio', { name: 'PDF' }).click()
   await expect(page.getByRole('main')).toContainText('▶ Show Optional Settings')
   await page.getByRole('button', { name: '▶ Show Optional Settings' }).click()
-  await expect(page.getByRole('main')).toContainText(
-    "Use chapter labels, e.g., 'Chapter 1' instead of '1'"
-  )
+  // the "use chapter labels" option was removed from the settings page (it is not a requirement)
+  await expect(page.getByRole('main')).not.toContainText('Use chapter labels')
 })
