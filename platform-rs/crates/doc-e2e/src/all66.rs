@@ -96,6 +96,13 @@ pub fn missing_books(html: &str, selection: &[Selection]) -> Vec<String> {
         .collect()
 }
 
+/// The first `<h1 class='book-name'>TITLE</h1>`: the book's title as the document prints it.
+pub fn book_title(html: &str) -> Option<String> {
+    let at = html.find("class='book-name'>").map(|i| i + "class='book-name'>".len()).or_else(|| html.find("class=\"book-name\">").map(|i| i + "class=\"book-name\">".len()))?;
+    let end = html[at..].find("</h1>")? + at;
+    Some(html[at..end].trim().to_string()).filter(|t| !t.is_empty())
+}
+
 /// A docx is a zip with a well-formed `word/document.xml` that has paragraphs.
 pub fn check_docx(bytes: &[u8]) -> Result<usize, String> {
     let mut z = zip::ZipArchive::new(std::io::Cursor::new(bytes)).map_err(|e| format!("not a zip: {e}"))?;
@@ -152,38 +159,48 @@ pub async fn run(api: &Api, langs: &[String], docx: bool) -> Result<Report, Stri
         ok = false;
         lines.push("FAIL html does not end with </html>".into());
     }
-    let missing = missing_books(&html, &selection);
+    let guess = missing_books(&html, &selection);
+    // The listing's name for a book is not always the name the document prints (the document uses the USFM's own name, or its repaired form). A book the
+    // name check cannot find is asked for alone: its title is the first `h1.book-name` of that document, and it must be in the big one, and its verses must exist.
+    let mut missing = Vec::new();
+    for m in &guess {
+        let (lang, book) = m.split_once('/').unwrap_or(("", m.as_str()));
+        let usfm = selection.iter().find(|s| s.lang == lang && s.book == book).and_then(|s| s.types.iter().find(|t| t.as_str() == "ulb").cloned());
+        let Some(usfm) = usfm else {
+            missing.push(m.clone());
+            continue;
+        };
+        let one = json!({"email_address": null, "assembly_strategy_kind": "lbo", "assembly_layout_kind": "1c", "layout_for_print": false, "generate_pdf": false,
+            "generate_epub": false, "generate_docx": false, "resource_requests": [{"lang_code": lang, "resource_type": usfm, "book_code": book}]});
+        let probe = async {
+            let task = api.submit("/documents", &one).await?;
+            let k = api.wait(&task).await?;
+            let h = api.file_text(&k, "html").await?;
+            Ok::<String, String>(h)
+        };
+        match probe.await {
+            Ok(h) => {
+                let title = book_title(&h);
+                let found = title.as_deref().is_some_and(|t| html.contains(t));
+                lines.push(format!("  {m}: its own document has the title {title:?} and {} verse markers; the title is in the big document: {found}", h.matches("class=\"versemarker\"").count()));
+                if !(found && checks::with_verses(&h).is_ok()) {
+                    missing.push(m.clone());
+                }
+            }
+            Err(e) => {
+                lines.push(format!("  {m}: asking for it alone failed: {e}"));
+                missing.push(m.clone());
+            }
+        }
+    }
     if missing.is_empty() {
-        lines.push(format!("PASS every one of the {} (language, book) pairs is in the html", selection.len()));
+        lines.push(format!("PASS every one of the {} (language, book) pairs is in the html ({} found by the listing's name, {} by their own title)", selection.len(), selection.len() - guess.len(), guess.len()));
     } else {
         ok = false;
         lines.push(format!("FAIL {} books missing from the html: {}", missing.len(), missing.join(", ")));
-        // what the document says about them: its findings file (what was left out, repaired or substituted, in words)
         match api.file_text(&key, "findings.json").await {
-            Ok(f) => {
-                for m in &missing {
-                    let book = m.split('/').next_back().unwrap_or("");
-                    let hits: Vec<&str> = f.split("},").filter(|e| e.contains(&format!("\"{book}\""))).take(3).collect();
-                    lines.push(format!("  findings for {m}: {}", hits.join(" | ").chars().take(600).collect::<String>()));
-                }
-            }
+            Ok(f) => lines.push(format!("  findings: {}", f.chars().take(800).collect::<String>())),
             Err(e) => lines.push(format!("  (no findings file: {e})")),
-        }
-        // is it the book or the combination? ask for each missing book's scripture alone and look for its verses
-        for m in missing.iter().take(8) {
-            let (lang, book) = m.split_once('/').unwrap_or(("", m.as_str()));
-            let Some(sel) = selection.iter().find(|s| s.lang == lang && s.book == book) else { continue };
-            let Some(usfm) = sel.types.iter().find(|t| t.as_str() == "ulb").cloned() else { continue };
-            let one = json!({"email_address": null, "assembly_strategy_kind": "lbo", "assembly_layout_kind": "1c", "layout_for_print": false, "generate_pdf": false,
-                "generate_epub": false, "generate_docx": false, "resource_requests": [{"lang_code": lang, "resource_type": usfm, "book_code": book}]});
-            let verdict = async {
-                let task = api.submit("/documents", &one).await?;
-                let k = api.wait(&task).await?;
-                let h = api.file_text(&k, "html").await?;
-                let anchors = h.matches(&format!("id=\"{lang}-")).count();
-                Ok::<String, String>(format!("{} bytes, {} id anchors, versemarkers: {}, with_verses: {}", h.len(), anchors, h.matches("class=\"versemarker\"").count(), checks::with_verses(&h).is_ok()))
-            };
-            lines.push(format!("  alone {m} (ulb): {}", verdict.await.unwrap_or_else(|e| format!("error {e}"))));
         }
     }
     if let Some(task) = docx_task {
@@ -223,6 +240,13 @@ mod tests {
         assert_eq!(body["resource_requests"].as_array().map(Vec::len), Some(3));
         assert_eq!(body["generate_docx"], json!(true));
         assert_eq!(body["resource_requests"][2], json!({"lang_code": "ceb", "resource_type": "ulb", "book_code": "luk"}));
+    }
+
+    #[test]
+    fn the_book_title_is_the_first_book_name_heading() {
+        assert_eq!(book_title("<h1 class='book-name'>Numeros</h1><h1 class='book-name'>Unlocked</h1>"), Some("Numeros".to_string()));
+        assert_eq!(book_title("<h1 class=\"book-name\"> X </h1>"), Some("X".to_string()));
+        assert_eq!(book_title("<p>none</p>"), None);
     }
 
     #[test]
