@@ -102,11 +102,12 @@ def page_break() -> str:
     return '<w:p><w:r><w:br w:type="page"/></w:r></w:p>'
 
 
-def sect(profile: Profile, cover: bool, header: str, footer: str) -> str:
+def sect(profile: Profile, cover: bool, header: str, footer: str, continuous: bool = False) -> str:
     pg = profile.page
     w, h = (11907, 16839) if cover else (tw(pg.width_in), tw(pg.height_in))
+    kind = '<w:type w:val="continuous"/>' if continuous else ""
     return (
-        f'<w:sectPr><w:headerReference w:type="default" r:id="{header}"/><w:footerReference w:type="default" r:id="{footer}"/>'
+        f'<w:sectPr><w:headerReference w:type="default" r:id="{header}"/><w:footerReference w:type="default" r:id="{footer}"/>{kind}'
         f'<w:pgSz w:w="{w}" w:h="{h}"/><w:pgMar w:top="{tw(pg.top_in)}" w:right="{tw(pg.right_in)}" '
         f'w:bottom="{tw(pg.bottom_in)}" w:left="{tw(pg.left_in)}" w:header="{tw(pg.header_in)}" '
         f'w:footer="{tw(pg.footer_in)}" w:gutter="0"/><w:cols w:space="720"/></w:sectPr>'
@@ -151,19 +152,28 @@ def hdr(tag: str, content: str) -> str:
     return f'<?xml version="1.0" encoding="UTF-8" standalone="yes"?><w:{tag} {W}>{content}</w:{tag}>'
 
 
-def build_base(profile: Profile, title1: str, title2: str, title3: str = "", book: str = "") -> bytes:
-    # P3b: the running header of the sample, "Book [tab] first resource on the page [tab] chapter", as fields:
-    # STYLEREF "heading 1" is the first Heading 1 on the page (the resource title); the chapter is the last
-    # drop-cap chapter number paragraph (style "ULB Chapter Number") at or before the page.
+def running_header(book: str, label: str) -> str:
+    """The running header "Book [tab] resource [tab] chapter" as the XML of one header part.
+
+    The resource is static text, one header part per resource title, and the body is cut into continuous sections at the resource titles (see
+    `gen_docx.plan_sections`): Word shows on a page the header of the section the page *starts* in, so a page shows the resource in force at its top
+    and a resource's name appears from the first page that starts inside that resource's content. (A STYLEREF "heading 1" field in the header, which
+    this replaces, shows the first Heading 1 *on* the page, so a page that was mostly the previous resource but ended with the next resource's title
+    already named the next resource.) The chapter is still the last drop-cap chapter number paragraph (style "ULB Chapter Number") at or before the page.
+    """
     tab = "<w:r><w:tab/></w:r>"
     running = para(
         "Header",
         extra_ppr="",
         runs=f'<w:r><w:t xml:space="preserve">{escape(book)}</w:t></w:r>{tab}'
-        + field('STYLEREF  "heading 1"  \\* MERGEFORMAT', "Translation Notes")
+        + (f'<w:r><w:t xml:space="preserve">{escape(label)}</w:t></w:r>' if label else "")
         + tab
         + field('STYLEREF  "ULB Chapter Number"  \\* MERGEFORMAT', "1"),
     )
+    return hdr("hdr", running)
+
+
+def build_base(profile: Profile, title1: str, title2: str, title3: str = "", book: str = "") -> bytes:
     page_x_of_y = para(
         "Footer", extra_ppr='<w:jc w:val="center"/>',
         runs=anchored_logo("rIdI2") + '<w:r><w:t xml:space="preserve">Page </w:t></w:r>' + field("PAGE  \\* Arabic  \\* MERGEFORMAT", "1", "<w:b/><w:bCs/>")
@@ -211,7 +221,7 @@ def build_base(profile: Profile, title1: str, title2: str, title3: str = "", boo
         "word/numbering.xml": numbering_xml(),
         "word/settings.xml": f'<?xml version="1.0" encoding="UTF-8" standalone="yes"?><w:settings {W}><w:defaultTabStop w:val="720"/></w:settings>',
         "word/header1.xml": hdr("hdr", para("Header")),
-        "word/header2.xml": hdr("hdr", running),
+        "word/header2.xml": running_header(book, ""),
         "word/footer1.xml": hdr("ftr", para("Footer", extra_ppr='<w:jc w:val="center"/>', runs=anchored_logo("rIdI3", 3))),
         "word/_rels/footer1.xml.rels": (
             '<?xml version="1.0" encoding="UTF-8" standalone="yes"?><Relationships xmlns="http://schemas.openxmlformats.org/package/2006/relationships">'

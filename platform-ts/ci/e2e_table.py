@@ -56,13 +56,10 @@ def load(directory: Path) -> dict[str, Outcome]:
             if classname:
                 name = f"{module_of(classname)}::{case.get('name', '')}"
             else:
-                # pytest reports a module that is skipped as a whole with an empty class name and the dotted module path as the name; each group reports it once
+                # pytest reports a module that is skipped as a whole with an empty class name and the dotted module path as the name; each split group reports
+                # it once, so the same entry arrives up to three times and is one entry here
                 module = f"{(case.get('name', '') or 'unnamed').split('.')[-1]}.py"
                 name = f"{module}::(module skipped as a whole)"
-                n = 1
-                while name in out:
-                    n += 1
-                    name = f"{module}::(module skipped as a whole) #{n}"
             failure = case.find("failure")
             error = case.find("error")
             skipped = case.find("skipped")
@@ -111,13 +108,32 @@ def render(ts: dict[str, Outcome], doc: dict[str, Outcome]) -> str:
     return "\n".join(lines) + "\n"
 
 
+def render_map(ts: dict[str, Outcome], doc: dict[str, Outcome], ts_label: str, doc_label: str) -> str:
+    """Every test, one row: DOC's test id, its outcome on each side, and whether they agree (the mapping from DOC's pytest tests to the native suite is by identical id)."""
+    names = sorted({*ts, *doc})
+    lines = [f"| # | test | {doc_label} | {ts_label} | same |", "|---:|---|---|---|---|"]
+    for i, n in enumerate(names, 1):
+        a, b = doc.get(n), ts.get(n)
+        same = "yes" if a is not None and b is not None and a.status == b.status else "NO"
+        lines.append(f"| {i} | `{n.replace('|', '/')}` | {a.status if a else 'absent'} | {b.status if b else 'absent'} | {same} |")
+    agree = sum(1 for n in names if n in doc and n in ts and doc[n].status == ts[n].status)
+    lines += ["", f"{len(names)} tests, {agree} with the same outcome on both sides, {len(names) - agree} that differ or exist on one side only."]
+    return "\n".join(lines) + "\n"
+
+
 def main() -> int:
     parser = argparse.ArgumentParser()
     parser.add_argument("--ts", type=Path, required=True)
     parser.add_argument("--doc", type=Path, required=True)
     parser.add_argument("--out", type=Path)
+    parser.add_argument("--map-out", type=Path, help="also write the one-row-per-test mapping table here")
+    parser.add_argument("--ts-label", default="TS", help="name of the --ts side in the mapping table")
+    parser.add_argument("--doc-label", default="DOC", help="name of the --doc side in the mapping table")
     args = parser.parse_args()
-    text = render(load(args.ts), load(args.doc))
+    ts_results, doc_results = load(args.ts), load(args.doc)
+    if args.map_out:
+        args.map_out.write_text(render_map(ts_results, doc_results, args.ts_label, args.doc_label), encoding="utf-8")
+    text = render(ts_results, doc_results)
     if args.out:
         args.out.write_text(text, encoding="utf-8")
     sys.stdout.write(text)

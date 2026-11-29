@@ -57,8 +57,9 @@ export const JobEnvSchema = z.object({
   QUEUE_LAG_WARN_MS: Int(60_000),
   /** `/health/status` reports degraded when no catalog fetch succeeded within this many seconds (0: never). */
   CATALOG_STALE_WARN_SECONDS: NonNeg(3_600),
-  /** `fixed`-mode ceilings: at most this many resources in one document request, and this many book codes in a path. */
-  MAX_RESOURCE_REQUESTS: Int(200),
+  /** `fixed`-mode ceilings: at most this many resources in one document request, and this many book codes in a path. 1000 holds the whole Bible (66 books) with
+   *  15 resource types in one language, or 2 languages with 7 types each; it was 200 until the all-66-books test (e2e/all-books.ts) asked for 594 in one request. */
+  MAX_RESOURCE_REQUESTS: Int(1000),
   MAX_BOOK_CODES: Int(100),
 
   /** Total attempts per job (first run included). */

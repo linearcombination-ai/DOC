@@ -35,6 +35,7 @@ Optional settings (environment or a `.env` file next to `docker-compose.yml`): `
 | `src/` | the TypeScript shell: API, job runner, acquirer, catalog client, observability |
 | `python/` | the docx / HTML / PDF seam (supervised Python processes) |
 | `ci/` | smoke test, DOC's end-to-end test shim, stats sampler, summary scripts used by `.github/workflows/platform-ts.yml` |
+| `e2e/` | the native TypeScript end-to-end suite: `cases.json` (generated from DOC's pytest files by `tools/e2e/extract_cases.py`), the runner, the all-66-books test |
 | `test/`, `tools/`, `scripts/` | tests (real Valkey/Redis, git, SMTP, Python, wasm), soak and bench tools, build scripts |
 | `docs/P7-PLAN.md` | the plan, written first |
 | `docs/RUNBOOK.md` | operating the containers |
@@ -51,6 +52,22 @@ CI runs on the fork (`linearcombination-ai/DOC`, workflow `platform-ts`, branch 
 | Playwright `frontend/tests/e2e/doc_test_*.ts` (28) | **18 passed, 0 failed, 10 skipped** | 18 / 0 / 10 |
 
 Run: https://github.com/linearcombination-ai/DOC/actions/runs/45729013524 . The operations scenarios (SIGTERM drain, a crashed container, Valkey restart, 24 documents at once, rollback to another image tag, a 10-minute soak) and every number (image sizes, build and CI times, memory per container) are in `docs/COMPARISON.md`. Operating the containers: `docs/RUNBOOK.md`, section 0.
+
+## Testing it (what runs where)
+
+| What | Command (from `platform-ts/`) | Needs |
+|---|---|---|
+| Unit and integration tests (real Valkey, git, Python, wasm) | `npm test` | node 24+, the wasm core built (`npm run core:wasm`), a `valkey-server` or `redis-server` binary |
+| DOC's frontend (Playwright) tests against the running stack | `docker compose up -d --wait && docker compose --profile ui-tests run --rm ui-tests` | Docker; Linux (see below) |
+| DOC's backend end-to-end tests, native TypeScript suite (454 tests, same ids and skips as DOC's `tests/e2e/doc`) | `npm run e2e:doc` | the stack running (API on :5005, files on :8089) |
+| The same backend tests as DOC's own pytest files (the parity oracle) | `docker compose -f docker-compose.yml -f docker-compose.e2e.yml --profile e2e run --rm test-runner` | Docker |
+| One request for all 66 books, `ceb` and `en`, every resource type both offer (slow, its own test) | `npm run e2e:all-books` (use `docker-compose.e2e-all-books.yml` for the larger deadlines and memory it needs) | the stack running |
+| docx checks (title page, no blank page, hyperlinks, running header) | `cd python/tests && PYTHONPATH=../docxgen python -m pytest -q .` | Python 3.12+ |
+| Formatting (Prettier, no semicolons) | `npm run format:check` (fix with `npm run format`) | node |
+
+**DOC's Playwright tests, locally, with one command.** The tests are DOC's own (`frontend/tests/e2e/doc_test_*.ts`, built into the image from `frontend/testsDockerfile`, unchanged). The `ui-tests` service in `docker-compose.yml` runs them against the stack you have up: `docker compose up -d --wait` then `docker compose --profile ui-tests run --rm ui-tests`. The first run builds the test image (Playwright's Chromium image, a few minutes). Options by environment variable: `UI_TEST_FILTER` (a file name filter, default `doc_test`; e.g. `UI_TEST_FILTER=doc_test_layout_nt_tab`), `PLAYWRIGHT_SHARD=2/4`. Results are written to `ui-results/` (`junit.xml`, and `test-results/` with the screenshots and the traces of failures). The runner uses the host's network because the tests open `http://localhost:8001` and the page calls `http://localhost:5005` (DOC's own `docker-compose.frontend-test.yml` does the same): on Linux that just works; on Docker Desktop (macOS, Windows) either turn on host networking in its settings or run the tests with node on the host: `cd ../frontend && npm ci && npx playwright install chromium && CI=true npx playwright test doc_test`. STET and Passages tests are not part of this build.
+
+**Formatting.** The TypeScript is formatted by Prettier with no semicolons (`.prettierrc.json`; `.editorconfig` and `.vscode/settings.json` set the editor to match). CI runs `prettier --check`.
 
 ## What it does not do yet
 

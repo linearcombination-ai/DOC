@@ -92,7 +92,7 @@ Validation collects every problem and prints the variable, the reason and the va
 | Deadlines | `JOB_DEADLINE_MS` 900000; stages: `STAGE_LOCATE_DEADLINE_MS` 120000, `STAGE_PROVISION_DEADLINE_MS` 600000, `STAGE_PARSE_DEADLINE_MS` 120000, `STAGE_ASSEMBLE_DEADLINE_MS` 120000, `STAGE_DOCX_DEADLINE_MS` 300000 |
 | Docx seam | `DOCX_MODE` persistent \| process, `DOCX_POOL_SIZE` 2, `DOCX_RECYCLE_AFTER` 200 jobs, `DOCX_MEMORY_CEILING_MB` 400, `PYTHON_BIN` python3 (WeasyPrint needed in it for PDF), `PDF_ENGINE` weasyprint \| off |
 | Output | `DOCUMENT_OUTPUT_DIR`, `WORKING_DIR`, `OUTPUT_TTL_MINUTES` 30 (DOC's cache window: a younger document is served as is), `OUTPUT_RETENTION_MINUTES` 1440 (older files deleted by the sweeper; 0 = never), `DISK_MIN_FREE_MB` 200 |
-| Limits | `MAX_BODY_BYTES` 262144, `MAX_RESOURCE_REQUESTS` 200, `MAX_BOOK_CODES` 100; language codes 1 to 35 letters, digits, hyphens (fixed mode) |
+| Limits | `MAX_BODY_BYTES` 262144, `MAX_RESOURCE_REQUESTS` 1000 (was 200: all 66 books, two languages, every resource type is 594 in one request), `MAX_BOOK_CODES` 100; language codes 1 to 35 letters, digits, hyphens (fixed mode) |
 | Email | `SEND_EMAIL` false, `SMTP_HOST`, `SMTP_PORT` 25, `SMTP_STARTTLS` auto \| require \| off, `SMTP_USER`, `SMTP_PASSWORD`, `FROM_EMAIL_ADDRESS`, `EMAIL_SEND_SUBJECT`, `EMAIL_ON_CACHE_HIT` true, `EMAIL_RECORD_DAYS` 14 |
 | Shutdown | `SHUTDOWN_GRACE_MS` 120000 (worker drain deadline), `API_DRAIN_MS` 10000 |
 | Health | `QUEUE_LAG_WARN_MS` 60000, `CATALOG_STALE_WARN_SECONDS` 3600 |
