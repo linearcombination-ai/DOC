@@ -1,8 +1,8 @@
-import { z } from "zod";
-import { ConfigError, parseEnv } from "./util/configError.ts";
+import { z } from "zod"
+import { ConfigError, parseEnv } from "./util/configError.ts"
 
-const Bool = z.enum(["true", "false", "1", "0"]).transform((v) => v === "true" || v === "1");
-const IntFrom = (def: number) => z.coerce.number().int().positive().default(def);
+const Bool = z.enum(["true", "false", "1", "0"]).transform((v) => v === "true" || v === "1")
+const IntFrom = (def: number) => z.coerce.number().int().positive().default(def)
 
 /** Everything the shell reads from the environment, validated once at start. */
 const EnvSchema = z.object({
@@ -46,29 +46,32 @@ const EnvSchema = z.object({
 
   BACKEND_CORS_ORIGINS: z.string().default('["http://localhost:5173"]'),
   EN_RG_DIR: z.string().default("backend/passages/data/en_rg"),
-});
+})
 
-export type Config = z.infer<typeof EnvSchema> & { corsOrigins: string[]; flagOverrides: Record<string, boolean> };
+export type Config = z.infer<typeof EnvSchema> & { corsOrigins: string[]; flagOverrides: Record<string, boolean> }
 
 function jsonSetting<S extends z.ZodType>(name: string, text: string, schema: S, problems: string[]): z.infer<S> | undefined {
   try {
-    const parsed = schema.safeParse(JSON.parse(text));
-    if (parsed.success) return parsed.data;
-    problems.push(`${name}: ${parsed.error.issues.map((i) => i.message).join("; ")} (got ${JSON.stringify(text)})`);
+    const parsed = schema.safeParse(JSON.parse(text))
+    if (parsed.success) return parsed.data
+    problems.push(`${name}: ${parsed.error.issues.map((i) => i.message).join("; ")} (got ${JSON.stringify(text)})`)
   } catch {
-    problems.push(`${name}: not valid JSON (got ${JSON.stringify(text)})`);
+    problems.push(`${name}: not valid JSON (got ${JSON.stringify(text)})`)
   }
-  return undefined;
+  return undefined
 }
 
 export function loadConfig(env: NodeJS.ProcessEnv = process.env): Config {
-  const parsed = parseEnv(EnvSchema, env);
-  const problems: string[] = [];
-  const origins = jsonSetting("BACKEND_CORS_ORIGINS", parsed.BACKEND_CORS_ORIGINS, z.array(z.string()), problems);
-  const overrides = jsonSetting("DOC_FLAGS", parsed.DOC_FLAGS, z.record(z.string(), z.boolean()), problems);
-  if (parsed.DATA_API_BACKOFF_BASE_MS > parsed.DATA_API_BACKOFF_CAP_MS) problems.push(`DATA_API_BACKOFF_BASE_MS=${parsed.DATA_API_BACKOFF_BASE_MS} is larger than DATA_API_BACKOFF_CAP_MS=${parsed.DATA_API_BACKOFF_CAP_MS}`);
-  if (parsed.GIT_BACKOFF_BASE_MS > parsed.GIT_BACKOFF_CAP_MS) problems.push(`GIT_BACKOFF_BASE_MS=${parsed.GIT_BACKOFF_BASE_MS} is larger than GIT_BACKOFF_CAP_MS=${parsed.GIT_BACKOFF_CAP_MS}`);
-  if (parsed.DATA_API_DEADLINE_MS < parsed.DATA_API_TIMEOUT_MS) problems.push(`DATA_API_DEADLINE_MS=${parsed.DATA_API_DEADLINE_MS} is shorter than one attempt (DATA_API_TIMEOUT_MS=${parsed.DATA_API_TIMEOUT_MS})`);
-  if (problems.length > 0 || origins === undefined || overrides === undefined) throw new ConfigError(problems);
-  return { ...parsed, corsOrigins: origins, flagOverrides: overrides };
+  const parsed = parseEnv(EnvSchema, env)
+  const problems: string[] = []
+  const origins = jsonSetting("BACKEND_CORS_ORIGINS", parsed.BACKEND_CORS_ORIGINS, z.array(z.string()), problems)
+  const overrides = jsonSetting("DOC_FLAGS", parsed.DOC_FLAGS, z.record(z.string(), z.boolean()), problems)
+  if (parsed.DATA_API_BACKOFF_BASE_MS > parsed.DATA_API_BACKOFF_CAP_MS)
+    problems.push(`DATA_API_BACKOFF_BASE_MS=${parsed.DATA_API_BACKOFF_BASE_MS} is larger than DATA_API_BACKOFF_CAP_MS=${parsed.DATA_API_BACKOFF_CAP_MS}`)
+  if (parsed.GIT_BACKOFF_BASE_MS > parsed.GIT_BACKOFF_CAP_MS)
+    problems.push(`GIT_BACKOFF_BASE_MS=${parsed.GIT_BACKOFF_BASE_MS} is larger than GIT_BACKOFF_CAP_MS=${parsed.GIT_BACKOFF_CAP_MS}`)
+  if (parsed.DATA_API_DEADLINE_MS < parsed.DATA_API_TIMEOUT_MS)
+    problems.push(`DATA_API_DEADLINE_MS=${parsed.DATA_API_DEADLINE_MS} is shorter than one attempt (DATA_API_TIMEOUT_MS=${parsed.DATA_API_TIMEOUT_MS})`)
+  if (problems.length > 0 || origins === undefined || overrides === undefined) throw new ConfigError(problems)
+  return { ...parsed, corsOrigins: origins, flagOverrides: overrides }
 }

@@ -3,7 +3,7 @@
  * schema (runtime check of what comes back out of the wasm) and the TypeScript type is inferred
  * from it, so the Rust serde structs and these schemas are the two places a seam change shows up.
  */
-import { z } from "zod";
+import { z } from "zod"
 
 export const Flags = z.object({
   skip_unknown_book_codes: z.boolean(),
@@ -13,14 +13,14 @@ export const Flags = z.object({
   tolerate_empty_nonprimary: z.boolean(),
   kitchen_names: z.boolean(),
   augment_leak: z.boolean(),
-});
-export type Flags = z.infer<typeof Flags>;
+})
+export type Flags = z.infer<typeof Flags>
 
-export const FlagPresets = z.object({ as_built: Flags, fixed: Flags });
+export const FlagPresets = z.object({ as_built: Flags, fixed: Flags })
 
-export const Language = z.object({ english_name: z.string(), ietf_code: z.string(), national_name: z.string(), direction: z.string() });
-export const Repo = z.object({ repo_url: z.string(), resource_type: z.string(), language: Language });
-export type Repo = z.infer<typeof Repo>;
+export const Language = z.object({ english_name: z.string(), ietf_code: z.string(), national_name: z.string(), direction: z.string() })
+export const Repo = z.object({ repo_url: z.string(), resource_type: z.string(), language: Language })
+export type Repo = z.infer<typeof Repo>
 
 export const Finding = z.object({
   code: z.string(),
@@ -29,14 +29,14 @@ export const Finding = z.object({
   repo: z.string().optional(),
   book: z.string().optional(),
   detail: z.string(),
-});
-export type Finding = z.infer<typeof Finding>;
+})
+export type Finding = z.infer<typeof Finding>
 
-export const Located = z.object({ url: z.string(), dir: z.string(), resource_type: z.string(), fetch: z.boolean() });
-export type Located = z.infer<typeof Located>;
+export const Located = z.object({ url: z.string(), dir: z.string(), resource_type: z.string(), fetch: z.boolean() })
+export type Located = z.infer<typeof Located>
 
-export const NormalizeOut = z.object({ repos: z.array(Repo), validation_failure: z.string().nullable(), findings: z.array(Finding) });
-export const LangListOut = z.object({ result: z.array(z.tuple([z.string(), z.string(), z.boolean()])), findings: z.array(Finding) });
+export const NormalizeOut = z.object({ repos: z.array(Repo), validation_failure: z.string().nullable(), findings: z.array(Finding) })
+export const LangListOut = z.object({ result: z.array(z.tuple([z.string(), z.string(), z.boolean()])), findings: z.array(Finding) })
 export const LookupDto = z.object({
   lang_code: z.string(),
   lang_name: z.string(),
@@ -47,19 +47,19 @@ export const LookupDto = z.object({
   lang_direction: z.string(),
   url: z.string(),
   dir: z.string(),
-});
-export type LookupDto = z.infer<typeof LookupDto>;
-export const LookupOut = z.object({ dtos: z.array(LookupDto.nullable()), augmented: z.number() });
-export const PlanOut = z.object({ repos: z.array(Located), augmented: z.number(), findings: z.array(Finding) });
-export const WantedOut = z.object({ reads: z.array(z.string()) });
+})
+export type LookupDto = z.infer<typeof LookupDto>
+export const LookupOut = z.object({ dtos: z.array(LookupDto.nullable()), augmented: z.number() })
+export const PlanOut = z.object({ repos: z.array(Located), augmented: z.number(), findings: z.array(Finding) })
+export const WantedOut = z.object({ reads: z.array(z.string()) })
 export const FinishOut = z.object({
   result: z.array(z.tuple([z.string(), z.string()])).nullable(),
   swallowed: z.string().nullable(),
   findings: z.array(Finding),
-});
-export const ChaptersOut = z.record(z.string(), z.array(z.number().int()));
+})
+export const ChaptersOut = z.record(z.string(), z.array(z.number().int()))
 
 export interface Listing {
-  repos: Record<string, { present: boolean; entries: { p: string; d: boolean }[] }>;
+  repos: Record<string, { present: boolean; entries: { p: string; d: boolean }[] }>
 }
-export type Texts = Record<string, string | null>;
+export type Texts = Record<string, string | null>

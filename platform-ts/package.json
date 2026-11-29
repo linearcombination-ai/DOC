@@ -28,6 +28,7 @@
     "@types/node": "26.6.7",
     "@types/nodemailer": "8.0.2",
     "@types/smtp-server": "3.5.13",
+    "prettier": "3.10.1",
     "smtp-server": "3.21.4",
     "typescript": "7.0.2",
     "vitest": "5.1.1"
