@@ -60,8 +60,8 @@ def resource_types(api: str, lang: str, book: str) -> list[str]:
     return out
 
 
-def request_docx(api: str, files: str, body: dict[str, JsonValue], suffixes: tuple[str, ...], out: Path, stem: str, timeout_s: int = 1500) -> str:
-    answer = json.loads(http(f"{api}/documents_docx", body))
+def request_docx(api: str, files: str, body: dict[str, JsonValue], suffixes: tuple[str, ...], out: Path, stem: str, timeout_s: int = 1500, path: str = "/documents_docx") -> str:
+    answer = json.loads(http(f"{api}{path}", body))
     task = str(answer["task_id"])
     deadline = time.time() + timeout_s
     while time.time() < deadline:
@@ -158,12 +158,17 @@ def main() -> int:
         "email_address": None, "assembly_strategy_kind": "lbo", "assembly_layout_kind": "1c", "layout_for_print": False,
         "generate_pdf": False, "generate_epub": False, "generate_docx": True, "resource_requests": requests,
     }
-    key = request_docx(a.api, a.files, body, ("docx", "html"), out, "new")
+    key = request_docx(a.api, a.files, body, ("docx",), out, "new")
+    html_body = {**body, "generate_docx": False}
+    request_docx(a.api, a.files, html_body, ("html",), out, "new", path="/documents")  # the HTML the PDF is made from, for the link comparison
     say(f"document key {key}: new.docx {(out / 'new.docx').stat().st_size} bytes, new.html {(out / 'new.html').stat().st_size} bytes")
     job = kept_job(a.files, out)
     old = generate_old(a.old_src, job, out)
     say(f"old.docx written by the generator of {a.old_src} from the same parts ({old.stat().st_size} bytes)")
 
+    spec = json.loads(job.read_text(encoding="utf-8"))
+    joined = "\n".join(str(x.get("content", "")) for x in spec["parts"] if isinstance(x, dict))
+    say(f"parts the seam received: {len(spec['parts'])}; <a> with an internal href: {len(re.findall(r'<a [^>]*href=.#', joined))}, with an external href: {len(re.findall(r'<a [^>]*href=.https?://', joined))}, elements with an id: {len(re.findall(r' id=.', joined))}")
     new_doc, old_doc = docx_check.Docx.open(out / "new.docx"), docx_check.Docx.open(old)
     new_res, old_res = docx_check.run_all(out / "new.docx"), docx_check.run_all(old)
     say("")

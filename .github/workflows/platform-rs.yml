@@ -804,6 +804,14 @@ jobs:
     if: ${{ always() && needs.build.result == 'success' && needs.plan.outputs.e2e_native == 'true' }}
     runs-on: ubuntu-24.04
     timeout-minutes: 45
+    # the native suite can keep every worker busy; the defaults (2 jobs at once) were what limited run 1 (388 s)
+    env:
+      WORKER_CONCURRENCY: "6"
+      WORKER_CPUS: "4"
+      WORKER_MEM: 3g
+      PYWORKER_CONCURRENCY: "4"
+      PYWORKER_CPUS: "4"
+      NATIVE_CONCURRENCY: "24"
     steps:
       - uses: actions/checkout@v4
       - name: Toolchain and kitchen (the workspace needs its path dependency to resolve)
@@ -1011,6 +1019,7 @@ jobs:
       - name: ceb + en, Luke, every resource type
         working-directory: platform-rs
         run: |
+          set -o pipefail
           python3 ci/docx_real.py --api http://localhost:5005 --files http://localhost:8089 --out ../ci-out/docx --old-src "$RUNNER_TEMP/old/platform-rs/python/docx" 2>&1 | tee ../ci-out/docx-real.txt
       - name: Logs
         if: always()

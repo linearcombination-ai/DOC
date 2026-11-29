@@ -100,8 +100,8 @@ redacted, status 0, or the problems, status 2). DOC's own names are kept where D
 | `DOC_DOCX_RECYCLE_AFTER` / `DOC_DOCX_RSS_CEILING_MB` | 200 / 512 | A pooled worker is replaced after N jobs or when its resident size passes the ceiling. |
 | `DOC_JOBD_DOCX_DEADLINE_MS` | `300000` | One docx job; past it the worker and its process group are killed. |
 | `DOC_CORE_MODE` | `child` | `child` (killable process, `DOC_JOBD_CORE_DEADLINE_MS`) or `inline` (blocking pool; not cancellable). |
-| `DOC_JOBD_MAX_BODY_BYTES` | `65536` | Larger request bodies get 413. |
-| `DOC_JOBD_MAX_RESOURCES` | `100` | Most resource requests per document request (422 above). Language codes are 1 to 35 letters, digits, hyphens (422 otherwise). |
+| `DOC_JOBD_MAX_BODY_BYTES` | `262144` | Larger request bodies get 413. |
+| `DOC_JOBD_MAX_RESOURCES` | `1000` (was 100; raised so a request for all 66 books in two languages with every resource type, 555 to 700 entries, is accepted) | Most resource requests per document request (422 above). Language codes are 1 to 35 letters, digits, hyphens (422 otherwise). |
 | `DOC_JOBD_MIN_FREE_MB` | `512` | Below this much free space on the output filesystem new requests get a typed 503 `disk_space_low` and running jobs fail transiently (retried). |
 | `DOC_SHELL_CLONE_LOCK_LEASE_SECS` / `..._WAIT_SECS` | 30 / 660 | The cross-process clone lock. `DOC_JOBD_CLONE_LOCK=false` turns it off (a test control). |
 | `SEND_EMAIL`, `SMTP_HOST`, `SMTP_PORT`, `SMTP_TLS` (`none`/`starttls`/`tls`), `SMTP_USER`, `SMTP_PASSWORD[_FILE]`, `FROM_EMAIL_ADDRESS`, `EMAIL_SEND_SUBJECT`, `SMTP_CA_FILE` | disabled | The email step. Credentials with `SMTP_TLS=none` are refused at start. |

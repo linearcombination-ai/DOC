@@ -1,5 +1,5 @@
 //! Request limits and the path-validation defaults the captain approved: language codes are 1 to 35 letters,
-//! digits and hyphens; a request names at most 100 resources (the fixed-mode bound on book codes); the body has a
+//! digits and hyphens; a request names at most 1000 resources (raised from 100 for the all-66-books test: 66 books x 5 types x 2 languages is 660; DOC itself has no limit); the body has a
 //! size limit; the disk must have room. Violations are returned in FastAPI's 422 `detail` shape.
 
 use serde_json::{json, Value};
@@ -18,7 +18,7 @@ pub struct Limits {
 
 impl Limits {
     pub fn production() -> Limits {
-        Limits { max_body_bytes: 64 * 1024, max_resources: 100, min_free_bytes: 512 * 1024 * 1024 }
+        Limits { max_body_bytes: 256 * 1024, max_resources: 1000, min_free_bytes: 512 * 1024 * 1024 }
     }
 }
 
