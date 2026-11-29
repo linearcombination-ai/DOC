@@ -1,18 +1,10 @@
-# Override for the one request for the whole Bible (e2e/all-books.ts): all 66 books, two languages, every resource type. That request is far larger than anything
-# a normal user sends, so its stage deadlines, the job deadline and the worker's memory ceiling are raised for the run; nothing else changes.
+# Override for the one request for the whole Bible (e2e/all-books.ts): all 66 books, two languages, every resource type (594 resources in one request).
+# The stage deadlines and the job deadline grow by themselves with the size of the request (DEADLINE_SCALE_BASE_RESOURCES), so only what no formula can know is
+# set here: one attempt (a failure should show at once, not after four tries), the docx process's memory ceiling and the worker container's memory.
 #   docker compose -f docker-compose.yml -f docker-compose.e2e-all-books.yml up -d --no-build valkey volume-init api worker gateway
 services:
-  api:
-    environment:
-      MAX_RESOURCE_REQUESTS: "1000"
   worker:
     environment:
       JOB_ATTEMPTS: "1"
-      JOB_DEADLINE_MS: "5400000"
-      STAGE_PROVISION_DEADLINE_MS: "1800000"
-      STAGE_PARSE_DEADLINE_MS: "1800000"
-      STAGE_ASSEMBLE_DEADLINE_MS: "1800000"
-      STAGE_DOCX_DEADLINE_MS: "1800000"
-      LOCK_DURATION_MS: "60000"
-      DOCX_MEMORY_CEILING_MB: "6000"
-    mem_limit: ${WORKER_MEM_LIMIT:-8g}
+      DOCX_MEMORY_CEILING_MAX_MB: "7000"
+    mem_limit: ${WORKER_MEM_LIMIT:-10g}

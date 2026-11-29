@@ -23,6 +23,7 @@ import type { Log } from "../util/log.ts"
 import type { JobConfig } from "./config.ts"
 import { DocxJob, validateDocx, type DocumentFormat, type DocxRunner } from "./docx.ts"
 import { sendEmailOnce, type EmailDeps } from "./email.ts"
+import { deadlineScale, scaled } from "./deadlines.ts"
 import { JobError } from "./errors.ts"
 import type { Finding, JobCore } from "./jobcore.ts"
 import { createScratch, isFresh, placeAtomically, removeScratch } from "./scratch.ts"
@@ -185,6 +186,8 @@ export async function runDocumentJob(deps: PipelineDeps, data: JobData, ctx: Job
   if (keyed.key !== data.key)
     throw new JobError("request_key_mismatch", `the worker computed ${keyed.key} but the job carries ${data.key}`, { transient: false })
   const requests = readRequests(data.request)
+  const scale = deadlineScale(requests.length, jobs.DEADLINE_SCALE_BASE_RESOURCES)
+  const dl = (ms: number): number => scaled(ms, scale)
   const formats = formatsFor(data)
   const primary = formats.at(-1) ?? "docx"
   const finalPath = outputPath(jobs.DOCUMENT_OUTPUT_DIR, data.key, primary)
@@ -216,22 +219,22 @@ export async function runDocumentJob(deps: PipelineDeps, data: JobData, ctx: Job
   try {
     // --- Locating assets
     await ctx.setState(STAGE.locating)
-    const found = await timed(STAGE.locating, () => stage(STAGE.locating, jobs.STAGE_LOCATE_DEADLINE_MS, ctx.signal, () => locate(deps, requests)))
+    const found = await timed(STAGE.locating, () => stage(STAGE.locating, dl(jobs.STAGE_LOCATE_DEADLINE_MS), ctx.signal, () => locate(deps, requests)))
     // DOC builds a document from whatever resolved, even nothing (its tests ask for a language the catalog does not have and expect a file): so do we, and the findings say why it is empty
     if (found.resolved.length === 0) jlog.warn({ requests }, "none of the requested resources exists in the catalog; building a document without content")
 
     // --- Provisioning asset files
     await ctx.setState(STAGE.provisioning)
     const provisioned = await timed(STAGE.provisioning, () =>
-      stage(STAGE.provisioning, jobs.STAGE_PROVISION_DEADLINE_MS, ctx.signal, (signal) =>
-        provision(deps, found.resolved, signal, ctx.attempt >= ctx.maxAttempts),
+      stage(STAGE.provisioning, dl(jobs.STAGE_PROVISION_DEADLINE_MS), ctx.signal, (signal) =>
+        provision(deps, found.resolved, signal, ctx.attempt >= ctx.maxAttempts, dl(jobs.STAGE_PROVISION_DEADLINE_MS)),
       ),
     )
 
     // --- Parsing asset files
     await ctx.setState(STAGE.parsing)
     const parsed = await timed(STAGE.parsing, () =>
-      stage(STAGE.parsing, jobs.STAGE_PARSE_DEADLINE_MS, ctx.signal, async (signal) => {
+      stage(STAGE.parsing, dl(jobs.STAGE_PARSE_DEADLINE_MS), ctx.signal, async (signal) => {
         const { findings: inputFindings, ...input } = await buildParseInput(
           deps,
           data.request,
@@ -255,7 +258,7 @@ export async function runDocumentJob(deps: PipelineDeps, data: JobData, ctx: Job
     const look = jobs.OUTPUT_LOOK
     await ctx.setState(STAGE.assembling)
     const assembled = await timed(STAGE.assembling, () =>
-      stage(STAGE.assembling, jobs.STAGE_ASSEMBLE_DEADLINE_MS, ctx.signal, (signal) =>
+      stage(STAGE.assembling, dl(jobs.STAGE_ASSEMBLE_DEADLINE_MS), ctx.signal, (signal) =>
         deps.core.assemble(
           {
             request: data.request,
@@ -279,7 +282,7 @@ export async function runDocumentJob(deps: PipelineDeps, data: JobData, ctx: Job
       else if (format === "pdf") await ctx.setState(STAGE.pdf)
       const tmp = join(scratch, `out.${EXTENSION[format]}`)
       await timed(format === "pdf" ? STAGE.pdf : STAGE.docx, () =>
-        stage(format === "pdf" ? STAGE.pdf : STAGE.docx, jobs.STAGE_DOCX_DEADLINE_MS, ctx.signal, async (signal) => {
+        stage(format === "pdf" ? STAGE.pdf : STAGE.docx, dl(jobs.STAGE_DOCX_DEADLINE_MS), ctx.signal, async (signal) => {
           const job: DocxJob = {
             version: 2,
             format,
@@ -301,10 +304,13 @@ export async function runDocumentJob(deps: PipelineDeps, data: JobData, ctx: Job
           await writeFile(jobFile, JSON.stringify(DocxJob.parse(job)))
           const report = await deps.docx.run({
             jobFile,
-            deadlineMs: jobs.STAGE_DOCX_DEADLINE_MS,
+            deadlineMs: dl(jobs.STAGE_DOCX_DEADLINE_MS),
             signal,
             requestId: data.requestId,
-            memoryCeilingMb: format === "pdf" ? jobs.PDF_MEMORY_CEILING_MB : jobs.DOCX_MEMORY_CEILING_MB,
+            memoryCeilingMb:
+              format === "pdf"
+                ? jobs.PDF_MEMORY_CEILING_MB
+                : Math.min(scaled(jobs.DOCX_MEMORY_CEILING_MB, scale), Math.max(jobs.DOCX_MEMORY_CEILING_MB, jobs.DOCX_MEMORY_CEILING_MAX_MB)),
           })
           jlog.info(
             {
@@ -465,9 +471,15 @@ interface Provisioned {
   missing: Set<string>
 }
 
-async function provision(deps: PipelineDeps, resolved: readonly Resolved[], signal: AbortSignal, lastAttempt: boolean): Promise<Provisioned> {
+async function provision(
+  deps: PipelineDeps,
+  resolved: readonly Resolved[],
+  signal: AbortSignal,
+  lastAttempt: boolean,
+  deadlineMs: number,
+): Promise<Provisioned> {
   const urls = [...new Set(resolved.map((r) => r.dto.url))]
-  const deadlineAt = Date.now() + deps.jobs.STAGE_PROVISION_DEADLINE_MS
+  const deadlineAt = Date.now() + deadlineMs
   const result = await deps.acquirer.acquire(urls, deadlineAt)
   if (signal.aborted) throw new JobError("stage_deadline", "provisioning was aborted", { transient: true })
   const findings: Finding[] = []

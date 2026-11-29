@@ -64,6 +64,10 @@ export const JobEnvSchema = z.object({
 
   /** Total attempts per job (first run included). */
   JOB_ATTEMPTS: Int(4),
+  /** The stage deadlines and the job deadline below are for a request of up to this many resources; a larger request gets them multiplied by (resources / this),
+   *  so a request for the whole Bible (594 resources in the all-66-books test: parse alone took 140 s against a 120 s deadline) still ends in a document instead of
+   *  failing the same way on every attempt. */
+  DEADLINE_SCALE_BASE_RESOURCES: Int(20),
   JOB_BACKOFF_BASE_MS: Int(2_000),
   JOB_BACKOFF_CAP_MS: Int(60_000),
   /** Hard ceiling for one attempt, all stages together (generous: a cold clone plus a docx). */
@@ -104,6 +108,8 @@ export const JobEnvSchema = z.object({
   DOCX_RECYCLE_AFTER: Int(200),
   /** A persistent worker whose resident memory passes this is killed (mid-job: the job fails transient) or recycled (idle). */
   DOCX_MEMORY_CEILING_MB: Int(700),
+  /** A request with more than DEADLINE_SCALE_BASE_RESOURCES resources gets its docx memory ceiling scaled up like its deadlines, but never above this (keep it below the worker container's memory limit). */
+  DOCX_MEMORY_CEILING_MAX_MB: Int(2_400),
   /** The ceiling for PDF jobs: WeasyPrint on a whole book with notes and words reached 360 MB in the e2e run, a docx 315 MB. */
   PDF_MEMORY_CEILING_MB: Int(2_500),
   DOCX_START_TIMEOUT_MS: Int(20_000),
