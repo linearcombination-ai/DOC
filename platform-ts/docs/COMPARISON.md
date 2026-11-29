@@ -290,3 +290,25 @@ DOC commit `50de21cd` (upstream base of the fork's `doc-dev.walink.org`); the te
 | frontend (DOC's) | 512 MB | 56 MiB | 47 MiB | not sampled | 49 MiB | 51 / 58 MiB |
 
 DOC's own stack in the same e2e run (3 groups pooled; its containers have no limits set): api (gunicorn) 243 / 244 MiB, worker (Celery) **777 median / 1,619 peak**, usfm parser sidecar 50 / 63, Redis 7 / 9, Flower 40 / 41, file server 4 / 7 MiB. Peaks are not simultaneous, so they are not added. **Reading it:** the TS stack's worker peaks about as high as DOC's Celery worker under the same load (WeasyPrint and Prince on whole books dominate both) but sits lower in the median (571 vs 777 MiB); its API is smaller at rest (81 vs 243 MiB, one node process with the light wasm module vs gunicorn with the full parser). The TS api is 322 MiB after the smoke test because the catalog snapshot (21,000 rows) is held in memory once a lookup endpoint has been used; at rest, and while it only takes document requests (burst, soak), it is 70 to 84 MiB. Not measured: memory with a licence-holding Prince, a container actually hitting its memory limit (OOM kill), CPU throttling, swap. The burst column is one `docker stats` sample taken right after the burst, not a peak.
+
+## Feedback round: the native end-to-end suite, the whole-Bible request (CI runs of the fork, branch `exp/platform-ts`)
+
+Added after the captain's first trial of this build (`docs/FEEDBACK-ROUND.md` has the ten items). RAN in CI; run URLs are in the report `data/doc-fb-ts/report.md`.
+
+**Parity.** DOC's `tests/e2e/doc` as a native TypeScript suite (`e2e/`, 454 collected tests plus 4 modules skipped as a whole, generated from DOC's pytest files, same ids): **334 passed, 0 failed, 124 skipped on this build's stack and on DOC's own FastAPI stack, the same outcome as DOC's pytest for every one of the 458 entries** (mapping table, one row per test: artifact `e2e-native-table`, `map-native-*-vs-pytest-doc.md`).
+
+**Time (seconds of test run, one runner per group or shard, 4 vCPU; compose start-up not included).** The three CI runs of this round, run to run noise is large (clone speed from the content host, shared runners):
+
+| | run A | run B | run C |
+|---|---|---|---|
+| DOC pytest on this stack, 3 groups | 140 / 167 / 190 | 176 / 238 / 194 | 185 / 288 / 193 |
+| DOC pytest on DOC's stack, 3 groups | 200 / 208 / 206 | 281 / 232 / 217 | 207 / 278 / 207 |
+| native suite on this stack: one runner, stack at its default 2 jobs | 344 | | |
+| native suite on this stack, 3 shards, stack at 4 jobs, client 12 | | 146 / 142 / 139 | |
+| native suite on this stack, 3 shards, stack at 8 jobs, client 24 | | | 298 / 184 / 252 (slower: the PDF work queues behind the same 4 Python processes) |
+| native suite on DOC's stack: one runner, client 8 | 593 | | |
+| native suite on DOC's stack, 3 shards, client 12 / 24 | | 123 / 165 / 116 | 234 / 163 / 164 |
+
+So the native suite is faster than pytest on the same stack, but by about 1.3 to 1.7 times at best, not by an order of magnitude, and that is not the language of the tests. **Where the time goes** (this stack's own `stage finished` log lines, one shard of about 110 requests, run B): PDF rendering 322 to 393 s in total (80 PDF requests at about 4.5 s each with WeasyPrint), provisioning (git clones of 200 language repositories) 114 to 162 s, parsing 31 s, assembly 7 s, docx 1 s. The test client (polling, parsing 24 MB of HTML) is a few percent. What would make the suite faster is less work or more CPU (shards; a clone cache that survives from one CI run to the next), not another client language.
+
+**The whole-Bible request** (`e2e/all-books.ts`, own CI job): `ceb` and `en`, all 66 books, every resource type either language offers (ceb: tn, tq, tw, ulb; en: bc, tn-condensed, tn, tw, ulb) = 594 resources in one request, docx. It finished in 81 s, 105 s and 167 s in the three runs (docx 4.4 MB, 2,378 scripture chapters = 2 x 1,189, 62,245 verses, worker container peak 4.2 GiB of its 10 GiB limit). It found two limits that a user filling the wizard to the brim would have met: the shell accepted at most 200 resources in a request (now 1,000), and the parse stage of such a request took 140 s on a 120 s deadline (the stage deadlines, the job deadline and the docx memory ceiling now scale with the number of resources: `DEADLINE_SCALE_BASE_RESOURCES`).
