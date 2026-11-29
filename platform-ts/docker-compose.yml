@@ -191,6 +191,35 @@ services:
     cpus: 1.0
     logging: *logging
 
+  # DOC's own Playwright UI tests (frontend/tests/e2e/doc_test_*.ts, the same image DOC's CI builds from frontend/testsDockerfile) against THIS running stack:
+  #   docker compose up -d --wait && docker compose --profile ui-tests run --rm ui-tests
+  # The tests open http://localhost:8001 and the page calls http://localhost:5005 and :8089, so the runner shares the host's network (as DOC's own
+  # docker-compose.frontend-test.yml does; on Docker Desktop turn on host networking, or run the tests with npm on the host, see README). It is not started by
+  # `docker compose up`. Settings: UI_TEST_FILTER (file name filter, default doc_test; STET and Passages tests are not part of this build),
+  # PLAYWRIGHT_SHARD ("2/4", default the whole suite). Results: ./ui-results/junit.xml, and ./ui-results/test-results/ (screenshots, traces of failures).
+  ui-tests:
+    profiles: ["ui-tests"]
+    build:
+      context: ../frontend
+      dockerfile: testsDockerfile
+    image: ${UI_TESTS_IMAGE:-doc-ts/ui-tests:local}
+    network_mode: host
+    ipc: host
+    depends_on:
+      frontend:
+        condition: service_healthy
+      gateway:
+        condition: service_healthy
+    environment:
+      CI: "true"
+      PLAYWRIGHT_SHARD: ${PLAYWRIGHT_SHARD:-1/1}
+      PLAYWRIGHT_JUNIT_OUTPUT_NAME: /results/junit.xml
+      UI_TEST_FILTER: ${UI_TEST_FILTER:-doc_test}
+    entrypoint: ["sh", "-c"]
+    command: ['exec npx playwright test --shard="$$PLAYWRIGHT_SHARD" --reporter=list,junit --output=/results/test-results $$UI_TEST_FILTER']
+    volumes:
+      - ./ui-results:/results
+
 volumes:
   valkey-data:
   output:

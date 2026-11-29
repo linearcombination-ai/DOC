@@ -6,7 +6,7 @@ services:
     command:
       - sh
       - -c
-      - exec npx playwright test --shard="$$PLAYWRIGHT_SHARD" --reporter=list,junit doc_test
+      - exec npx playwright test --shard="$$PLAYWRIGHT_SHARD" --reporter=list,junit --output=/results/test-results doc_test
     environment:
       - PLAYWRIGHT_JUNIT_OUTPUT_NAME=/results/junit.xml
     volumes:

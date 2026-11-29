@@ -12,7 +12,12 @@
     "start": "bash scripts/start.sh",
     "typecheck": "tsc --noEmit",
     "test": "vitest run",
-    "gen": "node scripts/gen-contract.ts"
+    "gen": "node scripts/gen-contract.ts",
+    "e2e:doc": "node e2e/run-doc-cases.ts --junit e2e-results/junit-native.xml",
+    "e2e:all-books": "node e2e/all-books.ts",
+    "e2e:extract": "python3 tools/e2e/extract_cases.py",
+    "format": "prettier --write \"src/**/*.ts\" \"test/**/*.ts\" \"tools/**/*.ts\" \"scripts/**/*.ts\" \"e2e/**/*.ts\" vitest.config.ts",
+    "format:check": "prettier --check \"src/**/*.ts\" \"test/**/*.ts\" \"tools/**/*.ts\" \"scripts/**/*.ts\" \"e2e/**/*.ts\" vitest.config.ts"
   },
   "dependencies": {
     "@hono/node-server": "2.1.11",
@@ -28,6 +33,7 @@
     "@types/node": "26.6.7",
     "@types/nodemailer": "8.0.2",
     "@types/smtp-server": "3.5.13",
+    "fflate": "0.8.2",
     "prettier": "3.10.1",
     "smtp-server": "3.21.4",
     "typescript": "7.0.2",

@@ -96,3 +96,53 @@ def part(content: str) -> dict[str, object]:
 
 
 _ = re
+
+
+@dataclass(frozen=True)
+class BodyPara:
+    style: str
+    text: str
+    header_label: str  # the resource name in the header of the section this paragraph is in ("" when the header has none)
+    section: int
+
+
+def header_label_text(z: zipfile.ZipFile, part_name: str, book: str = "") -> str:
+    """The resource name of a header part: its text without the book (first run) and the chapter field result."""
+    root = xml(z, part_name)
+    texts = [t.text or "" for t in root.iter(f"{W}t")]
+    texts = [t for t in texts if t != book]
+    return texts[0] if texts and not texts[0].isdigit() else ""
+
+
+def body_paragraphs(z: zipfile.ZipFile, book: str = "luk") -> list[BodyPara]:
+    """Every paragraph after the cover section, each with the header label of the section it belongs to."""
+    rels = {r.get("Id", ""): r.get("Target", "") for r in xml(z, "word/_rels/document.xml.rels")}
+    body = xml(z, "word/document.xml").find(f"{W}body")
+    assert body is not None
+    sections: list[tuple[list[tuple[str, str]], str]] = []  # (paragraphs, header part) per section, in order
+    current: list[tuple[str, str]] = []
+
+    def close(sect: ET.Element) -> None:
+        nonlocal current
+        ref = sect.find(f"{W}headerReference")
+        assert ref is not None
+        sections.append((current, rels[ref.get(f"{R}id", "")]))
+        current = []
+
+    for child in body:
+        if child.tag == f"{W}p":
+            ppr = child.find(f"{W}pPr")
+            style_el = ppr.find(f"{W}pStyle") if ppr is not None else None
+            style = style_el.get(f"{W}val", "") if style_el is not None else ""
+            text = "".join(t.text or "" for t in child.iter(f"{W}t"))
+            current.append((style, text))
+            sect = ppr.find(f"{W}sectPr") if ppr is not None else None
+            if sect is not None:
+                close(sect)
+        elif child.tag == f"{W}sectPr":
+            close(child)
+    out: list[BodyPara] = []
+    for n, (paras, part_name) in enumerate(sections[1:], 1):  # section 0 is the cover
+        label = header_label_text(z, f"word/{part_name}", book)
+        out.extend(BodyPara(style, text, label, n) for style, text in paras)
+    return out

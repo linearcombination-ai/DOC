@@ -8,3 +8,5 @@ core/pkg-fault/
 run/
 vendor/
 scratch/
+ui-results/
+e2e-results/

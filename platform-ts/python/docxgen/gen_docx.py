@@ -48,6 +48,8 @@ FRAME = '<w:framePr w:dropCap="drop" w:lines="2" w:hSpace="72" w:wrap="around" w
 
 
 REL_HYPERLINK = "http://schemas.openxmlformats.org/officeDocument/2006/relationships/hyperlink"
+REL_HEADER = "http://schemas.openxmlformats.org/officeDocument/2006/relationships/header"
+HEADER_CT = "application/vnd.openxmlformats-officedocument.wordprocessingml.header+xml"
 LINK_RPR = '<w:rPr><w:rStyle w:val="PlainHyperlinkChar0"/></w:rPr>'
 ID_RE = re.compile(r"""\bid\s*=\s*(?:"([^"]*)"|'([^']*)')""")
 
@@ -84,6 +86,8 @@ class Body(HTMLParser):
         self.links_internal = 0
         self.links_external = 0
         self.xml: list[str] = []
+        self.kinds: list[tuple[str, str]] = []  # per paragraph in `xml`: ("title", resource title) | ("space", "") | ("content", "")
+        self.plain = ""
         self.cur: tuple[str, str] | None = None
         self.runs: list[str] = []
         self.sup = False
@@ -108,6 +112,7 @@ class Body(HTMLParser):
         elif tag in BLOCKS:
             self.cur = (tag, cls.split()[0] if cls else "")
             self.runs = []
+            self.plain = ""
         elif tag == "sup":
             self.sup = True
         elif tag == "br":
@@ -171,6 +176,7 @@ class Body(HTMLParser):
                     continue
                 rpr = LINK_RPR if self.link is not None else ('<w:rPr><w:rStyle w:val="VerseNumber"/></w:rPr>' if self.sup else "")
                 self._add(f'<w:r>{rpr}<w:t xml:space="preserve">{escape(text)}</w:t></w:r>')
+                self.plain += text
             _ = i
 
     def _emit(self) -> None:
@@ -191,6 +197,7 @@ class Body(HTMLParser):
             runs = ""
         if style == "Heading1" or runs.strip() or style in ("LineSpace",):
             self.xml.append(f"<w:p><w:pPr>{ppr}</w:pPr>{self._bookmarked(runs)}</w:p>")
+            self.kinds.append(("title", self.plain.strip()) if style == "Heading1" else ("space", "") if style == "LineSpace" else ("content", ""))
         self.cur_ids = []
 
     def _bookmarked(self, runs: str) -> str:
@@ -205,6 +212,33 @@ class Body(HTMLParser):
             starts += f'<w:bookmarkStart w:id="{n}" w:name="{bookmark_name(element_id)}"/>'
             ends += f'<w:bookmarkEnd w:id="{n}"/>'
         return f"{starts}{runs}{ends}"
+
+
+def plan_sections(kinds: list[tuple[str, str]]) -> tuple[list[str], list[int]]:
+    """Cut the body into continuous sections at the resource titles, so the running header can name the resource in force at the top of a page.
+
+    `kinds` has one entry per body paragraph: ("title", the Heading 1 text), ("space", "") for a line-space paragraph, ("content", "") for the rest.
+    Returns (the header label of every section, the index of the last paragraph of every section but the last). Rules:
+    * a title that follows content starts a new section labelled with its text, unless the section already has that label (two runs of one resource
+      are one section);
+    * titles that follow each other with nothing but line spaces between (a book name, then the resource title) share one section, labelled with the
+      last of them, so a page never carries a title that has no content of its own;
+    * content before the first title belongs to a first section with the label "".
+    """
+    labels = [""]
+    ends: list[int] = []
+    has_content = False
+    for i, (kind, label) in enumerate(kinds):
+        if kind == "content":
+            has_content = True
+        elif kind == "title":
+            if not has_content:
+                labels[-1] = label
+            elif label != labels[-1]:
+                ends.append(i - 1)
+                labels.append(label)
+                has_content = False
+    return labels, ends
 
 
 def numbering_patch(xml: str, nums: list[int]) -> str:
@@ -229,6 +263,22 @@ def build(parts: list[dict[str, object]], book: str, title1: str, title2: str) -
         if isinstance(c, str):
             p.feed(c)
     p.close()
+    labels, ends = plan_sections(p.kinds)
+    header_ids: dict[str, str] = {}
+    for label in labels:
+        if label and label not in header_ids:
+            header_ids[label] = f"rIdHL{len(header_ids) + 1}"
+
+    def sect_for(index: int, continuous: bool) -> str:
+        """The body section properties for section `index`: its resource's header part (header2 when it has no resource), the shared footer."""
+        header = header_ids.get(labels[index], "rIdH2")
+        return base_docx.sect(LOOK, False, header, "rIdF2", continuous)
+
+    paragraphs = list(p.xml)
+    for n, end in enumerate(ends):
+        # the section that ends at paragraph `end` is section n; the first body section starts on a new page (after the cover), the others are continuous
+        sect = sect_for(n, continuous=n > 0)
+        paragraphs[end] = paragraphs[end].replace("</w:pPr>", f"{sect}</w:pPr>", 1)
     zin = zipfile.ZipFile(io.BytesIO(base))
     out = io.BytesIO()
     with zipfile.ZipFile(out, "w", zipfile.ZIP_DEFLATED) as z:
@@ -237,16 +287,22 @@ def build(parts: list[dict[str, object]], book: str, title1: str, title2: str) -
             if info.filename == "word/document.xml":
                 s = data.decode("utf-8")
                 cut = s.rindex("<w:sectPr>")
-                s = s[:cut] + "".join(p.xml) + s[cut:]
+                s = s[:cut] + "".join(paragraphs) + sect_for(len(labels) - 1, len(labels) > 1) + s[cut:].split("</w:sectPr>", 1)[1]
                 data = s.encode("utf-8")
             elif info.filename == "word/styles.xml":
                 data = styles_xml(LOOK).encode("utf-8")
             elif info.filename == "word/numbering.xml":
                 data = numbering_patch(data.decode("utf-8"), p.nums).encode("utf-8")
-            elif info.filename == "word/_rels/document.xml.rels" and p.rels:
+            elif info.filename == "word/_rels/document.xml.rels" and (p.rels or header_ids):
                 rels = "".join(f'<Relationship Id="{rid}" Type="{REL_HYPERLINK}" Target="{escape(url, {chr(34): "&quot;"})}" TargetMode="External"/>' for rid, url in p.rels)
+                rels += "".join(f'<Relationship Id="{rid}" Type="{REL_HEADER}" Target="headerL{n}.xml"/>' for n, rid in enumerate(header_ids.values(), 1))
                 data = data.decode("utf-8").replace("</Relationships>", rels + "</Relationships>").encode("utf-8")
+            elif info.filename == "[Content_Types].xml" and header_ids:
+                overrides = "".join(f'<Override PartName="/word/headerL{n}.xml" ContentType="{HEADER_CT}"/>' for n in range(1, len(header_ids) + 1))
+                data = data.decode("utf-8").replace("</Types>", overrides + "</Types>").encode("utf-8")
             z.writestr(info.filename, data)
+        for n, label in enumerate(header_ids, 1):
+            z.writestr(f"word/headerL{n}.xml", base_docx.running_header(book, label))
     return out.getvalue(), p.warnings
 
 
