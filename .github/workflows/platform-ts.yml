@@ -11,15 +11,15 @@ on:
   workflow_dispatch:
     inputs:
       jobs:
-        description: "Which jobs: all, static, unit, stack (build + smoke), e2e-api, e2e-native, e2e-all-books, e2e-ui, ops (a comma list also works). Note: workflow_dispatch only works for a workflow file on the default branch; on this branch use the commit-message markers instead"
+        description: "Which jobs: all, static, unit, stack (build + smoke), e2e-api, e2e-native, e2e-all-books, e2e-ui, ops, pdf-look (a comma list also works). Note: workflow_dispatch only works for a workflow file on the default branch; on this branch use the commit-message markers instead"
         required: false
         default: all
 
 # A newer push cancels an older plain run on the same ref; a run that carries an end-to-end marker in its commit message is never cancelled by a later push
 # (it has its own group), because those runs take tens of minutes.
 concurrency:
-  group: platform-ts-${{ github.ref }}-${{ contains(github.event.head_commit.message, '[e2e') && github.sha || 'plain' }}
-  cancel-in-progress: ${{ !contains(github.event.head_commit.message, '[e2e') }}
+  group: platform-ts-${{ github.ref }}-${{ (contains(github.event.head_commit.message, '[e2e') || contains(github.event.head_commit.message, '[pdf]')) && github.sha || 'plain' }}
+  cancel-in-progress: ${{ !(contains(github.event.head_commit.message, '[e2e') || contains(github.event.head_commit.message, '[pdf]')) }}
 
 permissions:
   contents: read
@@ -44,6 +44,7 @@ jobs:
       e2e_all_books: ${{ steps.sel.outputs.e2e_all_books }}
       e2e_ui: ${{ steps.sel.outputs.e2e_ui }}
       ops: ${{ steps.sel.outputs.ops }}
+      pdf_look: ${{ steps.sel.outputs.pdf_look }}
     steps:
       - id: sel
         env:
@@ -59,13 +60,14 @@ jobs:
             case "$MSG" in *"[e2e-all-books]"*) want="$want,e2e-all-books";; esac
             case "$MSG" in *"[e2e-ui]"*) want="$want,e2e-ui";; esac
             case "$MSG" in *"[ops]"*) want="$want,ops";; esac
+            case "$MSG" in *"[pdf]"*) want="$want,pdf-look";; esac
           fi
           has() { case ",$want," in *,all,*|*,"$1",*) echo true;; *) echo false;; esac; }
           # the stack job (build + smoke) is also needed by every end-to-end job
-          stack=$(has stack); for j in e2e-api e2e-native e2e-all-books e2e-ui ops; do [ "$(has $j)" = true ] && stack=true; done
+          stack=$(has stack); for j in e2e-api e2e-native e2e-all-books e2e-ui ops pdf-look; do [ "$(has $j)" = true ] && stack=true; done
           {
             echo "static=$(has static)"; echo "unit=$(has unit)"; echo "stack=$stack"
-            echo "e2e_api=$(has e2e-api)"; echo "e2e_native=$(has e2e-native)"; echo "e2e_all_books=$(has e2e-all-books)"; echo "e2e_ui=$(has e2e-ui)"; echo "ops=$(has ops)"
+            echo "e2e_api=$(has e2e-api)"; echo "e2e_native=$(has e2e-native)"; echo "e2e_all_books=$(has e2e-all-books)"; echo "e2e_ui=$(has e2e-ui)"; echo "ops=$(has ops)"; echo "pdf_look=$(has pdf-look)"
           } >> "$GITHUB_OUTPUT"
           echo "selected: $want" | tee -a "$GITHUB_STEP_SUMMARY"
 
@@ -90,7 +92,9 @@ jobs:
           curl -fsSL -o /usr/local/bin/hadolint https://github.com/hadolint/hadolint/releases/download/v2.15.1/hadolint-linux-x86_64
           chmod +x /usr/local/bin/hadolint
           curl -fsSL https://github.com/rhysd/actionlint/releases/download/v1.7.12/actionlint_1.7.12_linux_amd64.tar.gz | tar -xz -C /usr/local/bin actionlint
-          pip install --quiet mypy==2.4.1 pytest httpx fastapi -r platform-ts/python/requirements.txt
+          pip install --quiet mypy==2.4.1 pytest httpx fastapi pdfplumber -r platform-ts/python/requirements.txt
+          # the PDF look test reads glyph fonts and positions: it needs the family the look names and Pango for WeasyPrint
+          sudo apt-get update -qq && sudo apt-get install -y -qq fonts-noto-core libpango-1.0-0 libpangoft2-1.0-0
       - name: hadolint
         working-directory: platform-ts
         run: |
@@ -119,9 +123,9 @@ jobs:
       - name: The native e2e cases are what DOC's Python tests say now (no drift)
         working-directory: platform-ts
         run: python tools/e2e/extract_cases.py --check
-      - name: docx checks (title strings, blank page, hyperlinks, running header)
+      - name: docx and PDF checks (title strings, no table of contents, hyperlinks, running header, PDF indents and fonts against the docx)
         working-directory: platform-ts/python/tests
-        run: PYTHONPATH=../docxgen python -m pytest -q .
+        run: PYTHONPATH=..:../docxgen python -m pytest -q -o log_cli=false .
 
   unit:
     name: Unit and integration tests (Valkey)
@@ -314,6 +318,58 @@ jobs:
           name: smoke-results
           path: ci-out
           retention-days: 14
+
+  # The PDF has the docx's look: ceb and en Luke with every resource type offered (notes, Bible commentary, words, questions, scripture) as a docx and as a PDF
+  # through WeasyPrint and through Prince; platform-ts/python/pdfcheck.py compares the glyph positions, sizes and fonts of the PDFs with what the docx's styles say,
+  # and the files and page images are attached for the side-by-side look.
+  pdf-look:
+    name: PDF look against the docx (ceb and en Luke)
+    needs: [plan, build]
+    if: ${{ always() && needs.build.result == 'success' && needs.plan.outputs.pdf_look == 'true' }}
+    runs-on: ubuntu-24.04
+    timeout-minutes: 60
+    env:
+      IMAGE_TAG: ci
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.13"
+      - run: pip install --quiet pdfplumber pymupdf
+      - uses: actions/download-artifact@v4
+        with:
+          pattern: image-*
+          path: ${{ runner.temp }}/images
+          merge-multiple: true
+      - name: Load images
+        run: for f in "${{ runner.temp }}"/images/*.tar; do docker load -i "$f"; done
+      - name: Start the stack
+        working-directory: platform-ts
+        run: |
+          docker compose up -d --no-build
+          bash ci/wait-healthy.sh 300 valkey api worker gateway frontend
+      - name: Documents, PDF check, page images
+        working-directory: platform-ts
+        run: |
+          mkdir -p ../ci-out/pdf-look
+          OUT=../ci-out/pdf-look python3 ci/pdf_look_check.py 2>&1 | tee ../ci-out/pdf-look/log.txt
+          cat ../ci-out/pdf-look/pdf-look-summary.md >> "$GITHUB_STEP_SUMMARY"
+      - name: Logs
+        if: always()
+        working-directory: platform-ts
+        run: |
+          mkdir -p ../ci-out/pdf-look
+          docker compose logs --no-color --timestamps > ../ci-out/pdf-look/compose-logs.txt 2>&1
+      - name: Tear down
+        if: always()
+        working-directory: platform-ts
+        run: docker compose down -v
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: pdf-look
+          path: ci-out/pdf-look
+          retention-days: 30
 
   # ---------------------------------------------------------------------------------------------------------------------------------------------
   # DOC's own end-to-end tests (tests/e2e/doc), on this build's stack and on DOC's FastAPI + Celery baseline, in the same run.
