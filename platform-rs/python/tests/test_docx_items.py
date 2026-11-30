@@ -63,11 +63,23 @@ def test_title_page_check_catches_the_old_layout(built: Path) -> None:
 def test_no_page_left_intentionally_blank(built: Path) -> None:
     doc = docx_check.Docx.open(built)
     assert docx_check.no_blank_page(doc) == []
-    # and no empty page between the table of contents and the body: the TOC paragraph is followed by the section break and nothing with a page break
+    # the front matter ends with the license block and then the section break: exactly one hard page break (the license block's own) before it,
+    # so no page exists only to place something that is gone
     xml = doc.parts["word/document.xml"].decode("utf-8")
-    toc = xml.index("TOC ")
-    first_section_break = xml.index("<w:sectPr>", toc)
-    assert xml.count('w:type="page"', toc, first_section_break) == 0
+    first_section_break = xml.index("<w:sectPr>")
+    assert xml.count('w:type="page"', 0, first_section_break) == 1
+
+
+def test_no_table_of_contents_anywhere_in_the_package(built: Path) -> None:
+    """Item 11 of the second round: no TOC field, no TOC text, no table-of-contents content control, no setting that makes Word ask to build one."""
+    doc = docx_check.Docx.open(built)
+    for name, raw in doc.parts.items():
+        if name.endswith((".xml", ".rels")):
+            text = raw.decode("utf-8")
+            assert "TOC" not in text.replace("TOCHeading", ""), f"{name} mentions a TOC"
+            assert "table of contents" not in text.lower(), f"{name} mentions a table of contents"
+            assert "docPartGallery" not in text, f"{name} has a built-in building block (a TOC control)"
+    assert "updateFields" not in doc.parts["word/settings.xml"].decode("utf-8")
 
 
 def test_header_names_each_resource_only_from_its_own_title(built: Path) -> None:

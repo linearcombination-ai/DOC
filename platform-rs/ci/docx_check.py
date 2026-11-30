@@ -151,7 +151,7 @@ def no_blank_page(doc: Docx) -> list[str]:
 def headers(doc: Docx) -> list[str]:
     problems: list[str] = []
     secs = doc.sections()
-    # the cover section(s) come first (title page, licence, table of contents): those are the sections before the first one that has a
+    # the cover section(s) come first (title page, licence): those are the sections before the first one that has a
     # chapter-number field in its header; only body sections are checked
     body_secs = [s for s in secs if "STYLEREF" in doc.parts["word/" + doc.rels[s.header_rid][1]].decode("utf-8")]
     if not body_secs:

@@ -4,7 +4,7 @@
 #
 # Which jobs run: a push runs `static`, `rust` and `stack` (build + smoke). Markers in the head commit message add more: [e2e] the API end-to-end
 # jobs on both stacks, [e2e-ui] the frontend tests on both stacks (and the New Testament tab screenshots), [ops] the operations scenarios, [e2e-native] the
-# native Rust suite compared with DOC's pytest, [all66] the all-66-books test, [docx] the docx checks on real ceb+en content, [all] everything. workflow_dispatch takes the
+# native Rust suite compared with DOC's pytest, [all66] the all-66-books test, [docx] the docx checks on real ceb+en content, [pdf] the PDF look against the docx (ceb+en Luke, both engines; files and page images attached), [all] everything. workflow_dispatch takes the
 # `jobs` input instead (it only works for a workflow file on the default branch, so on this experiment branch the markers are the way).
 #
 # The CI scripts under platform-rs/ci (wait-healthy, smoke, ops, loadgen, e2e_table, stats) and the shape of the end-to-end jobs follow the
@@ -19,7 +19,7 @@ on:
   workflow_dispatch:
     inputs:
       jobs:
-        description: "Which jobs: all, static, rust, stack (build + smoke), e2e-api, e2e-ui, ops, e2e-native, all66, docx (a comma list also works)"
+        description: "Which jobs: all, static, rust, stack (build + smoke), e2e-api, e2e-ui, ops, e2e-native, all66, docx, pdf-look (a comma list also works)"
         required: false
         default: all
 
@@ -51,6 +51,7 @@ jobs:
       e2e_native: ${{ steps.sel.outputs.e2e_native }}
       all66: ${{ steps.sel.outputs.all66 }}
       docx: ${{ steps.sel.outputs.docx }}
+      pdf_look: ${{ steps.sel.outputs.pdf_look }}
     steps:
       - id: sel
         env:
@@ -68,14 +69,15 @@ jobs:
             case "$MSG" in *"[e2e-native]"*) want="$want,e2e-api,e2e-native";; esac
             case "$MSG" in *"[all66]"*) want="$want,all66";; esac
             case "$MSG" in *"[docx]"*) want="$want,docx";; esac
+            case "$MSG" in *"[pdf]"*) want="$want,pdf-look";; esac
           fi
           has() { case ",$want," in *,all,*|*,"$1",*) echo true;; *) echo false;; esac; }
           # the stack job (build + smoke) is also needed by every end-to-end job
-          stack=$(has stack); for j in e2e-api e2e-ui ops e2e-native all66 docx; do [ "$(has $j)" = true ] && stack=true; done
+          stack=$(has stack); for j in e2e-api e2e-ui ops e2e-native all66 docx pdf-look; do [ "$(has $j)" = true ] && stack=true; done
           {
             echo "static=$(has static)"; echo "rust=$(has rust)"; echo "stack=$stack"
             echo "e2e_api=$(has e2e-api)"; echo "e2e_ui=$(has e2e-ui)"; echo "ops=$(has ops)"
-            echo "e2e_native=$(has e2e-native)"; case ",$want," in *,all66,*) echo "all66=true";; *) echo "all66=false";; esac; echo "docx=$(has docx)"  # all66 is slow: only when named, not by [all]
+            echo "e2e_native=$(has e2e-native)"; case ",$want," in *,all66,*) echo "all66=true";; *) echo "all66=false";; esac; echo "docx=$(has docx)"; echo "pdf_look=$(has pdf-look)"  # all66 is slow: only when named, not by [all]
           } >> "$GITHUB_OUTPUT"
           echo "selected: $want" | tee -a "$GITHUB_STEP_SUMMARY"
 
@@ -98,7 +100,9 @@ jobs:
           curl -fsSL -o /usr/local/bin/hadolint https://github.com/hadolint/hadolint/releases/download/v2.15.1/hadolint-linux-x86_64
           chmod +x /usr/local/bin/hadolint
           curl -fsSL https://github.com/rhysd/actionlint/releases/download/v1.7.12/actionlint_1.7.12_linux_amd64.tar.gz | tar -xz -C /usr/local/bin actionlint
-          pip install --quiet mypy==2.4.1 jsonschema pyyaml types-jsonschema types-PyYAML fastapi httpx weasyprint pytest
+          pip install --quiet mypy==2.4.1 jsonschema pyyaml types-jsonschema types-PyYAML fastapi httpx weasyprint pytest pdfplumber pymupdf
+          # the PDF look test reads glyph fonts and positions: it needs the family the look names (Noto Sans) and Pango for WeasyPrint
+          sudo apt-get update -qq && sudo apt-get install -y -qq fonts-noto-core libpango-1.0-0 libpangoft2-1.0-0
       - name: hadolint
         working-directory: platform-rs
         run: |
@@ -123,13 +127,13 @@ jobs:
         working-directory: platform-rs
         run: |
           MYPYPATH=python/docx mypy --strict python/seam_server.py python/docx_worker.py python/pdf_worker.py e2e/e2e_remote.py ci/check_compose.py ci/check_build_paths.py ci/e2e_table.py ci/loadgen.py ci/stats_summary.py \
-            ci/docx_check.py ci/docx_pages.py ci/docx_real.py ci/native_parity.py python/tests/docx_fixture.py python/tests/test_docx_items.py python/tests/test_docx_pages.py python/tests/test_native_parity.py
+            ci/docx_check.py ci/docx_pages.py ci/docx_real.py ci/native_parity.py ci/pdf_look_check.py python/pdf_look.py python/pdfcheck.py python/tests/docx_fixture.py python/tests/test_docx_items.py python/tests/test_docx_pages.py python/tests/test_native_parity.py python/tests/test_pdf_look.py
           python ci/check_no_any.py python ci e2e scripts
-      - name: Python tests of the docx writer (items 2, 8, 9, 10) and of the CI comparison scripts
+      - name: Python tests of the docx writer (items 2, 8, 9, 10, 11), of the PDF look (item 12) and of the CI comparison scripts
         working-directory: platform-rs
         run: |
           pip install --quiet pytest
-          python -m pytest python/tests -q
+          python -m pytest python/tests -q -o log_cli=false
 
   # ---------------------------------------------------------------------------------------------------------------------------------------------
   # The Rust workspace: clippy, the whole test suite against a real Valkey (the binary the stack runs) and a real Python seam service.
@@ -1035,6 +1039,61 @@ jobs:
         if: always()
         with:
           name: docx-real
+          path: ci-out
+          retention-days: 14
+
+  # ---------------------------------------------------------------------------------------------------------------------------------------------
+  # The PDF has the docx's look (item 12 of the second round): ceb and en Luke with every resource type offered (notes, Bible commentary, words, questions,
+  # scripture) as a docx and as a PDF through WeasyPrint and through Prince; python/pdfcheck.py compares the glyph positions, sizes and fonts of each PDF with
+  # what the docx's styles say; the files and page images are the artifact, for the side-by-side look.
+  # ---------------------------------------------------------------------------------------------------------------------------------------------
+  pdf-look:
+    name: PDF look against the docx (ceb and en Luke)
+    needs: [plan, build]
+    if: ${{ always() && needs.build.result == 'success' && needs.plan.outputs.pdf_look == 'true' }}
+    runs-on: ubuntu-24.04
+    timeout-minutes: 60
+    env:
+      PYWORKER_MEM: 4g
+      WORKER_MEM: 2g
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.13"
+      - run: pip install --quiet pdfplumber pymupdf
+      - uses: actions/download-artifact@v4
+        with:
+          pattern: "image-*"
+          path: ${{ runner.temp }}/images
+          merge-multiple: true
+      - name: Load images
+        run: for f in "${{ runner.temp }}"/images/*.tar; do docker load -i "$f"; done
+      - name: Start the stack
+        working-directory: platform-rs
+        run: |
+          mkdir -p ../ci-out
+          docker compose up -d --no-build valkey pyworker api worker gateway
+          bash ci/wait-healthy.sh 300 valkey pyworker api worker gateway
+      - name: ceb + en, Luke, every resource type, docx and PDF (WeasyPrint, Prince)
+        working-directory: platform-rs
+        run: |
+          set -o pipefail
+          API=http://localhost:5005 FILES=http://localhost:8089 OUT=../ci-out/pdf-look python3 ci/pdf_look_check.py 2>&1 | tee ../ci-out/pdf-look.txt
+      - name: Logs
+        if: always()
+        working-directory: platform-rs
+        run: |
+          mkdir -p ../ci-out
+          docker compose logs --no-color --timestamps --tail=3000 > ../ci-out/compose-logs.txt 2>&1
+      - name: Tear down
+        if: always()
+        working-directory: platform-rs
+        run: docker compose down -v
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: pdf-look
           path: ci-out
           retention-days: 14
 
