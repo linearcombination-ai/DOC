@@ -351,6 +351,7 @@ jobs:
       - name: Documents, PDF check, page images
         working-directory: platform-ts
         run: |
+          set -o pipefail
           mkdir -p ../ci-out/pdf-look
           OUT=../ci-out/pdf-look python3 ci/pdf_look_check.py 2>&1 | tee ../ci-out/pdf-look/log.txt
           cat ../ci-out/pdf-look/pdf-look-summary.md >> "$GITHUB_STEP_SUMMARY"
