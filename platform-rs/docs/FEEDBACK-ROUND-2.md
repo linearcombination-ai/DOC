@@ -17,3 +17,6 @@ Proof: `python/pdfcheck.py` (glyph positions with pdfplumber, compared with the 
 * Line breaking, hyphenation and justification differ between Word, WeasyPrint and Prince; line and page breaks are not identical.
 * Heading outline levels are Word navigation; the PDF has bookmarks only if the engine makes them.
 * The list marker glyph: Word's Symbol bullet vs a Unicode bullet in the PDF (position equal, shape may differ).
+
+## Evidence
+CI run https://github.com/linearcombination-ai/DOC/actions/runs/46525152204 (markers `[pdf] [docx] [e2e]`): static (24 Python tests, mypy --strict), Rust tests, the docx job, the DOC e2e pass table on the Rust stack (334 passed, 0 failed, 132 skipped, the same as before) and the job `pdf-look`: both engines "matches the docx" (Heading 4 and Indented definition text at 14.4 pt = 0.2 in, List Number 2 and List Bullet 3 at 36 pt, List Number 3 at 54 pt, sizes and bold equal). The artifact `pdf-look` holds `luke.docx`, `luke-weasyprint.pdf`, `luke-prince.pdf`, the summary and page images.
