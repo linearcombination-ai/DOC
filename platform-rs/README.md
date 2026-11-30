@@ -56,6 +56,15 @@ Ten items of feedback after trying this build; what was done for each, how to ru
 
 Items 5 (semicolon-free TypeScript) and the TypeScript side of 6 belong to the other build.
 
+## The captain's third round (task doc-fb2-rs): items 11 and 12
+
+| Item | Where | Run it |
+|---|---|---|
+| 11. no table of contents in the docx | `python/docx/base_docx.py`, tests `python/tests/test_docx_items.py` | `python -m pytest python/tests`; CI job `docx` |
+| 12. the PDF has the docx's look (indents of the notes and commentary blocks, fonts, sizes, spacing, header, footer) | `python/docx/style_table.py` (`css()`: one table, docx styles and PDF CSS), `python/pdf_look.py`, `python/pdf_worker.py` (`look_parts`), `crates/doc-jobs/src/pipeline.rs` (`pdf_look_parts`), setting `DOC_PDF_LOOK` (`docx` default, `doc` = the old PDF) | `python -m pytest python/tests`; CI job `pdf-look` (marker `[pdf]`): ceb and en Luke, docx + PDF by WeasyPrint and by Prince, `python/pdfcheck.py` reads indents, sizes, bold and fonts from the PDF's glyphs and compares them with the docx's own styles; the files and page images are the artifact `pdf-look` |
+
+What was done, the evidence and what has no PDF equivalent: `docs/FEEDBACK-ROUND-2.md` and `data/doc-fb2-rs/report.md`.
+
 ## Evidence
 
 CI runs on the fork (`linearcombination-ai/DOC`, workflow `platform-rs`, branch `exp/platform-rs`): images are built on the runner (never pushed), the stack is brought up with `docker compose`, and DOC's own tests run against it next to the same tests on DOC's FastAPI + Celery stack, in the same run:

@@ -38,6 +38,9 @@ pub struct PdfJob {
     pub input_html: PathBuf,
     pub output_path: PathBuf,
     pub engine: String,
+    /// The JSON file (`parts`, `book_name`, `title1`, `title2`) the PDF in the docx's look is made from; absent: render `input_html` as it is.
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub look_parts: Option<PathBuf>,
 }
 
 /// At start: can the engine be used at all? An error is a configuration problem, not a runtime surprise.

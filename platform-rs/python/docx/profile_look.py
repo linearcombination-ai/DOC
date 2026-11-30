@@ -32,8 +32,8 @@ LOOK = Profile(
         Style("UlbPoetry2", "ULB Poetry 2", css="p.ulb-poetry-2", line=("exact", 15.0), after_pt=0, first_line_in=0.5),
         Style("UlbChapterNumber", "ULB Chapter Number", css="p.ulb-chapter-num", size_pt=31.5, line=("exact", 30.0), after_pt=0, keep_next=True, bold=False),
         Style("VerseNumber", "Verse Number", kind="character", based_on="DefaultParagraphFont", css="sup.vn", vert_align="superscript"),
-        Style("ListNumber2", "List Number 2", list_kind="number", contextual_spacing=True, q_format=False, left_in=0.5),
-        Style("ListNumber3", "List Number 3", list_kind="number", contextual_spacing=True, q_format=False, left_in=0.75),
-        Style("ListBullet3", "List Bullet 3", list_kind="bullet", contextual_spacing=True, q_format=False, left_in=0.5),
+        Style("ListNumber2", "List Number 2", css="li.num-2", list_kind="number", contextual_spacing=True, q_format=False, left_in=0.5),
+        Style("ListNumber3", "List Number 3", css="li.num-3", list_kind="number", contextual_spacing=True, q_format=False, left_in=0.75),
+        Style("ListBullet3", "List Bullet 3", css="li.bullet-3", list_kind="bullet", contextual_spacing=True, q_format=False, left_in=0.5),
     ),
 )

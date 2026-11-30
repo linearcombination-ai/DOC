@@ -342,6 +342,7 @@ impl JobdConfig {
             fresh_for: Duration::from_secs(period_min * 60),
             stages,
             structure: e.choice("DOC_JOBD_STRUCTURE", "proposed_look", &["proposed_look", "as_built"]).to_string(),
+            pdf_look: e.choice("DOC_PDF_LOOK", "docx", &["docx", "doc"]).to_string(),
             dump_parts: e.get("DOC_JOBD_DUMP_PARTS").is_some(),
             core,
             templates,

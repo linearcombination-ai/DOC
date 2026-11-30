@@ -2,7 +2,10 @@
 
     python3 -I pdf_worker.py --job JOB.json
 
-JOB.json (version 1): ``job_id``, ``request_id``, ``input_html``, ``output_path``, ``engine``. Engines:
+JOB.json (version 1): ``job_id``, ``request_id``, ``input_html``, ``output_path``, ``engine``, and optionally ``look_parts`` (the path of a JSON file
+``{"parts": [...], "book_name": ..., "title1": ..., "title2": ...}``: the core's proposed-look parts, the very ones the docx is made from). With
+``look_parts`` the PDF is made in the docx's look (``pdf_look.py``: the docx's style table as CSS, its front matter, running header and footer) from those
+parts, and ``input_html`` (DOC's own HTML, which stays the request's HTML output) is not rendered. Engines:
 
 * ``weasyprint`` (default): the WeasyPrint library, imported here (the interpreter that runs this script must have it);
 * ``prince``: the ``prince`` command (``prince INPUT -o OUTPUT``); DOC's licence notes for Prince are the captain's.
@@ -28,6 +31,9 @@ import time
 from pathlib import Path
 
 SUPPORTED_VERSIONS = {1}
+
+sys.path.insert(0, str(Path(__file__).resolve().parent))
+import pdf_look  # noqa: E402
 
 
 def _log(event: str, request_id: str, job_id: str, **fields: str | int | float) -> None:
@@ -71,6 +77,19 @@ def _prince(src: Path, dst: Path) -> None:
     subprocess.run([exe, str(src), "-o", str(dst)], check=True, capture_output=True, timeout=3600)
 
 
+def look_html(parts_file: Path, out: Path) -> Path:
+    """Write the docx-look HTML document for the parts in `parts_file` to `out`; returns `out`. A ValueError says what is wrong with the file."""
+    raw: object = json.loads(parts_file.read_text(encoding="utf-8"))
+    if not isinstance(raw, dict):
+        raise ValueError("look_parts: expected an object")
+    parts = raw.get("parts")
+    if not isinstance(parts, list):
+        raise ValueError("look_parts: parts must be a list")
+    body = "".join(str(p["content"]) for p in parts if isinstance(p, dict) and isinstance(p.get("content"), str))
+    out.write_text(pdf_look.pdf_document(body, str(raw.get("book_name", "")), str(raw.get("title1", "")), str(raw.get("title2", ""))), encoding="utf-8")
+    return out
+
+
 def main(argv: list[str]) -> int:
     t0 = time.perf_counter()
     threading.Thread(target=_exit_when_orphaned, args=(os.getppid(),), daemon=True).start()
@@ -85,13 +104,21 @@ def main(argv: list[str]) -> int:
         job = {str(k): v for k, v in raw.items()}
         src, dst = Path(str(job["input_html"])), Path(str(job["output_path"]))
         engine, rid, jid = str(job.get("engine", "weasyprint")), str(job.get("request_id", "")), str(job.get("job_id", ""))
+        look_parts = Path(str(job["look_parts"])) if job.get("look_parts") else None
     except (OSError, ValueError, KeyError) as e:
         print(f"bad PdfJob: {e}", file=sys.stderr)
         return 2
     if engine not in ("weasyprint", "prince") or not src.is_file():
         print(f"cannot run: engine={engine!r} input exists={src.is_file()}", file=sys.stderr)
         return 2
-    _log("pdf_start", rid, jid, engine=engine)
+    dst.parent.mkdir(parents=True, exist_ok=True)
+    if look_parts is not None:
+        try:
+            src = look_html(look_parts, dst.with_name(dst.name + ".look.html"))
+        except (OSError, ValueError) as e:
+            print(f"bad look_parts: {e}", file=sys.stderr)
+            return 2
+    _log("pdf_start", rid, jid, engine=engine, look="docx" if look_parts is not None else "doc")
     fault = _fault_due()
     if fault == "hang":
         time.sleep(3600)
@@ -100,7 +127,6 @@ def main(argv: list[str]) -> int:
     elif fault == "exit3":
         print("injected internal error", file=sys.stderr)
         return 3
-    dst.parent.mkdir(parents=True, exist_ok=True)
     try:
         (_prince if engine == "prince" else _weasyprint)(src, dst)
     except Exception as e:  # noqa: BLE001 - any engine failure is transient from the supervisor's view

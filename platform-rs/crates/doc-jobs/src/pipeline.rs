@@ -64,6 +64,9 @@ pub struct PipelineConfig {
     /// The core's output structure for docx: `proposed_look` (what the template-free docx generator reads) or
     /// `as_built` (DOC's own HTML shapes, used to compare with the oracle). HTML jobs always use `as_built`.
     pub structure: String,
+    /// `docx` (default): a PDF is made in the docx's look from the core's proposed-look parts (the Python seam writes the HTML for the PDF engine
+    /// from the docx's own style table); `doc`: the PDF is DOC's own HTML through the engine, as before. The HTML output never changes.
+    pub pdf_look: String,
     /// Write the interleaver's parts next to the findings (`<key>.parts.json`); for comparison and debugging.
     pub dump_parts: bool,
     pub core: CoreConfig,
@@ -601,13 +604,33 @@ impl<C: Catalog, A: Acquirer, S: JobStore> DocPipeline<C, A, S> {
         Ok(())
     }
 
+    /// The parts the PDF in the docx's look is made from: the core run a second time with the structure the docx generator reads (`proposed_look`),
+    /// next to the first run that made DOC's own HTML (which DOC's tests parse and which is unchanged). Locating and provisioning are repeated
+    /// (a lookup and the on-disk clones, no new download). Written as `look-parts.json` in the scratch directory for the Python side.
+    async fn pdf_look_parts(&self, ctx: &JobCtx, p: &Prepared, scratch: &Path) -> Result<PathBuf, JobError> {
+        let key = &p.key;
+        let located = self.stage(ctx, key, "locate", self.cfg.stages.locate, self.locate(p)).await?;
+        let prov = self.stage(ctx, key, "provision", self.cfg.stages.provision, self.provision(&located)).await?;
+        let core_limit = self.cfg.stages.parse + self.cfg.stages.assemble;
+        let out = self.stage(ctx, key, "core", core_limit, self.core(ctx, p, &located, &prov, "proposed_look", true, scratch)).await?;
+        let first = &p.valid.resources[0];
+        let doc = json!({"parts": out.parts, "book_name": first.book.english_name(), "title1": out.title1, "title2": out.title2});
+        let bytes = serde_json::to_vec(&doc).map_err(|e| JobError::permanent("parts_encode", e.to_string()))?;
+        let path = scratch.join("look-parts.json");
+        tokio::fs::write(&path, &bytes).await.map_err(|e| JobError::transient("scratch_io", format!("{}: {e}", path.display())))?;
+        Ok(path)
+    }
+
     /// HTML to PDF through the Python seam (WeasyPrint or Prince); the PDF is placed under the request key.
-    async fn convert_pdf(&self, ctx: &JobCtx, key: &str, html_path: &Path, scratch: &Path, use_prince: bool) -> Result<PathBuf, JobError> {
+    ///
+    /// With `look_parts` the PDF is made in the docx's look from those parts (see `python/pdf_look.py`); `html_path` (DOC's own HTML) stays the
+    /// request's HTML output and is not rendered then.
+    async fn convert_pdf(&self, ctx: &JobCtx, key: &str, html_path: &Path, look_parts: Option<PathBuf>, scratch: &Path, use_prince: bool) -> Result<PathBuf, JobError> {
         let Some(cfg) = self.cfg.pdf.as_ref() else { return Err(JobError::permanent("pdf_not_configured", "no PDF engine is configured")) };
         ctx.progress(Progress::ConvertingToPdf).await;
         let out_scratch = scratch.join("out.pdf");
         let engine = if cfg.engine == "remote" { (if use_prince { "prince" } else { "weasyprint" }).to_string() } else { cfg.engine.clone() };
-        let job = PdfJob { version: 1, job_id: ctx.task_id.clone(), request_id: ctx.request_id.clone(), input_html: html_path.to_path_buf(), output_path: out_scratch.clone(), engine };
+        let job = PdfJob { version: 1, job_id: ctx.task_id.clone(), request_id: ctx.request_id.clone(), input_html: html_path.to_path_buf(), output_path: out_scratch.clone(), engine, look_parts };
         let report = if cfg.engine == "remote" {
             let Some(remote) = self.remote.as_ref() else { return Err(JobError::permanent("pdf_not_configured", "DOC_PDF_ENGINE=remote needs DOC_PYWORKER_URL")) };
             let (r, used, fell_back) = self.stage(ctx, key, "pdf", Duration::from_secs(3600), crate::remote::run_pdf_remote(&remote.1, &remote.0, &job, &scratch.join("pdf-job.json"), Some(ctx))).await?;
@@ -664,7 +687,8 @@ impl<C: Catalog, A: Acquirer, S: JobStore> Handler for DocPipeline<C, A, S> {
         }
         let mut attach: Option<(PathBuf, &'static str)> = if is_docx { Some((doc_path.clone(), DOCX_MIME)) } else { None };
         if want_pdf {
-            let pdf = self.convert_pdf(&ctx, &key, &doc_path, &scratch.path, p.valid.options.use_prince).await?;
+            let look_parts = if self.cfg.pdf_look == "docx" { Some(self.pdf_look_parts(&ctx, &p, &scratch.path).await?) } else { None };
+            let pdf = self.convert_pdf(&ctx, &key, &doc_path, look_parts, &scratch.path, p.valid.options.use_prince).await?;
             attach = Some((pdf, PDF_MIME));
         }
         if let Some((path, mime)) = attach {
