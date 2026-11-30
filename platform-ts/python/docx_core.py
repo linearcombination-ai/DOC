@@ -36,6 +36,7 @@ import jinja2
 
 sys.path.insert(0, str(Path(__file__).parent / "docxgen"))
 import gen_docx  # noqa: E402
+from pdf_look import pdf_document  # noqa: E402
 from profile_look import LOOK  # noqa: E402
 from style_table import css as style_css  # noqa: E402
 
@@ -59,7 +60,8 @@ class Job:
     title2: str
     output: Path
     fmt: str
-    #: `doc`: DOC's own HTML (its header template and CSS, its markup in the parts); `proposed`: the proposed look's skeleton and CSS
+    #: `doc`: DOC's own HTML (its header template and CSS, its markup in the parts); `proposed`: the proposed look's skeleton and CSS;
+    #: `pdf`: the docx's look as a PDF (pdf_look.py: the same style table, front matter, running header and footer as the docx), for the PDF format only
     look: str = "proposed"
     #: DOC's `assembly_layout_kind` (`1c`, `1c_c`, `2c_sl_sr`, `2c_sl_sr_c`): the compact layouts use the compact header template
     layout: str = "1c"
@@ -156,7 +158,7 @@ def load_job(path: str) -> Job:
     look = raw.get("look", "proposed")
     layout = raw.get("layout", "1c")
     pdf_engine = raw.get("pdf_engine", "weasyprint")
-    if look not in ("doc", "proposed") or pdf_engine not in ("auto", "prince", "weasyprint") or not isinstance(layout, str):
+    if look not in ("doc", "proposed", "pdf") or pdf_engine not in ("auto", "prince", "weasyprint") or not isinstance(layout, str):
         raise JobError("input", "look, layout or pdf_engine has an unknown value")
     return Job(
         request_key=str_field(raw, "request_key"),
@@ -201,6 +203,8 @@ def doc_header(job: Job) -> str:
 def html_document(job: Job) -> str:
     """The document as one HTML text. `look` doc: DOC's header and footer around the parts (what DOC writes); otherwise the proposed look's skeleton and CSS. Parts are the core's own HTML (already escaped by the core)."""
     body = part_content(job)
+    if job.look == "pdf":
+        return pdf_document(body, job.book, job.title1, job.title2)
     if job.look == "doc":
         return f"{doc_header(job)}{body}</body></html>"
     title = html.escape(f"{job.title1} {job.title2}".strip())

@@ -206,11 +206,19 @@ def numbering_xml() -> str:
 
 
 def css(p: Profile) -> str:
-    """The PDF side of the same table (selectors from Style.css)."""
+    """The PDF side of the same table (selectors from Style.css): the same fonts, sizes, colors, indents and spacing the docx styles carry.
+
+    Word adds a paragraph's space-after and the next paragraph's space-before; CSS margins collapse to the larger. So the space before is written as
+    `padding-top` (it does not collapse) and the space after as `margin-bottom`. A style with contextual spacing (Word's "don't add space between
+    paragraphs of the same style") has no space between two of its own paragraphs: its rule takes the space only on the last of a run (`:last-child`).
+    A character style (the verse number) gets only its character properties.
+    """
     pg = p.page
     r = [
         f"@page {{ size: {pg.width_in}in {pg.height_in}in; margin: {pg.top_in}in {pg.right_in}in {pg.bottom_in}in {pg.left_in}in; }}",
-        f"body {{ font-family: '{p.font}'; font-size: {p.size_pt}pt; color: #000; }}",
+        f"body {{ font-family: '{p.font}'; font-size: {p.size_pt}pt; line-height: {_line(p.line)}; color: #000; margin: 0; }}",
+        # the paragraph default (Normal): the profile's line and space after
+        f"p {{ margin: 0 0 {p.after_pt}pt 0; padding: 0; line-height: {_line(p.line)}; }}",
     ]
     for s in p.styles:
         if not s.css:
@@ -226,17 +234,29 @@ def css(p: Profile) -> str:
             d.append(f"font-style: {'italic' if s.italic else 'normal'}")
         if s.color:
             d.append(f"color: #{s.color}")
-        if s.align:
-            d.append(f"text-align: {'justify' if s.align == 'both' else s.align}")
-        d.append(f"margin-top: {s.before_pt or 0}pt")
-        d.append(f"margin-bottom: {s.after_pt if s.after_pt is not None else p.after_pt}pt")
-        if s.left_in:
-            d.append(f"margin-left: {s.left_in}in")
-        if s.first_line_in:
-            d.append(f"text-indent: {s.first_line_in}in")
-        if s.line:
-            d.append(f"line-height: {s.line[1]}pt" if s.line[0] == "exact" else f"line-height: {s.line[1]}")
-        if s.keep_next:
-            d.append("break-after: avoid")
+        if s.vert_align == "superscript":
+            d.append("vertical-align: super; font-size: 58%; line-height: 0")
+        if s.kind == "paragraph":
+            if s.align:
+                d.append(f"text-align: {'justify' if s.align == 'both' else s.align}")
+            d.append("margin-top: 0")
+            d.append(f"padding-top: {s.before_pt or 0}pt")
+            d.append(f"margin-bottom: {s.after_pt if s.after_pt is not None else p.after_pt}pt")
+            d.append(f"margin-left: {s.left_in or 0}in")
+            if s.first_line_in:
+                d.append(f"text-indent: {s.first_line_in}in")
+            if s.line:
+                d.append(f"line-height: {_line(s.line)}")
+            if s.keep_next:
+                d.append("break-after: avoid")
+            if s.keep_lines:
+                d.append("break-inside: avoid")
         r.append(f"{s.css} {{ {'; '.join(d)}; }}")
+        if s.contextual_spacing:
+            r.append(f"{s.css}:not(:last-child) {{ margin-bottom: 0; }}")
     return "\n".join(r)
+
+
+def _line(line: Line) -> str:
+    rule, v = line
+    return f"{v}pt" if rule == "exact" else f"{v}"
