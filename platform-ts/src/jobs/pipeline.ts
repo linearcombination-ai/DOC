@@ -254,7 +254,7 @@ export async function runDocumentJob(deps: PipelineDeps, data: JobData, ctx: Job
       }),
     )
 
-    // --- Assembling content (HTML and PDF in DOC's own markup unless OUTPUT_LOOK=proposed; the docx always uses the proposed look's styles)
+    // --- Assembling content (the HTML in DOC's own markup unless OUTPUT_LOOK=proposed; the docx and, by default, the PDF in the proposed look's styles)
     const look = jobs.OUTPUT_LOOK
     await ctx.setState(STAGE.assembling)
     const assembled = await timed(STAGE.assembling, () =>
@@ -273,6 +273,30 @@ export async function runDocumentJob(deps: PipelineDeps, data: JobData, ctx: Job
       ),
     )
     const findings: Finding[] = [...found.findings, ...provisioned.findings, ...assembled.findings, ...extraFindings]
+    // The PDF carries the docx's look (PDF_LOOK=docx, the default): the parts in the proposed-look markup the docx reads, a second assembly when the
+    // HTML (DOC's own markup, which DOC's tests parse) was assembled as built. The findings are the first assembly's: the same request, the same findings.
+    const htmlStructure = look === "doc" && data.kind !== "docx" ? "as_built" : "proposed_look"
+    const pdfInDocxLook = formats.includes("pdf") && jobs.PDF_LOOK === "docx"
+    const pdfParts =
+      pdfInDocxLook && htmlStructure === "as_built"
+        ? (
+            await timed(STAGE.assembling, () =>
+              stage(STAGE.assembling, dl(jobs.STAGE_ASSEMBLE_DEADLINE_MS), ctx.signal, (signal) =>
+                deps.core.assemble(
+                  {
+                    request: data.request,
+                    books: parsed.books,
+                    structure: "proposed_look",
+                    bug_compat: "fixed",
+                    unresolved: found.unresolved,
+                    findings: parsed.findings,
+                  },
+                  signal,
+                ),
+              ),
+            )
+          ).parts
+        : assembled.parts
 
     // --- Converting: one seam call per output format (docx; or html and then pdf)
     const book = requests.find((r) => USFM_TYPES.has(r.resource_type))?.book_code ?? requests[0]?.book_code ?? ""
@@ -289,13 +313,13 @@ export async function runDocumentJob(deps: PipelineDeps, data: JobData, ctx: Job
             request_id: data.requestId,
             job_id: ctx.jobId,
             request_key: data.key,
-            parts: assembled.parts.map((p) => ({ ...p, content: typeof p["content"] === "string" ? p["content"] : "" })),
+            parts: (format === "pdf" ? pdfParts : assembled.parts).map((p) => ({ ...p, content: typeof p["content"] === "string" ? p["content"] : "" })),
             layout_for_print: data.request["layout_for_print"] === true,
             title1: parsed.title1,
             title2: parsed.title2,
             book,
             output_path: tmp,
-            look: format === "docx" ? "proposed" : look,
+            look: format === "docx" ? "proposed" : format === "pdf" && pdfInDocxLook ? "pdf" : look,
             layout: typeof data.request["assembly_layout_kind"] === "string" ? data.request["assembly_layout_kind"] : "1c",
             pdf_engine: jobs.PDF_ENGINE === "prince" ? "prince" : jobs.PDF_ENGINE === "weasyprint" ? "weasyprint" : "auto",
             use_prince: data.request["use_prince"] === true,

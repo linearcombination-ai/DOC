@@ -1,0 +1,117 @@
+"""The PDF's look: the same description of the document as the docx, written as one HTML document with one stylesheet.
+
+The docx's styles and the PDF's CSS come from one table (`docxgen/profile_look.py`, `style_table.css`); this module adds what a page of PDF needs that
+a Word style table does not say: the front matter (title strings, license), the running header and footer (the docx's header part and footer part:
+"book, resource, chapter" and "Page n of N"), the drop-cap chapter number, list reset rules. The body is the core's proposed-look markup
+(`h1.resource-title`, `h4.tn-note`, `p.indented`, ...), the same the docx generator reads, so a paragraph has the same style in both.
+
+The HTML output of a request (`format` html) is not made here: it keeps DOC's own markup and CSS (`docx_core.html_document`, look `doc`).
+mypy --strict clean, no typing.Any.
+"""
+
+from __future__ import annotations
+
+import base64
+import html
+from pathlib import Path
+
+import base_docx
+from profile_look import LOOK
+from style_table import css as style_css
+
+MEDIA = Path(__file__).parent / "docxgen" / "media"
+
+
+def css_string(text: str) -> str:
+    """A CSS string literal (double quotes) for text."""
+    return '"' + text.replace("\\", "\\\\").replace('"', '\\"').replace("\n", " ") + '"'
+
+
+def page_css(book: str) -> str:
+    """The margin boxes of the docx's header and footer. Header (`Header` style: Normal text, 12 pt): book, resource, chapter at the left, centre and right
+    of the line 0.5 in from the page edge (`w:header`). The resource is the one in force where the page *starts* (`string(resource, start)`, the same rule
+    as the docx's per-resource header parts), the chapter is the first chapter number on the page, else the last before it (Word's STYLEREF).
+    Footer: the logo at the left and "Page n of N" centred, 0.5 in from the bottom edge (`w:footer`)."""
+    pg = LOOK.page
+    top_pad = pg.header_in
+    bottom_pad = pg.footer_in
+    logo = base64.b64encode((MEDIA / "image2.png").read_bytes()).decode("ascii")
+    # the logo is anchored in the footer paragraph (wp:anchor, 1100667 x 266223 EMU = 1.2 x 0.29 in, 0.03 in below the paragraph's top), behind the text
+    logo_top = (pg.bottom_in - pg.footer_in) * 72 - 16.4 + 2.25
+    box = "vertical-align: {va}; padding-{side}: {pad}in; font-family: '{font}'; font-size: {size}pt; color: #000;"
+    head = box.format(va="top", side="top", pad=top_pad, font=LOOK.font, size=LOOK.size_pt)
+    foot = box.format(va="bottom", side="bottom", pad=bottom_pad, font=LOOK.font, size=LOOK.size_pt)
+    return "\n".join(
+        [
+            f"body {{ string-set: book {css_string(book)}; }}",
+            "h1.resource-title { string-set: resource content(); }",
+            "p.ulb-chapter-num { string-set: chapter content(); }",
+            "@page {",
+            f"  @top-left {{ content: string(book); {head} }}",
+            f"  @top-center {{ content: string(resource, start); {head} }}",
+            f"  @top-right {{ content: string(chapter, first); {head} }}",
+            f'  @bottom-left {{ content: ""; width: 1.3in; background: url("data:image/png;base64,{logo}") no-repeat 0 {logo_top:.1f}pt / 1.2in auto; }}',
+            f'  @bottom-center {{ content: "Page " counter(page) " of " counter(pages); {foot} }}',
+            "  @bottom-right { content: \"\"; width: 1.3in; }",
+            "}",
+            # the front matter has no running header or footer text of its own (the docx's first section: an empty header, the logo footer)
+            "@page front { @top-left { content: none; } @top-center { content: none; } @top-right { content: none; }"
+            '  @bottom-center { content: none; } }',
+            "div.front { page: front; }",
+        ]
+    )
+
+
+def look_css() -> str:
+    """Rules that only exist on the PDF side: they translate a Word behaviour the table cannot say (a drop cap frame, the empty "Line space" paragraph,
+    a numbered or bulleted paragraph, a link, the cover page) and carry the same values as the docx."""
+    st = {s.id: s for s in LOOK.styles}
+    chapter = st["UlbChapterNumber"]
+    line_space = st["LineSpace"]
+    assert chapter.size_pt is not None and chapter.line is not None and line_space.line is not None
+    return "\n".join(
+        [
+            # List Number 2/3, List Bullet 3: the text starts at the style's left indent (the style's `margin-left`, from the table); the marker hangs
+            # 0.25 in before it (w:hanging 360), as the numbering definition has it
+            "ul, ol { margin: 0; padding: 0; counter-reset: item; }",
+            "li { list-style: none; position: relative; counter-increment: item; }",
+            "ol > li::before { content: counter(item) '.'; position: absolute; left: -0.25in; }",
+            "ul > li::before { content: '\\2022'; position: absolute; left: -0.25in; }",
+            # "Line space": an empty paragraph that is one exact line high
+            f"p.line-space {{ height: {line_space.line[1]}pt; }}",
+            # the chapter number is a two-line drop cap (framePr dropCap lines=2, hSpace 72 twips = 0.05 in): a float as high as two lines of text
+            f"p.ulb-chapter-num {{ float: left; margin-right: 0.05in; height: {2 * 15.0}pt; }}",
+            # links: black and underlined (PlainHyperlink)
+            "a { color: #000; text-decoration: underline; }",
+            "div.front { break-after: page; }",
+            "p.license { font-size: 10pt; margin: 0; padding: 0; }",
+            "p.license-pad { margin: 0; height: 12pt; }",
+        ]
+    )
+
+
+def front_matter(title1: str, title2: str) -> str:
+    """The cover and license pages as the docx has them: the two language strings as `Title` paragraphs, the license block in `License Text` (10 pt)."""
+    out = ['<div class="front">']
+    for text in (title1, title2):
+        if text:
+            out.append(f'<h1 class="title">{html.escape(text)}</h1>')
+    out.append('<p class="license" style="break-before: page">©2026 Wycliffe Associates</p>')
+    for text, _bullet in base_docx.LICENSE:
+        if not text:
+            out.append('<p class="license-pad"></p>')
+            continue
+        lead, _, rest = text.partition("|")
+        if rest:
+            out.append(f'<p class="license"><b>{html.escape(lead)}</b>{html.escape(rest)}</p>')
+        else:
+            out.append(f'<p class="license">{html.escape(text)}</p>')
+    out.append("</div>")
+    return "\n".join(out)
+
+
+def pdf_document(body: str, book: str, title1: str, title2: str) -> str:
+    """The whole PDF source: front matter, then the parts. `body` is the core's own HTML (already escaped by the core)."""
+    title = html.escape(f"{title1} {title2}".strip())
+    style = "\n".join([style_css(LOOK), look_css(), page_css(book)])
+    return f'<!doctype html>\n<html><head><meta charset="utf-8"><title>{title}</title><style>{style}</style></head><body>{front_matter(title1, title2)}{body}</body></html>\n'

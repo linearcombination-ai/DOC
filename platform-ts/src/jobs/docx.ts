@@ -36,7 +36,7 @@ export const DocxJob = z.object({
   book: z.string(),
   output_path: z.string(),
   /** `doc`: DOC's own HTML (its header template and CSS around the parts); `proposed`: the proposed look. Absent: `proposed` (older job files). */
-  look: z.enum(["doc", "proposed"]).optional(),
+  look: z.enum(["doc", "proposed", "pdf"]).optional(),
   /** DOC's `assembly_layout_kind`: the compact layouts use DOC's compact header template. */
   layout: z.string().optional(),
   /** PDF engine: `auto` asks for Prince only when the request does (`use_prince`); the seam falls back to WeasyPrint when Prince is not installed or fails, and says so in `note`. */

@@ -1,5 +1,4 @@
-"""A starting docx written from scratch (no template file, no docxtpl): front matter, TOC
-field, two sections, header/footer parts. Only zipfile + string XML."""
+"""A starting docx written from scratch (no template file, no docxtpl): front matter, two sections, header/footer parts. Only zipfile + string XML."""
 
 import io
 import re
@@ -98,10 +97,6 @@ def field(instr: str, cached: str, rpr: str = "") -> str:
     )
 
 
-def page_break() -> str:
-    return '<w:p><w:r><w:br w:type="page"/></w:r></w:p>'
-
-
 def sect(profile: Profile, cover: bool, header: str, footer: str, continuous: bool = False) -> str:
     pg = profile.page
     w, h = (11907, 16839) if cover else (tw(pg.width_in), tw(pg.height_in))
@@ -137,10 +132,8 @@ def document_xml(profile: Profile, title1: str, title2: str, title3: str) -> str
     body += [
         para("LicenseText", runs=inline_picture("rIdI1", 658368, 228600, "CC BY-SA")),
         para("Normal"),
-        page_break(),
-        para("BodyText", runs=field(r'TOC \o "1-2" \h \z \u', "Right-click to update field (doing so will insert table of contents).")),
-        para("BodyText"),
-        # the section break that ends the front matter follows the table of contents directly (no "Page left intentionally blank" page)
+        # no table of contents (captain's item 11) and no page break that only placed it: the section break that ends the front matter follows
+        # the license block directly (and there is no "Page left intentionally blank" page)
         f'<w:p><w:pPr><w:pStyle w:val="BodyText"/>{sect(profile, True, "rIdH1", "rIdF1")}</w:pPr></w:p>',
         para("PlainHyperlink", " "),
         para("Normal"),
