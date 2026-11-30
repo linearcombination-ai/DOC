@@ -72,4 +72,4 @@ Run: https://github.com/linearcombination-ai/DOC/actions/runs/45729013524 . The 
 
 ## What it does not do yet
 
-STET and Passages routes and tests are out of this phase (listed as excluded in the comparison). Word was not opened on any output: the docx keeps the proposed look's Word styles while HTML and PDF are DOC's own markup, so **your visual check of the docx in Word is the open item**. Prince runs in its non-commercial mode (as DOC's image does). See `report.md` for what was and was not measured.
+STET and Passages routes and tests are out of this phase (listed as excluded in the comparison). Word was not opened on any output: the docx and (since feedback round 2, `PDF_LOOK=docx`) the PDF share one style table (`python/docxgen/profile_look.py`; the PDF is made by `python/pdf_look.py`), while the HTML file stays DOC's own markup and CSS, so **your visual check of the docx in Word and of the PDF is the open item** (`docs/FEEDBACK-ROUND-2.md`; the `pdf-look` CI job attaches both and page images). Prince runs in its non-commercial mode (as DOC's image does). See `report.md` for what was and was not measured.
