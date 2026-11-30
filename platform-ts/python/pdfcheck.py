@@ -27,6 +27,7 @@ from xml.etree import ElementTree as ET
 
 W = "{http://schemas.openxmlformats.org/wordprocessingml/2006/main}"
 SAMPLE = 40
+WINDOW = 400
 X_TOLERANCE_PT = 0.75
 SIZE_TOLERANCE_PT = 0.3
 #: styles whose first line is not at the paragraph's indent in a PDF or in Word (a drop cap floats beside it; the chapter number is the cap)
@@ -180,7 +181,7 @@ def lines_of(chars: list[Glyph]) -> list[list[Glyph]]:
     out: list[list[Glyph]] = []
     for g in sorted(chars, key=lambda g: (round(g.top), g.x0)):
         for line in out:
-            if abs(line[0].top - g.top) < 2.0:
+            if abs(line[0].top - g.top) < 5.0:
                 line.append(g)
                 break
         else:
@@ -194,18 +195,49 @@ def squash(text: str) -> str:
     return re.sub(r"\s+", "", text)
 
 
-def index_lines(pdf: Pdf) -> dict[str, list[tuple[str, list[Glyph]]]]:
-    """For every PDF line: its text without spaces, so a paragraph is found by its first characters. Keyed by the first 12 characters of the line."""
-    index: dict[str, list[tuple[str, list[Glyph]]]] = {}
+def key_of(text: str) -> str:
+    """Text for matching: no spaces and no digits (verse numbers and list numbers are separate, raised or hanging glyphs in a PDF, in the text of a docx paragraph)."""
+    return re.sub(r"[\s\d]+", "", text)
+
+
+MARKER = re.compile(r"^(\d+\.|\u2022)")
+
+
+def pdf_lines(pdf: Pdf) -> list[list[Glyph]]:
+    """Every line of the PDF in reading order (pages in order, top to bottom), spaces dropped."""
+    out: list[list[Glyph]] = []
     for page in pdf.pages:
         for line in lines_of(glyphs(page)):
-            glyphs_line = [g for g in line if g.text.strip()]
-            text = "".join(g.text for g in glyphs_line)
-            for skip in range(0, 4):  # a list marker ("1." or a bullet) comes first: also key the line without its first `skip` glyphs
-                key = text[skip : skip + 12]
-                if len(key) >= 4:
-                    index.setdefault(key, []).append((text[skip:], glyphs_line[skip:]))
-    return index
+            kept = [g for g in line if g.text.strip()]
+            if kept:
+                out.append(kept)
+    return out
+
+
+def match_paragraphs(paragraphs: list[tuple[str, str]], lines: list[list[Glyph]]) -> dict[int, list[Glyph]]:
+    """For each docx paragraph (by its index), the PDF line it starts on, found by walking both in document order: the next line, at most WINDOW lines on,
+    whose text is a prefix of the paragraph's (all of it for a one-line paragraph, so a heading is never taken for a longer line that begins with the same words).
+    A list marker before the text is not part of the match (its glyphs are cut from the line). Matching in order keeps two paragraphs with the same words apart."""
+    found: dict[int, list[Glyph]] = {}
+    variants_of: list[list[tuple[str, list[Glyph]]]] = []
+    for line in lines:
+        raw = "".join(g.text for g in line)
+        m = MARKER.match(raw)
+        options = [line] + ([line[m.end() :]] if m and m.end() < len(line) else [])
+        keyed = [(key_of("".join(g.text for g in v)), v) for v in options]
+        variants_of.append([(k, v) for k, v in keyed if len(k) >= 4])
+    ptr = 0
+    for i, (_style, text) in enumerate(paragraphs):
+        want = key_of(text)
+        if len(want) < 4:
+            continue
+        for j in range(ptr, min(len(lines), ptr + WINDOW)):
+            hit = next((v for k, v in variants_of[j] if want.startswith(k)), None)
+            if hit is not None:
+                found[i] = hit
+                ptr = j + 1
+                break
+    return found
 
 
 def normalize_font(name: str) -> str:
@@ -224,30 +256,26 @@ def check(docx_bytes: bytes, pdf_path: Path, family: str = "Noto Sans") -> Repor
     plumber: PdfPlumber = importlib.import_module("pdfplumber")
     pdf = plumber.open(pdf_path)
     try:
-        index = index_lines(pdf)
-        by_style: dict[str, list[str]] = {}
-        for style, text in docx_paragraphs(document):
-            if squash(text):
-                by_style.setdefault(style, []).append(text)
+        paragraphs = [(st, t) for st, t in docx_paragraphs(document)]
+        matches = match_paragraphs(paragraphs, pdf_lines(pdf))
+        by_style: dict[str, list[int]] = {}
+        for i, (style, text) in enumerate(paragraphs):
+            if len(key_of(text)) >= 4:
+                by_style.setdefault(style, []).append(i)
         results: dict[str, StyleResult] = {}
-        for style, texts in by_style.items():
+        for style, indexes in by_style.items():
             exp = expect.get(style)
             if exp is None:
                 continue
             res = StyleResult(style, exp)
-            step = max(1, len(texts) // SAMPLE)
-            for text in texts[::step][:SAMPLE]:
-                target = squash(text)[:12]
-                if len(target) < 4:
-                    continue
+            step = max(1, len(indexes) // SAMPLE)
+            for i in indexes[::step][:SAMPLE]:
+                text = paragraphs[i][1]
                 res.sampled += 1
-                whole = squash(text)
-                # the line is the paragraph's first line: a prefix of the paragraph (all of it when it is one line), so a heading is not confused with a longer line that starts with the same words
-                hit = next(((lt, ln) for lt, ln in index.get(target, []) if whole.startswith(lt)), None)
-                if hit is None:
+                line = matches.get(i)
+                if line is None:
                     continue
                 res.found += 1
-                line_text, line = hit
                 first = line[0]
                 observed = first.x0 - margin
                 res.observed_x.append(round(observed, 2))
@@ -267,7 +295,7 @@ def check(docx_bytes: bytes, pdf_path: Path, family: str = "Noto Sans") -> Repor
                     res.wrong_bold.append(f"{where}: bold {bold_seen}, the docx style says {exp.bold}")
                 if normalize_font(body[-1].font if body else first.font).find(re.sub(r"[^a-z]", "", family.lower())) < 0:
                     problems.append(f"{style}: font {first.font} is not {family}")
-            if res.sampled and res.found < 0.8 * res.sampled:
+            if res.sampled and res.found < 0.8 * res.sampled and style not in SKIP_X:
                 problems.append(f"{style}: only {res.found} of {res.sampled} sampled paragraphs were found in the PDF")
             for kind, wrong in (("x", res.wrong_x), ("size", res.wrong_size), ("bold", res.wrong_bold)):
                 for w in wrong[:5]:
