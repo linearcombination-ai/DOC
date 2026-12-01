@@ -1,0 +1,372 @@
+//! Port of python/docx/gen_docx.py: the parts' HTML to WordprocessingML paragraphs (one table maps tag and class to a Word style), links and bookmarks,
+//! the numbering restarts, the cut of the body into continuous sections at the resource titles, and the assembly of the package. Every quirk of the Python
+//! is kept on purpose (the acceptance test is a byte comparison against it): the two passes (the first finds the ids and the linked anchors), one relationship
+//! per distinct external URL, an empty bookmark where a linked id sits, a link to a missing target left as text (with the hyperlink character style).
+
+use crate::base::{build_base, escape, sect};
+use crate::error::DocxError;
+use crate::html::{tokenize, Tok};
+use crate::{Built, Job};
+use doc_look::py_strip;
+use doc_look::table::LOOK;
+use sha1::{Digest, Sha1};
+use std::collections::BTreeSet;
+
+const FRAME: &str = r#"<w:framePr w:dropCap="drop" w:lines="2" w:hSpace="72" w:wrap="around" w:vAnchor="text" w:hAnchor="text"/>"#;
+const LINK_RPR: &str = r#"<w:rStyle w:val="PlainHyperlinkChar0"/>"#;
+const BLOCKS: [&str; 8] = ["h1", "h2", "h3", "h4", "h5", "h6", "p", "li"];
+const REL_HYPERLINK: &str = "http://schemas.openxmlformats.org/officeDocument/2006/relationships/hyperlink";
+
+/// The one table: (tag, class) to a Word style id (python/docx/gen_docx.py `STYLE_FOR`; the CSS selectors in doc-look's table are the same keys).
+fn style_for(tag: &str, cls: &str) -> Option<&'static str> {
+    Some(match (tag, cls) {
+        ("h1", "resource-title") => "Heading1",
+        ("h2", "") | ("h2", "tn-verse-ref") => "Heading2",
+        ("h3", "") => "Heading3",
+        ("h4", "") | ("h4", "tn-note") | ("h4", "bc-question") => "Heading4",
+        ("h5", "") => "Heading5",
+        ("p", "") | ("p", "tw-list") => "Normal",
+        ("p", "indented") => "IndentedDefinitionText",
+        ("p", "line-space") => "LineSpace",
+        ("p", "ulb-text") => "UlbText",
+        ("p", "ulb-poetry-1") => "UlbPoetry1",
+        ("p", "ulb-poetry-2") => "UlbPoetry2",
+        ("p", "ulb-chapter-num") => "UlbChapterNumber",
+        ("li", "num-2") => "ListNumber2",
+        ("li", "num-3") => "ListNumber3",
+        ("li", "bullet-3") => "ListBullet3",
+        _ => return None,
+    })
+}
+
+/// A Word bookmark name for an HTML id: `b_`, the id with every character outside `A-Za-z0-9` replaced by `_` (first 24 characters), `_`, and 8 hex digits of
+/// the id's SHA-1.
+pub fn bookmark_name(anchor: &str) -> String {
+    let safe: String = anchor.chars().map(|c| if c.is_ascii_alphanumeric() { c } else { '_' }).take(24).collect();
+    let digest = Sha1::digest(anchor.as_bytes());
+    let hex: String = digest.iter().map(|b| format!("{b:02x}")).collect();
+    format!("b_{safe}_{}", &hex[..8])
+}
+
+/// Python's `repr()` of a string, as far as the warnings use it.
+fn py_repr(s: &str) -> String {
+    let quote = if s.contains('\'') && !s.contains('"') { '"' } else { '\'' };
+    let mut out = String::from(quote);
+    for c in s.chars() {
+        match c {
+            '\\' => out.push_str("\\\\"),
+            '\n' => out.push_str("\\n"),
+            '\r' => out.push_str("\\r"),
+            '\t' => out.push_str("\\t"),
+            c if c == quote => {
+                out.push('\\');
+                out.push(c);
+            }
+            c if (c as u32) < 0x20 || c as u32 == 0x7f => out.push_str(&format!("\\x{:02x}", c as u32)),
+            c => out.push(c),
+        }
+    }
+    out.push(quote);
+    out
+}
+
+#[derive(Default)]
+pub struct Body {
+    xml: Vec<String>,
+    cur: Option<(String, String)>,
+    runs: Vec<String>,
+    sup: bool,
+    list_num_id: i64,
+    next_num_id: i64,
+    /// the `w:numId` of every ordered list, in order
+    pub nums: Vec<i64>,
+    /// `ol`, `ul` or empty
+    list_kind: String,
+    pub warnings: Vec<String>,
+    known_ids: BTreeSet<String>,
+    linked: BTreeSet<String>,
+    /// every id seen
+    ids: BTreeSet<String>,
+    /// every `#id` link target seen inside a block
+    anchors: BTreeSet<String>,
+    /// URL to relationship id, in the order first seen
+    externals: Vec<(String, String)>,
+    cur_ids: Vec<String>,
+    pending_ids: Vec<String>,
+    cur_text: Vec<String>,
+    bookmark_id: i64,
+    link_start: Option<usize>,
+    link_target: String,
+    /// (index in `xml` of a Heading 1 resource-title paragraph, its text): where a resource run starts
+    sections: Vec<(usize, String)>,
+    links_internal: usize,
+    links_external: usize,
+}
+
+impl Body {
+    fn new(known_ids: BTreeSet<String>, linked: BTreeSet<String>) -> Body {
+        Body { known_ids, linked, bookmark_id: 100, next_num_id: 20, ..Body::default() }
+    }
+
+    fn feed(&mut self, html: &str) {
+        for t in tokenize(html) {
+            match t {
+                Tok::Start { tag, attrs, self_close } => {
+                    self.start(&tag, &attrs);
+                    if self_close {
+                        self.end(&tag);
+                    }
+                }
+                Tok::End(tag) => self.end(&tag),
+                Tok::Data(text) => self.data(&text),
+            }
+        }
+    }
+
+    fn note_id(&mut self, value: &str) {
+        self.ids.insert(value.to_string());
+        if self.cur.is_some() {
+            self.cur_ids.push(value.to_string());
+        } else {
+            self.pending_ids.push(value.to_string());
+        }
+    }
+
+    fn start(&mut self, tag: &str, attrs: &[(String, String)]) {
+        let cls = attrs.iter().find(|(k, _)| k == "class").map(|(_, v)| v.as_str()).unwrap_or("");
+        if tag == "ol" || tag == "ul" {
+            self.list_kind = tag.to_string();
+            if tag == "ol" {
+                self.list_num_id = self.next_num_id;
+                self.nums.push(self.list_num_id);
+                self.next_num_id += 1;
+            }
+        } else if BLOCKS.contains(&tag) {
+            let first = cls.split(doc_look::is_py_space).find(|w| !w.is_empty()).unwrap_or("");
+            self.cur = Some((tag.to_string(), first.to_string()));
+            self.runs.clear();
+            self.cur_text.clear();
+            self.cur_ids = std::mem::take(&mut self.pending_ids);
+        } else if tag == "sup" {
+            self.sup = true;
+        } else if tag == "br" {
+            self.runs.push("<w:r><w:br/></w:r>".into());
+        } else if tag == "a" && self.cur.is_some() {
+            self.link_start = Some(self.runs.len());
+            let href = attrs.iter().find(|(k, _)| k == "href").map(|(_, v)| v.as_str()).unwrap_or("");
+            self.link_target = self.link_target_of(href);
+        }
+        for (k, v) in attrs {
+            if k == "id" && !v.is_empty() {
+                self.note_id(v);
+            }
+        }
+    }
+
+    /// `#id` stays as it is (checked at the end of the link), an external URL is registered (one relationship per URL); anything else has no target (plain text).
+    fn link_target_of(&mut self, href: &str) -> String {
+        if href.starts_with('#') && href.len() > 1 {
+            self.anchors.insert(href[1..].to_string());
+            return href.to_string();
+        }
+        if href.starts_with("http://") || href.starts_with("https://") || href.starts_with("mailto:") {
+            if let Some((_, rid)) = self.externals.iter().find(|(u, _)| u == href) {
+                return rid.clone();
+            }
+            let rid = format!("rIdX{}", self.externals.len() + 1);
+            self.externals.push((href.to_string(), rid.clone()));
+            return rid;
+        }
+        String::new()
+    }
+
+    fn end(&mut self, tag: &str) {
+        if tag == "sup" {
+            self.sup = false;
+        } else if tag == "a" {
+            self.end_link();
+        } else if tag == "ol" || tag == "ul" {
+            self.list_kind.clear();
+        } else if BLOCKS.contains(&tag) && self.cur.as_ref().is_some_and(|c| c.0 == tag) {
+            self.end_link();
+            self.emit();
+            self.cur = None;
+        }
+    }
+
+    fn end_link(&mut self) {
+        let Some(start) = self.link_start.take() else { return };
+        let target = std::mem::take(&mut self.link_target);
+        if start >= self.runs.len() || target.is_empty() {
+            return;
+        }
+        let open = if let Some(name) = target.strip_prefix('#') {
+            if !self.known_ids.contains(name) {
+                if !self.known_ids.is_empty() {
+                    self.warnings.push(format!("link to #{name} has no target in the document (the PDF's link is dead too)"));
+                }
+                return;
+            }
+            self.links_internal += 1;
+            format!(r#"<w:hyperlink w:anchor="{}" w:history="1">"#, bookmark_name(name))
+        } else {
+            self.links_external += 1;
+            format!(r#"<w:hyperlink r:id="{target}" w:history="1">"#)
+        };
+        let inner: String = self.runs.drain(start..).collect();
+        self.runs.push(format!("{open}{inner}</w:hyperlink>"));
+    }
+
+    fn data(&mut self, data: &str) {
+        if self.cur.is_none() {
+            return;
+        }
+        for (i, piece) in data.split('\t').enumerate() {
+            if i > 0 {
+                self.runs.push("<w:r><w:tab/></w:r>".into());
+            }
+            if piece.is_empty() {
+                continue;
+            }
+            let text = piece.replace('\n', " ");
+            if py_strip(&text).is_empty() && self.runs.is_empty() {
+                continue;
+            }
+            let rpr = if self.sup {
+                r#"<w:rPr><w:rStyle w:val="VerseNumber"/></w:rPr>"#.to_string()
+            } else if self.link_start.is_some() && !self.link_target.is_empty() {
+                // an `a` with a target: the text is styled as a link, whether or not the hyperlink is written at the end
+                format!("<w:rPr>{LINK_RPR}</w:rPr>")
+            } else {
+                String::new()
+            };
+            self.runs.push(format!(r#"<w:r>{rpr}<w:t xml:space="preserve">{}</w:t></w:r>"#, escape(&text)));
+            self.cur_text.push(text);
+        }
+    }
+
+    /// An empty bookmark for each id of the element that a link points at (the same id on two elements gets two bookmarks, as the Python writes them).
+    fn bookmarks(&mut self) -> String {
+        let mut out = String::new();
+        for anchor in self.cur_ids.clone() {
+            if self.linked.contains(&anchor) {
+                self.bookmark_id += 1;
+                out += &format!(r#"<w:bookmarkStart w:id="{}" w:name="{}"/><w:bookmarkEnd w:id="{}"/>"#, self.bookmark_id, bookmark_name(&anchor), self.bookmark_id);
+            }
+        }
+        out
+    }
+
+    fn emit(&mut self) {
+        let Some((tag, cls)) = self.cur.clone() else { return };
+        let style = match style_for(&tag, &cls).or_else(|| style_for(&tag, "")) {
+            Some(s) => s,
+            None => {
+                self.warnings.push(format!("no style for <{tag} class={}>", py_repr(&cls)));
+                "Normal"
+            }
+        };
+        let mut ppr = format!(r#"<w:pStyle w:val="{style}"/>"#);
+        if style == "UlbChapterNumber" {
+            ppr += &format!("<w:keepNext/>{FRAME}");
+        }
+        if tag == "li" {
+            let num = if self.list_kind == "ol" { self.list_num_id } else { 3 };
+            ppr += &format!(r#"<w:numPr><w:ilvl w:val="0"/><w:numId w:val="{num}"/></w:numPr>"#);
+        }
+        let mut runs = self.runs.concat();
+        if style == "LineSpace" {
+            runs.clear();
+        }
+        let marks = self.bookmarks();
+        if style == "Heading1" || !py_strip(&runs).is_empty() || !marks.is_empty() || style == "LineSpace" {
+            if style == "Heading1" && cls == "resource-title" {
+                self.sections.push((self.xml.len(), py_strip(&self.cur_text.concat()).to_string()));
+            }
+            self.xml.push(format!("<w:p><w:pPr>{ppr}</w:pPr>{marks}{runs}</w:p>"));
+        }
+    }
+}
+
+/// Add an abstractNum for List Number 2/3 and one `w:num` per ordered list to the numbering part.
+pub fn numbering_patch(xml: &str, nums: &[i64]) -> Result<String, DocxError> {
+    let lvl = r#"<w:lvl w:ilvl="0"><w:start w:val="1"/><w:numFmt w:val="decimal"/><w:lvlText w:val="%1."/><w:lvlJc w:val="left"/><w:pPr><w:ind w:left="720" w:hanging="360"/></w:pPr></w:lvl>"#;
+    let abstract_num = format!(r#"<w:abstractNum w:abstractNumId="10"><w:nsid w:val="5A00000A"/><w:multiLevelType w:val="singleLevel"/>{lvl}</w:abstractNum>"#);
+    let nums_xml: String = nums.iter().map(|n| format!(r#"<w:num w:numId="{n}"><w:abstractNumId w:val="10"/></w:num>"#)).collect();
+    let first = xml.find("<w:num ").ok_or_else(|| DocxError::render("the numbering part has no w:num"))?;
+    Ok(format!("{}{}{}", &xml[..first], abstract_num, xml[first..].replace("</w:numbering>", &format!("{nums_xml}</w:numbering>"))))
+}
+
+/// The relationship id of the header part of a resource title (`rIdH2`, the default header, when there is none).
+fn header_rid(title: &str, titles: &[String]) -> String {
+    match titles.iter().position(|t| t == title).filter(|_| !title.is_empty()) {
+        Some(i) => format!("rIdHR{i}"),
+        None => "rIdH2".to_string(),
+    }
+}
+
+/// The whole package, in the order the Python writes it.
+pub fn build(job: &Job) -> Result<Built, DocxError> {
+    let look = &LOOK;
+    let all = job.parts.concat();
+    // first pass: only the ids and the anchors that are linked to
+    let mut probe = Body::new(BTreeSet::new(), BTreeSet::new());
+    probe.feed(&all);
+    let linked: BTreeSet<String> = probe.anchors.intersection(&probe.ids).cloned().collect();
+    let mut p = Body::new(probe.ids, linked);
+    p.feed(&all);
+
+    // one section per resource run (a Heading 1 resource title starts one); the pages before the first keep the default (empty) resource name
+    let mut starts: Vec<(usize, String)> = p.sections.clone();
+    if starts.first().is_none_or(|first| first.0 > 0) {
+        starts.insert(0, (0, String::new()));
+    }
+    let mut titles: Vec<String> = Vec::new();
+    for (_, t) in &starts {
+        if !t.is_empty() && !titles.contains(t) {
+            titles.push(t.clone());
+        }
+    }
+    let mut xml = p.xml.clone();
+    for i in 0..starts.len() - 1 {
+        let Some(last) = starts[i + 1].0.checked_sub(1) else { return Err(DocxError::render("a section starts before the first paragraph")) };
+        let s = sect(look, false, &header_rid(&starts[i].1, &titles), "rIdF2", i > 0);
+        match xml.get_mut(last) {
+            Some(par) => *par = par.replacen("</w:pPr>", &format!("{s}</w:pPr>"), 1),
+            None => return Err(DocxError::render("a section ends after the last paragraph")),
+        }
+    }
+    let final_sect = sect(look, false, &header_rid(&starts[starts.len() - 1].1, &titles), "rIdF2", starts.len() > 1);
+
+    let mut files = build_base(look, job.title1, job.title2, "", job.book, &titles);
+    for (name, data) in files.iter_mut() {
+        let text = |d: &Vec<u8>| String::from_utf8(d.clone()).map_err(|e| DocxError::render(format!("{name} is not UTF-8: {e}")));
+        match name.as_str() {
+            "word/document.xml" => {
+                let s = text(data)?;
+                let cut = s.rfind("<w:sectPr>").ok_or_else(|| DocxError::render("the base document has no sectPr"))?;
+                let tail = s[cut..].split_once("</w:sectPr>").ok_or_else(|| DocxError::render("the base document's sectPr is not closed"))?.1;
+                *data = format!("{}{}{}{}", &s[..cut], xml.concat(), final_sect, tail).into_bytes();
+            }
+            "word/numbering.xml" => *data = numbering_patch(&text(data)?, &p.nums)?.into_bytes(),
+            "word/_rels/document.xml.rels" if !p.externals.is_empty() => {
+                let rels: String = p
+                    .externals
+                    .iter()
+                    .map(|(url, rid)| format!(r#"<Relationship Id="{rid}" Type="{REL_HYPERLINK}" Target="{}" TargetMode="External"/>"#, escape(url).replace('"', "&quot;")))
+                    .collect();
+                *data = text(data)?.replace("</Relationships>", &format!("{rels}</Relationships>")).into_bytes();
+            }
+            _ => {}
+        }
+    }
+    Ok(Built {
+        files,
+        warnings: p.warnings.clone(),
+        paragraphs: p.xml.len(),
+        sections: starts.len(),
+        header_parts: titles.len(),
+        links_external: p.links_external,
+        links_internal: p.links_internal,
+    })
+}

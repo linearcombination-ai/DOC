@@ -16,6 +16,7 @@ use crate::email::{EmailConfig, SmtpTls};
 use crate::html::Templates;
 use crate::limits::Limits;
 use crate::output::Dirs;
+use crate::docx_core::DocxEngine;
 use crate::pdf::{PdfConfig, PdfPath};
 use crate::pipeline::{PipelineConfig, StageDeadlines};
 use crate::pool::PoolConfig;
@@ -71,6 +72,8 @@ pub struct JobdConfig {
     pub pipeline: PipelineConfig,
     pub seam: SeamConfig,
     pub docx_mode: DocxMode,
+    /// Which writer makes the docx: the Python generator (through `docx_mode`), the Rust writer in this process, or both compared.
+    pub docx_engine: DocxEngine,
     pub pool: PoolConfig,
     /// The Python seam service, when `DOC_DOCX_MODE=remote` or `DOC_PDF_ENGINE=remote`.
     pub remote: Option<crate::remote::RemoteConfig>,
@@ -243,9 +246,16 @@ impl JobdConfig {
             "remote" => DocxMode::Remote,
             _ => DocxMode::PerJob,
         };
+        // `DOC_DOCX_ENGINE`: `python` (the generator behind `DOC_DOCX_MODE`), `core` (the Rust writer in this process, no Python) or `compare` (both; any difference in any
+        // part of the two packages fails the job: the differential test). `core` is the rollback target's opposite: `DOC_DOCX_ENGINE=python` goes back, no rebuild.
+        let docx_engine = match e.choice("DOC_DOCX_ENGINE", "python", &["python", "core", "compare"]) {
+            "core" => DocxEngine::Core,
+            "compare" => DocxEngine::Compare,
+            _ => DocxEngine::Python,
+        };
         let script = e.get("DOC_JOBD_DOCX_WORKER").map(PathBuf::from).unwrap_or_else(|| here.join("../../python/docx_worker.py"));
         let python = PathBuf::from(e.get("DOC_JOBD_PYTHON").unwrap_or("python3"));
-        if role.runs_worker() && docx_mode != DocxMode::Remote && !script.is_file() {
+        if role.runs_worker() && docx_engine != DocxEngine::Core && docx_mode != DocxMode::Remote && !script.is_file() {
             e.bad("DOC_JOBD_DOCX_WORKER", &script.display().to_string(), "the docx worker script does not exist");
         }
         let docx_deadline = e.ms("DOC_JOBD_DOCX_DEADLINE_MS", Duration::from_secs(300), 100, 86_400_000);
@@ -354,7 +364,7 @@ impl JobdConfig {
             }
             None => None,
         };
-        if role.runs_worker() && remote.is_none() && (docx_mode == DocxMode::Remote || engine_is_remote) {
+        if role.runs_worker() && remote.is_none() && ((docx_mode == DocxMode::Remote && docx_engine != DocxEngine::Core) || engine_is_remote) {
             e.problems.push("DOC_PYWORKER_URL must be set when DOC_DOCX_MODE=remote or DOC_PDF_ENGINE=remote (for example http://pyworker:9100)".into());
         }
         let pipeline = PipelineConfig {
@@ -378,7 +388,7 @@ impl JobdConfig {
         let ops_addr = e.get("DOC_JOBD_OPS_ADDR").map(str::to_string);
         let clone_lock = e.flag("DOC_JOBD_CLONE_LOCK", true);
         if e.problems.is_empty() {
-            Ok(JobdConfig { role, store, redis, namespace, runner: r, pipeline, seam, docx_mode, pool, remote, beat_every, output_grace, janitor_every, ops_addr, clone_lock })
+            Ok(JobdConfig { role, store, redis, namespace, runner: r, pipeline, seam, docx_mode, docx_engine, pool, remote, beat_every, output_grace, janitor_every, ops_addr, clone_lock })
         } else {
             Err(JobdConfigError(e.problems))
         }

@@ -31,7 +31,11 @@ x-core-env: &core-env
   # `use_prince` picks the engine. Rollback, no rebuild: DOC_PDF_PATH=python sends the PDF through the Python service (pyworker) as before.
   DOC_PDF_ENGINE: ${DOC_PDF_ENGINE:-auto}
   DOC_PDF_PATH: ${DOC_PDF_PATH:-direct}
+  # DOCX: the engine that makes the docx: `python` (the generator behind DOC_DOCX_MODE), `core` (the Rust writer in the worker, no Python) or `compare` (both, any
+  # byte of any part that differs fails the job; CI only)
+  DOC_DOCX_ENGINE: ${DOC_DOCX_ENGINE:-python}
   DOC_DOCX_MODE: remote
+  DOC_JOBD_DUMP_PARTS: ${DOC_JOBD_DUMP_PARTS:-}  # CI only: keep the parts and the PDF's HTML beside the documents
   DOC_PYWORKER_URL: http://pyworker:9100
 
 services:

@@ -1,0 +1,62 @@
+[
+ [
+  "plain",
+  "plain"
+ ],
+ [
+  "&amp; &lt; &gt; &quot; &apos; &nbsp;",
+  "& < > \" '  "
+ ],
+ [
+  "&amp &lt &gt &quot &copy &reg &nbsp &Aacute &aacute",
+  "& < > \" © ®   Á á"
+ ],
+ [
+  "&notit; &notin; &not &noti &ampx &amp;x &ltx",
+  "¬it; ∉ ¬ ¬i &x &x <x"
+ ],
+ [
+  "&#65; &#x41; &#X41; &#0065; &#65 &#x41 &#;",
+  "A A A A A A &#;"
+ ],
+ [
+  "&#0; &#1; &#8; &#11; &#13; &#14; &#127; &#128; &#129; &#159; &#160;",
+  "�    \r   €  Ÿ  "
+ ],
+ [
+  "&#xD800; &#xDFFF; &#x110000; &#x10FFFF; &#xFFFE; &#xFDD0; &#99999999999999999999;",
+  "� � �    �"
+ ],
+ [
+  "&; &#; &#x; &# & && &&amp; a&b c&d;",
+  "&; &#; &#x; &# & && && a&b c&d;"
+ ],
+ [
+  "&AMP; &Amp; &LT; &GT; &QUOT; &COPY; &REG;",
+  "& &Amp; < > \" © ®"
+ ],
+ [
+  "&eacute;&Eacute;&egrave;&Egrave",
+  "éÉèÈ"
+ ],
+ [
+  "&NotEqualTilde; &fjlig; &ThickSpace; &bne; &nvlt;",
+  "≂̸ fj    =⃥ <⃒"
+ ],
+ [
+  "&unknownentity; &x&y&z; &aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa;",
+  "&unknownentity; &x&y&z; &aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa;"
+ ],
+ [
+  "&aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa; &bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb;",
+  "&aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa; &bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb;"
+ ],
+ [
+  "Ñandú &mdash; “q” &hellip; 日本語 &#x1F600; &#128512;",
+  "Ñandú — “q” … 日本語 😀 😀"
+ ],
+ [
+  "tab\there &amp;\nnewline &lt;\rcr",
+  "tab\there &\nnewline <\rcr"
+ ]
+]

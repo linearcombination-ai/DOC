@@ -387,3 +387,71 @@ async fn pdf_direct_path_falls_back_to_weasyprint_and_records_a_finding() {
     let key2 = rig.done(&d, &id2).await["result"].as_str().unwrap().to_string();
     assert!(std::fs::read(rig.out().join(format!("{key2}.pdf"))).unwrap().ends_with(b"weasyprint\n"));
 }
+
+// =============================================================================================== docx engine: core and compare
+
+fn parts_of(path: &Path) -> Vec<(String, Vec<u8>)> {
+    doc_docx::package::read_parts(&std::fs::read(path).unwrap()).unwrap()
+}
+
+#[tokio::test(flavor = "multi_thread")]
+async fn docx_engine_core_makes_the_docx_with_no_python_at_all() {
+    let rig = Rig::new("engine-core").await;
+    // neither a worker script nor an interpreter exists: the core must not need them
+    let d = rig.daemon("d", &[("DOC_DOCX_ENGINE", "core"), ("DOC_JOBD_DOCX_WORKER", "/nonexistent/docx_worker.py"), ("DOC_JOBD_PYTHON", "/nonexistent/python3")]).await;
+    let id = rig.submit(&d, "documents_docx", &jude_request(json!({}))).await;
+    let last = rig.done(&d, &id).await;
+    let path = rig.out().join(format!("{}.docx", last["result"].as_str().unwrap()));
+    assert_eq!(check_docx(&path)["ok"], true, "{}", check_docx(&path));
+    assert!(d.log_text().contains("docx written by the core"), "{}", tail_log(&d.log_text()));
+    assert!(!d.log_text().contains("persistent docx worker started"), "no Python process was started");
+}
+
+#[tokio::test(flavor = "multi_thread")]
+async fn docx_engine_compare_serves_the_pythons_file_and_places_the_cores_beside_it() {
+    let rig = Rig::new("engine-compare").await;
+    let d = rig.daemon("d", &[("DOC_DOCX_ENGINE", "compare")]).await;
+    let id = rig.submit(&d, "documents_docx", &jude_request(json!({}))).await;
+    let last = rig.done(&d, &id).await;
+    let key = last["result"].as_str().unwrap().to_string();
+    let (py, core) = (parts_of(&rig.out().join(format!("{key}.docx"))), parts_of(&rig.out().join(format!("{key}.core.docx"))));
+    assert_eq!(py.iter().map(|p| &p.0).collect::<Vec<_>>(), core.iter().map(|p| &p.0).collect::<Vec<_>>(), "same parts in the same order");
+    assert!(py == core, "every part byte-equal");
+    assert!(d.log_text().contains("docx engines identical"), "{}", tail_log(&d.log_text()));
+}
+
+#[tokio::test(flavor = "multi_thread")]
+async fn docx_engine_compare_fails_the_job_when_one_byte_differs() {
+    let rig = Rig::new("engine-mismatch").await;
+    // a "Python worker" that makes the real generator's docx and then changes one style name in the body
+    let spec = rig.dir.path().join("worker.py");
+    let gen = p5_root().join("python/docx").display().to_string();
+    std::fs::write(
+        &spec,
+        format!(
+            r#"import sys, json, io, zipfile
+sys.path.insert(0, {gen:?})
+import gen_docx
+job = json.load(open(sys.argv[2]))
+data, warnings = gen_docx.build(job["parts"], job["book_name"], job["title1"], job["title2"])
+zin = zipfile.ZipFile(io.BytesIO(data)); out = io.BytesIO()
+with zipfile.ZipFile(out, "w", zipfile.ZIP_DEFLATED) as z:
+    for i in zin.infolist():
+        b = zin.read(i.filename)
+        if i.filename == "word/document.xml":
+            b = b.replace(b'w:val="Title"', b'w:val="Titlf"', 1)
+        z.writestr(i.filename, b)
+open(job["output_path"], "wb").write(out.getvalue())
+print(json.dumps({{"ok": True, "bytes": len(out.getvalue()), "warnings": sorted(set(warnings))}}))
+"#
+        ),
+    )
+    .unwrap();
+    let d = rig.daemon("d", &[("DOC_DOCX_ENGINE", "compare"), ("DOC_JOBD_DOCX_WORKER", &spec.display().to_string()), ("DOC_JOBD_PYTHON", &python())]).await;
+    let id = rig.submit(&d, "documents_docx", &jude_request(json!({}))).await;
+    let (_, last) = watch(&rig.c, &d.base(), &id, Duration::from_secs(60)).await;
+    assert_eq!(last["state"], "FAILURE", "{}", tail_log(&d.log_text()));
+    assert_eq!(last["result"]["code"], "docx_engine_mismatch");
+    assert_eq!(last["result"]["retryable"], false);
+    assert!(d.log_text().contains("word/document.xml: python"), "the log names the part and the first differing bytes: {}", tail_log(&d.log_text()));
+}

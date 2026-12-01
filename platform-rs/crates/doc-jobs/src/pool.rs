@@ -254,27 +254,49 @@ pub enum DocxBackend {
     Pool(Arc<DocxPool>),
     /// The Python service in another container (P7).
     Remote(crate::remote::RemoteConfig, reqwest::Client),
+    /// The Rust writer in this process (`DOC_DOCX_ENGINE=core`): no Python.
+    Core,
+    /// The Python backend inside makes the served file, the Rust writer makes its own, any difference fails the job (`DOC_DOCX_ENGINE=compare`).
+    Compare(Box<DocxBackend>),
 }
 
 impl DocxBackend {
     pub async fn run(&self, job: &DocxJob, job_file: &Path, ctx: Option<&JobCtx>) -> Result<SeamReport, JobError> {
         match self {
+            DocxBackend::Core => crate::docx_core::run_core(job, ctx).await,
+            DocxBackend::Compare(inner) => crate::docx_core::run_compare(inner, job, job_file, ctx).await,
+            python => python.run_python(job, job_file, ctx).await,
+        }
+    }
+
+    /// The Python generator, through the seam (not the Rust writer: no recursion through `Compare`).
+    pub(crate) async fn run_python(&self, job: &DocxJob, job_file: &Path, ctx: Option<&JobCtx>) -> Result<SeamReport, JobError> {
+        match self {
             DocxBackend::PerJob(cfg) => run_docx_worker(cfg, job, job_file, ctx).await,
             DocxBackend::Pool(p) => p.run(job, ctx).await,
             DocxBackend::Remote(cfg, client) => crate::remote::run_docx_remote(client, cfg, job, job_file, ctx).await,
+            DocxBackend::Core | DocxBackend::Compare(_) => Err(JobError::permanent("docx_engine_config", "the Python generator was asked for on a backend that has none")),
         }
+    }
+
+    /// `compare`: the writer's own file is next to the Python's and wants placing too.
+    pub fn is_compare(&self) -> bool {
+        matches!(self, DocxBackend::Compare(_))
     }
     pub fn info(&self) -> Value {
         match self {
             DocxBackend::PerJob(cfg) => json!({"mode": "per_job", "deadline_s": cfg.deadline.as_secs()}),
             DocxBackend::Pool(p) => p.info(),
             DocxBackend::Remote(cfg, _) => json!({"mode": "remote", "url": cfg.base_url, "deadline_s": cfg.docx_deadline.as_secs()}),
+            DocxBackend::Core => json!({"mode": "core", "engine": "core"}),
+            DocxBackend::Compare(inner) => json!({"mode": "compare", "engine": "compare", "python": inner.info()}),
         }
     }
     pub fn pool(&self) -> Option<&Arc<DocxPool>> {
         match self {
             DocxBackend::Pool(p) => Some(p),
-            DocxBackend::PerJob(_) | DocxBackend::Remote(..) => None,
+            DocxBackend::Compare(inner) => inner.pool(),
+            DocxBackend::PerJob(_) | DocxBackend::Remote(..) | DocxBackend::Core => None,
         }
     }
 }

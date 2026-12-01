@@ -574,6 +574,10 @@ impl<C: Catalog, A: Acquirer, S: JobStore> DocPipeline<C, A, S> {
             // The findings first, then the document: when the document exists, its findings do.
             write_atomic(&self.cfg.dirs.findings_path(&key), &findings_bytes).await?;
             place_atomic(&out_scratch, doc_path).await?;
+            if self.docx.is_compare() {
+                // the writer's own file beside the served one (`<key>.core.docx`): the same request through both writers, for a look in Word
+                place_atomic(&crate::docx_core::core_copy_path(&out_scratch), &self.cfg.dirs.output.join(format!("{key}.core.docx"))).await?;
+            }
             info!(request_id = %ctx.request_id, key = %key, task_id = %ctx.task_id, total_ms = started.elapsed().as_millis() as u64, docx_wall_ms = report.wall.as_millis() as u64, worker_pid = report.pid, "document placed");
             if !report.result.warnings.is_empty() {
                 warn!(request_id = %ctx.request_id, key = %key, warnings = report.result.warnings.len(), "docx worker warnings");
@@ -635,6 +639,12 @@ impl<C: Catalog, A: Acquirer, S: JobStore> DocPipeline<C, A, S> {
                     let doc = doc_look::html::pdf_document(&body, &l.book, &l.title1, &l.title2);
                     let path = scratch.join("out.pdf.look.html");
                     tokio::fs::write(&path, doc.as_bytes()).await.map_err(|e| JobError::transient("scratch_io", format!("{}: {e}", path.display())))?;
+                    if self.cfg.dump_parts {
+                        // CI: the PDF's source and the parts it was made from, kept beside the PDF (the Python's pdf_look.py is run on the same parts and the two compared)
+                        let dumped = json!({"parts": l.parts, "book_name": l.book, "title1": l.title1, "title2": l.title2});
+                        write_atomic(&self.cfg.dirs.output.join(format!("{key}.look-parts.json")), &serde_json::to_vec(&dumped).map_err(|e| JobError::permanent("parts_encode", e.to_string()))?).await?;
+                        write_atomic(&self.cfg.dirs.output.join(format!("{key}.look.html")), doc.as_bytes()).await?;
+                    }
                     path
                 }
                 None => html_path.to_path_buf(),

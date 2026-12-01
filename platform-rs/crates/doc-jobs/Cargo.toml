@@ -28,6 +28,7 @@ doc-md = { path = "../doc-md" }
 doc-acquire.workspace = true
 doc-canon = { path = "../doc-canon" }
 doc-look = { path = "../doc-look" }
+doc-docx = { path = "../doc-docx" }
 redis = { version = "1.8", default-features = false, features = ["tokio-comp", "tokio-rustls-comp", "connection-manager", "script", "streams"] }
 base64 = "0.23"
 rustls = "0.23"
