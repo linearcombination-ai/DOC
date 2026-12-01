@@ -23,6 +23,7 @@ the kernel log). A failed or timed-out case is recorded as a finding, never retr
 from __future__ import annotations
 
 import argparse
+import glob
 import hashlib
 import json
 import os
@@ -143,7 +144,7 @@ class Stack:
 
     def refresh_ids(self) -> None:
         """One `docker ps` for the project's running containers: service -> container id."""
-        p = run(["docker", "ps", "--filter", f"label=com.docker.compose.project={self.project_name()}", "--format", '{{.Label "com.docker.compose.service"}} {{.ID}}'], timeout=60)
+        p = run(["docker", "ps", "--no-trunc", "--filter", f"label=com.docker.compose.project={self.project_name()}", "--format", '{{.Label "com.docker.compose.service"}} {{.ID}}'], timeout=60)
         for line in p.stdout.splitlines():
             parts = line.split()
             if len(parts) == 2 and parts[0] in ("api", "worker", "valkey", "gateway"):
@@ -246,6 +247,9 @@ def read_kv(path: str) -> dict[str, int]:
 def find_cgroup(cid: str) -> str:
     for p in (f"/sys/fs/cgroup/system.slice/docker-{cid}.scope", f"/sys/fs/cgroup/docker/{cid}", f"/sys/fs/cgroup/docker-{cid}.scope"):
         if os.path.isdir(p):
+            return p
+    for p in glob.glob(f"/sys/fs/cgroup/**/*{cid}*", recursive=True):
+        if os.path.isdir(p) and os.path.exists(p + "/memory.current"):
             return p
     return ""
 
@@ -734,13 +738,14 @@ class Ctx:
             result = {"harness_error": repr(e)}
         wall = time.time() - t0
         res = s.finish()
+        res["cgroups_found"] = sorted(k for k, v in s.cg.items() if v)
         containers = {svc: self.stack.inspect(svc) for svc in ("api", "worker", "valkey", "gateway")}
         dm = run(["bash", "-c", "sudo -n dmesg 2>/dev/null | grep -i -E 'out of memory|oom-kill|killed process' | tail -5"], timeout=20).stdout.strip().splitlines()
         with open(os.path.join(self.out, "series", f"{name}.jsonl"), "w", encoding="utf-8") as f:
             for row in s.samples:
                 f.write(json.dumps(row) + "\n")
         with open(os.path.join(self.out, "logs", f"{name}.log"), "w", encoding="utf-8") as f:
-            f.write(self.stack.logs(300))
+            f.write(self.stack.logs(600))
         rec: Json = {"case": name, "worker_mem": mem or "compose default", "wall_s": round(wall, 2), "start": start, "result": result, "usage": res, "containers": containers, "dmesg_oom": dm, **meta}
         self.record(rec)
         brief = result.get("outcome") if isinstance(result, dict) else None
