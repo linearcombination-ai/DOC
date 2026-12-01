@@ -542,6 +542,7 @@ dependencies = [
  "canon",
  "doc-interleave",
  "doc-model",
+ "doc-usfm",
  "fancy-regex 0.14.0",
  "mise",
  "serde_json",
@@ -758,6 +759,15 @@ dependencies = [
  "tracing-subscriber",
  "utoipa",
  "utoipa-axum",
+]
+
+[[package]]
+name = "doc-usfm"
+version = "0.0.4"
+dependencies = [
+ "doc-model",
+ "serde_json",
+ "usfm_onion",
 ]
 
 [[package]]
