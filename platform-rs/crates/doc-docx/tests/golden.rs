@@ -78,6 +78,11 @@ fn links_without_a_written_bookmark_are_text_and_repeated_ids_have_one_bookmark(
 }
 
 #[test]
+fn many_dead_links_give_a_few_warnings() {
+    check("many-dead-links")
+}
+
+#[test]
 fn nothing_to_write() {
     check("empty");
     check("no-titles")
