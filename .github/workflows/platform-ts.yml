@@ -127,11 +127,11 @@ jobs:
         run: python tools/e2e/extract_cases.py --check
       - name: The look goldens of the Rust core are what the Python makes now (no drift), and the crate's copied assets are the Python's bytes
         working-directory: platform-ts
-        run: python tools/look/golden.py --check
+        run: python tools/look/look_golden.py --check
       - name: The docx goldens, the character-reference table and the fixtures of the Rust writer are what the Python makes now (no drift)
         working-directory: platform-ts
         run: |
-          python tools/docx/golden.py --check
+          python tools/docx/docx_golden.py --check
           python tools/docx/gen_entities.py --check
       - name: docx and PDF checks (title strings, no table of contents, hyperlinks, running header, PDF indents and fonts against the docx)
         working-directory: platform-ts/python/tests

@@ -1,4 +1,4 @@
-//! The Rust emitters against what the Python generator makes (tests/golden/, written by tools/look/golden.py, checked in CI).
+//! The Rust emitters against what the Python generator makes (tests/golden/, written by tools/look/look_golden.py, checked in CI).
 //! Text that carries numbers is compared after normalising Python's `12.0` to `12` (equivalent CSS); the XML and DOC's own header are compared exactly.
 
 use doc_look::css::{look_css, page_css, style_css};

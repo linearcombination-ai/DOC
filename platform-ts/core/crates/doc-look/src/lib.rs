@@ -6,7 +6,7 @@
 //!  - [`css`]: the PDF's stylesheet (per-style rules, the Word behaviours a table cannot say, the margin boxes of the running header and footer);
 //!  - [`html`]: the whole HTML document of a request (look `pdf`, `proposed` and DOC's own `doc` header with its four substitutions).
 //!
-//! The Python generator is the specification until it is deleted: `tests/golden/` holds what it makes (tools/look/golden.py writes and, in CI, checks them).
+//! The Python generator is the specification until it is deleted: `tests/golden/` holds what it makes (tools/look/look_golden.py writes and, in CI, checks them).
 
 pub mod css;
 pub mod docx;

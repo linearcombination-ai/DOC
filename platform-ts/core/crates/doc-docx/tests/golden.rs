@@ -1,4 +1,4 @@
-//! The Rust writer against what the Python generator makes (tests/golden/, written by tools/docx/golden.py, checked in CI): every part of the package
+//! The Rust writer against what the Python generator makes (tests/golden/, written by tools/docx/docx_golden.py, checked in CI): every part of the package
 //! equal byte for byte, in the same order, and the same warnings. Fixtures: two real core outputs (Matthew: Translation Notes and the Bible, in two
 //! assembly orders), an edge-case document (entities, links and bookmarks, lists, sections, unknown tags and classes, comments, script), and the empty ones.
 
