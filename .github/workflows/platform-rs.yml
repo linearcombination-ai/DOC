@@ -329,6 +329,7 @@ jobs:
       - name: Smoke test
         working-directory: platform-rs
         run: |
+          set -o pipefail   # a step's default shell has no pipefail: without it the exit code of smoke.sh was swallowed by tee and a failed smoke check never failed the job
           mkdir -p ../ci-out
           SMOKE_PRINCE=1 OUT=../ci-out/smoke bash ci/smoke.sh 2>&1 | tee ../ci-out/smoke.txt
       - name: Default engine proof (the stack above was started with no overrides)
