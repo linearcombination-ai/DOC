@@ -12,6 +12,7 @@ export type JobErrorCode =
   | "docx_output_invalid"
   | "docx_render_failed"
   | "docx_job_rejected"
+  | "docx_engine_mismatch"
   | "core_failure"
   | "invalid_request"
   | "no_resources"

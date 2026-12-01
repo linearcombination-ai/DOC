@@ -128,6 +128,11 @@ jobs:
       - name: The look goldens of the Rust core are what the Python makes now (no drift), and the crate's copied assets are the Python's bytes
         working-directory: platform-ts
         run: python tools/look/golden.py --check
+      - name: The docx goldens, the character-reference table and the fixtures of the Rust writer are what the Python makes now (no drift)
+        working-directory: platform-ts
+        run: |
+          python tools/docx/golden.py --check
+          python tools/docx/gen_entities.py --check
       - name: docx and PDF checks (title strings, no table of contents, hyperlinks, running header, PDF indents and fonts against the docx)
         working-directory: platform-ts/python/tests
         run: PYTHONPATH=..:../docxgen python -m pytest -q -o log_cli=false .
@@ -169,9 +174,9 @@ jobs:
         run: |
           bash scripts/fetch-kitchen.sh
           time FAULT=1 CARGO_BUILD_JOBS=4 bash scripts/build-wasm.sh
-      - name: doc-look golden tests (the style table, styles.xml, numbering.xml, CSS and HTML against the Python)
+      - name: doc-look and doc-docx golden tests (the style table, styles.xml, numbering.xml, CSS, HTML and the docx parts against the Python)
         working-directory: platform-ts/core
-        run: CARGO_BUILD_JOBS=4 cargo test --locked -p doc-look
+        run: CARGO_BUILD_JOBS=4 cargo test --locked -p doc-look -p doc-docx
       - name: Valkey from the official image (the binary the stack runs)
         run: |
           mkdir -p "$HOME/bin"
@@ -425,8 +430,10 @@ jobs:
           merge-multiple: true
       - name: Load images
         run: for f in "${{ runner.temp }}"/images/*.tar; do docker load -i "$f"; done
-      - name: Start the stack
+      - name: Start the stack (DOCX_ENGINE=compare: Luke, ceb and en with every resource type, in both docx writers; any difference between the parts fails the job)
         working-directory: platform-ts
+        env:
+          DOCX_ENGINE: compare
         run: |
           docker compose up -d --no-build
           bash ci/wait-healthy.sh 300 valkey api worker gateway frontend
@@ -541,8 +548,10 @@ jobs:
         run: for f in "${{ runner.temp }}"/images/*.tar; do docker load -i "$f"; done
       - name: Retag the stack's images for compose (tag ${{ env.IMAGE_TAG }})
         run: for i in api worker gateway frontend; do docker tag "doc-ts/$i:ci" "doc-ts/$i:local"; done
-      - name: Start the stack
+      - name: Start the stack (DOCX_ENGINE=compare: the core's docx writer runs beside the Python one on every request and any difference between the parts fails the job)
         working-directory: platform-ts
+        env:
+          DOCX_ENGINE: compare
         run: |
           mkdir -p -m 0777 e2e-results ../ci-out
           docker compose up -d --no-build valkey volume-init api worker gateway
@@ -705,6 +714,7 @@ jobs:
           WORKER_CONCURRENCY: "4"
           DOCX_POOL_SIZE: "4"
           WORKER_MEM_LIMIT: 6g
+          DOCX_ENGINE: compare
         run: |
           for i in api worker gateway frontend; do docker tag "doc-ts/$i:ci" "doc-ts/$i:local"; done
           mkdir -p ../ci-out

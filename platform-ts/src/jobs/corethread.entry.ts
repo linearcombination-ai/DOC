@@ -4,6 +4,7 @@ import { parentPort, workerData } from "node:worker_threads"
 
 interface Wasm {
   call(op: string, input: string): string
+  call_bytes(op: string, input: string): Uint8Array
 }
 interface Data {
   pkgDir: string
@@ -13,6 +14,7 @@ interface Request {
   id: number
   op: string
   input: string
+  bytes?: boolean
 }
 
 const data = workerData as Data
@@ -30,7 +32,12 @@ parentPort?.on("message", (m: Request) => {
       if (fire && kind === "wasm_spin") wasm.call("debug_spin", "x")
       if (fire) for (;;) Math.sqrt(2)
     }
-    parentPort?.postMessage({ id: m.id, ok: true, output: wasm.call(m.op, m.input) })
+    if (m.bytes === true) {
+      const output = wasm.call_bytes(m.op, m.input)
+      parentPort?.postMessage({ id: m.id, ok: true, output }, [output.buffer as ArrayBuffer])
+    } else {
+      parentPort?.postMessage({ id: m.id, ok: true, output: wasm.call(m.op, m.input) })
+    }
   } catch (e) {
     parentPort?.postMessage({ id: m.id, ok: false, error: e instanceof Error ? e.message : String(e) })
   }

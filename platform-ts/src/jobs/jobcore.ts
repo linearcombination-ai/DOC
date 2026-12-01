@@ -30,6 +30,33 @@ export interface HtmlInput {
   parts: { content: string; use_section_visual_separator?: unknown }[]
 }
 
+/** What the core's docx writer takes: the same fields the Python seam's `DocxJob` carries for a docx. */
+export interface DocxInput {
+  book: string
+  title1: string
+  title2: string
+  parts: { content: string }[]
+}
+
+export interface DocxMeta {
+  warnings: string[]
+  paragraphs: number
+  sections: number
+  header_parts: number
+  links_external: number
+  links_internal: number
+}
+
+const DocxMetaOut = z.object({
+  ok: z.literal(true),
+  warnings: z.array(z.string()),
+  paragraphs: z.number(),
+  sections: z.number(),
+  header_parts: z.number(),
+  links_external: z.number(),
+  links_internal: z.number(),
+})
+
 export type Finding = z.infer<typeof Loose>
 export type RequestKey = { ok: true; key: string; layout: string } | { ok: false; violations: unknown[]; message: string }
 
@@ -70,6 +97,27 @@ export class JobCore {
     throw new JobError("core_failure", `the HTML document could not be made (${out.kind}): ${out.error ?? ""}`, {
       transient: false,
       detail: { kind: out.kind },
+    })
+  }
+
+  /**
+   * The .docx made by the core's writer. The op's answer is a frame (a zero byte, a 4-byte big-endian length, that many bytes of JSON metadata, the zip), or, on
+   * failure, JSON text. `input` problems are permanent, anything else the writer could not do is transient like the Python generator's render failures.
+   */
+  async docx(input: DocxInput, signal: AbortSignal): Promise<{ bytes: Uint8Array; meta: DocxMeta }> {
+    const out = await this.#thread.callBytes("job_docx", JSON.stringify(input), signal)
+    if (out[0] === 0 && out.length > 4) {
+      const view = new DataView(out.buffer, out.byteOffset, out.byteLength)
+      const length = view.getUint32(0)
+      const meta = DocxMetaOut.parse(JSON.parse(Buffer.from(out.subarray(4, 4 + length)).toString("utf8")))
+      return { bytes: out.subarray(4 + length), meta }
+    }
+    const failure = Fail.parse(JSON.parse(Buffer.from(out).toString("utf8")))
+    if (failure.kind === "input")
+      throw new JobError("docx_job_rejected", `the docx writer rejected the job: ${failure.error ?? ""}`, { transient: false, detail: { kind: failure.kind } })
+    throw new JobError("docx_render_failed", `the document generator failed: ${failure.error ?? failure.kind}`, {
+      transient: true,
+      detail: { kind: failure.kind },
     })
   }
 }

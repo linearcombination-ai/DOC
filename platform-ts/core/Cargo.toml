@@ -7,7 +7,7 @@
 # kitchen v0.1.24 needs Rust 1.95 or newer: rust-toolchain.toml pins 1.95.0 and rust-version below says so.
 [workspace]
 resolver = "2"
-members = ["crates/doc-model", "crates/doc-books", "crates/doc-kitchen", "crates/doc-wasm", "crates/doc-request", "crates/doc-interleave", "crates/doc-md", "crates/doc-canon", "crates/doc-job", "crates/doc-look"]
+members = ["crates/doc-model", "crates/doc-books", "crates/doc-kitchen", "crates/doc-wasm", "crates/doc-request", "crates/doc-interleave", "crates/doc-md", "crates/doc-canon", "crates/doc-job", "crates/doc-look", "crates/doc-docx"]
 
 [workspace.package]
 version = "0.0.4"

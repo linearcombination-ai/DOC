@@ -1,0 +1,79 @@
+{
+ "book": "Tit & \"us\" <1>",
+ "title1": "Title one & <two>",
+ "title2": "",
+ "parts": [
+  {
+   "content": "<h1 class=\"resource-title\">Unlocked Literal Bible</h1><p class=\"line-space\"></p>"
+  },
+  {
+   "content": "<h2>Chapter &amp; verse &copy; &notit; &#65;&#x42;&#128; &bogus; &amp &lt;b&gt; &#0; &#xD800; &#1; &#x110000; &#99999999999; &eacute;&Eacute&;</h2>"
+  },
+  {
+   "content": "<p class=\"ulb-chapter-num\">1</p><p class=\"ulb-text\"><sup class=\"vn\">1</sup>In the beginning<br/>second line<br>third\tTabbed\ttext\n</p>"
+  },
+  {
+   "content": "<p class=\"indented\" id=\"a1\">Target <a href=\"#a1\">self</a> <a href=\"#missing\">gone</a> <a href=\"https://example.org/x?a=1&amp;b=2\">ext</a> <a href='mailto:x@y.z'>mail</a> <a href=\"ftp://no\">ftp</a> <a>none</a> <a href=\"#a1\"></a></p>"
+  },
+  {
+   "content": "<div id=\"wrapper\"><p id=\"a2\">Wrapped <a href=\"#wrapper\">to wrapper</a> <a href=\"#a2\">own id</a></p></div>"
+  },
+  {
+   "content": "<ol><li class=\"num-2\">one</li><li class=\"num-2\">two</li></ol><ul><li class=\"bullet-3\">b</li><li>plain bullet</li></ul><ol><li class=\"num-3\">r</li></ol>"
+  },
+  {
+   "content": "<h6>six</h6><p class=\"weird\">x</p><p class=\"it's\">q</p><div>skip <span>in div</span></div><h3 class=\" tn-x \">h3</h3>"
+  },
+  {
+   "content": "<!-- comment --><?pi x?><!DOCTYPE x><p>after <b>bold</b> and x < y and 5 > 3 &</p><script>var a = \"<p>no</p>\";</script><style>p { color: red }</style><p>after script</p>"
+  },
+  {
+   "content": "<h1 class=\"resource-title\">Translation Notes</h1><h4 class=\"tn-note\">Note</h4><p>   </p><p>text</p>"
+  },
+  {
+   "content": "<h1 class=\"resource-title\">Unlocked Literal Bible</h1><p>again</p>"
+  },
+  {
+   "content": "<P CLASS=\"Indented\">upper</P><p class=\"indented  extra\">two classes</p><p class = \"ulb-poetry-1\" >spaces</p><p class=ulb-poetry-2>bare</p><p class='ulb-text'>single</p>"
+  },
+  {
+   "content": "<p>Ñandú — “quotes” 日本語  nbsp&nbsp;here\nline2  em space</p><p> </p><p> lead</p>"
+  },
+  {
+   "content": "<h1 class=\"resource-title\">  Spaces  </h1><p>c</p>"
+  },
+  {
+   "content": "<h1 class=\"resource-title\">Book</h1><p class=\"line-space\"></p><h1 class=\"resource-title\">Resource</h1><p>content</p>"
+  },
+  {
+   "content": "<p>unclosed paragraph <a href=\"https://example.org/y\">link text"
+  },
+  {
+   "content": "<p>second <em>emph</em> <strong>strong</strong> <span class=\"x\">span</span> <a href=\"https://example.org/z\"><sup class=\"vn\">9</sup>sup in link</a></p>"
+  },
+  {
+   "content": "<li>stray li outside list</li><ul><li class=\"bullet-3\">after</li></ul>"
+  },
+  {
+   "content": "<p id=\"dup\">dup 1</p><p id=\"dup\">dup 2</p><p><a href=\"#dup\">to dup</a></p>"
+  },
+  {
+   "content": "<p data-id=\"d1\">data-id counts<a href=\"#d1\">x</a></p><p did=\"d2\">no word boundary <a href=\"#d2\">y</a></p>"
+  },
+  {
+   "content": "<p class=\"ulb-chapter-num\" id=\"chap\">2</p>"
+  },
+  {
+   "content": "<p>last paragraph <a href=\"https://example.org/a&amp;b?q='x'&quot;\">quote in url</a></p>"
+  },
+  {
+   "content": 5
+  },
+  {
+   "nocontent": true
+  },
+  {
+   "content": ""
+  }
+ ]
+}
