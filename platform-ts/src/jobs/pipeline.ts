@@ -411,8 +411,12 @@ export async function runDocumentJob(deps: PipelineDeps, data: JobData, ctx: Job
           )
           if (report.result.note) findings.push({ code: "PdfEngineFallback", severity: "warn", detail: report.result.note })
           await validateDocx(tmp, format)
-          if (format === "docx" && jobs.DOCX_ENGINE === "compare")
-            await compareDocxEngines(deps, signal, { book, title1: parsed.title1, title2: parsed.title2, parts: docxParts }, tmp, jlog)
+          if (format === "docx" && jobs.DOCX_ENGINE === "compare") {
+            const coreBytes = await compareDocxEngines(deps, signal, { book, title1: parsed.title1, title2: parsed.title2, parts: docxParts }, tmp, jlog)
+            // the core's own file, placed beside the served one (`<key>.core.docx`), so it can be opened in Word (CI keeps it with the pdf-look artifacts)
+            coreDocx = join(scratch, "out.core.docx")
+            await writeDurably(coreDocx, coreBytes)
+          }
         }),
       )
       produced.push({ format, tmp })
