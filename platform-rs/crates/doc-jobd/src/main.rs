@@ -15,6 +15,7 @@ use doc_app::App;
 use doc_catalog::{CatalogStats, HttpCatalog};
 use doc_jobs::api::{ops_routes, request_id_mw, routes, JobsApi};
 use doc_jobs::config::{DocxMode, JobdConfig, Role, StoreKind};
+use doc_jobs::docx_core::DocxEngine;
 use doc_jobs::lock::{MemLock, RedisLock};
 use doc_jobs::mem_store::MemStore;
 use doc_jobs::metrics;
@@ -163,20 +164,32 @@ async fn run<S: JobStore>(store: Arc<S>, store_kind: &'static str, cfg: JobdConf
         // Scratch of dead attempts: older than two job ceilings cannot belong to a live attempt.
         let swept = pc.dirs.sweep_scratch(cfg.runner.job_ceiling * 2);
         info!(swept, output = %pc.dirs.output.display(), "worker starting; scratch of dead attempts removed");
-        let backend = match cfg.docx_mode {
-            DocxMode::PerJob => Arc::new(DocxBackend::PerJob(cfg.seam.clone())),
+        // the Python side (per job, a pool, or the service), unless the Rust writer is the engine: then nothing of Python is started for the docx
+        let python_side = match cfg.docx_mode {
+            DocxMode::PerJob => Some(DocxBackend::PerJob(cfg.seam.clone())),
             DocxMode::Remote => match cfg.remote.clone() {
-                Some(r) => Arc::new(DocxBackend::Remote(r, doc_jobs::remote::client())),
+                Some(r) => Some(DocxBackend::Remote(r, doc_jobs::remote::client())),
+                None if cfg.docx_engine == DocxEngine::Core => None,
                 None => {
                     error!("DOC_PYWORKER_URL is required for DOC_DOCX_MODE=remote");
                     return std::process::ExitCode::from(2);
                 }
             },
+            DocxMode::Persistent if cfg.docx_engine == DocxEngine::Core => None,
             DocxMode::Persistent => {
                 let pool = DocxPool::new(cfg.pool.clone());
                 pool.warm().await;
                 pool_for_shutdown = Some(pool.clone());
-                Arc::new(DocxBackend::Pool(pool))
+                Some(DocxBackend::Pool(pool))
+            }
+        };
+        let backend = match (cfg.docx_engine, python_side) {
+            (DocxEngine::Core, _) => Arc::new(DocxBackend::Core),
+            (DocxEngine::Python, Some(p)) => Arc::new(p),
+            (DocxEngine::Compare, Some(p)) => Arc::new(DocxBackend::Compare(Box::new(p))),
+            (_, None) => {
+                error!("the Python docx backend is required for DOC_DOCX_ENGINE=python or compare");
+                return std::process::ExitCode::from(2);
             }
         };
         docx = Some(backend.clone());
@@ -251,7 +264,7 @@ async fn run<S: JobStore>(store: Arc<S>, store_kind: &'static str, cfg: JobdConf
 
 fn summary(cfg: &JobdConfig, config: &Config) -> String {
     format!(
-        "role={} store={:?} redis={} namespace={} addr={} output={} docx_mode={:?} core_mode={:?} concurrency={} lease_ms={} max_attempts={} drain_ms={} fresh_for_s={} max_body={} min_free_mb={} email_enabled={}",
+        "role={} store={:?} redis={} namespace={} addr={} output={} docx_mode={:?} docx_engine={:?} core_mode={:?} concurrency={} lease_ms={} max_attempts={} drain_ms={} fresh_for_s={} max_body={} min_free_mb={} email_enabled={}",
         cfg.role.as_str(),
         cfg.store,
         redact(&cfg.redis.url),
@@ -259,6 +272,7 @@ fn summary(cfg: &JobdConfig, config: &Config) -> String {
         config.addr,
         cfg.pipeline.dirs.output.display(),
         cfg.docx_mode,
+        cfg.docx_engine,
         cfg.pipeline.core.mode,
         cfg.runner.concurrency,
         cfg.runner.lease_ttl.as_millis(),

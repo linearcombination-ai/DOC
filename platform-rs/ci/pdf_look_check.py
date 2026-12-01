@@ -10,14 +10,18 @@ Needs pdfplumber and pymupdf. Exit 0 only when every check passed. mypy --strict
 
 from __future__ import annotations
 
+import io
 import json
 import os
+import re
 import sys
 import time
 import urllib.request
+import zipfile
 from pathlib import Path
 
 sys.path.insert(0, str(Path(__file__).resolve().parent.parent / "python"))
+import pdf_look  # noqa: E402
 import pdfcheck  # noqa: E402
 
 API = os.environ.get("API", "http://localhost:5005")
@@ -100,6 +104,57 @@ def page_images(pdf: Path, prefix: str) -> list[Path]:
     return out
 
 
+def package_parts(data: bytes) -> list[tuple[str, bytes]]:
+    with zipfile.ZipFile(io.BytesIO(data)) as z:
+        return [(i.filename, z.read(i.filename)) for i in z.infolist()]
+
+
+def core_docx_lines(key: str) -> tuple[list[str], bool]:
+    """With DOC_DOCX_ENGINE=compare the worker places the Rust writer's own docx beside the Python's (`<key>.core.docx`): keep it (for a look in Word) and say
+    whether every part is byte-equal to the Python's. Returns the summary lines and whether it was a failure; no file (another engine) is not a failure."""
+    try:
+        fetch(key, "core.docx", OUT / "luke-core.docx")
+    except OSError as e:
+        return [f"The Rust writer's own docx was not placed ({e}): the stack was not running DOC_DOCX_ENGINE=compare.", ""], False
+    a, b = package_parts((OUT / "luke.docx").read_bytes()), package_parts((OUT / "luke-core.docx").read_bytes())
+    same = a == b
+    lines = [
+        "## docx: Python generator against the Rust writer (same request)",
+        "",
+        f"parts: {len(a)} (python), {len(b)} (core); every part byte-equal and in the same order: **{same}**; python {(OUT / 'luke.docx').stat().st_size} bytes, core {(OUT / 'luke-core.docx').stat().st_size} bytes (the container differs, the parts do not)",
+        "",
+    ]
+    return lines, not same
+
+
+def look_html_lines(key: str) -> tuple[list[str], bool]:
+    """With DOC_JOBD_DUMP_PARTS the worker keeps the parts the PDF was made from and the HTML it wrote for the engine (`<key>.look-parts.json`, `<key>.look.html`):
+    the Python `pdf_look.pdf_document` is run on the same parts and the two documents compared (numbers normalised: Python prints `12.0` where Rust prints `12`).
+    The HTML is kept as luke-look.html (the page-count comparison of Prince versions runs on it)."""
+    try:
+        fetch(key, "look-parts.json", OUT / "luke-look-parts.json")
+        fetch(key, "look.html", OUT / "luke-look.html")
+    except OSError as e:
+        return [f"The PDF's HTML was not kept ({e}): the stack was not running with DOC_JOBD_DUMP_PARTS.", ""], False
+    raw: object = json.loads((OUT / "luke-look-parts.json").read_text(encoding="utf-8"))
+    if not isinstance(raw, dict):
+        return ["PROBLEM: the kept parts are not an object", ""], True
+    parts = raw.get("parts")
+    body = "".join(str(p["content"]) for p in parts if isinstance(p, dict) and isinstance(p.get("content"), str)) if isinstance(parts, list) else ""
+    want = pdf_look.pdf_document(body, str(raw.get("book_name", "")), str(raw.get("title1", "")), str(raw.get("title2", "")))
+    got = (OUT / "luke-look.html").read_text(encoding="utf-8")
+
+    def norm(t: str) -> str:
+        return re.sub(r"(\d)\.0(?!\d)", r"\1", t)
+
+    same = norm(want) == norm(got)
+    lines = ["## the PDF's HTML: Rust (doc-look) against Python (pdf_look.py) on the same parts", "", f"{len(body)} bytes of parts; Python document {len(want)} bytes, Rust document {len(got)} bytes; identical after normalising `12.0` to `12`: **{same}**", ""]
+    if not same:
+        at = next((i for i, (a, b) in enumerate(zip(norm(want), norm(got))) if a != b), min(len(norm(want)), len(norm(got))))
+        lines += [f"PROBLEM: first difference at character {at}:", "```", norm(want)[max(0, at - 80) : at + 120], "---", norm(got)[max(0, at - 80) : at + 120], "```", ""]
+    return lines, not same
+
+
 def main() -> int:
     OUT.mkdir(parents=True, exist_ok=True)
     types = {lang: resource_types(lang) for lang in LANGS}
@@ -120,6 +175,11 @@ def main() -> int:
     docx = (OUT / "luke.docx").read_bytes()
     failed = bool(missing)
     summary = ["# PDF look against the docx", "", f"Luke, languages {', '.join(LANGS)}, resource types {types}", ""]
+    core_lines, core_differs = core_docx_lines(keys["docx"])
+    summary += core_lines
+    look_lines, look_differs = look_html_lines(keys["prince"])
+    summary += look_lines
+    failed = failed or core_differs or look_differs
     for engine in ("weasyprint", "prince"):
         report = pdfcheck.check(docx, OUT / f"luke-{engine}.pdf")
         summary += [f"## {engine}", "", "| docx style | expected x (pt from margin) | observed x | size pt | bold | sampled | found |", "|---|---:|---|---:|---|---:|---:|"]

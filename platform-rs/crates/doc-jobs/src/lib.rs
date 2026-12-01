@@ -19,6 +19,7 @@ pub mod store;
 pub mod lock;
 pub mod metrics;
 pub mod pool;
+pub mod docx_core;
 pub mod html;
 pub mod core_stage;
 pub mod email;

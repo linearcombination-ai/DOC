@@ -130,7 +130,7 @@ jobs:
         working-directory: platform-rs
         run: |
           MYPYPATH=python/docx mypy --strict python/seam_server.py python/docx_worker.py python/pdf_worker.py e2e/e2e_remote.py ci/check_compose.py ci/check_build_paths.py ci/e2e_table.py ci/loadgen.py ci/stats_summary.py \
-            ci/docx_check.py ci/docx_pages.py ci/docx_real.py ci/native_parity.py ci/pdf_look_check.py ci/look_golden.py python/pdf_look.py python/pdfcheck.py python/tests/docx_fixture.py python/tests/test_docx_items.py python/tests/test_docx_pages.py python/tests/test_native_parity.py python/tests/test_pdf_look.py
+            ci/docx_check.py ci/docx_pages.py ci/docx_real.py ci/native_parity.py ci/pdf_look_check.py ci/look_golden.py ci/docx_golden.py ci/gen_entities.py python/pdf_look.py python/pdfcheck.py python/tests/docx_fixture.py python/tests/test_docx_items.py python/tests/test_docx_pages.py python/tests/test_native_parity.py python/tests/test_pdf_look.py
           python ci/check_no_any.py python ci e2e scripts
       - name: Python tests of the docx writer (items 2, 8, 9, 10, 11), of the PDF look (item 12) and of the CI comparison scripts
         working-directory: platform-rs
@@ -140,6 +140,11 @@ jobs:
       - name: doc-look goldens are what the Python makes (the Rust crate's tests compare against them)
         working-directory: platform-rs
         run: python ci/look_golden.py --check
+      - name: doc-docx goldens are what the Python generator makes, and its entity table is Python's html.entities.html5
+        working-directory: platform-rs
+        run: |
+          python ci/docx_golden.py --check
+          python ci/gen_entities.py --check
 
   # ---------------------------------------------------------------------------------------------------------------------------------------------
   # The Rust workspace: clippy, the whole test suite against a real Valkey (the binary the stack runs) and a real Python seam service.
@@ -423,6 +428,7 @@ jobs:
       matrix:
         group: [1, 2, 3]
     env:
+      DOC_DOCX_ENGINE: compare  # the Python generator and the Rust writer run on every request; any byte of any part that differs fails the job (step 3)
       PYTEST_SPLITS: "3"
       PYTEST_GROUP: ${{ matrix.group }}
     steps:
@@ -831,6 +837,7 @@ jobs:
     timeout-minutes: 45
     # the native suite can keep every worker busy; the defaults (2 jobs at once) were what limited run 1 (388 s)
     env:
+      DOC_DOCX_ENGINE: compare  # the Python generator and the Rust writer run on every request; any byte of any part that differs fails the job (step 3)
       RUSTUP_TOOLCHAIN: "1.100.0"  # = RUST_VERSION (the env context is not available here); beats platform-rs/rust-toolchain.toml (the minimum), as in the rust job
       WORKER_CONCURRENCY: "6"
       WORKER_CPUS: "4"
@@ -939,6 +946,7 @@ jobs:
     runs-on: ubuntu-24.04
     timeout-minutes: 120
     env:
+      DOC_DOCX_ENGINE: compare  # the Python generator and the Rust writer run on every request; any byte of any part that differs fails the job (step 3)
       RUSTUP_TOOLCHAIN: "1.100.0"  # = RUST_VERSION (the env context is not available here); beats platform-rs/rust-toolchain.toml (the minimum), as in the rust job
       WORKER_MEM: 4g
       PYWORKER_MEM: 6g
@@ -1014,6 +1022,7 @@ jobs:
     runs-on: ubuntu-24.04
     timeout-minutes: 60
     env:
+      DOC_DOCX_ENGINE: compare  # the Python generator and the Rust writer run on every request; any byte of any part that differs fails the job (step 3)
       OLD_REF: b9d74bb1864351623949ae66e3e49cde4e1898a7
       DOCX_KEEP_JOBS: /app/document_output/kept
       PYWORKER_MEM: 4g
@@ -1075,6 +1084,8 @@ jobs:
     runs-on: ubuntu-24.04
     timeout-minutes: 60
     env:
+      DOC_JOBD_DUMP_PARTS: "1"  # the worker keeps the PDF's HTML and its parts, so the Python pdf_look.py can be run on the same parts and compared
+      DOC_DOCX_ENGINE: compare  # the Python generator and the Rust writer run on every request; any byte of any part that differs fails the job (step 3)
       PYWORKER_MEM: 4g
       WORKER_MEM: 4g
     steps:
@@ -1101,6 +1112,25 @@ jobs:
         run: |
           set -o pipefail
           API=http://localhost:5005 FILES=http://localhost:8089 OUT=../ci-out/pdf-look python3 ci/pdf_look_check.py 2>&1 | tee ../ci-out/pdf-look.txt
+      - name: Prince 16.1 (the image's) and 16.2 on the same HTML, same fonts, same runner (the page counts)
+        if: always()
+        run: |
+          set -o pipefail
+          html=ci-out/pdf-look/luke-look.html
+          if [ ! -f "$html" ]; then echo "no kept HTML: skipped"; exit 0; fi
+          sudo apt-get update -qq && sudo apt-get install -y -qq --no-install-recommends poppler-utils fonts-noto-core fontconfig libfontconfig1 > /dev/null
+          for v in 16.1 16.2; do
+            curl -fsSL "https://www.princexml.com/download/prince-${v}-linux-generic-x86_64.tar.gz" | tar -xz -C "$RUNNER_TEMP"
+            (cd "$RUNNER_TEMP/prince-${v}-linux-generic-x86_64" && ./install.sh "$RUNNER_TEMP/prince-$v" > /dev/null)
+            "$RUNNER_TEMP/prince-$v/bin/prince" "$html" -o "ci-out/pdf-look/luke-prince-$v.pdf" 2>/dev/null || true
+          done
+          {
+            echo '## Prince 16.1 against 16.2 on the same HTML (this runner'"'"'s fonts)'; echo
+            echo '| PDF | pages | bytes |'; echo '|---|---:|---:|'
+            echo "| the worker image's Prince 16.1 (the image's fonts) | $(pdfinfo ci-out/pdf-look/luke-prince.pdf | awk '/^Pages:/{print $2}') | $(stat -c %s ci-out/pdf-look/luke-prince.pdf) |"
+            for v in 16.1 16.2; do echo "| Prince $v on this runner | $(pdfinfo "ci-out/pdf-look/luke-prince-$v.pdf" | awk '/^Pages:/{print $2}') | $(stat -c %s "ci-out/pdf-look/luke-prince-$v.pdf") |"; done
+            echo "| the worker image's WeasyPrint | $(pdfinfo ci-out/pdf-look/luke-weasyprint.pdf | awk '/^Pages:/{print $2}') | $(stat -c %s ci-out/pdf-look/luke-weasyprint.pdf) |"
+          } | tee -a ci-out/pdf-look/pdf-look-summary.md | tee -a "$GITHUB_STEP_SUMMARY"
       - name: Logs
         if: always()
         working-directory: platform-rs

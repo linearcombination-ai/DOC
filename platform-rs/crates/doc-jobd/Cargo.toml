@@ -25,6 +25,7 @@ tracing-subscriber.workspace = true
 serde_json.workspace = true
 
 [dev-dependencies]
+doc-docx = { path = "../doc-docx" }
 futures.workspace = true
 reqwest.workspace = true
 redis = { version = "1.8", default-features = false, features = ["tokio-comp", "tokio-rustls-comp", "connection-manager", "script", "streams"] }
