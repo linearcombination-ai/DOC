@@ -392,10 +392,10 @@ jobs:
           grep -m1 'worker configured' ../ci-out/worker-default-engine.log
           grep -q '"docxEngine":"core"' ../ci-out/worker-default-engine.log && grep -q '"pdfPath":"direct"' ../ci-out/worker-default-engine.log
           grep -m1 'python docx pool not started' ../ci-out/worker-default-engine.log
-          ! grep -q 'python docx pool warmed' ../ci-out/worker-default-engine.log
+          if grep -q 'python docx pool warmed' ../ci-out/worker-default-engine.log; then echo 'FAIL: the python pool was warmed'; exit 1; fi
           grep -m1 '"engine":"core".*docx written\|docx written.*"engine":"core"' ../ci-out/worker-default-engine.log
-          ! grep -q 'docx engines identical' ../ci-out/worker-default-engine.log
-          ! docker compose exec -T worker sh -c 'ps -eo args | grep -E "docx_(worker|server)\.py" | grep -v grep'
+          if grep -q 'docx engines identical' ../ci-out/worker-default-engine.log; then echo 'FAIL: compare mode ran'; exit 1; fi
+          if docker compose exec -T worker sh -c 'ps -eo args | grep -E "docx_(worker|server)\.py" | grep -v grep'; then echo 'FAIL: a python docx process runs'; exit 1; fi
           echo "PROOF: default stack, docx made by engine core, python docx pool not started" | tee -a "$GITHUB_STEP_SUMMARY"
       - name: Memory and CPU at rest and after the smoke test
         if: always()
