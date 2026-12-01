@@ -8,7 +8,7 @@
 # Stages: kitchen (read-only clone of scripture-kitchen, the core's dependency) -> planner/builder (cargo-chef: the
 # dependency layer is cached until Cargo.lock changes) -> runtime (debian slim, git for clones, non-root, health check)
 # -> worker (the runtime plus the PDF engines the worker runs itself: Prince, WeasyPrint's command line, and the fonts).
-# The default stage, `runtime`, is the API image; `--target worker` is the worker image (compose builds both).
+# The LAST stage, `api`, is the default target and the API image (the runtime and nothing else); `--target worker` is the worker image (compose builds both).
 
 ARG CHEF_IMAGE=lukemathwalker/cargo-chef:latest-rust-1.100.0-bookworm
 ARG RUNTIME_IMAGE=debian:bookworm-slim
@@ -118,3 +118,7 @@ RUN python3 -m venv /opt/weasyprint \
 ENV DOC_PRINCE_BIN=prince \
     DOC_WEASYPRINT_BIN=weasyprint
 USER 10001:10001
+
+# The API image: the runtime stage as it is (no PDF engines, no fonts). It is the last stage so that a build with no `--target` makes it.
+# hadolint ignore=DL3006
+FROM runtime AS api

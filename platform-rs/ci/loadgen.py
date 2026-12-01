@@ -109,7 +109,12 @@ def summary(tally: Tally, wall: float) -> dict[str, object]:
 
 
 def one(api: str, kind: str, variant: int, tally: Tally, timeout: float) -> None:
-    task = submit(api, kind, variant)
+    started = time.time()
+    try:
+        task = submit(api, kind, variant)
+    except SystemExit as e:  # a submit that never went through is a failed document, not a thread that vanishes (the soak once passed with 0 documents)
+        tally.add("SUBMIT_FAILED", str(e), time.time() - started)
+        return
     state, result, seconds = wait(api, task, timeout)
     tally.add(state, result, seconds)
 
@@ -147,7 +152,7 @@ def soak(api: str, minutes: float, rate: float, out: str) -> int:
     with open(out, "w", encoding="utf-8") as f:
         json.dump(result, f, indent=2)
     print(json.dumps(result))
-    return 1 if tally.failed else 0
+    return 1 if tally.failed or tally.done == 0 else 0
 
 
 def main(argv: list[str]) -> int:

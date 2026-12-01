@@ -26,6 +26,10 @@ wait_running() { # service seconds: running (and healthy when it has a check)
 crash() { # service process-pattern: SIGKILL the service's main process from inside its container (a crash; `docker kill` counts as a manual stop and is not restarted)
   docker exec "$(cid "$1")" sh -c "for p in /proc/[0-9]*; do pid=\${p#/proc/}; [ \"\$pid\" = \"\$\$\" ] && continue; if tr '\\0' ' ' < \$p/cmdline 2>/dev/null | grep -q '$2'; then kill -9 \$pid; fi; done" >/dev/null 2>&1
 }
+wait_api() { # until the API answers through the gateway (a recreated container needs a moment before the gateway reaches it)
+  for _ in $(seq 1 45); do curl -fsS --max-time 3 "$API/health/status" >/dev/null 2>&1 && return 0; sleep 2; done
+  return 1
+}
 restart_count() { docker inspect -f '{{.RestartCount}}' "$(cid "$1")" 2>/dev/null; }
 until_processing() { # task id, timeout: wait until the job has left the queue and is working (any state but the first two)
   local deadline=$(( $(now) + $2 )) st
@@ -111,7 +115,7 @@ if want pyworker; then
   # The ROLLBACK path (DOC_DOCX_ENGINE=python DOC_PDF_PATH=python: the Python service in its own container makes the documents). The service dies while it holds a job: the
   # engine restarts it (policy), the worker's call fails as a transient error, the job is retried and ends with a document. Then the stack goes back to the defaults.
   t=$(now)
-  DOC_DOCX_ENGINE=python DOC_PDF_PATH=python docker compose up -d --no-build api worker pyworker >/dev/null 2>&1; wait_running pyworker 120; wait_running api 120; wait_running worker 120
+  DOC_DOCX_ENGINE=python DOC_PDF_PATH=python docker compose up -d --no-build --no-deps worker pyworker >/dev/null 2>&1; wait_running pyworker 120; wait_running worker 120; wait_api   # only the worker is recreated: the API (and the gateway's address for it) is not touched
   id=$(lg submit pdf 24) && stage=$(until_state "$id" "Converting to PDF" 120)
   before=$(restart_count pyworker)
   echo "pyworker (rollback path): task $id in state '$stage' when the Python service process is SIGKILLed inside its container"
@@ -122,7 +126,7 @@ if want pyworker; then
   docker compose logs --no-color --timestamps worker pyworker > "$OUT/ops-pyworker-crash.log" 2>&1
   if [ "$ok" = yes ]; then pass restart-policy-pyworker "$r_s" "unless-stopped restarted the crashed Python service (restart count $before -> $(restart_count pyworker)), healthy again after ${r_s}s"; else bad restart-policy-pyworker "$r_s" "no restart by the policy within 60 s"; fi
   if [ "$state" = SUCCESS ]; then pass pyworker-crash-midjob-recovery "$(( $(now) - t ))" "PDF arrived after the Python service died mid-conversion (rollback path)"; else bad pyworker-crash-midjob-recovery "$(( $(now) - t ))" "state=$state $res"; fi
-  docker compose up -d --no-build api worker >/dev/null 2>&1; wait_running api 120; wait_running worker 120   # back to the defaults (engine core, PDF direct)
+  docker compose up -d --no-build --no-deps worker >/dev/null 2>&1; wait_running worker 120; wait_api   # back to the defaults (engine core, PDF direct)
 fi
 
 # ---------------------------------------------------------------------------------------------------------------------------------------------
@@ -191,7 +195,7 @@ if want rollback; then
   code=$(curl -s -o /dev/null -w '%{http_code}' "$FILES/$key.html")
   new=$(lg submit doc 16) && ns=$(lg wait "$new" 120 | python3 -c 'import sys,json; print(json.load(sys.stdin)["state"])' 2>/dev/null)
   after=$(docker run --rm -v doc-rs_output:/o:ro alpine sh -c 'ls /o | wc -l')
-  DOC_RS_TAG="${DOC_RS_TAG:-local}" docker compose up -d --no-build api worker >/dev/null 2>&1; wait_running api 120; wait_running worker 120
+  DOC_RS_TAG="${DOC_RS_TAG:-local}" docker compose up -d --no-build api worker >/dev/null 2>&1; wait_running api 120; wait_running worker 120; wait_api
   if [ "$code" = 200 ] && [ "$ns" = SUCCESS ] && [ "$after" -ge "$before" ]; then pass rollback-image-tag "$(( $(now) - t ))" "worker ran $img on the same volumes: earlier document still served ($code), new document $ns, files $before -> $after; switched back"; else bad rollback-image-tag "$(( $(now) - t ))" "earlier=$code new=$ns files $before -> $after image=$img"; fi
 fi
 
