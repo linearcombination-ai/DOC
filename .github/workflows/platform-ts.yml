@@ -1137,7 +1137,7 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        group: [latency, concurrency, bible-docx, bible-pdf, nearcap, limits]
+        group: [latency, concurrency, bible-docx, bible-conc, bible-types, bible-pdf, nearcap, limits, limits-heavy]
     env:
       IMAGE_TAG: ci
       ASSET_CACHING_PERIOD: "1440"
@@ -1158,7 +1158,7 @@ jobs:
           docker compose pull valkey
       - name: Benchmark group ${{ matrix.group }}
         timeout-minutes: 28
-        run: python3 platform-ts/bench/bench.py ${{ matrix.group }} --compose-dir platform-ts --worker-mem-var WORKER_MEM_LIMIT --raised-mem 10g --out ci-out --budget-min 25
+        run: python3 platform-ts/bench/bench.py ${{ matrix.group }} --compose-dir platform-ts --worker-mem-var WORKER_MEM_LIMIT --api-port 18301 --worker-port 18302 --raised-mem 10g --out ci-out --budget-min 25
       - name: Summary
         if: always()
         run: python3 platform-ts/bench/summarize.py ci-out | tee -a "$GITHUB_STEP_SUMMARY"
