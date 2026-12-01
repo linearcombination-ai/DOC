@@ -50,7 +50,7 @@ the ones the UI matches. The file is `scratch/stack/out/<result>.docx` (and `<re
 ### 2. Duplicate requests coalescing
 
 ```bash
-body=$(jude_json '{"layout_for_print": true}')
+body=$(jude_json '{"use_chapter_labels": true}')
 pids=(); for i in 1 2 3 4 5 6 7 8; do post_docx "$body" | grep -iE '^x-doc-coalesced|task_id' & pids+=($!); done; wait "${pids[@]}"
 ```
 One task id is returned eight times, and seven responses carry `x-doc-coalesced: true`: one job, one run.
@@ -92,7 +92,7 @@ curl -s localhost:8081/metrics | grep -E '^doc_(queue_depth|jobs_total|job_attem
 curl -si -X POST localhost:8081/documents -H 'content-type: application/json' -d "$(jude_json '{"generate_pdf": true, "generate_docx": false}')" | head -3   # 501 pdf_not_implemented (typed) unless DOC_PDF_ENGINE=weasyprint and DOC_PDF_PYTHON=<interpreter with weasyprint> are set when the daemon starts, then a PDF job runs
 python3 -I scripts/fake_smtp.py --port 2525 & sleep 1                 # email demo: a fake SMTP server that prints what it receives
 daemon_stop a; sleep 1.5; daemon_start a SEND_EMAIL=true SMTP_HOST=127.0.0.1 SMTP_PORT=2525 SMTP_TLS=none
-post_docx "$(jude_json '{"email_address": "translator@example.org", "layout_for_print": false, "use_chapter_labels": true}')" | tail -1   # then watch the fake server print the message (once)
+post_docx "$(jude_json '{"email_address": "translator@example.org", "use_chapter_labels": true}')" | tail -1   # then watch the fake server print the message (once)
 ```
 Redis down: `kill $(cat scratch/stack/redis.pid)`, then `post_docx` answers a typed 503 `queue_unavailable` with `Retry-After`; restart
 Redis (the `stack_up` line for it) and the service resumes by itself.

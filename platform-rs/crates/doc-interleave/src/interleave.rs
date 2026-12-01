@@ -11,7 +11,7 @@ use serde::{Deserialize, Serialize};
 use doc_model::model::*;
 use doc_request::request::{Layout, Strategy, TwMode, ValidRequest};
 use doc_model::tables;
-use doc_model::text::{demote_headings_by_one, h1, h2_book, verse_span, HR};
+use doc_model::text::{demote_headings_by_one, h1, h2_book, verse_span};
 use crate::tw;
 
 /// One flag per as-built defect. `true` = reproduce DOC.
@@ -36,9 +36,6 @@ pub struct BugCompat {
     pub blo_tq_uses_tn_two_column_flag: bool,
     /// D18: `blo` book intros for Bible Commentary are not heading-demoted and lose `is_rtl`.
     pub blo_bc_intro_quirk: bool,
-    /// D20: include mode while printing skips the definitions section but the per-chapter
-    /// lists still link to anchors that no longer exist. Off: print forces link-out.
-    pub include_print_dead_links: bool,
     /// D31 (P3): the Translation Words matcher uses Python's `\b` (splits inside Khmer, Sinhala
     /// and Indic words, and at apostrophes). Off: UAX #29 word segmentation.
     pub tw_python_word_boundary: bool,
@@ -56,7 +53,6 @@ impl BugCompat {
             static_chapter_table: true,
             blo_tq_uses_tn_two_column_flag: true,
             blo_bc_intro_quirk: true,
-            include_print_dead_links: true,
             tw_python_word_boundary: true,
         }
     }
@@ -71,7 +67,6 @@ impl BugCompat {
             static_chapter_table: false,
             blo_tq_uses_tn_two_column_flag: false,
             blo_bc_intro_quirk: false,
-            include_print_dead_links: false,
             tw_python_word_boundary: false,
         }
     }
@@ -230,19 +225,15 @@ impl<'a> Ctx<'a> {
         }
     }
 
-    /// The mode actually applied: the user's choice stays in the request, but while
-    /// printing an `include` choice is forced to link-out unless D20 is reproduced.
+    /// The Translation Words mode the request chose.
     fn tw_mode(&self) -> TwMode {
-        effective_tw_mode(self.req, self.compat)
-    }
-    fn sep(&self) -> bool {
-        self.req.options.use_section_visual_separator
+        self.req.tw_mode
     }
 
     // -------------------------------------------------- utils (assembly_strategy_utils)
 
     fn hr_trick(&self) -> Part {
-        Part::new("&nbsp;", false).sep(self.sep())
+        Part::new("&nbsp;", false)
     }
 
     fn chapter_commentary(bc: Option<&BcBook>, n: u32) -> String {
@@ -262,11 +253,7 @@ impl<'a> Ctx<'a> {
     fn tnc_chapter_intro(&self, tnc: Option<&NoteBook>, n: u32) -> String {
         match tnc.and_then(|b| b.chapters.get(n)) {
             Some(c) if !c.intro_html.is_empty() => {
-                let mut s = demote_headings_by_one(&c.intro_html);
-                if self.sep() {
-                    s.push_str(HR);
-                }
-                s
+                demote_headings_by_one(&c.intro_html)
             }
             _ => String::new(),
         }
@@ -301,12 +288,11 @@ impl<'a> Ctx<'a> {
         show_bc: bool,
     ) -> Vec<Part> {
         let mut parts = Vec::new();
-        let sep = self.sep();
         if show_tn {
             for book in [tn, tnc].into_iter().flatten() {
                 if !book.book_intro.is_empty() {
                     parts.push(Part::new(h1(&book.resource_type_name), rtl));
-                    parts.push(Part::new(demote_headings_by_one(&book.book_intro), rtl).sep(sep));
+                    parts.push(Part::new(demote_headings_by_one(&book.book_intro), rtl));
                 }
             }
         }
@@ -314,7 +300,7 @@ impl<'a> Ctx<'a> {
             if let Some(bc) = bc {
                 if !bc.book_intro.is_empty() {
                     parts.push(Part::new(h1(&bc.resource_type_name), rtl));
-                    parts.push(Part::new(demote_headings_by_one(&bc.book_intro), rtl).sep(sep));
+                    parts.push(Part::new(demote_headings_by_one(&bc.book_intro), rtl));
                 }
             }
         }
@@ -332,13 +318,12 @@ impl<'a> Ctx<'a> {
         show_bc: bool,
         h: fn(&str) -> String,
     ) -> Vec<Part> {
-        let sep = self.sep();
         let mut parts = Vec::new();
         if show_tn {
             for b in tn.iter().chain(tnc.iter()) {
                 if !b.book_intro.is_empty() {
                     parts.push(Part::new(h(&b.resource_type_name), rtl));
-                    parts.push(Part::new(demote_headings_by_one(&b.book_intro), rtl).sep(sep));
+                    parts.push(Part::new(demote_headings_by_one(&b.book_intro), rtl));
                 }
             }
         }
@@ -348,9 +333,9 @@ impl<'a> Ctx<'a> {
                     parts.push(Part::new(h(&b.resource_type_name), rtl));
                     if self.compat.blo_bc_intro_quirk {
                         // as built: not demoted, and is_rtl is dropped
-                        parts.push(Part::new(b.book_intro.clone(), false).sep(sep));
+                        parts.push(Part::new(b.book_intro.clone(), false));
                     } else {
-                        parts.push(Part::new(demote_headings_by_one(&b.book_intro), rtl).sep(sep));
+                        parts.push(Part::new(demote_headings_by_one(&b.book_intro), rtl));
                     }
                 }
             }
@@ -363,16 +348,15 @@ impl<'a> Ctx<'a> {
         if !show {
             return parts;
         }
-        let sep = self.sep();
         let intro = Self::tn_chapter_intro(tn, n);
         if let (false, Some(tn)) = (intro.is_empty(), tn) {
             parts.push(Part::new(h1(&tn.resource_type_name), rtl));
-            parts.push(Part::new(intro, rtl).sep(sep));
+            parts.push(Part::new(intro, rtl));
         }
         let intro = self.tnc_chapter_intro(tnc, n);
         if let (false, Some(tnc)) = (intro.is_empty(), tnc) {
             parts.push(Part::new(h1(&tnc.resource_type_name), rtl));
-            parts.push(Part::new(intro, rtl).sep(sep));
+            parts.push(Part::new(intro, rtl));
         }
         parts
     }
@@ -388,21 +372,20 @@ impl<'a> Ctx<'a> {
         lang: &str,
         rtl: bool,
     ) -> Vec<Part> {
-        let sep = self.sep();
         let mut parts = Vec::new();
         if self.req.options.show_tn_chapter_intro {
             for b in tn.iter().filter(|b| b.lang_code == lang) {
                 let intro = Self::tn_chapter_intro(Some(b), n);
                 if !intro.is_empty() {
                     parts.push(Part::new(h1(&b.resource_type_name), rtl));
-                    parts.push(Part::new(intro, rtl).sep(sep));
+                    parts.push(Part::new(intro, rtl));
                 }
             }
             for b in tnc.iter().filter(|b| b.lang_code == lang) {
                 let intro = self.tnc_chapter_intro(Some(b), n);
                 if !intro.is_empty() {
                     parts.push(Part::new(h1(&b.resource_type_name), rtl));
-                    parts.push(Part::new(intro, rtl).sep(sep));
+                    parts.push(Part::new(intro, rtl));
                 }
             }
         }
@@ -410,7 +393,7 @@ impl<'a> Ctx<'a> {
             let c = Self::chapter_commentary(Some(b), n);
             if !c.is_empty() {
                 parts.push(Part::new(h1(&b.resource_type_name), rtl));
-                parts.push(Part::new(c, rtl).sep(sep));
+                parts.push(Part::new(c, rtl));
             }
         }
         parts
@@ -419,7 +402,7 @@ impl<'a> Ctx<'a> {
     fn commentary_parts(&self, bc: Option<&BcBook>, n: u32, rtl: bool) -> Vec<Part> {
         let c = Self::chapter_commentary(bc, n);
         match (c.is_empty(), bc) {
-            (false, Some(bc)) => vec![Part::new(h1(&bc.resource_type_name), rtl), Part::new(c, rtl).sep(self.sep())],
+            (false, Some(bc)) => vec![Part::new(h1(&bc.resource_type_name), rtl), Part::new(c, rtl)],
             _ => Vec::new(),
         }
     }
@@ -455,7 +438,7 @@ impl<'a> Ctx<'a> {
     }
 
     fn usfm_and_tw(&self, rtn: &str, content: &str, tw: Option<&TwBook>, rtl: bool) -> Vec<Part> {
-        let mut parts = vec![Part::new(h1(rtn), rtl), Part::new(content, rtl).sep(self.sep())];
+        let mut parts = vec![Part::new(h1(rtn), rtl), Part::new(content, rtl)];
         if let Some(tw) = tw {
             parts.extend(tw::content_parts(tw, content, self.tw_mode(), self.rule));
         }
@@ -466,7 +449,7 @@ impl<'a> Ctx<'a> {
         let mut parts = vec![
             Part::new(h1(&format!("{book_name} {n}:{verse_ref}")), rtl),
             Part::new(h1(rtn), rtl),
-            Part::new(verse_span(verse), rtl).sep(self.sep()),
+            Part::new(verse_span(verse), rtl),
         ];
         if let Some(tw) = tw {
             parts.extend(tw::content_parts(tw, verse, self.tw_mode(), self.rule));
@@ -495,13 +478,12 @@ impl<'a> Ctx<'a> {
                 },
             }
         }
-        let sep = self.sep();
         let mut parts = Vec::new();
         for (book, chapter) in [tn, tnc, tq].into_iter().zip(chapters) {
             if let (Some(book), Some(chapter)) = (book, chapter) {
                 if let Some(v) = chapter.verses.iter().find(|v| v.label.matches(label, self.compat.verse_key_padding)) {
-                    parts.push(Part::new(h1(&book.resource_type_name), rtl).sep(false));
-                    parts.push(Part::new(v.html.clone(), rtl).sep(sep));
+                    parts.push(Part::new(h1(&book.resource_type_name), rtl));
+                    parts.push(Part::new(v.html.clone(), rtl));
                 }
             }
         }
@@ -776,7 +758,7 @@ fn by_chapter(ctx: &mut Ctx, verse: bool) -> Res<Vec<Part>> {
         if ctx.books.usfm.is_empty() {
             return by_chapter(ctx, false);
         }
-        if !matches!(ctx.req.layout, Layout::OneColumn | Layout::OneColumnCompact) {
+        if ctx.req.layout != Layout::OneColumn {
             return Ok(parts);
         }
     }
@@ -948,7 +930,7 @@ fn usfm_by_verse_chapter<'a>(ctx: &mut Ctx<'a>, book: BookCode, sel: &BookSel<'a
         for b in sel.tn.iter().chain(sel.tnc.iter()) {
             if !b.book_intro.is_empty() {
                 parts.push(Part::new(h1(&b.resource_type_name), group_rtl));
-                parts.push(Part::new(demote_headings_by_one(&b.book_intro), group_rtl).sep(ctx.sep()));
+                parts.push(Part::new(demote_headings_by_one(&b.book_intro), group_rtl));
             }
         }
     }
@@ -956,7 +938,7 @@ fn usfm_by_verse_chapter<'a>(ctx: &mut Ctx<'a>, book: BookCode, sel: &BookSel<'a
         for b in &sel.bc {
             if !b.book_intro.is_empty() {
                 parts.push(Part::new(h1(&b.resource_type_name), group_rtl));
-                parts.push(Part::new(demote_headings_by_one(&b.book_intro), group_rtl).sep(ctx.sep()));
+                parts.push(Part::new(demote_headings_by_one(&b.book_intro), group_rtl));
             }
         }
     }
@@ -986,14 +968,14 @@ fn usfm_by_verse_chapter<'a>(ctx: &mut Ctx<'a>, book: BookCode, sel: &BookSel<'a
                     let intro = Ctx::tn_chapter_intro(Some(b), n);
                     if !intro.is_empty() {
                         parts.push(Part::new(h1(&b.resource_type_name), rtl));
-                        parts.push(Part::new(intro, rtl).sep(ctx.sep()));
+                        parts.push(Part::new(intro, rtl));
                     }
                 }
                 for b in sel.tnc.iter().filter(|b| b.lang_code == *lang) {
                     let intro = ctx.tnc_chapter_intro(Some(b), n);
                     if !intro.is_empty() {
                         parts.push(Part::new(h1(&b.resource_type_name), rtl));
-                        parts.push(Part::new(intro, rtl).sep(ctx.sep()));
+                        parts.push(Part::new(intro, rtl));
                     }
                 }
             }
@@ -1008,7 +990,7 @@ fn usfm_by_verse_chapter<'a>(ctx: &mut Ctx<'a>, book: BookCode, sel: &BookSel<'a
                     let Some(nch) = nb.chapters.get(n) else { continue };
                     if let Some(v) = nch.verses.iter().find(|v| v.label.matches(&verse.label, ctx.compat.verse_key_padding)) {
                         parts.push(Part::new(h1(&nb.resource_type_name), rtl));
-                        parts.push(Part::new(v.html.clone(), rtl).sep(ctx.sep()));
+                        parts.push(Part::new(v.html.clone(), rtl));
                     }
                 }
                 if let (Some(s), Some(sv)) = (usfm2, secondary_verses) {
@@ -1020,15 +1002,6 @@ fn usfm_by_verse_chapter<'a>(ctx: &mut Ctx<'a>, book: BookCode, sel: &BookSel<'a
         }
     }
     Ok(parts)
-}
-
-/// Print rule (captain 2026-11-25): printing with "include definitions" selected links out.
-pub fn effective_tw_mode(req: &ValidRequest, compat: BugCompat) -> TwMode {
-    if req.tw_mode.includes_definitions() && req.options.layout_for_print && !compat.include_print_dead_links {
-        TwMode::Link
-    } else {
-        req.tw_mode
-    }
 }
 
 // ================================================================== entry
@@ -1051,13 +1024,7 @@ pub fn build_with(req: &ValidRequest, books: &Books, compat: BugCompat, rule: &d
         Strategy::Bvo => by_chapter(&mut ctx, true)?,
         Strategy::Stet => Vec::new(),
     };
-    if !books.tw.is_empty() && req.tw_mode.includes_definitions() && req.options.layout_for_print && !compat.include_print_dead_links {
-        ctx.findings.push(
-            Finding::new(FindingCode::TwIncludeForcedToLinkOut, Severity::Warning)
-                .detail("include definitions was selected with print layout; Translation Words are linked out instead"),
-        );
-    }
-    if !books.tw.is_empty() && req.tw_mode.includes_definitions() && !req.options.layout_for_print {
+    if !books.tw.is_empty() && req.tw_mode.includes_definitions() {
         let mut seen: Vec<&str> = Vec::new();
         for tw_book in &books.tw {
             if seen.contains(&tw_book.lang_code.as_str()) {

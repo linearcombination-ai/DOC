@@ -22,7 +22,6 @@ def test_send_email_with_es_419_ulb_jud_pdf() -> None:
                 "email_address": settings.TO_EMAIL_ADDRESS,
                 "assembly_strategy_kind": model.AssemblyStrategyEnum.INTERLEAVE_BY_BOOK,
                 "assembly_layout_kind": model.AssemblyLayoutEnum.ONE_COLUMN,
-                "layout_for_print": False,
                 "generate_pdf": True,
                 "generate_epub": False,
                 "generate_docx": False,

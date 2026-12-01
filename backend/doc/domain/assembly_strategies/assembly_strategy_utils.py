@@ -7,7 +7,6 @@ from typing import Mapping, Optional, Sequence
 
 from doc.config import settings
 from doc.domain.constants import (
-    HR,
     RESOURCE_TYPE_CODES_AND_NAMES,
     RESOURCE_TYPE_NAME_FMT_STR,
     VERSE_SPAN_FMT_STR,
@@ -27,7 +26,6 @@ from doc.utils.text_utils import demote_headings_by_one
 from docx.document import Document as DocxDocument
 from docx.enum.section import WD_SECTION
 from docx.enum.text import WD_BREAK
-from docx.oxml import parse_xml
 from docx.oxml.ns import qn
 
 logger = settings.logger(__name__)
@@ -156,52 +154,6 @@ def tq_chapter_verses(
     return "".join(content)
 
 
-def add_full_width_hr(doc: DocxDocument) -> None:
-    """Add a full-width horizontal rule that spans the entire page width."""
-    p = doc.add_paragraph()
-    run = p.add_run()
-    # Adjust this width to your page layout; 6.5" = 8.5" page minus 1" margins on each side
-    width_inches = 6.5
-    hr_xml = f"""
-    <w:drawing xmlns:w="http://schemas.openxmlformats.org/wordprocessingml/2006/main"
-               xmlns:a="http://schemas.openxmlformats.org/drawingml/2006/main"
-               xmlns:r="http://schemas.openxmlformats.org/officeDocument/2006/relationships"
-               xmlns:wp="http://schemas.openxmlformats.org/drawingml/2006/wordprocessingDrawing">
-      <wp:inline distT="0" distB="0" distL="0" distR="0">
-        <wp:extent cx="{int(width_inches * 914400)}" cy="12700"/> <!-- height = 0.5pt -->
-        <wp:effectExtent l="0" t="0" r="0" b="0"/>
-        <wp:docPr id="1" name="FullWidthLine"/>
-        <a:graphic>
-          <a:graphicData uri="http://schemas.openxmlformats.org/drawingml/2006/picture">
-            <pic:pic xmlns:pic="http://schemas.openxmlformats.org/drawingml/2006/picture">
-              <pic:nvPicPr>
-                <pic:cNvPr id="0" name="HR"/>
-                <pic:cNvPicPr/>
-              </pic:nvPicPr>
-              <pic:blipFill>
-                <a:blip/>
-                <a:stretch><a:fillRect/></a:stretch>
-              </pic:blipFill>
-              <pic:spPr>
-                <a:xfrm>
-                  <a:off x="0" y="0"/>
-                  <a:ext cx="{int(width_inches * 914400)}" cy="12700"/>
-                </a:xfrm>
-                <a:prstGeom prst="rect"><a:avLst/></a:prstGeom>
-                <a:solidFill>
-                  <a:srgbClr val="000000"/>
-                </a:solidFill>
-              </pic:spPr>
-            </pic:pic>
-          </a:graphicData>
-        </a:graphic>
-      </wp:inline>
-    </w:drawing>
-    """
-    drawing = parse_xml(hr_xml)
-    run._r.append(drawing)
-
-
 def add_one_column_section(doc: DocxDocument) -> None:
     """
     Add new section having 1 column to contain next content in Docx instance.
@@ -244,7 +196,6 @@ def get_book_intros(
     is_rtl: bool,
     show_tn_book_intro: bool,
     show_bc_book_intro: bool,
-    use_section_visual_separator: bool,
     resource_type_name_fmt_str: str = RESOURCE_TYPE_NAME_FMT_STR,
 ) -> list[DocumentPart]:
     document_parts: list[DocumentPart] = []
@@ -262,7 +213,6 @@ def get_book_intros(
                 DocumentPart(
                     content=demote_headings_by_one(tn_book.book_intro),
                     is_rtl=is_rtl,
-                    use_section_visual_separator=use_section_visual_separator,
                 )
             )
         if tnc_book and tnc_book.book_intro:
@@ -278,7 +228,6 @@ def get_book_intros(
                 DocumentPart(
                     content=demote_headings_by_one(tnc_book.book_intro),
                     is_rtl=is_rtl,
-                    use_section_visual_separator=use_section_visual_separator,
                 )
             )
     if show_bc_book_intro and bc_book and bc_book.book_intro:
@@ -292,7 +241,6 @@ def get_book_intros(
             DocumentPart(
                 content=demote_headings_by_one(bc_book.book_intro),
                 is_rtl=is_rtl,
-                use_section_visual_separator=use_section_visual_separator,
             )
         )
     return document_parts
@@ -305,7 +253,6 @@ def get_book_intros_for_groups(
     is_rtl: bool,
     show_tn_book_intro: bool,
     show_bc_book_intro: bool,
-    use_section_visual_separator: bool,
     resource_type_name_fmt_str: str = RESOURCE_TYPE_NAME_FMT_STR,
 ) -> list[DocumentPart]:
     document_parts: list[DocumentPart] = []
@@ -325,7 +272,6 @@ def get_book_intros_for_groups(
                     DocumentPart(
                         content=book_intro_adj,
                         is_rtl=is_rtl,
-                        use_section_visual_separator=use_section_visual_separator,
                     )
                 )
         for tnc_book in tnc_books:
@@ -343,7 +289,6 @@ def get_book_intros_for_groups(
                     DocumentPart(
                         content=tnc_book_intro_adj,
                         is_rtl=is_rtl,
-                        use_section_visual_separator=use_section_visual_separator,
                     )
                 )
     if show_bc_book_intro:
@@ -360,7 +305,6 @@ def get_book_intros_for_groups(
                 document_parts.append(
                     DocumentPart(
                         content=bc_book.book_intro,
-                        use_section_visual_separator=use_section_visual_separator,
                     )
                 )
     return document_parts
@@ -370,7 +314,6 @@ def tn_chapter_intro_parts(
     tn_book: Optional[TNBook],
     chapter_num: int,
     is_rtl: bool,
-    use_section_visual_separator: bool,
     resource_type_name_fmt_str: str = RESOURCE_TYPE_NAME_FMT_STR,
 ) -> Sequence[DocumentPart]:
     document_parts: list[DocumentPart] = []
@@ -386,7 +329,6 @@ def tn_chapter_intro_parts(
             DocumentPart(
                 content=tn_chapter_intro_,
                 is_rtl=is_rtl,
-                use_section_visual_separator=use_section_visual_separator,
             )
         )
     return document_parts
@@ -396,13 +338,10 @@ def tnc_chapter_intro_parts(
     tnc_book: Optional[TNCBook],
     chapter_num: int,
     is_rtl: bool,
-    use_section_visual_separator: bool,
     resource_type_name_fmt_str: str = RESOURCE_TYPE_NAME_FMT_STR,
 ) -> Sequence[DocumentPart]:
     document_parts: list[DocumentPart] = []
-    tnc_chapter_intro_ = tnc_chapter_intro(
-        tnc_book, chapter_num, use_section_visual_separator
-    )
+    tnc_chapter_intro_ = tnc_chapter_intro(tnc_book, chapter_num)
     if tnc_chapter_intro_ and tnc_book:
         document_parts.append(
             DocumentPart(
@@ -414,7 +353,6 @@ def tnc_chapter_intro_parts(
             DocumentPart(
                 content=tnc_chapter_intro_,
                 is_rtl=is_rtl,
-                use_section_visual_separator=use_section_visual_separator,
             )
         )
     return document_parts
@@ -427,20 +365,11 @@ def get_chapter_intros(
     chapter_num: int,
     is_rtl: bool,
     show_tn_chapter_intro: bool,
-    use_section_visual_separator: bool,
 ) -> list[DocumentPart]:
     document_parts: list[DocumentPart] = []
     if show_tn_chapter_intro:
-        document_parts.extend(
-            tn_chapter_intro_parts(
-                tn_book, chapter_num, is_rtl, use_section_visual_separator
-            )
-        )
-        document_parts.extend(
-            tnc_chapter_intro_parts(
-                tnc_book, chapter_num, is_rtl, use_section_visual_separator
-            )
-        )
+        document_parts.extend(tn_chapter_intro_parts(tn_book, chapter_num, is_rtl))
+        document_parts.extend(tnc_chapter_intro_parts(tnc_book, chapter_num, is_rtl))
     return document_parts
 
 
@@ -452,7 +381,6 @@ def get_chapter_intros_for_groups(
     lang_code: str,
     is_rtl: bool,
     show_tn_chapter_intro: bool,
-    use_section_visual_separator: bool,
     resource_type_name_fmt_str: str = RESOURCE_TYPE_NAME_FMT_STR,
 ) -> list[DocumentPart]:
     document_parts: list[DocumentPart] = []
@@ -474,15 +402,12 @@ def get_chapter_intros_for_groups(
                     DocumentPart(
                         content=tn_chapter_intro_,
                         is_rtl=is_rtl,
-                        use_section_visual_separator=use_section_visual_separator,
                     )
                 )
         for tnc_book in [
             tnc_book for tnc_book in tnc_books if tnc_book.lang_code == lang_code
         ]:
-            tnc_chapter_intro_ = tnc_chapter_intro(
-                tnc_book, chapter_num, use_section_visual_separator
-            )
+            tnc_chapter_intro_ = tnc_chapter_intro(tnc_book, chapter_num)
             if tnc_chapter_intro_:
                 document_parts.append(
                     DocumentPart(
@@ -496,7 +421,6 @@ def get_chapter_intros_for_groups(
                     DocumentPart(
                         content=tnc_chapter_intro_,
                         is_rtl=is_rtl,
-                        use_section_visual_separator=use_section_visual_separator,
                     )
                 )
     for bc_book in [bc_book for bc_book in bc_books if bc_book.lang_code == lang_code]:
@@ -514,24 +438,20 @@ def get_chapter_intros_for_groups(
                 DocumentPart(
                     content=chapter_commentary_,
                     is_rtl=is_rtl,
-                    use_section_visual_separator=use_section_visual_separator,
                 )
             )
     return document_parts
 
 
-def two_column_spanning_hr_trick(
-    use_section_visual_separator: bool, html_whitespace_char: str = "&nbsp;"
+def two_column_trailing_space_part(
+    html_whitespace_char: str = "&nbsp;",
 ) -> DocumentPart:
     """
-    This is a trick to make an hr after a two column section by tricking
-    the html to docx parser into keeping this part using an HTML space
-    rather than an empty string.
+    A part that closes a two column section by tricking the html to docx
+    parser into keeping it, using an HTML space rather than an empty
+    string.
     """
-    return DocumentPart(
-        content=html_whitespace_char,
-        use_section_visual_separator=use_section_visual_separator,
-    )
+    return DocumentPart(content=html_whitespace_char)
 
 
 def get_usfm_and_tw(
@@ -539,7 +459,6 @@ def get_usfm_and_tw(
     content: str,
     tw_book: Optional[TWBook],
     is_rtl: bool,
-    use_section_visual_separator: bool,
     resource_type_name_fmt_str: str = RESOURCE_TYPE_NAME_FMT_STR,
 ) -> Sequence[DocumentPart]:
     document_parts: list[DocumentPart] = []
@@ -553,13 +472,10 @@ def get_usfm_and_tw(
         DocumentPart(
             content=content,
             is_rtl=is_rtl,
-            use_section_visual_separator=use_section_visual_separator,
         )
     )
     if tw_book:
-        document_parts.extend(
-            translation_words_content(tw_book, content, use_section_visual_separator)
-        )
+        document_parts.extend(translation_words_content(tw_book, content))
     return document_parts
 
 
@@ -571,7 +487,6 @@ def get_usfm_and_tw_verse(
     verse: str,
     tw_book: Optional[TWBook],
     is_rtl: bool,
-    use_section_visual_separator: bool,
     fmt_str: str = RESOURCE_TYPE_NAME_FMT_STR,
     verse_span_fmt_str: str = VERSE_SPAN_FMT_STR,
 ) -> Sequence[DocumentPart]:
@@ -592,13 +507,10 @@ def get_usfm_and_tw_verse(
         DocumentPart(
             content=verse_span_fmt_str.format(verse),
             is_rtl=is_rtl,
-            use_section_visual_separator=use_section_visual_separator,
         )
     )
     if tw_book:
-        document_parts.extend(
-            translation_words_content(tw_book, verse, use_section_visual_separator)
-        )
+        document_parts.extend(translation_words_content(tw_book, verse))
     return document_parts
 
 
@@ -606,7 +518,6 @@ def chapter_commentary_parts(
     bc_book: Optional[BCBook],
     chapter_num: int,
     is_rtl: bool,
-    use_section_visual_separator: bool,
     resource_type_name_fmt_str: str = RESOURCE_TYPE_NAME_FMT_STR,
 ) -> Sequence[DocumentPart]:
     document_parts: list[DocumentPart] = []
@@ -622,7 +533,6 @@ def chapter_commentary_parts(
             DocumentPart(
                 content=chapter_commentary_,
                 is_rtl=is_rtl,
-                use_section_visual_separator=use_section_visual_separator,
             )
         )
     return document_parts
@@ -633,7 +543,6 @@ def tn_verses_parts(
     chapter_num: int,
     is_rtl: bool,
     use_two_column_layout_for_tn_notes: bool,
-    use_section_visual_separator: bool,
     resource_type_name_fmt_str: str = RESOURCE_TYPE_NAME_FMT_STR,
 ) -> Sequence[DocumentPart]:
     document_parts: list[DocumentPart] = []
@@ -656,9 +565,7 @@ def tn_verses_parts(
                 contained_in_two_column_section=use_two_column_layout_for_tn_notes,
             )
         )
-        document_parts.append(
-            two_column_spanning_hr_trick(use_section_visual_separator)
-        )
+        document_parts.append(two_column_trailing_space_part())
     return document_parts
 
 
@@ -667,7 +574,6 @@ def tnc_verses_parts(
     chapter_num: int,
     is_rtl: bool,
     use_two_column_layout_for_tn_notes: bool,
-    use_section_visual_separator: bool,
     resource_type_name_fmt_str: str = RESOURCE_TYPE_NAME_FMT_STR,
 ) -> Sequence[DocumentPart]:
     document_parts: list[DocumentPart] = []
@@ -690,9 +596,7 @@ def tnc_verses_parts(
                 contained_in_two_column_section=use_two_column_layout_for_tn_notes,
             )
         )
-        document_parts.append(
-            two_column_spanning_hr_trick(use_section_visual_separator)
-        )
+        document_parts.append(two_column_trailing_space_part())
     return document_parts
 
 
@@ -701,7 +605,6 @@ def tq_verses_parts(
     chapter_num: int,
     is_rtl: bool,
     use_two_column_layout_for_tq_notes: bool,
-    use_section_visual_separator: bool,
     resource_type_name_fmt_str: str = RESOURCE_TYPE_NAME_FMT_STR,
 ) -> Sequence[DocumentPart]:
     document_parts: list[DocumentPart] = []
@@ -724,9 +627,7 @@ def tq_verses_parts(
                 contained_in_two_column_section=use_two_column_layout_for_tq_notes,
             )
         )
-        document_parts.append(
-            two_column_spanning_hr_trick(use_section_visual_separator)
-        )
+        document_parts.append(two_column_trailing_space_part())
     return document_parts
 
 
@@ -739,21 +640,15 @@ def get_non_usfm_resources_chapter(
     is_rtl: bool,
     use_two_column_layout_for_tn_notes: bool,
     use_two_column_layout_for_tq_notes: bool,
-    use_section_visual_separator: bool,
 ) -> list[DocumentPart]:
     document_parts: list[DocumentPart] = []
-    document_parts.extend(
-        chapter_commentary_parts(
-            bc_book, chapter_num, is_rtl, use_section_visual_separator
-        )
-    )
+    document_parts.extend(chapter_commentary_parts(bc_book, chapter_num, is_rtl))
     document_parts.extend(
         tn_verses_parts(
             tn_book,
             chapter_num,
             is_rtl,
             use_two_column_layout_for_tn_notes,
-            use_section_visual_separator,
         )
     )
     document_parts.extend(
@@ -762,7 +657,6 @@ def get_non_usfm_resources_chapter(
             chapter_num,
             is_rtl,
             use_two_column_layout_for_tn_notes,
-            use_section_visual_separator,
         )
     )
     document_parts.extend(
@@ -771,11 +665,10 @@ def get_non_usfm_resources_chapter(
             chapter_num,
             is_rtl,
             use_two_column_layout_for_tq_notes,
-            use_section_visual_separator,
         )
     )
     # document_parts.extend(
-    #     rg_verses_parts(rg_book, chapter_num, is_rtl, use_section_visual_separator)
+    #     rg_verses_parts(rg_book, chapter_num, is_rtl)
     # )
     return document_parts
 
@@ -788,7 +681,6 @@ def get_non_usfm_resources_verse(
     verse_ref: str,
     chapter_num: int,
     is_rtl: bool,
-    use_section_visual_separator: bool,
     resource_type_name_fmt_str: str = RESOURCE_TYPE_NAME_FMT_STR,
 ) -> list[DocumentPart]:
     document_parts: list[DocumentPart] = []
@@ -800,14 +692,12 @@ def get_non_usfm_resources_verse(
             DocumentPart(
                 content=resource_type_name_fmt_str.format(tn_book.resource_type_name),
                 is_rtl=is_rtl,
-                use_section_visual_separator=False,
             )
         )
         document_parts.append(
             DocumentPart(
                 content=tn_chapter.verses[verse_ref],
                 is_rtl=is_rtl,
-                use_section_visual_separator=use_section_visual_separator,
             )
         )
     if (
@@ -820,14 +710,12 @@ def get_non_usfm_resources_verse(
             DocumentPart(
                 content=resource_type_name_fmt_str.format(tnc_book.resource_type_name),
                 is_rtl=is_rtl,
-                use_section_visual_separator=False,
             )
         )
         document_parts.append(
             DocumentPart(
                 content=tnc_chapter.verses[verse_ref],
                 is_rtl=is_rtl,
-                use_section_visual_separator=use_section_visual_separator,
             )
         )
     if tq_book and tq_chapter and tq_chapter.verses and verse_ref in tq_chapter.verses:
@@ -835,14 +723,12 @@ def get_non_usfm_resources_verse(
             DocumentPart(
                 content=resource_type_name_fmt_str.format(tq_book.resource_type_name),
                 is_rtl=is_rtl,
-                use_section_visual_separator=False,
             )
         )
         document_parts.append(
             DocumentPart(
                 content=tq_chapter.verses[verse_ref],
                 is_rtl=is_rtl,
-                use_section_visual_separator=use_section_visual_separator,
             )
         )
     return document_parts
@@ -851,8 +737,6 @@ def get_non_usfm_resources_verse(
 def tnc_chapter_intro(
     tnc_book: Optional[TNCBook],
     chapter_num: int,
-    use_section_visual_separator: bool,
-    hr: str = HR,
 ) -> str:
     """Get the chapter intro."""
     content = []
@@ -864,8 +748,6 @@ def tnc_chapter_intro(
         content.append(
             demote_headings_by_one(tnc_book.chapters[chapter_num].intro_html)
         )
-        if use_section_visual_separator:
-            content.append(hr)
     return "".join(content)
 
 

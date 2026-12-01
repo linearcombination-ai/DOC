@@ -37,7 +37,7 @@ submit() { # name path json -> prints key on success
   bad "$name" "no SUCCESS within ${TIMEOUT}s (states$states)"; return 1
 }
 
-REQ_BASE='"assembly_strategy_kind":"lbo","layout_for_print":false,"generate_epub":false,"limit_words":true,"document_request_source":"ui","resource_requests":[{"lang_code":"en","resource_type":"ulb","book_code":"jud"},{"lang_code":"en","resource_type":"tn","book_code":"jud"}]'
+REQ_BASE='"assembly_strategy_kind":"lbo","generate_epub":false,"limit_words":true,"document_request_source":"ui","resource_requests":[{"lang_code":"en","resource_type":"ulb","book_code":"jud"},{"lang_code":"en","resource_type":"tn","book_code":"jud"}]'
 fetch() { # name key suffix minbytes magic
   local t; t=$(now)
   local code; code=$(curl -s --max-time 60 -o "$OUT/$1.$3" -w '%{http_code}' "$FILES/$2.$3")

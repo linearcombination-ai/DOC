@@ -74,7 +74,6 @@ def test_assemble_content_by_verse_book_at_a_time_does_not_duplicate_books_when_
         [],
         [],
         assembly_layout_kind=model.AssemblyLayoutEnum.ONE_COLUMN,
-        use_section_visual_separator=False,
         use_two_column_layout_for_tn_notes=False,
         use_two_column_layout_for_tq_notes=False,
         show_tn_book_intro=True,

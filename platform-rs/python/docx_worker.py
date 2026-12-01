@@ -86,6 +86,13 @@ def _str(job: Json, key: str) -> str:
     return v
 
 
+def _year(job: Json) -> int:
+    v = job.get("year")
+    if not isinstance(v, int) or isinstance(v, bool) or not 1900 <= v <= 9999:
+        raise JobRejected("year: expected the copyright year, an integer")
+    return v
+
+
 def _opt_str(job: Json, key: str) -> str:
     v = job.get(key, "")
     return v if isinstance(v, str) else ""
@@ -166,7 +173,7 @@ def run_job(job: Json, fault: str | None) -> Json:
         _LEAKED[-1][::4096] = b"\x01" * len(_LEAKED[-1][::4096])  # touch the pages so they count as resident
 
     try:
-        data, warnings = gen_docx.build(parts, book, t1, t2)
+        data, warnings = gen_docx.build(parts, book, t1, t2, _year(job))
     except (ValueError, KeyError, IndexError) as e:
         raise JobFailed(f"generator failed: {type(e).__name__}: {e}") from e
     if fault == "bad-output":

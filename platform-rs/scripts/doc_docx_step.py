@@ -8,7 +8,7 @@ from doc.domain import document_generator as dg  # noqa: E402
 from doc.domain.model import DocumentPart  # noqa: E402
 t_import = time.perf_counter() - t_import
 oracle = json.load(open(sys.argv[1]))
-parts = [DocumentPart(**{k: p[k] for k in ("content", "is_rtl", "add_page_break", "contained_in_two_column_section", "use_section_visual_separator")}) for p in oracle["parts"]]
+parts = [DocumentPart(**{k: p[k] for k in ("content", "is_rtl", "add_page_break", "contained_in_two_column_section")}) for p in oracle["parts"]]
 out = sys.argv[2]
 times = []
 for i in range(int(sys.argv[3])):

@@ -77,7 +77,6 @@ class Settings(BaseSettings):
     BACKEND_CORS_ORIGINS: list[str]
 
     DOCX_TEMPLATE_PATH: str = "template.docx"
-    DOCX_COMPACT_TEMPLATE_PATH: str = "template_compact.docx"
 
     # Indicate if generated documents should be cached.
     # default to False for dev, prod will set via env var

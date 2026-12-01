@@ -40,7 +40,6 @@ type Req = components['schemas']['DocumentRequestBody']
 type Created = components['schemas']['TaskCreated']
 type Status = components['schemas']['TaskStatusBody']
 
-declare const $layoutForPrintStore: boolean
 declare const $assemblyStrategyKindStore: Req['assembly_strategy_kind'] // the store is typed `string`: see frontend-mismatch.ts
 declare const $generatePdfStore: boolean
 declare const $generateEpubStore: boolean
@@ -48,7 +47,6 @@ declare const $generateDocxStore: boolean
 declare const $emailStore: string | null
 declare const $limitTwStore: boolean
 declare const $useChapterLabelsStore: boolean
-declare const $useSectionVisualSeparatorStore: boolean
 declare const $usePrinceStore: boolean
 declare const $useTwoColumnLayoutForTnNotesStore: boolean
 declare const $useTwoColumnLayoutForTqNotesStore: boolean
@@ -64,7 +62,6 @@ resourceRequests.push({ lang_code: 'en', resource_type: 'ulb', book_code: 'jud' 
 export const documentRequest: Req = {
   email_address: $emailStore,
   assembly_strategy_kind: $assemblyStrategyKindStore,
-  layout_for_print: $layoutForPrintStore,
   generate_pdf: $generatePdfStore,
   generate_epub: $generateEpubStore,
   generate_docx: $generateDocxStore,
@@ -72,7 +69,6 @@ export const documentRequest: Req = {
   document_request_source: 'ui',
   limit_words: $limitTwStore,
   use_chapter_labels: $useChapterLabelsStore,
-  use_section_visual_separator: $useSectionVisualSeparatorStore,
   use_prince: $usePrinceStore,
   use_two_column_layout_for_tn_notes: $useTwoColumnLayoutForTnNotesStore,
   use_two_column_layout_for_tq_notes: $useTwoColumnLayoutForTqNotesStore,

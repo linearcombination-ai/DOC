@@ -394,7 +394,7 @@ async fn redis_restart_mid_job_the_job_finishes_and_state_survives() {
     let id2 = rig.submit(&d, &jude_request(json!({"use_chapter_labels": true}))).await;
     rig.redis.shutdown().await;
     // while Redis is down: the API answers typed 503s, it does not crash or hang
-    let (code, body, _) = post_docx(&rig.c, &d.base(), &jude_request(json!({"layout_for_print": true}))).await;
+    let (code, body, _) = post_docx(&rig.c, &d.base(), &jude_request(json!({"show_tn_chapter_intro": false}))).await;
     assert_eq!(code, 503, "{body}");
     assert_eq!(body["code"], "queue_unavailable");
     assert_eq!(body["retryable"], true);
@@ -468,10 +468,10 @@ async fn concurrent_jobs_get_separate_scratch_directories_and_separate_outputs()
     let bodies: Vec<Value> = vec![
         jude_request(json!({})),
         jude_request(json!({"use_chapter_labels": true})),
-        jude_request(json!({"layout_for_print": true})),
+        jude_request(json!({"show_tn_chapter_intro": false})),
         jude_request(json!({"show_tn_book_intro": false})),
-        jude_request(json!({"use_section_visual_separator": true})),
-        jude_request(json!({"use_chapter_labels": true, "layout_for_print": true})),
+        jude_request(json!({"show_bc_chapter_commentary": false})),
+        jude_request(json!({"use_chapter_labels": true, "show_tn_chapter_intro": false})),
     ];
     let ids: Vec<String> = join_all(bodies.iter().map(|b| rig.submit(&d, b))).await;
     let mut max_concurrent = 0;

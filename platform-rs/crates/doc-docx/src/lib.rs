@@ -22,6 +22,8 @@ pub struct Job<'a> {
     pub book: &'a str,
     pub title1: &'a str,
     pub title2: &'a str,
+    /// The copyright year of the license line: the year of the generation date, given by the caller.
+    pub year: i32,
     pub parts: &'a [&'a str],
 }
 

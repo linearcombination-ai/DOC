@@ -76,6 +76,8 @@ pub struct PipelineConfig {
     pub email_body_template: Option<PathBuf>,
     /// The PDF engine behind the Python seam; `None` = `POST /documents` with `generate_pdf` answers a typed 501.
     pub pdf: Option<PdfConfig>,
+    /// The clock the generated documents read (the "generated on" time and the copyright year); tests inject a fixed time.
+    pub clock: crate::clock::Clock,
 }
 
 /// A validated request, as the job stores it: the client's JSON, plus what validation derived.
@@ -313,7 +315,6 @@ pub fn parse(p: &Prepared, infos: &[RepoInfo], readers_by_segment: &HashMap<Stri
     }
     let reqs: Vec<Req> = p.valid.resources.iter().map(|r| Req { lang_code: r.lang_code.clone(), resource_type: r.resource_type.clone(), book_code: r.book.as_str().to_string() }).collect();
     let settings = ReaderSettings {
-        layout_for_print: p.valid.options.layout_for_print,
         generate_docx,
         show_tn_book_intro: p.valid.options.show_tn_book_intro,
         compat: ReaderCompat::fixed(),
@@ -560,8 +561,8 @@ impl<C: Catalog, A: Acquirer, S: JobStore> DocPipeline<C, A, S> {
                 book_name: first.book.english_name().to_string(),
                 title1: title1.clone(),
                 title2: title2.clone(),
-                layout_for_print: p.valid.options.layout_for_print,
-                parts,
+                year: self.cfg.clock.year(),
+                        parts,
             };
             let report = self.stage(ctx, &key, "docx", Duration::from_secs(3600), self.docx.run(&job, &scratch_path.join("docx-job.json"), Some(&ctx))).await?;
             if ctx.is_cancelled() {
@@ -583,7 +584,7 @@ impl<C: Catalog, A: Acquirer, S: JobStore> DocPipeline<C, A, S> {
                 warn!(request_id = %ctx.request_id, key = %key, warnings = report.result.warnings.len(), "docx worker warnings");
             }
         } else {
-            let timestring = chrono_like_now();
+            let (timestring, year) = (self.cfg.clock.ctime(), self.cfg.clock.year());
             if self.cfg.dump_parts {
                 let bytes = serde_json::to_vec_pretty(&parts).map_err(|e| JobError::permanent("parts_encode", e.to_string()))?;
                 write_atomic(&self.cfg.dirs.output.join(format!("{key}.parts.json")), &bytes).await?;
@@ -596,7 +597,7 @@ impl<C: Catalog, A: Acquirer, S: JobStore> DocPipeline<C, A, S> {
                     extra.push(json!({"code": "html_no_verses", "severity": "warning", "message": "no verses were found in the scripture text; DOC's notice replaces the content"}));
                 }
             }
-            let header = self.cfg.templates.header(p.valid.layout.code(), false, &html::escape_html(&title1), &html::escape_html(&title2), "", &timestring)?;
+            let header = self.cfg.templates.header(false, &html::escape_html(&title1), &html::escape_html(&title2), "", &timestring, year)?;
             let doc = html::enclose(&content, &header);
             let out_scratch = scratch_path.join("out.html");
             tokio::fs::write(&out_scratch, doc.as_bytes()).await.map_err(|e| JobError::transient("scratch_io", format!("{}: {e}", out_scratch.display())))?;
@@ -631,17 +632,18 @@ impl<C: Catalog, A: Acquirer, S: JobStore> DocPipeline<C, A, S> {
         ctx.progress(Progress::ConvertingToPdf).await;
         let out_scratch = scratch.join("out.pdf");
         let engine = cfg.engine_for(use_prince).to_string();
+        let year = self.cfg.clock.year();
         let report = if cfg.path == PdfPath::Direct {
             // the HTML the engine renders: the docx's look written here from the parts, or DOC's own HTML
             let src = match &look {
                 Some(l) => {
                     let body: String = l.parts.as_array().map(|a| a.iter().filter_map(|p| p.get("content").and_then(Value::as_str)).collect()).unwrap_or_default();
-                    let doc = doc_look::html::pdf_document(&body, &l.book, &l.title1, &l.title2);
+                    let doc = doc_look::html::pdf_document(&body, &l.book, &l.title1, &l.title2, year);
                     let path = scratch.join("out.pdf.look.html");
                     tokio::fs::write(&path, doc.as_bytes()).await.map_err(|e| JobError::transient("scratch_io", format!("{}: {e}", path.display())))?;
                     if self.cfg.dump_parts {
                         // CI: the PDF's source and the parts it was made from, kept beside the PDF (the Python's pdf_look.py is run on the same parts and the two compared)
-                        let dumped = json!({"parts": l.parts, "book_name": l.book, "title1": l.title1, "title2": l.title2});
+                        let dumped = json!({"parts": l.parts, "book_name": l.book, "title1": l.title1, "title2": l.title2, "year": year});
                         write_atomic(&self.cfg.dirs.output.join(format!("{key}.look-parts.json")), &serde_json::to_vec(&dumped).map_err(|e| JobError::permanent("parts_encode", e.to_string()))?).await?;
                         write_atomic(&self.cfg.dirs.output.join(format!("{key}.look.html")), doc.as_bytes()).await?;
                     }
@@ -657,7 +659,7 @@ impl<C: Catalog, A: Acquirer, S: JobStore> DocPipeline<C, A, S> {
         } else {
             let look_parts = match &look {
                 Some(l) => {
-                    let doc = json!({"parts": l.parts, "book_name": l.book, "title1": l.title1, "title2": l.title2});
+                    let doc = json!({"parts": l.parts, "book_name": l.book, "title1": l.title1, "title2": l.title2, "year": year});
                     let bytes = serde_json::to_vec(&doc).map_err(|e| JobError::permanent("parts_encode", e.to_string()))?;
                     let path = scratch.join("look-parts.json");
                     tokio::fs::write(&path, &bytes).await.map_err(|e| JobError::transient("scratch_io", format!("{}: {e}", path.display())))?;
@@ -751,23 +753,3 @@ impl<C: Catalog, A: Acquirer, S: JobStore> Handler for DocPipeline<C, A, S> {
     }
 }
 
-/// `datetime.now().ctime()`: "Wed Nov 25 05:12:03 2026".
-fn chrono_like_now() -> String {
-    let secs = std::time::SystemTime::now().duration_since(std::time::UNIX_EPOCH).map(|d| d.as_secs()).unwrap_or(0) as i64;
-    let days = secs.div_euclid(86_400);
-    let rem = secs.rem_euclid(86_400);
-    // civil-from-days (Howard Hinnant)
-    let z = days + 719_468;
-    let era = z.div_euclid(146_097);
-    let doe = z.rem_euclid(146_097);
-    let yoe = (doe - doe / 1460 + doe / 36_524 - doe / 146_096) / 365;
-    let y = yoe + era * 400;
-    let doy = doe - (365 * yoe + yoe / 4 - yoe / 100);
-    let mp = (5 * doy + 2) / 153;
-    let d = doy - (153 * mp + 2) / 5 + 1;
-    let m = if mp < 10 { mp + 3 } else { mp - 9 };
-    let y = if m <= 2 { y + 1 } else { y };
-    let wd = ["Thu", "Fri", "Sat", "Sun", "Mon", "Tue", "Wed"][days.rem_euclid(7) as usize];
-    let mon = ["Jan", "Feb", "Mar", "Apr", "May", "Jun", "Jul", "Aug", "Sep", "Oct", "Nov", "Dec"][(m - 1) as usize];
-    format!("{wd} {mon} {d:2} {:02}:{:02}:{:02} {y}", rem / 3600, rem % 3600 / 60, rem % 60)
-}

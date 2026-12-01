@@ -77,6 +77,13 @@ def _prince(src: Path, dst: Path) -> None:
     subprocess.run([exe, str(src), "-o", str(dst)], check=True, capture_output=True, timeout=3600)
 
 
+def _year(raw: dict[str, object]) -> int:
+    year = raw.get("year")
+    if not isinstance(year, int) or isinstance(year, bool):
+        raise ValueError("look_parts: year must be the copyright year, an integer")
+    return year
+
+
 def look_html(parts_file: Path, out: Path) -> Path:
     """Write the docx-look HTML document for the parts in `parts_file` to `out`; returns `out`. A ValueError says what is wrong with the file."""
     raw: object = json.loads(parts_file.read_text(encoding="utf-8"))
@@ -86,7 +93,7 @@ def look_html(parts_file: Path, out: Path) -> Path:
     if not isinstance(parts, list):
         raise ValueError("look_parts: parts must be a list")
     body = "".join(str(p["content"]) for p in parts if isinstance(p, dict) and isinstance(p.get("content"), str))
-    out.write_text(pdf_look.pdf_document(body, str(raw.get("book_name", "")), str(raw.get("title1", "")), str(raw.get("title2", ""))), encoding="utf-8")
+    out.write_text(pdf_look.pdf_document(body, str(raw.get("book_name", "")), str(raw.get("title1", "")), str(raw.get("title2", "")), _year(raw)), encoding="utf-8")
     return out
 
 

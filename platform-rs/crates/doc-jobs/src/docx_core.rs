@@ -47,12 +47,12 @@ fn typed(e: &DocxError) -> JobError {
 
 /// The package the writer makes for `job`, and its warnings (sorted, de-duplicated, as the Python worker reports them).
 async fn build(job: &DocxJob) -> Result<(Vec<u8>, Vec<String>, usize), JobError> {
-    let (book, t1, t2) = (job.book_name.clone(), job.title1.clone(), job.title2.clone());
+    let (book, t1, t2, year) = (job.book_name.clone(), job.title1.clone(), job.title2.clone(), job.year);
     // owned copies cross into the blocking thread; the writer itself borrows
     let owned: Vec<String> = contents(job)?.into_iter().map(str::to_string).collect();
     let built = tokio::task::spawn_blocking(move || {
         let parts: Vec<&str> = owned.iter().map(String::as_str).collect();
-        doc_docx::build_docx(&Job { book: &book, title1: &t1, title2: &t2, parts: &parts }).map(|(bytes, b)| (bytes, b.warnings, b.paragraphs))
+        doc_docx::build_docx(&Job { book: &book, title1: &t1, title2: &t2, year, parts: &parts }).map(|(bytes, b)| (bytes, b.warnings, b.paragraphs))
     })
     .await
     .map_err(|e| JobError::transient("docx_render_failed", format!("the docx writer panicked or was cancelled: {e}")))?;

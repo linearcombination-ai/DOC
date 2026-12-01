@@ -49,7 +49,6 @@ def request_body(types: dict[str, list[str]], pdf: bool, prince: bool) -> dict[s
     return {
         "email_address": None,
         "assembly_strategy_kind": "lbo",
-        "layout_for_print": False,
         "generate_epub": False,
         "limit_words": True,
         "document_request_source": "ui",
@@ -141,7 +140,7 @@ def look_html_lines(key: str) -> tuple[list[str], bool]:
         return ["PROBLEM: the kept parts are not an object", ""], True
     parts = raw.get("parts")
     body = "".join(str(p["content"]) for p in parts if isinstance(p, dict) and isinstance(p.get("content"), str)) if isinstance(parts, list) else ""
-    want = pdf_look.pdf_document(body, str(raw.get("book_name", "")), str(raw.get("title1", "")), str(raw.get("title2", "")))
+    want = pdf_look.pdf_document(body, str(raw.get("book_name", "")), str(raw.get("title1", "")), str(raw.get("title2", "")), int(str(raw["year"])))
     got = (OUT / "luke-look.html").read_text(encoding="utf-8")
 
     def norm(t: str) -> str:

@@ -40,14 +40,17 @@ def word_styleref(titles: list[str], title_pages: list[int], n_pages: int) -> li
     return shown
 
 
-def word_section_header(titles: list[str], title_pages: list[int], pages: list[list[str]]) -> list[str]:
+def word_section_header(titles: list[str], title_pages: list[int], pages: list[list[str]], labels: list[str] | None = None) -> list[str]:
     """What the new header shows on each page under Word's rule for headers of continuous sections: the section that begins the page, that is the
     resource of the last Heading 1 before the page, or the Heading 1 that opens the page (its first body line). INFERRED: a model of Word over LibreOffice's
-    pagination (LibreOffice itself shows only the first section's header on every page, so its rendering cannot be used for this)."""
+    pagination (LibreOffice itself shows only the first section's header on every page, so its rendering cannot be used for this).
+    `labels` (default: the titles themselves) is the resource each title's section is named after: a book-name title directly followed by the resource
+    title shares that title's section, so it is labelled with the resource."""
+    labels = labels if labels is not None else titles
     shown: list[str] = []
     for p, lines in enumerate(pages):
-        opening = next((t for t, tp in zip(titles, title_pages, strict=True) if tp == p and len(lines) > 1 and lines[1].strip() == t), "")
-        before = [t for t, tp in zip(titles, title_pages, strict=True) if tp < p]
+        opening = next((lab for t, lab, tp in zip(titles, labels, title_pages, strict=True) if tp == p and len(lines) > 1 and lines[1].strip() == t), "")
+        before = [lab for lab, tp in zip(labels, title_pages, strict=True) if tp < p]
         shown.append(opening or (before[-1] if before else ""))
     return shown
 

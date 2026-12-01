@@ -22,12 +22,13 @@ import gen_docx  # noqa: E402
 TITLE1 = "Cebuano (Sinugboanon): Unlocked Literal Bible, Translation Notes for Luke"
 TITLE2 = "English (English): Unlocked Literal Bible, Translation Notes for Luke"
 W = docx_check.W
+YEAR = 2026
 LICENCE_LINKS = {"http://creativecommons.org/licenses/by-sa/4.0/", "https://BibleInEveryLanguage.org"}  # the two on the licence page, there since P3b
 
 
 @pytest.fixture(scope="module")
 def built(tmp_path_factory: pytest.TempPathFactory) -> Path:
-    data, warnings = gen_docx.build(docx_fixture.two_languages(), "Luke", TITLE1, TITLE2)
+    data, warnings = gen_docx.build(docx_fixture.two_languages(), "Luke", TITLE1, TITLE2, YEAR)
     path = tmp_path_factory.mktemp("docx") / "two.docx"
     path.write_bytes(data)
     assert not [w for w in warnings if "no style" in w], warnings
@@ -143,7 +144,7 @@ def test_the_pdf_links_and_the_docx_links_have_the_same_targets() -> None:
     html = "\n".join(str(p["content"]) for p in docx_fixture.two_languages())
     pdf_internal = sorted(set(re.findall(r'href="#([^"]+)"', html)) & set(re.findall(r'id="([^"]+)"', html)))
     pdf_external = sorted(set(re.findall(r'href="(https?://[^"]+)"', html)))
-    data, _ = gen_docx.build(docx_fixture.two_languages(), "Luke", TITLE1, TITLE2)
+    data, _ = gen_docx.build(docx_fixture.two_languages(), "Luke", TITLE1, TITLE2, YEAR)
     out = Path(__file__).with_name("_tmp_links.docx")
     try:
         out.write_bytes(data)
@@ -159,7 +160,7 @@ def test_the_pdf_links_and_the_docx_links_have_the_same_targets() -> None:
 # ---- the running header of the proposed format (full book name left, the page's resource centre, chapter right), the dead-link and empty-title rules ----
 
 def _doc_of(parts: list[dict[str, object]], tmp_path: Path, book: str = "Luke", t1: str = "One", t2: str = "Two") -> tuple[docx_check.Docx, list[str]]:
-    data, warnings = gen_docx.build(parts, book, t1, t2)
+    data, warnings = gen_docx.build(parts, book, t1, t2, YEAR)
     path = tmp_path / "d.docx"
     path.write_bytes(data)
     return docx_check.Docx.open(path), warnings
@@ -239,6 +240,21 @@ def test_an_empty_title_string_is_an_empty_subtitle_paragraph(tmp_path: Path) ->
     assert first == ["Title", "Subtitle", "Subtitle", "Subtitle"]
     doc, _ = _doc_of([_p("<p>x</p>")], tmp_path, t1="", t2="")
     assert [doc.style_of(p) for p in doc.body().findall(f"{W}p")][:3] == ["Subtitle"] * 3
+
+
+def test_the_copyright_year_is_the_one_given_and_the_author_is_doc(tmp_path: Path) -> None:
+    """The license line carries the year of the generation date (given by the caller, never fixed in the generator); the package's author is DOC."""
+    for year in (2026, 2027):
+        data, _ = gen_docx.build([_p("<p>x</p>")], "Luke", "One", "Two", year)
+        path = tmp_path / f"y{year}.docx"
+        path.write_bytes(data)
+        doc = docx_check.Docx.open(path)
+        text = "".join(docx_check.text_of(p) for p in doc.paragraphs())
+        assert f"©{year} Wycliffe Associates" in text
+        assert f"©{year + 1} " not in text
+        core = doc.parts["docProps/core.xml"].decode("utf-8")
+        assert "<dc:creator>DOC</dc:creator>" in core and "<cp:lastModifiedBy>DOC</cp:lastModifiedBy>" in core
+        assert "MaryEllen" not in core
 
 
 def test_many_dead_links_give_a_few_warnings_not_one_per_id(tmp_path: Path) -> None:

@@ -74,7 +74,6 @@ pub fn request_body(selection: &[Selection], docx: bool) -> Value {
         "email_address": null,
         "assembly_strategy_kind": "lbo",
         "assembly_layout_kind": "1c",
-        "layout_for_print": false,
         "generate_pdf": false,
         "generate_epub": false,
         "generate_docx": docx,
@@ -170,7 +169,7 @@ pub async fn run(api: &Api, langs: &[String], docx: bool) -> Result<Report, Stri
             missing.push(m.clone());
             continue;
         };
-        let one = json!({"email_address": null, "assembly_strategy_kind": "lbo", "assembly_layout_kind": "1c", "layout_for_print": false, "generate_pdf": false,
+        let one = json!({"email_address": null, "assembly_strategy_kind": "lbo", "assembly_layout_kind": "1c", "generate_pdf": false,
             "generate_epub": false, "generate_docx": false, "resource_requests": [{"lang_code": lang, "resource_type": usfm, "book_code": book}]});
         let probe = async {
             let task = api.submit("/documents", &one).await?;

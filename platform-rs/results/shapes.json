@@ -24,14 +24,6 @@
     "seconds": 0.730447691
   },
   {
-    "shape": "ulb + tn, layout for print (compact)",
-    "output": "docx",
-    "outcome": "SUCCESS",
-    "detail": "",
-    "output_valid": true,
-    "seconds": 0.79276156
-  },
-  {
     "shape": "ulb + tn + bc",
     "output": "docx",
     "outcome": "SUCCESS",
@@ -166,14 +158,6 @@
     "detail": "",
     "output_valid": true,
     "seconds": 0.611821378
-  },
-  {
-    "shape": "ulb + tn, layout for print (compact)",
-    "output": "html",
-    "outcome": "SUCCESS",
-    "detail": "",
-    "output_valid": true,
-    "seconds": 0.611644073
   },
   {
     "shape": "ulb + tn + bc",

@@ -116,8 +116,7 @@ def render_pages(docx: Path, out: Path) -> list[list[str]] | None:
 
 
 def h1_titles(doc: docx_check.Docx) -> list[str]:
-    """The resource titles in order (a book-name title directly followed by the resource title is not one: the header names the resource)."""
-    return doc.resource_titles()
+    return [docx_check.text_of(p).strip() for p in doc.paragraphs() if doc.style_of(p) == "Heading1"]
 
 
 def html_links(html: str) -> tuple[set[str], set[str]]:
@@ -156,7 +155,7 @@ def main() -> int:
         say(f"{lang}: resource types for {a.book}: {types}")
         requests += [{"lang_code": lang, "resource_type": t, "book_code": a.book} for t in types]
     body: dict[str, JsonValue] = {
-        "email_address": None, "assembly_strategy_kind": "lbo", "assembly_layout_kind": "1c", "layout_for_print": False,
+        "email_address": None, "assembly_strategy_kind": "lbo", "assembly_layout_kind": "1c",
         "generate_pdf": False, "generate_epub": False, "generate_docx": True, "resource_requests": requests,
     }
     key = request_docx(a.api, a.files, body, ("docx",), out, "new")
@@ -195,6 +194,7 @@ def main() -> int:
     if pages_old is None or pages_new is None:
         say("LibreOffice or pdftotext unavailable: no page report")
     else:
+        labels = [label for _, label in new_doc.heading_labels()]  # the resource each title's header names (a book-name title: the resource after it)
         old_pages_of_titles = docx_pages.locate_titles(titles, pages_old)
         shown_old = docx_pages.word_styleref(titles, old_pages_of_titles, len(pages_old))
         names = {"tn": "Translation Notes", "tq": "Translation Questions", "tw": "Translation Words", "ulb": "Unlocked Literal Bible", "bc": "Bible Commentary", "tn-condensed": "Condensed Translation Notes"}
@@ -202,8 +202,8 @@ def main() -> int:
         first_lang, second_lang = a.langs.split(",")[0], a.langs.split(",")[1]
         langs = docx_pages.split_languages(titles, per_lang[first_lang] - per_lang[second_lang])
         early_old = docx_pages.early_reports(shown_old, titles, old_pages_of_titles, langs)
-        shown_new = docx_pages.word_section_header(titles, old_pages_of_titles, pages_old)
-        early_new = docx_pages.early_reports(shown_new, titles, old_pages_of_titles, langs)
+        shown_new = docx_pages.word_section_header(titles, old_pages_of_titles, pages_old, labels)
+        early_new = docx_pages.early_reports(shown_new, labels, old_pages_of_titles, langs)
         say(f"old docx: {len(pages_old)} pages in LibreOffice; under Word's STYLEREF rule {len(early_old)} pages name a resource before its first page in that language")
         for p, name, at in early_old[:12]:
             say(f"  page {p + 1}: header shows {name!r}, its first page in that language is {at + 1 if at >= 0 else 'none'}")

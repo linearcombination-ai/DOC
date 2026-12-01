@@ -380,6 +380,15 @@ impl JobdConfig {
             email: Some(email),
             email_body_template,
             pdf,
+            // test hook: a fixed time (seconds since the epoch) for the "generated on" time and the copyright year; unset in production
+            clock: match e.get("DOC_JOBD_FIXED_CLOCK_UNIX").map(str::parse::<u64>) {
+                Some(Ok(secs)) => crate::clock::Clock::fixed(secs),
+                Some(Err(_)) => {
+                    e.problems.push("DOC_JOBD_FIXED_CLOCK_UNIX must be a whole number of seconds since the epoch".into());
+                    crate::clock::Clock::system()
+                }
+                None => crate::clock::Clock::system(),
+            },
         };
         let seam = SeamConfig { python, script, deadline: docx_deadline, env: fault_env };
         let beat_every = e.ms("DOC_JOBD_BEAT_EVERY_MS", Duration::from_secs(5), 100, 600_000);

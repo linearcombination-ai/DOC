@@ -10,7 +10,6 @@
     resourceTypesCountStore
   } from '$lib/stores/ResourceTypesStore'
   import {
-    layoutForPrintStore,
     assemblyStrategyKindStore,
     docTypeStore,
     generatePdfStore,
@@ -24,7 +23,6 @@
     showBcBookIntroStore,
     showBcChapterCommentaryStore,
     showRgChapterCommentaryStore,
-    useSectionVisualSeparatorStore,
     usePrinceStore,
     useTwoColumnLayoutForTnNotesStore,
     useTwoColumnLayoutForTqNotesStore
@@ -78,14 +76,12 @@
     let documentRequest = {
       email_address: $emailStore,
       assembly_strategy_kind: $assemblyStrategyKindStore,
-      layout_for_print: $layoutForPrintStore,
       generate_pdf: $generatePdfStore,
       generate_epub: $generateEpubStore,
       generate_docx: $generateDocxStore,
       resource_requests: resourceRequests,
       document_request_source: 'ui',
       limit_words: $limitTwStore,
-      use_section_visual_separator: $useSectionVisualSeparatorStore,
       use_prince: $usePrinceStore,
       use_two_column_layout_for_tn_notes: $useTwoColumnLayoutForTnNotesStore,
       use_two_column_layout_for_tq_notes: $useTwoColumnLayoutForTqNotesStore,

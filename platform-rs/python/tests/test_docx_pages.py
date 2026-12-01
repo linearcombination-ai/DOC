@@ -62,3 +62,13 @@ def test_section_headers_follow_the_page_start() -> None:
 def test_split_languages_uses_the_first_languages_own_titles() -> None:
     titles = ["ULB", "TN", "TQ", "ULB", "TN", "TQ", "TN", "BC", "ULB"]
     assert dp.split_languages(titles, {"TQ"}) == [0, 0, 0, 0, 0, 0, 1, 1, 1]
+
+
+def test_a_page_that_opens_with_a_book_name_title_is_headed_by_the_resource_after_it() -> None:
+    # "Lucas" (a book name) is directly followed by "ULB": they share a section named ULB, so the page that opens with "Lucas" shows ULB, not the
+    # resource of the page before (TQ)
+    titles = ["TQ", "Lucas", "ULB"]
+    labels = ["TQ", "ULB", "ULB"]
+    pages = [["hdr", "TQ", "q"], ["hdr", "Lucas", "ULB", "text"]]
+    assert dp.word_section_header(titles, [0, 1, 1], pages, labels) == ["TQ", "ULB"]
+    assert dp.word_section_header(titles, [0, 1, 1], pages) == ["TQ", "Lucas"], "without the labels the model reports the book name"

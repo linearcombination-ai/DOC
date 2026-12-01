@@ -23,11 +23,10 @@ from doc.domain.assembly_strategies.assemble_by_chapter import (
     assemble_content_by_verse_chapter_at_a_time,
 )
 from doc.domain.assembly_strategies.assembly_strategy_utils import (
-    add_full_width_hr,
     add_one_column_section,
     add_page_break,
     add_two_column_section,
-    two_column_spanning_hr_trick,
+    two_column_trailing_space_part,
 )
 from doc.domain.bible_books import (
     BOOK_ID_MAP,
@@ -237,7 +236,6 @@ def locate_acquire_and_build_resource_objects(
         found_resource_lookup_dtos,
         resource_dirs,
         document_request.resource_requests,
-        document_request.layout_for_print,
         document_request.use_chapter_labels,
         document_request.generate_docx,
     )
@@ -264,7 +262,7 @@ def generate_document(
     """
     This is the main entry point for this module for non-docx generation.
     >>> from doc.domain import document_generator
-    >>> document_request_json = '{"email_address":null,"assembly_strategy_kind":"lbo","assembly_layout_kind":"1c","layout_for_print":false,"resource_requests":[{"lang_code":"es-419","resource_type":"ulb","book_code":"mat"}],"generate_pdf":true,"generate_epub":false,"generate_docx":false,"chunk_size":"chapter","limit_words":false,"show_tn_book_intro":false,"document_request_source":"ui"}'
+    >>> document_request_json = '{"email_address":null,"assembly_strategy_kind":"lbo","assembly_layout_kind":"1c","resource_requests":[{"lang_code":"es-419","resource_type":"ulb","book_code":"mat"}],"generate_pdf":true,"generate_epub":false,"generate_docx":false,"chunk_size":"chapter","limit_words":false,"show_tn_book_intro":false,"document_request_source":"ui"}'
     >>> document_generator.generate_document(document_request_json)
     """
     current_task.update_state(state="Receiving request")
@@ -384,7 +382,6 @@ def generate_docx_document(
             html_filepath_,
             docx_filepath_,
             document_parts,
-            document_request.layout_for_print,
             title1,
             title2,
         )
@@ -455,13 +452,26 @@ def document_request_key(document_request: DocumentRequest) -> str:
     )
 
 
+def now() -> datetime:
+    """
+    The clock the generated documents read: the "generated on" time and
+    the copyright year of the title page. Tests replace it to prove
+    that the year follows the calendar and is never fixed in a template.
+    """
+    return datetime.now()
+
+
 def instantiated_html_header_template(
     template_lookup_key: str, title1: str, title2: str, title3: str
 ) -> str:
     template = env.get_template(template_lookup_key)
-    timestring = datetime.now().ctime()
+    generated = now()
     return template.render(
-        timestring=timestring, title1=title1, title2=title2, title3=title3
+        timestring=generated.ctime(),
+        year=generated.year,
+        title1=title1,
+        title2=title2,
+        title3=title3,
     )
 
 
@@ -487,13 +497,6 @@ def document_html_header(
     if generate_docx:
         template = env.get_template("html/header_no_css_enclosing.html")
         return template.render()
-    if assembly_layout_kind and assembly_layout_kind in [
-        AssemblyLayoutEnum.ONE_COLUMN_COMPACT,
-        AssemblyLayoutEnum.TWO_COLUMN_SCRIPTURE_LEFT_SCRIPTURE_RIGHT_COMPACT,
-    ]:
-        return instantiated_html_header_template(
-            "html/header_compact_enclosing.html", title1, title2, title3
-        )
     return instantiated_html_header_template(
         "html/header_enclosing.html", title1, title2, title3
     )
@@ -550,7 +553,6 @@ def assemble_content(
             tw_books,
             bc_books,
             cast(AssemblyLayoutEnum, document_request.assembly_layout_kind),
-            document_request.use_section_visual_separator,
             document_request.use_two_column_layout_for_tn_notes,
             document_request.use_two_column_layout_for_tq_notes,
             document_request.show_tn_book_intro,
@@ -569,7 +571,6 @@ def assemble_content(
             tw_books,
             bc_books,
             cast(AssemblyLayoutEnum, document_request.assembly_layout_kind),
-            document_request.use_section_visual_separator,
             document_request.use_two_column_layout_for_tn_notes,
             document_request.use_two_column_layout_for_tq_notes,
             document_request.show_tn_book_intro,
@@ -589,7 +590,6 @@ def assemble_content(
             tw_books,
             bc_books,
             cast(AssemblyLayoutEnum, document_request.assembly_layout_kind),
-            document_request.use_section_visual_separator,
             document_request.use_two_column_layout_for_tn_notes,
             document_request.use_two_column_layout_for_tq_notes,
             document_request.show_tn_book_intro,
@@ -608,7 +608,6 @@ def assemble_content(
             tw_books,
             bc_books,
             cast(AssemblyLayoutEnum, document_request.assembly_layout_kind),
-            document_request.use_section_visual_separator,
             document_request.use_two_column_layout_for_tn_notes,
             document_request.use_two_column_layout_for_tq_notes,
             document_request.show_tn_book_intro,
@@ -618,11 +617,7 @@ def assemble_content(
         )
     t1 = time.time()
     logger.info("Time for interleaving document: %s", t1 - t0)
-    if (
-        tw_books
-        and not link_rather_than_include_tw_definitions
-        and not document_request.layout_for_print
-    ):
+    if tw_books and not link_rather_than_include_tw_definitions:
         t0 = time.time()
         # Add the translation words definition section for each language requested.
         unique_tw_books = filter_unique_by_lang_code(tw_books)
@@ -638,14 +633,9 @@ def assemble_content(
                         )
                     ),
                     is_rtl=tw_book and tw_book.lang_direction == LangDirEnum.RTL,
-                    use_section_visual_separator=False,
                 )
             )
-            document_parts.append(
-                two_column_spanning_hr_trick(
-                    document_request.use_section_visual_separator
-                )
-            )
+            document_parts.append(two_column_trailing_space_part())
         t1 = time.time()
         logger.info("Time for adding TW content to document: %s", t1 - t0)
     return document_parts
@@ -744,8 +734,6 @@ def compose_docx_document(
             parser.add_html_to_document(part.content, doc)
         except ValueError as e:
             logger.exception("Error converting HTML to docx: %s", e)
-        if part.use_section_visual_separator:
-            add_full_width_hr(doc)
         if part.add_page_break:
             add_page_break(doc)
     style_superscripts(doc, lift_half_points=2, color=None)
@@ -765,14 +753,11 @@ def compose_docx_document(
 
 def compose_document(
     document_parts: list[DocumentPart],
-    hr: str = "<hr/>",
 ) -> str:
     content = []
     t0 = time.time()
     for part in document_parts:
         content.append(part.content)
-        if part.use_section_visual_separator:
-            content.append(hr)
     t1 = time.time()
     logger.info("Time for composing document parts into HTML: %.2f seconds", t1 - t0)
     return "".join(content)
@@ -782,12 +767,10 @@ def convert_html_to_docx(
     html_filepath: str,
     docx_filepath: str,
     document_parts: list[DocumentPart],
-    layout_for_print: bool,
     title1: str = "title1",
     title2: str = "title2",
     title3: str = "",
     docx_template_path: str = settings.DOCX_TEMPLATE_PATH,
-    docx_compact_template_path: str = settings.DOCX_COMPACT_TEMPLATE_PATH,
 ) -> None:
     """Generate Docx and write it to output directory."""
     t0 = time.time()
@@ -795,16 +778,14 @@ def convert_html_to_docx(
     title1 = title1
     title2 = title2
     title3 = title3
-    template_path = (
-        docx_compact_template_path if layout_for_print else docx_template_path
-    )
-    doc = DocxTemplate(template_path)
+    doc = DocxTemplate(docx_template_path)
     toc_path = generate_docx_toc(docx_filepath)
     toc = doc.new_subdoc(toc_path)
     context = {
         "title1": title1,
         "title2": title2,
         "title3": title3,
+        "year": now().year,
         "TOC": toc,
     }
     doc.render(context)
@@ -822,12 +803,7 @@ def convert_html_to_docx(
 
 def select_assembly_layout_kind(
     document_request: DocumentRequest,
-    by_book_order: AssemblyStrategyEnum = AssemblyStrategyEnum.INTERLEAVE_BY_BOOK,
-    by_verse_book_at_a_time_order: AssemblyStrategyEnum = AssemblyStrategyEnum.INTERLEAVE_BY_VERSE_BOOK_AT_A_TIME,
-    by_chapter_order: AssemblyStrategyEnum = AssemblyStrategyEnum.INTERLEAVE_BY_CHAPTER,
-    by_verse_order: AssemblyStrategyEnum = AssemblyStrategyEnum.INTERLEAVE_BY_VERSE,
     stet_strategy: AssemblyStrategyEnum = AssemblyStrategyEnum.STET_STRATEGY,
-    one_column_compact: AssemblyLayoutEnum = AssemblyLayoutEnum.ONE_COLUMN_COMPACT,
     one_column: AssemblyLayoutEnum = AssemblyLayoutEnum.ONE_COLUMN,
     stet_layout: AssemblyLayoutEnum = AssemblyLayoutEnum.STET_LAYOUT,
 ) -> AssemblyLayoutEnum:
@@ -845,20 +821,6 @@ def select_assembly_layout_kind(
         return document_request.assembly_layout_kind
     elif document_request.assembly_strategy_kind == stet_strategy:
         return stet_layout
-    elif not document_request.layout_for_print and (
-        document_request.assembly_strategy_kind == by_book_order
-        or document_request.assembly_strategy_kind == by_verse_book_at_a_time_order
-        or document_request.assembly_strategy_kind == by_verse_order
-        or document_request.assembly_strategy_kind == by_chapter_order
-    ):
-        return one_column
-    elif document_request.layout_for_print and (
-        document_request.assembly_strategy_kind == by_book_order
-        or document_request.assembly_strategy_kind == by_verse_book_at_a_time_order
-        or document_request.assembly_strategy_kind == by_verse_order
-        or document_request.assembly_strategy_kind == by_chapter_order
-    ):
-        return one_column_compact
     return one_column
 
 

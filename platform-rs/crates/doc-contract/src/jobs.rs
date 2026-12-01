@@ -21,14 +21,12 @@ pub enum AssemblyStrategy {
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq, Serialize, Deserialize, ToSchema)]
 pub enum AssemblyLayout {
-    #[serde(rename = "1c")]
+    /// `1c_c` (the removed compact layout) is still accepted and means `1c`.
+    #[serde(rename = "1c", alias = "1c_c")]
     OneColumn,
-    #[serde(rename = "1c_c")]
-    OneColumnCompact,
-    #[serde(rename = "2c_sl_sr")]
+    /// `2c_sl_sr_c` (the removed compact layout) is still accepted and means `2c_sl_sr`.
+    #[serde(rename = "2c_sl_sr", alias = "2c_sl_sr_c")]
     TwoColumnScriptureLeftScriptureRight,
-    #[serde(rename = "2c_sl_sr_c")]
-    TwoColumnScriptureLeftScriptureRightCompact,
     #[serde(rename = "stet")]
     Stet,
 }
@@ -54,7 +52,6 @@ pub struct DocumentRequestBody {
     pub email_address: Option<String>,
     pub assembly_strategy_kind: AssemblyStrategy,
     pub assembly_layout_kind: Option<AssemblyLayout>,
-    pub layout_for_print: Option<bool>,
     /// At most 100.
     pub resource_requests: Vec<ResourceRequestBody>,
     pub generate_pdf: Option<bool>,
@@ -65,7 +62,6 @@ pub struct DocumentRequestBody {
     pub use_prince: Option<bool>,
     pub use_two_column_layout_for_tn_notes: Option<bool>,
     pub use_two_column_layout_for_tq_notes: Option<bool>,
-    pub use_section_visual_separator: Option<bool>,
     pub show_tn_book_intro: Option<bool>,
     pub show_bc_book_intro: Option<bool>,
     pub show_tn_chapter_intro: Option<bool>,

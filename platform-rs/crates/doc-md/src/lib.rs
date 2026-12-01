@@ -39,8 +39,6 @@ struct ReadInput {
     /// directory name (relative to the assets root) to its listing
     tree: BTreeMap<String, TreeData>,
     #[serde(default)]
-    layout_for_print: bool,
-    #[serde(default)]
     generate_docx: bool,
     #[serde(default = "yes")]
     show_tn_book_intro: bool,
@@ -86,7 +84,6 @@ pub fn read_json(input: &str) -> String {
         .map(|r| Req { lang_code: r.lang_code, resource_type: r.resource_type, book_code: r.book_code })
         .collect();
     let settings = ReaderSettings {
-        layout_for_print: parsed.layout_for_print,
         generate_docx: parsed.generate_docx,
         show_tn_book_intro: parsed.show_tn_book_intro,
         compat,

@@ -169,7 +169,6 @@ UNORDERED_LIST_END_STR: Final[str] = "</ul>"
 VERSE_SPAN_FMT_STR: Final[str] = '<span class="verse">{}</span>'
 BOOK_NAME_FMT_STR: Final[str] = "<h2 class='book-name'>{}</h2>"
 RESOURCE_TYPE_NAME_FMT_STR: Final[str] = "<h1 class='book-name'>{}</h1>"
-HR: Final[str] = "<hr/>"
 BIEL_TW_RESOURCE_URL_FMT_STR: Final[str] = (
     "<span><a href='https://bibleineverylanguage.org/resources/languages/{}?resource-type=tw'>{}</a></span>"
 )

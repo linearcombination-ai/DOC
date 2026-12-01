@@ -36,7 +36,6 @@ def assemble_content_by_book(
     tw_books: Sequence[TWBook],
     bc_books: Sequence[BCBook],
     assembly_layout_kind: AssemblyLayoutEnum,
-    use_section_visual_separator: bool,
     use_two_column_layout_for_tn_notes: bool,
     use_two_column_layout_for_tq_notes: bool,
     show_tn_book_intro: bool,
@@ -110,7 +109,6 @@ def assemble_content_by_book(
                         tw_book,
                         usfm_book2,
                         bc_book,
-                        use_section_visual_separator,
                         use_two_column_layout_for_tn_notes,
                         use_two_column_layout_for_tq_notes,
                         show_tn_book_intro,
@@ -128,7 +126,6 @@ def assemble_content_by_book(
                         tw_book,
                         usfm_book2,
                         bc_book,
-                        use_section_visual_separator,
                         use_two_column_layout_for_tn_notes,
                         use_two_column_layout_for_tq_notes,
                         show_tn_book_intro,
@@ -146,7 +143,6 @@ def assemble_content_by_book(
                         tw_book,
                         usfm_book2,
                         bc_book,
-                        use_section_visual_separator,
                         use_two_column_layout_for_tq_notes,
                         show_bc_book_intro,
                     )
@@ -166,7 +162,6 @@ def assemble_content_by_book(
                         tw_book,
                         usfm_book2,
                         bc_book,
-                        use_section_visual_separator,
                         show_bc_book_intro,
                     )
                 )
@@ -181,7 +176,6 @@ def assemble_content_by_verse_book_at_a_time(
     tw_books: Sequence[TWBook],
     bc_books: Sequence[BCBook],
     assembly_layout_kind: AssemblyLayoutEnum,
-    use_section_visual_separator: bool,
     use_two_column_layout_for_tn_notes: bool,
     use_two_column_layout_for_tq_notes: bool,
     show_tn_book_intro: bool,
@@ -256,7 +250,6 @@ def assemble_content_by_verse_book_at_a_time(
                         tw_book,
                         usfm_book2,
                         bc_book,
-                        use_section_visual_separator,
                         use_two_column_layout_for_tn_notes,
                         use_two_column_layout_for_tq_notes,
                         show_tn_book_intro,
@@ -275,7 +268,6 @@ def assemble_content_by_verse_book_at_a_time(
                         tw_book,
                         usfm_book2,
                         bc_book,
-                        use_section_visual_separator,
                         use_two_column_layout_for_tn_notes,
                         use_two_column_layout_for_tq_notes,
                         show_tn_book_intro,
@@ -293,7 +285,6 @@ def assemble_content_by_verse_book_at_a_time(
                         tw_book,
                         usfm_book2,
                         bc_book,
-                        use_section_visual_separator,
                         use_two_column_layout_for_tq_notes,
                         show_bc_book_intro,
                     )
@@ -308,7 +299,6 @@ def assemble_content_by_verse_book_at_a_time(
                         tw_book,
                         usfm_book2,
                         bc_book,
-                        use_section_visual_separator,
                         show_bc_book_intro,
                     )
                 )
@@ -323,7 +313,6 @@ def assemble_usfm_by_book(
     tw_book: Optional[TWBook],
     usfm_book2: Optional[USFMBook],
     bc_book: Optional[BCBook],
-    use_section_visual_separator: bool,
     use_two_column_layout_for_tn_notes: bool,
     use_two_column_layout_for_tq_notes: bool,
     show_tn_book_intro: bool,
@@ -340,7 +329,6 @@ def assemble_usfm_by_book(
         is_rtl,
         show_tn_book_intro,
         show_bc_book_intro,
-        use_section_visual_separator,
     )
     document_parts.extend(book_intros)
     if usfm_book:
@@ -365,7 +353,6 @@ def assemble_usfm_by_book(
                     chapter_num,
                     is_rtl,
                     show_tn_chapter_intro,
-                    use_section_visual_separator,
                 )
             )
             document_parts.extend(
@@ -374,7 +361,6 @@ def assemble_usfm_by_book(
                     chapter.content,
                     tw_book,
                     is_rtl,
-                    use_section_visual_separator,
                 )
             )
             document_parts.extend(
@@ -387,7 +373,6 @@ def assemble_usfm_by_book(
                     is_rtl,
                     use_two_column_layout_for_tn_notes,
                     use_two_column_layout_for_tq_notes,
-                    use_section_visual_separator,
                 )
             )
             if usfm_book2 and chapter_num in usfm_book2.chapters:
@@ -397,7 +382,6 @@ def assemble_usfm_by_book(
                         usfm_book2.chapters[chapter_num].content,
                         tw_book,
                         is_rtl,
-                        use_section_visual_separator,
                     )
                 )
     return document_parts
@@ -411,7 +395,6 @@ def assemble_usfm_by_verse_book_at_a_time(
     tw_book: Optional[TWBook],
     usfm_book2: Optional[USFMBook],
     bc_book: Optional[BCBook],
-    use_section_visual_separator: bool,
     use_two_column_layout_for_tn_notes: bool,
     use_two_column_layout_for_tq_notes: bool,
     show_tn_book_intro: bool,
@@ -428,7 +411,6 @@ def assemble_usfm_by_verse_book_at_a_time(
         is_rtl,
         show_tn_book_intro,
         show_bc_book_intro,
-        use_section_visual_separator,
     )
     document_parts.extend(book_intros)
     if usfm_book:
@@ -443,7 +425,6 @@ def assemble_usfm_by_verse_book_at_a_time(
                 chapter_num,
                 is_rtl,
                 show_tn_chapter_intro,
-                use_section_visual_separator,
             )
             document_parts.extend(chapter_intros)
             if chapter.verses:
@@ -457,7 +438,6 @@ def assemble_usfm_by_verse_book_at_a_time(
                             verse,
                             tw_book,
                             is_rtl,
-                            use_section_visual_separator,
                         )
                     )
                     document_parts.extend(
@@ -469,7 +449,6 @@ def assemble_usfm_by_verse_book_at_a_time(
                             verse_ref,
                             chapter_num,
                             is_rtl,
-                            use_section_visual_separator,
                         )
                     )
                     # If the user chose two USFM resource types for a language. e.g., fr:
@@ -489,7 +468,6 @@ def assemble_usfm_by_verse_book_at_a_time(
                                     usfm_book2_chapter.verses[verse_ref],
                                     tw_book,
                                     is_rtl,
-                                    use_section_visual_separator,
                                 )
                             )
     return document_parts
@@ -503,7 +481,6 @@ def assemble_tn_by_book(
     tw_book: Optional[TWBook],
     usfm_book2: Optional[USFMBook],
     bc_book: Optional[BCBook],
-    use_section_visual_separator: bool,
     use_two_column_layout_for_tn_notes: bool,
     use_two_column_layout_for_tq_notes: bool,
     show_tn_book_intro: bool,
@@ -520,7 +497,6 @@ def assemble_tn_by_book(
             is_rtl,
             show_tn_book_intro,
             show_bc_book_intro,
-            use_section_visual_separator,
         )
         document_parts.extend(book_intros)
         for chapter_num in tn_book.chapters:
@@ -531,7 +507,6 @@ def assemble_tn_by_book(
                 chapter_num,
                 is_rtl,
                 show_tn_chapter_intro,
-                use_section_visual_separator,
             )
             document_parts.extend(chapter_intros)
             chapter_non_usfm = get_non_usfm_resources_chapter(
@@ -543,7 +518,6 @@ def assemble_tn_by_book(
                 is_rtl,
                 use_two_column_layout_for_tn_notes,
                 use_two_column_layout_for_tq_notes,
-                use_section_visual_separator,
             )
             document_parts.extend(chapter_non_usfm)
     return document_parts
@@ -557,7 +531,6 @@ def assemble_tq_by_book(
     tw_book: Optional[TWBook],
     usfm_book2: Optional[USFMBook],
     bc_book: Optional[BCBook],
-    use_section_visual_separator: bool,
     use_two_column_layout_for_tq_notes: bool,
     show_bc_book_intro: bool,
 ) -> list[DocumentPart]:
@@ -571,7 +544,6 @@ def assemble_tq_by_book(
             is_rtl,
             False,
             show_bc_book_intro,
-            use_section_visual_separator,
         )
         document_parts.extend(book_intros)
         for chapter_num in tq_book.chapters:
@@ -582,7 +554,6 @@ def assemble_tq_by_book(
                 chapter_num,
                 is_rtl,
                 False,
-                use_section_visual_separator,
             )
             document_parts.extend(chapter_intros)
             non_usfm_resources = get_non_usfm_resources_chapter(
@@ -594,7 +565,6 @@ def assemble_tq_by_book(
                 is_rtl,
                 False,
                 use_two_column_layout_for_tq_notes,
-                use_section_visual_separator,
             )
             document_parts.extend(non_usfm_resources)
     return document_parts
@@ -608,7 +578,6 @@ def assemble_tw_by_book(
     tw_book: Optional[TWBook],
     usfm_book2: Optional[USFMBook],
     bc_book: Optional[BCBook],
-    use_section_visual_separator: bool,
     show_bc_book_intro: bool,
 ) -> list[DocumentPart]:
     is_rtl = tw_book.lang_direction == LangDirEnum.RTL if tw_book else False
@@ -620,7 +589,6 @@ def assemble_tw_by_book(
         is_rtl,
         False,
         show_bc_book_intro,
-        use_section_visual_separator,
     )
     document_parts.extend(book_intros)
     chapters = bc_book.chapters if bc_book else []
@@ -632,7 +600,6 @@ def assemble_tw_by_book(
             chapter_num,
             is_rtl,
             False,
-            use_section_visual_separator,
         )
         document_parts.extend(chapter_intros)
         non_usfm_resources = get_non_usfm_resources_chapter(
@@ -644,7 +611,6 @@ def assemble_tw_by_book(
             is_rtl,
             False,
             False,
-            use_section_visual_separator,
         )
         document_parts.extend(non_usfm_resources)
     return document_parts

@@ -6,7 +6,6 @@
   import WizardBasket from '$lib/WizardBasket.svelte'
   import WizardBasketModal from '$lib/WizardBasketModal.svelte'
   import {
-    layoutForPrintStore,
     assemblyStrategyKindStore,
     assemblyStrategyChunkSizeStore,
     docTypeStore,
@@ -18,7 +17,6 @@
     showBcBookIntroStore,
     showBcChapterCommentaryStore,
     showRgChapterCommentaryStore,
-    useSectionVisualSeparatorStore,
     usePrinceStore,
     useTwoColumnLayoutForTnNotesStore,
     useTwoColumnLayoutForTqNotesStore
@@ -71,7 +69,6 @@
   const validTws = new Set(['tw'])
   let showUsfmSettingsAsOption: boolean = false
   let verseByVerseFeatureFlag: boolean = false // For now, 2026-05-18, verse by verse interleaving features have been held by TS
-  let printOptimizationFeatureFlag: boolean = false // For now, 2026-05-18, print optimization feature has been held by TS
   let twoColumnTnNotesFeatureFlag: boolean = false // For now, 2026-05-18, two column TN notes feature has been held by TS
   let twoColumnTqNotesFeatureFlag: boolean = false // For now, 2026-05-18, two column TQ notes feature has been held by TS
   let limitTWFeatureFlag: boolean = false // TS requested to link to TW words online rather than include them
@@ -337,17 +334,6 @@
             </div>
           {/if}
         {/if}
-        {#if printOptimizationFeatureFlag && ($docTypeStore === 'pdf' || $docTypeStore === 'epub')}
-          <div class="flex">
-            <Switch bind:checked={$layoutForPrintStore} id="layout-for-print-store" />
-            <span class="ml-2 text-xl text-[#33445C]">Print optimization</span>
-          </div>
-          <div class="mt-2">
-            <span class="text-lg text-[#33445C]"
-              >Enabling this option will remove extra whitespace</span
-            >
-          </div>
-        {/if}
         {#if limitTWFeatureFlag && $twResourceRequestedStore && $usfmAvailableStore}
           <div class="mb-2 mt-6 flex">
             <Switch bind:checked={$limitTwStore} id="limit-tw-store" />
@@ -372,17 +358,6 @@
       {#if showAdvanced}
         <h3 class="mb-2 mt-2 text-2xl text-[#33445C]">Optional Settings</h3>
         <div class="ml-4">
-          {#if !$layoutForPrintStore}
-            <div class="mb-2 mt-6 flex">
-              <Switch
-                bind:checked={$useSectionVisualSeparatorStore}
-                id="use-section-visual-separator"
-              />
-              <span class="ml-2 text-xl text-[#33445C]"
-                >Show visual separator (horizontal line) between sections</span
-              >
-            </div>
-          {/if}
           {#if twoColumnTnNotesFeatureFlag && $assemblyStrategyKindStore !== 'lvo' && $assemblyStrategyKindStore !== 'bvo' && showTnTwoColAsOption}
             <div class="mb-2 mt-6 flex items-center">
               <Switch

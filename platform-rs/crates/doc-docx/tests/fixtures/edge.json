@@ -2,6 +2,7 @@
  "book": "Tit & \"us\" <1>",
  "title1": "Title one & <two>",
  "title2": "",
+ "year": 2026,
  "parts": [
   {
    "content": "<h1 class=\"resource-title\">Unlocked Literal Bible</h1><p class=\"line-space\"></p>"

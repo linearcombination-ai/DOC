@@ -84,8 +84,8 @@ fn css_matches() {
 
 #[test]
 fn front_matter_matches() {
-    same("front-matter.html", &front_matter("Cebuano (Cebuano): ULB for Luke & <John>", "Lucas 'x'"));
-    same("front-matter-one.html", &front_matter("", "Only second"));
+    same("front-matter.html", &front_matter("Cebuano (Cebuano): ULB for Luke & <John>", "Lucas 'x'", 2026));
+    same("front-matter-one.html", &front_matter("", "Only second", 2026));
 }
 
 const BODY: [&str; 3] = [
@@ -97,6 +97,6 @@ const BODY: [&str; 3] = [
 #[test]
 fn documents_match() {
     let body = BODY.concat();
-    same("html-pdf-1c.html", &pdf_document(&body, "luk", "Cebuano: ULB <1>", r#"Lucas & "Juan""#));
-    same("html-pdf-1c-notitle.html", &pdf_document(&body, "", "", ""));
+    same("html-pdf-1c.html", &pdf_document(&body, "luk", "Cebuano: ULB <1>", r#"Lucas & "Juan""#, 2026));
+    same("html-pdf-1c-notitle.html", &pdf_document(&body, "", "", "", 2026));
 }
