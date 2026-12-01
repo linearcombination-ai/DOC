@@ -1309,7 +1309,7 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        group: [latency, concurrency, bible-docx, bible-pdf, nearcap, limits]
+        group: [latency, concurrency, bible-docx, bible-conc, bible-types, bible-pdf, nearcap, limits, limits-heavy]
     env:
       COMPOSE_PROFILES: ""  # the default stack: no pyworker (the worker makes the docx with engine core and the PDF with Prince itself)
       ASSET_CACHING_PERIOD: "1440"
@@ -1330,7 +1330,7 @@ jobs:
           docker compose pull valkey
       - name: Benchmark group ${{ matrix.group }}
         timeout-minutes: 28
-        run: python3 platform-rs/bench/bench.py ${{ matrix.group }} --compose-dir platform-rs --worker-mem-var WORKER_MEM --raised-mem 10g --out ci-out --budget-min 25
+        run: python3 platform-rs/bench/bench.py ${{ matrix.group }} --compose-dir platform-rs --worker-mem-var WORKER_MEM --api-port 8081 --worker-port 8082 --raised-mem 10g --out ci-out --budget-min 25
       - name: Summary
         if: always()
         run: python3 platform-rs/bench/summarize.py ci-out | tee -a "$GITHUB_STEP_SUMMARY"

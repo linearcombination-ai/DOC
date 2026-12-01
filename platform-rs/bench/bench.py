@@ -7,12 +7,15 @@ code measures both. Python standard library only.
 
 Groups (each is one CI job of at most 30 minutes; a group stops starting new cases when its budget is used and records what it skipped):
     latency       cold start (x3), Luke ceb+en docx (x3) and PDF through Prince (x3)
-    concurrency   1, 4, 12, 24 simultaneous docx requests (small books, every request a different document), 3 waves each (5 for 1)
-    bible-docx    all 66 books ceb+en docx: at the compose memory limit (x3) and with a raised worker limit (x3), then 4 at once (raised)
-    bible-pdf     all 66 books ceb+en as PDF (Prince), raised worker limit, one attempt
-    nearcap       a docx request of about 1000 resources (the cap), raised worker limit (x3)
+    concurrency   1, 4, 12, 24 simultaneous docx requests, 3 waves each (5 for 1): medium documents, then tiny ones; every request a different document
+    bible-docx    all 66 books ceb+en docx: at the compose memory limit (x3) and with a raised worker limit (x3)
+    bible-conc    four different whole-Bible docx requests at once, with a raised worker limit and at the compose limit
+    bible-types   the whole Bible one resource type at a time (where the two builds' documents differ), at the compose limit
+    bible-pdf     all 66 books ceb+en as PDF (Prince): at the compose limit (one attempt) and with a raised worker limit (x3)
+    nearcap       a docx request of 990 resources, raised worker limit (x3)
     limits        a ladder of growing requests at the compose memory limit until one fails, the failing rung again with a raised limit,
                   and the over-the-cap and over-the-body-size requests
+    limits-heavy  1000 resources (the cap) chosen as the heaviest mix (notes, words, commentary first), at the compose limit and raised
 
 Every case starts from a freshly created stack (containers recreated, output and queue volumes removed, git clones of the content kept), so each
 cgroup's own memory.peak is that case's peak and an out-of-memory kill is visible (memory.events oom_kill, docker State.OOMKilled and RestartCount,
@@ -25,8 +28,10 @@ from __future__ import annotations
 import argparse
 import glob
 import hashlib
+import itertools
 import json
 import os
+import random
 import re
 import statistics
 import subprocess
@@ -211,6 +216,80 @@ class Stack:
             time.sleep(0.05)
         self.refresh_ids()
         out["timed_out"] = sorted(pend)
+        return out
+
+    def service_names(self) -> list[str]:
+        p = self.compose("config", "--services", timeout=60)
+        return p.stdout.split()
+
+    def container_ip(self, svc: str) -> str:
+        cid = self.ids.get(svc, "")
+        p = run(["docker", "inspect", cid, "--format", "{{range .NetworkSettings.Networks}}{{.IPAddress}} {{end}}"], timeout=30)
+        parts = p.stdout.split()
+        return parts[0] if parts else ""
+
+    def cold_start(self, api_port: int, worker_port: int, mem: str | None = None) -> Json:
+        """The application's own start, not docker's health-check cadence (10 s): the stack is recreated, valkey (and a one-shot volume-init) first and untimed,
+        then api and worker are started with --no-deps and the clock runs until the api answers, has the catalogue, and the worker's health route answers; the
+        containers' own addresses are polled (the compose path through the gateway is `up` above)."""
+        self.down()
+        env = dict(self.env)
+        if mem and self.mem_var:
+            env[self.mem_var] = mem
+        names = self.service_names()
+        pre = [n for n in ("valkey", "volume-init") if n in names]
+        self.compose("up", "-d", *pre, timeout=300, env=env)
+        deadline = time.time() + 120
+        while time.time() < deadline:
+            self.refresh_ids()
+            vid = self.ids.get("valkey")
+            if vid:
+                p = run(["docker", "inspect", vid, "--format", "{{.State.Status}} {{if .State.Health}}{{.State.Health.Status}}{{end}}"], timeout=20)
+                if p.stdout.split()[:2] == ["running", "healthy"]:
+                    break
+            time.sleep(0.5)
+        if "volume-init" in names:
+            time.sleep(2)  # the one-shot chown of the fresh volumes
+        t0 = time.time()
+        p = self.compose("up", "-d", "--no-deps", "api", "worker", timeout=300, env=env)
+        out: Json = {"mode": "cold_start_direct", "up_api_worker_cmd_s": round(time.time() - t0, 2), "up_rc": p.returncode, "worker_mem_override": mem}
+        self.refresh_ids()
+        api_ip, wk_ip = self.container_ip("api"), self.container_ip("worker")
+        out["api_ip"], out["worker_ip"] = bool(api_ip), bool(wk_ip)
+        pend = {"api_first_byte_s", "api_health_200_s", "api_catalog_200_s", "worker_health_200_s"}
+        while pend and time.time() < t0 + 120:
+            now = time.time() - t0
+            if api_ip and ("api_first_byte_s" in pend or "api_health_200_s" in pend):
+                code, _, _ = http("GET", f"http://{api_ip}:{api_port}/health/status", timeout=0.5)
+                if code and "api_first_byte_s" in pend:
+                    out["api_first_byte_s"] = round(now, 2)
+                    pend.discard("api_first_byte_s")
+                if code == 200 and "api_health_200_s" in pend:
+                    out["api_health_200_s"] = round(now, 2)
+                    pend.discard("api_health_200_s")
+            if api_ip and "api_catalog_200_s" in pend and "api_health_200_s" not in pend:
+                code, _, _ = http("GET", f"http://{api_ip}:{api_port}/language_codes_and_names", timeout=5)
+                if code == 200:
+                    out["api_catalog_200_s"] = round(time.time() - t0, 2)
+                    pend.discard("api_catalog_200_s")
+            if wk_ip and "worker_health_200_s" in pend:
+                code, _, _ = http("GET", f"http://{wk_ip}:{worker_port}/health/status", timeout=0.5)
+                if code == 200:
+                    out["worker_health_200_s"] = round(time.time() - t0, 2)
+                    pend.discard("worker_health_200_s")
+            time.sleep(0.02)
+        out["timed_out"] = sorted(pend)
+        t1 = time.time()
+        self.compose("up", "-d", "gateway", timeout=300, env=env)
+        out["gateway_start_s"] = round(time.time() - t1, 2)
+        self.refresh_ids()
+        deadline = time.time() + 60
+        while time.time() < deadline:
+            code, _, _ = http("GET", self.api + "/health/status", timeout=0.5)
+            if code == 200:
+                out["through_gateway_200_s"] = round(time.time() - t0, 2)
+                break
+            time.sleep(0.05)
         return out
 
     def reset(self, mem: str | None = None, assets: bool = False) -> Json:
@@ -418,9 +497,10 @@ class Sampler(threading.Thread):
                 s_out["vmhwm_mb_by_process"] = {k: round(v / 1024, 1) for k, v in sorted(hwm_by_comm.items(), key=lambda kv: -kv[1])[:6]}
                 sm_rows = [s[svc]["smaps"] for s in self.samples if isinstance(s.get(svc), dict) and isinstance(s[svc].get("smaps"), dict)]  # type: ignore[union-attr, index]
                 if sm_rows:
-                    big = max(sm_rows, key=lambda m: int(m.get("largest_rw_anon_size_kb", 0)))  # type: ignore[call-overload]
-                    s_out["largest_rw_anon_mapping_peak_mb"] = round(int(big["largest_rw_anon_size_kb"]) / 1024, 1)  # type: ignore[call-overload]
-                    s_out["largest_rw_anon_mapping_rss_at_peak_mb"] = round(int(big["largest_rw_anon_rss_kb"]) / 1024, 1)  # type: ignore[call-overload]
+                    big = max(sm_rows, key=lambda m: int(m.get("largest_rw_anon_rss_kb", 0)))  # type: ignore[call-overload]
+                    s_out["largest_rw_anon_mapping_rss_peak_mb"] = round(int(big["largest_rw_anon_rss_kb"]) / 1024, 1)  # type: ignore[call-overload]
+                    s_out["largest_rw_anon_mapping_size_at_that_sample_mb"] = round(int(big["largest_rw_anon_size_kb"]) / 1024, 1)  # type: ignore[call-overload]
+                    s_out["largest_rw_anon_mapping_size_peak_mb"] = round(max(int(m.get("largest_rw_anon_size_kb", 0)) for m in sm_rows) / 1024, 1)  # type: ignore[call-overload]
                     s_out["largest_mapping_process"] = big.get("comm")
                     s_out["smaps_samples"] = len(sm_rows)
             out[svc] = s_out
@@ -713,18 +793,28 @@ class Ctx:
         lw = (i // 200) % 2 == 0
         return body_of([{"lang_code": "en", "resource_type": t, "book_code": book} for t in ts], kind, lfp=lfp, limit_words=lw)
 
+    def medium_body(self, i: int, kind: str = "docx") -> Json:
+        """Distinct medium documents: two New Testament books (a different pair each time, 253 pairs) with English ulb, tn, tw and bc."""
+        nt = ["mat", "mrk", "luk", "jhn", "act", "rom", "1co", "2co", "gal", "eph", "php", "col", "1th", "2th", "1ti", "2ti", "tit", "heb", "jas", "1pe", "2pe", "1jn", "rev"]
+        pairs = list(itertools.combinations(nt, 2))
+        random.Random(20260101).shuffle(pairs)
+        a, b = pairs[i % len(pairs)]
+        return body_of([{"lang_code": "en", "resource_type": t, "book_code": bk} for bk in (a, b) for t in ("ulb", "tn", "tw", "bc")], kind)
+
     def next_variant(self) -> int:
         self.variant += 1
         return self.variant - 1
 
     # --- a case: fresh stack, sampling, the work, the verdict -------------------------------------------------------------------------------
-    def case(self, name: str, work: object, mem: str | None = None, fresh: bool = True, need_s: float = 120, interval: float = 1.0, **meta: object) -> Json | None:
+    def case(self, name: str, work: object, mem: str | None = None, fresh: bool | str = True, need_s: float = 120, interval: float = 1.0, **meta: object) -> Json | None:
         if self.left() < need_s:
             log(f"SKIP {name}: {self.left():.0f}s of budget left, needs about {need_s:.0f}s")
             self.record({"case": name, "skipped": "out of budget", "budget_left_s": round(self.left()), **meta})
             return None
         start: Json = {}
-        if fresh:
+        if fresh == "cold":
+            start = self.stack.cold_start(self.a.api_port, self.a.worker_port, mem=mem)
+        elif fresh:
             start = self.stack.reset(mem=mem)
             if start.get("timed_out"):
                 log(f"stack did not come up in {name}: {start}")
@@ -804,12 +894,13 @@ def g_latency(c: Ctx) -> None:
     luke = c.luke()
     c.warm(luke, "luke")
     for i in range(3):
-        # cold start: a recreated stack; the first byte, health, catalogue and all-healthy times are in the case's `start`; then the first small document
+        # cold start: a recreated stack; the times in the case's `start` are the application's own (api and worker started with --no-deps, the container
+        # addresses polled), the sampler then sees the stack at rest for 15 s, then the first small document
         def first_doc() -> Json:
             time.sleep(15)  # the stack at rest: the sampler's idle numbers
             return c.doc("docx", body_of(c.lang_requests("en", ["jud"])[:2], "docx"), timeout=300, fetch=True)
 
-        c.case(f"cold_start_{i + 1}", first_doc, need_s=90)
+        c.case(f"cold_start_{i + 1}", first_doc, fresh="cold", need_s=90)
     for i in range(3):
         def luke_docx() -> Json:
             r = c.doc("docx", body_of(luke, "docx"), timeout=1500)
@@ -828,51 +919,56 @@ def g_latency(c: Ctx) -> None:
 def g_concurrency(c: Ctx) -> None:
     c.bootstrap()
     c.warm(c.luke(), "luke")
-    for level in (1, 4, 12, 24):
-        waves = 5 if level == 1 else 3
+    # two workloads: medium documents (two New Testament books with four English resource types) and tiny ones (Jude: about 10 ms of work, so what is measured is
+    # the queue and the polling, not the writer)
+    for label, make in (("", c.medium_body), ("tiny_", c.variant_body)):
+        for level in (1, 4, 12, 24):
+            waves = 5 if level == 1 else 3
 
-        def run_level(level: int = level, waves: int = waves) -> Json:
-            for _ in range(3):  # three sequential documents first: the process is warm for the waves
-                c.doc("docx", c.variant_body(c.next_variant()), timeout=300, fetch=False)
-            out_waves: list[Json] = []
-            for w in range(waves):
-                bodies = [c.variant_body(c.next_variant()) for _ in range(level)]
-                recs: list[Json] = [{} for _ in bodies]
-                t0 = time.time()
+            def run_level(level: int = level, waves: int = waves, make: object = make) -> Json:
+                for _ in range(3):  # three sequential documents first: the process is warm for the waves
+                    c.doc("docx", make(c.next_variant()), timeout=300, fetch=False)  # type: ignore[operator]
+                out_waves: list[Json] = []
+                for w in range(waves):
+                    bodies = [make(c.next_variant()) for _ in range(level)]  # type: ignore[operator]
+                    recs: list[Json] = [{} for _ in bodies]
+                    t0 = time.time()
 
-                def one(i: int, bodies: list[Json] = bodies, recs: list[Json] = recs) -> None:
-                    recs[i] = c.doc("docx", bodies[i], timeout=600, poll=0.5, fetch=True)
+                    def one(i: int, bodies: list[Json] = bodies, recs: list[Json] = recs) -> None:
+                        recs[i] = c.doc("docx", bodies[i], timeout=600, poll=0.5 if level > 1 else 0.25, fetch=True)
 
-                ths = [threading.Thread(target=one, args=(i,)) for i in range(len(bodies))]
-                for th in ths:
-                    th.start()
-                for th in ths:
-                    th.join()
-                wall = time.time() - t0
-                ok = [r for r in recs if r.get("outcome") == "success"]
-                lat = [float(r["latency_s"]) for r in ok]  # type: ignore[arg-type]
-                out_waves.append({
-                    "wave": w + 1,
-                    "wall_s": round(wall, 2),
-                    "ok": len(ok),
-                    "failed": len(recs) - len(ok),
-                    "throughput_per_s": round(len(ok) / wall, 3) if wall > 0 else None,
-                    "latency": summarize(lat),
-                    "outcomes": sorted({str(r.get("outcome")) for r in recs}),
-                    "latencies": [round(x, 2) for x in lat],
-                })
-                time.sleep(3)
-            pooled = [float(x) for wv in out_waves for x in wv["latencies"]]  # type: ignore[union-attr]
-            tp = [float(wv["throughput_per_s"]) for wv in out_waves if wv["throughput_per_s"] is not None]  # type: ignore[arg-type]
-            return {
-                "level": level,
-                "waves": out_waves,
-                "latency_pooled": {**summarize(pooled), "p50": round(pct(pooled, 50), 3) if pooled else None, "p95": round(pct(pooled, 95), 3) if pooled else None},
-                "throughput_per_s": summarize(tp),
-                "outcome": "success" if all(wv["failed"] == 0 for wv in out_waves) else "some_failed",
-            }
+                    ths = [threading.Thread(target=one, args=(i,)) for i in range(len(bodies))]
+                    for th in ths:
+                        th.start()
+                    for th in ths:
+                        th.join()
+                    wall = time.time() - t0
+                    ok = [r for r in recs if r.get("outcome") == "success"]
+                    lat = [float(r["latency_s"]) for r in ok]  # type: ignore[arg-type]
+                    out_waves.append({
+                        "wave": w + 1,
+                        "wall_s": round(wall, 2),
+                        "ok": len(ok),
+                        "failed": len(recs) - len(ok),
+                        "throughput_per_s": round(len(ok) / wall, 3) if wall > 0 else None,
+                        "latency": summarize(lat),
+                        "outcomes": sorted({str(r.get("outcome")) for r in recs}),
+                        "latencies": [round(x, 2) for x in lat],
+                        "paragraphs": [r.get("paragraphs") for r in recs][:3],
+                        "bytes": [r.get("bytes") for r in recs][:3],
+                    })
+                    time.sleep(3)
+                pooled = [float(x) for wv in out_waves for x in wv["latencies"]]  # type: ignore[union-attr]
+                tp = [float(wv["throughput_per_s"]) for wv in out_waves if wv["throughput_per_s"] is not None]  # type: ignore[arg-type]
+                return {
+                    "level": level,
+                    "waves": out_waves,
+                    "latency_pooled": {**summarize(pooled), "p50": round(pct(pooled, 50), 3) if pooled else None, "p95": round(pct(pooled, 95), 3) if pooled else None},
+                    "throughput_per_s": summarize(tp),
+                    "outcome": "success" if all(wv["failed"] == 0 for wv in out_waves) else "some_failed",
+                }
 
-        c.case(f"conc_{level}", run_level, need_s=150, interval=0.5)
+            c.case(f"conc_{label}{level}", run_level, need_s=150, interval=0.5)
 
 
 def whole_bible_case(c: Ctx, name: str, reqs: list[Req], kind: str, mem: str | None, timeout: float = LONG, need_s: float = 200, **meta: object) -> Json | None:
@@ -887,7 +983,27 @@ def whole_bible_case(c: Ctx, name: str, reqs: list[Req], kind: str, mem: str | N
     return rec
 
 
+def ok_of(r: Json | None) -> bool:
+    res = r.get("result") if r else None
+    return isinstance(res, dict) and res.get("outcome") == "success"
+
+
 def g_bible_docx(c: Ctx) -> None:
+    c.bootstrap()
+    bible = c.bible()
+    c.warm(bible, "bible")
+    # one run at each limit first (the findings), the repeats after: the budget may not reach the last ones
+    default_ok = ok_of(whole_bible_case(c, "all66_docx_default_1", bible, "docx", None, need_s=240))
+    if not default_ok:
+        log("all66 docx at the compose memory limit did not succeed: recorded as a finding, no repeats at that limit")
+    whole_bible_case(c, "all66_docx_raised_1", bible, "docx", c.a.raised_mem, need_s=240)
+    for rep in (2, 3):
+        if default_ok:
+            whole_bible_case(c, f"all66_docx_default_{rep}", bible, "docx", None, need_s=240)
+        whole_bible_case(c, f"all66_docx_raised_{rep}", bible, "docx", c.a.raised_mem, need_s=240)
+
+
+def g_bible_conc(c: Ctx) -> None:
     c.bootstrap()
     bible = c.bible()
     c.warm(bible, "bible")
@@ -898,7 +1014,7 @@ def g_bible_docx(c: Ctx) -> None:
         recs: list[Json] = [{} for _ in combos]
 
         def one(i: int) -> None:
-            recs[i] = c.doc("docx", body_of(bible, "docx", lfp=combos[i][0], limit_words=combos[i][1]), timeout=LONG * 1.5, poll=1.0, fetch=True)
+            recs[i] = c.doc("docx", body_of(bible, "docx", lfp=combos[i][0], limit_words=combos[i][1]), timeout=600, poll=1.0, fetch=True)
 
         t0 = time.time()
         ths = [threading.Thread(target=one, args=(i,)) for i in range(4)]
@@ -909,29 +1025,28 @@ def g_bible_docx(c: Ctx) -> None:
         ok = [r for r in recs if r.get("outcome") == "success"]
         return {"wall_s": round(time.time() - t0, 2), "ok": len(ok), "failed": 4 - len(ok), "latency_s": [r.get("latency_s") for r in recs], "outcomes": [r.get("outcome") for r in recs], "outcome": "success" if len(ok) == 4 else "some_failed", "requests": recs}
 
-    def ok(r: Json | None) -> bool:
-        res = r.get("result") if r else None
-        return isinstance(res, dict) and res.get("outcome") == "success"
+    c.case("all66_docx_raised_x4_concurrent", four_at_once, mem=c.a.raised_mem, need_s=400, resources=len(bible))
+    c.case("all66_docx_default_x4_concurrent", four_at_once, mem=None, need_s=400, resources=len(bible))
 
-    # the order puts the findings first (one run at each limit, then four at once), the repeats after: the budget may not reach the last ones
-    default_ok = ok(whole_bible_case(c, "all66_docx_default_1", bible, "docx", None, need_s=240))
-    if not default_ok:
-        log("all66 docx at the compose memory limit did not succeed: recorded as a finding, no repeats at that limit")
-    whole_bible_case(c, "all66_docx_raised_1", bible, "docx", c.a.raised_mem, need_s=240)
-    t0 = time.time()
-    c.case("all66_docx_raised_x4_concurrent", four_at_once, mem=c.a.raised_mem, need_s=max(420, 2.5 * c.longest_big_s), resources=len(bible))
-    c.longest_big_s = max(c.longest_big_s, (time.time() - t0) / 2)
-    for rep in (2, 3):
-        if default_ok:
-            whole_bible_case(c, f"all66_docx_default_{rep}", bible, "docx", None, need_s=240)
-        whole_bible_case(c, f"all66_docx_raised_{rep}", bible, "docx", c.a.raised_mem, need_s=240)
+
+def g_bible_types(c: Ctx) -> None:
+    """Whole Bible, one resource type at a time (ceb and en where the language offers it), at the compose memory limit: where the two builds' documents differ."""
+    c.bootstrap()
+    bible = c.bible()
+    c.warm(bible, "bible")
+    for t in ("ulb", "tn", "tw", "bc", "tn-condensed", "tq"):
+        reqs = [r for r in bible if r["resource_type"] == t]
+        if reqs:
+            whole_bible_case(c, f"all66_type_{t}_docx", reqs, "docx", None, timeout=600, need_s=150, resource_type=t)
 
 
 def g_bible_pdf(c: Ctx) -> None:
     c.bootstrap()
     bible = c.bible()
     c.warm(bible, "bible")
-    whole_bible_case(c, "all66_pdf_raised_1", bible, "pdf", c.a.raised_mem, timeout=1080, need_s=300)
+    whole_bible_case(c, "all66_pdf_default_1", bible, "pdf", None, timeout=420, need_s=300)
+    for rep in (1, 2, 3):
+        whole_bible_case(c, f"all66_pdf_raised_{rep}", bible, "pdf", c.a.raised_mem, timeout=900, need_s=300)
 
 
 def g_nearcap(c: Ctx) -> None:
@@ -982,7 +1097,30 @@ def g_limits(c: Ctx) -> None:
     c.case("over_the_limits", over_cap, need_s=60)
 
 
-GROUPS = {"latency": g_latency, "concurrency": g_concurrency, "bible-docx": g_bible_docx, "bible-pdf": g_bible_pdf, "nearcap": g_nearcap, "limits": g_limits}
+def g_limits_heavy(c: Ctx) -> None:
+    """1000 resources (the cap) chosen to be the heaviest mix the catalogue offers: the translation notes, words and Bible-commentary types first, across the languages
+    (English, Cebuano, then the others by size), at the compose memory limit and with the raised one."""
+    c.bootstrap()
+    big = c.big_ordered()
+    prio = {"tn": 0, "tw": 1, "tn-condensed": 2, "bc": 3, "tq": 4}
+    heavy = sorted(big, key=lambda r: prio.get(r["resource_type"], 9))[:1000]
+    reqs = c.plan("heavy_1000", lambda: heavy)
+    c.warm(reqs, "heavy")
+    whole_bible_case(c, "heavy1000_default", reqs, "docx", None, timeout=720, need_s=300, rung=1000)
+    whole_bible_case(c, "heavy1000_raised", reqs, "docx", c.a.raised_mem, timeout=900, need_s=300, rung=1000)
+
+
+GROUPS = {
+    "latency": g_latency,
+    "concurrency": g_concurrency,
+    "bible-docx": g_bible_docx,
+    "bible-conc": g_bible_conc,
+    "bible-types": g_bible_types,
+    "bible-pdf": g_bible_pdf,
+    "nearcap": g_nearcap,
+    "limits": g_limits,
+    "limits-heavy": g_limits_heavy,
+}
 
 
 def main() -> int:
@@ -992,6 +1130,8 @@ def main() -> int:
     ap.add_argument("--services", default="api worker gateway", help="services to bring up (their dependencies come with them)")
     ap.add_argument("--worker-mem-var", required=True, help="the compose variable that sets the worker container's memory limit (WORKER_MEM_LIMIT, WORKER_MEM)")
     ap.add_argument("--raised-mem", default="10g", help="the raised worker limit for the cases that say so")
+    ap.add_argument("--api-port", type=int, required=True, help="the api container's own port (TS 18301, RS 8081), for the cold-start probe")
+    ap.add_argument("--worker-port", type=int, required=True, help="the worker container's health port (TS 18302, RS 8082)")
     ap.add_argument("--api", default="http://localhost:5005")
     ap.add_argument("--files", default="http://localhost:8089")
     ap.add_argument("--out", default="ci-out")
