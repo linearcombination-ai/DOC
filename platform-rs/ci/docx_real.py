@@ -116,7 +116,8 @@ def render_pages(docx: Path, out: Path) -> list[list[str]] | None:
 
 
 def h1_titles(doc: docx_check.Docx) -> list[str]:
-    return [docx_check.text_of(p).strip() for p in doc.paragraphs() if doc.style_of(p) == "Heading1"]
+    """The resource titles in order (a book-name title directly followed by the resource title is not one: the header names the resource)."""
+    return doc.resource_titles()
 
 
 def html_links(html: str) -> tuple[set[str], set[str]]:

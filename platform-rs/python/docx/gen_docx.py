@@ -6,8 +6,10 @@ The base document (styles, numbering, front matter, header and footer parts) is 
 table in `profile_look.py` by `base_docx.build_base`, with no template file and no docxtpl; the body is built
 here from the semantic classes the core emits (`h1.resource-title`, `p.indented`, `p.ulb-text`, ...), mapped
 to styles by one table (`STYLE_FOR`). The same table drives the PDF CSS (`style_table.css`).
-Links: `<a href="#id">` becomes an internal hyperlink to a bookmark written at the element carrying that `id` (the way the PDF links),
-`<a href="https://...">` an external one. One section per resource run (`h1.resource-title`), each with a static running header naming its resource.
+Links: `<a href="#id">` becomes an internal hyperlink to a bookmark written at the element carrying that `id` (the way the PDF links; a link whose
+target is not in the document, or is not written, is plain text and a warning), `<a href="https://...">` an external one (one relationship per distinct URL).
+Sections are cut at the resource titles by `plan_sections` (a book-name title directly followed by the resource title shares its section, adjacent runs of
+one resource are one section), each with a static running header naming its resource: the full book name (left), the resource (center), the chapter (right).
 What it does not do is listed in the report (no highlights).
 mypy --strict clean, no typing.Any.
 """
@@ -55,10 +57,11 @@ def bookmark_name(anchor: str) -> str:
 
 
 class Body(HTMLParser):
-    """Turns the parts' HTML into body paragraphs. Run it twice: the first run (no arguments) only finds the ids and the anchors that are
-    linked to; the second (with both) writes bookmarks for the linked ids and hyperlinks for the links that have somewhere to go."""
+    """Turns the parts' HTML into body paragraphs. Run it twice: the first run (`linked=None`: every id is bookmarked) finds the ids that a bookmark can
+    be written for (`written`) and the anchors that are linked to; the second writes bookmarks for the linked ids and hyperlinks only for the links
+    whose bookmark it writes."""
 
-    def __init__(self, known_ids: frozenset[str] = frozenset(), linked: frozenset[str] = frozenset()) -> None:
+    def __init__(self, known_ids: frozenset[str] = frozenset(), linked: frozenset[str] | None = frozenset()) -> None:
         super().__init__(convert_charrefs=True)
         self.xml: list[str] = []
         self.cur: tuple[str, str] | None = None
@@ -70,8 +73,8 @@ class Body(HTMLParser):
         self.list_kind = ""
         self.warnings: list[str] = []
         self.known_ids = known_ids
-        self.linked = linked
-        self.ids: set[str] = set()  # every id seen
+        self.linked = linked  # None: every id counts as linked (the first run)
+        self.written: set[str] = set()  # the ids that got a bookmark (the first holder of an id wins: one bookmark per name)
         self.anchors: set[str] = set()  # every "#id" link target seen
         self.externals: dict[str, str] = {}  # url -> relationship id
         self.cur_ids: list[str] = []
@@ -80,10 +83,11 @@ class Body(HTMLParser):
         self.bookmark_id = 100
         self.link_start = -1
         self.link_target = ""
-        self.sections: list[tuple[int, str]] = []  # (index in xml of the Heading 1 paragraph, its text): where a resource run starts
+        self.link_dead = ""  # the id of an internal link that has no bookmark to go to
+        # one entry per body paragraph written: ("title", the resource title), ("space", "") for a line space, ("content", "") for the rest
+        self.kinds: list[tuple[str, str]] = []
 
     def _note_id(self, value: str) -> None:
-        self.ids.add(value)
         (self.cur_ids if self.cur is not None else self.pending_ids).append(value)
 
     # numbering: every <ol> gets its own w:num so numbering restarts at 1
@@ -106,6 +110,7 @@ class Body(HTMLParser):
             self.runs.append("<w:r><w:br/></w:r>")
         elif tag == "a" and self.cur is not None:
             self.link_start = len(self.runs)
+            self.link_dead = ""
             self.link_target = self._link_target(next((v or "" for k, v in attrs if k == "href"), ""))
         for key, value in attrs:
             if key == "id" and value:
@@ -115,6 +120,9 @@ class Body(HTMLParser):
         """`#id` stays as it is (checked later), an external URL is registered; anything else has no target (plain text)."""
         if href.startswith("#") and len(href) > 1:
             self.anchors.add(href[1:])
+            if href[1:] not in self.known_ids:
+                self.link_dead = href[1:]  # no bookmark will be written for it: plain text, not a link
+                return ""
             return href
         if re.match(r"(https?://|mailto:)", href):
             return self.externals.setdefault(href, f"rIdX{len(self.externals) + 1}")
@@ -135,19 +143,20 @@ class Body(HTMLParser):
     def _end_link(self) -> None:
         if self.link_start < 0:
             return
-        start, target = self.link_start, self.link_target
+        start, target, dead = self.link_start, self.link_target, self.link_dead
         self.link_start = -1
         self.link_target = ""
+        self.link_dead = ""
         inner = self.runs[start:]
-        if not inner or not target:
+        if not inner:
+            return
+        if dead:
+            self.warnings.append(f"internal link to #{dead} has no target in the document; left as text")
+            return
+        if not target:
             return
         if target.startswith("#"):
-            name = target[1:]
-            if name not in self.known_ids:
-                if self.known_ids:
-                    self.warnings.append(f"link to #{name} has no target in the document (the PDF's link is dead too)")
-                return
-            open_tag = f'<w:hyperlink w:anchor="{bookmark_name(name)}" w:history="1">'
+            open_tag = f'<w:hyperlink w:anchor="{bookmark_name(target[1:])}" w:history="1">'
         else:
             open_tag = f'<w:hyperlink r:id="{target}" w:history="1">'
         self.runs[start:] = [open_tag + "".join(inner) + "</w:hyperlink>"]
@@ -174,7 +183,8 @@ class Body(HTMLParser):
     def _bookmarks(self) -> str:
         out = ""
         for anchor in self.cur_ids:
-            if anchor in self.linked:
+            if (self.linked is None or anchor in self.linked) and anchor not in self.written:
+                self.written.add(anchor)
                 self.bookmark_id += 1
                 out += f'<w:bookmarkStart w:id="{self.bookmark_id}" w:name="{bookmark_name(anchor)}"/><w:bookmarkEnd w:id="{self.bookmark_id}"/>'
         return out
@@ -198,7 +208,9 @@ class Body(HTMLParser):
         marks = self._bookmarks()
         if style == "Heading1" or runs.strip() or marks or style in ("LineSpace",):
             if style == "Heading1" and cls == "resource-title":
-                self.sections.append((len(self.xml), "".join(self.cur_text).strip()))
+                self.kinds.append(("title", "".join(self.cur_text).strip()))
+            else:
+                self.kinds.append(("space" if style == "LineSpace" else "content", ""))
             self.xml.append(f"<w:p><w:pPr>{ppr}</w:pPr>{marks}{runs}</w:p>")
 
 
@@ -225,29 +237,50 @@ def with_section_break(paragraph: str, sect_pr: str) -> str:
     return paragraph.replace("</w:pPr>", sect_pr + "</w:pPr>", 1)
 
 
+def plan_sections(kinds: list[tuple[str, str]]) -> tuple[list[str], list[int]]:
+    """Cut the body into continuous sections at the resource titles, so the running header names the resource of the page, never a later one.
+
+    `kinds` has one entry per body paragraph: ("title", the Heading 1 text), ("space", "") for a line-space paragraph, ("content", "") for the rest.
+    Returns (the header label of every section, the index of the last paragraph of every section but the last). Rules:
+    * a title that follows content starts a new section labelled with its text, unless the section already has that label (two runs of one resource
+      are one section);
+    * titles that follow each other with nothing but line spaces between (a book name, then the resource title) share one section, labelled with the
+      last of them, so a page never carries a title that has no content of its own;
+    * content before the first title belongs to a first section with the label "" (the header names no resource).
+    """
+    labels = [""]
+    ends: list[int] = []
+    has_content = False
+    for i, (kind, label) in enumerate(kinds):
+        if kind == "content":
+            has_content = True
+        elif kind == "title":
+            if not has_content:
+                labels[-1] = label
+            elif label != labels[-1]:
+                ends.append(i - 1)
+                labels.append(label)
+                has_content = False
+    return labels, ends
+
+
 def build(parts: list[dict[str, object]], book: str, title1: str, title2: str) -> tuple[bytes, list[str]]:
     contents = [c for c in (part.get("content") for part in parts) if isinstance(c, str)]
-    probe = Body()
+    probe = Body(frozenset(), None)
     for c in contents:
         probe.feed(c)
     probe.close()
-    p = Body(frozenset(probe.ids), frozenset(probe.anchors & probe.ids))
+    p = Body(frozenset(probe.written), frozenset(probe.anchors & probe.written))
     for c in contents:
         p.feed(c)
     p.close()
 
-    # one section per resource run (a Heading 1 starts one); the pages before the first Heading 1 keep the default (empty) resource name
-    starts: list[tuple[int, str]] = list(p.sections)
-    if not starts or starts[0][0] > 0:
-        starts.insert(0, (0, ""))
-    else:
-        starts[0] = (0, starts[0][1])
-    titles = list(dict.fromkeys(t for _, t in starts if t))
+    labels, ends = plan_sections(p.kinds)
+    titles = list(dict.fromkeys(t for t in labels if t))
     xml = list(p.xml)
-    for i in range(len(starts) - 1):
-        last = starts[i + 1][0] - 1
-        xml[last] = with_section_break(xml[last], base_docx.sect(LOOK, False, header_rid(starts[i][1], titles), "rIdF2", continuous=i > 0))
-    final_sect = base_docx.sect(LOOK, False, header_rid(starts[-1][1], titles), "rIdF2", continuous=len(starts) > 1)
+    for i, last in enumerate(ends):
+        xml[last] = with_section_break(xml[last], base_docx.sect(LOOK, False, header_rid(labels[i], titles), "rIdF2", continuous=i > 0))
+    final_sect = base_docx.sect(LOOK, False, header_rid(labels[-1], titles), "rIdF2", continuous=len(labels) > 1)
 
     base = base_docx.build_base(LOOK, title1, title2, "", book, titles)
     zin = zipfile.ZipFile(io.BytesIO(base))

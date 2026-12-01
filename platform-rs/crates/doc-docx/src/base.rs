@@ -79,9 +79,8 @@ pub fn sect(look: &Look, cover: bool, header: &str, footer: &str, continuous: bo
 }
 
 fn document_xml(look: &Look, title1: &str, title2: &str, title3: &str) -> String {
-    // the two language strings are Title paragraphs even when empty (the second looks like the first); only a missing third is a Subtitle
-    let mut body: Vec<String> = vec![para("Title", title1, "", None), para("Title", title2, "", None)];
-    body.push(if title3.is_empty() { para("Subtitle", "", "", None) } else { para("Title", title3, "", None) });
+    // the language strings are all Title paragraphs (the second looks like the first); an empty one is an empty Subtitle paragraph
+    let mut body: Vec<String> = [title1, title2, title3].iter().map(|t| if t.is_empty() { para("Subtitle", "", "", None) } else { para("Title", t, "", None) }).collect();
     body.push(para("Subtitle", "", "", None));
     body.push(para("Subtitle", "", "", None));
     for _ in 0..3 {

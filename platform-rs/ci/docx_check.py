@@ -5,9 +5,11 @@
 Checks (each returns a list of problems; empty means it passed):
   title_page    the second language string on the title page has the same style, bold and size as the first (item 2)
   no_blank_page the text "Page left intentionally blank" is not in the document (item 8)
-  headers       every running header names its resource as static text, and a section's header names exactly the resource whose Heading 1
-                starts the section (an empty name before the first Heading 1), so a resource is never reported on pages before its own
-                title: the languages' first resource never shows up early (item 9)
+  headers       every body page's running header is three fields: the full book name (left), the current resource (center) and the chapter (right).
+                The center is static text and is exactly the resource of the page's section: the last Heading 1 of the titles that open the section
+                (a book-name title directly followed by the resource title is not a resource; an empty center before the first Heading 1), so a
+                resource is never reported on pages before its own title and the center is never the book name (item 9; the captain's running
+                header of `proposed doc format.docx`)
   links         every w:hyperlink has somewhere to go (a bookmark of that name, or an external relationship), and the document has some (item 10)
 
 Standard library only. mypy --strict clean, no typing.Any.
@@ -37,6 +39,9 @@ class Section:
     continuous: bool
     first_h1: str  # text of the first Heading 1 paragraph in the section ("" if none)
     h1s: list[str] = field(default_factory=list)
+    # the resource the section's pages belong to: the last Heading 1 before the section's first text paragraph ("" if the text comes first)
+    label: str = ""
+    has_text: bool = False
 
 
 @dataclass
@@ -108,6 +113,10 @@ class Docx:
                 cur.h1s.append(title)
                 if not cur.first_h1:
                     cur.first_h1 = title
+                if not cur.has_text:
+                    cur.label = title
+            elif text_of(p).strip():
+                cur.has_text = True
             sp = p.find(f"{W}pPr/{W}sectPr")
             if sp is not None:
                 close(sp)
@@ -120,6 +129,33 @@ class Docx:
         target = self.rels[rid][1]
         root = ET.fromstring(self.parts["word/" + target])
         return text_of(root)
+
+    def header_fields(self, rid: str) -> list[str]:
+        """The running header's text split at its tabs: [left, center, right] (the chapter field's cached text is the right one)."""
+        root = ET.fromstring(self.parts["word/" + self.rels[rid][1]])
+        fields = [""]
+        for el in root.iter():
+            if el.tag == f"{W}tab":
+                fields.append("")
+            elif el.tag == f"{W}t":
+                fields[-1] += el.text or ""
+        return fields
+
+    def resource_titles(self) -> list[str]:
+        """The Heading 1 texts that name a resource: a title directly followed by another (only empty paragraphs between), a book name before its
+        resource title, is not one."""
+        out: list[str] = []
+        pending: str | None = None
+        for p in self.paragraphs():
+            if self.style_of(p) == "Heading1":
+                pending = text_of(p).strip()
+            elif text_of(p).strip():
+                if pending is not None:
+                    out.append(pending)
+                pending = None
+        if pending is not None:
+            out.append(pending)
+        return out
 
 
 def title_page(doc: Docx) -> list[str]:
@@ -156,22 +192,30 @@ def headers(doc: Docx) -> list[str]:
     body_secs = [s for s in secs if "STYLEREF" in doc.parts["word/" + doc.rels[s.header_rid][1]].decode("utf-8")]
     if not body_secs:
         return ["no body section with a running header"]
+    later = {h for t in body_secs for h in t.h1s}
+    books: set[str] = set()
     for i, s in enumerate(body_secs):
-        name = doc.header_text(s.header_rid)
         raw = doc.parts["word/" + doc.rels[s.header_rid][1]].decode("utf-8")
         if 'STYLEREF  "heading 1"' in raw:
             problems.append(f"section {i}: the header still uses a STYLEREF field for the resource")
-        expected = s.first_h1
-        if expected and expected not in name:
-            problems.append(f"section {i}: header {name!r} does not name {expected!r}, the resource whose title starts the section")
-        if not expected:
-            # a section without a Heading 1 of its own (the pages before the first one) must not name any resource that appears later
-            later = {h for t in body_secs for h in t.h1s}
-            named = [h for h in later if h and h in name]
-            if named:
-                problems.append(f"section {i}: header {name!r} names {named} before their first title")
+        fields = doc.header_fields(s.header_rid)
+        if len(fields) != 3:
+            problems.append(f"section {i}: header {fields!r} is not three fields (book, resource, chapter)")
+            continue
+        book, resource, _chapter = fields
+        books.add(book)
+        if not book:
+            problems.append(f"section {i}: the header names no book on the left")
+        if resource != s.label:
+            problems.append(f"section {i}: header resource {resource!r} is not {s.label!r}, the resource of the section")
+        if resource and resource == book:
+            problems.append(f"section {i}: the header's resource {resource!r} is the book name")
+        if not s.label and (named := [h for h in later if h and h in resource]):
+            problems.append(f"section {i}: header {resource!r} names {named} before their first title")
         if i > 0 and not s.continuous:
             problems.append(f"section {i} does not start continuously (it would start a new page)")
+    if len(books) > 1:
+        problems.append(f"the headers name more than one book on the left: {sorted(books)}")
     return problems
 
 

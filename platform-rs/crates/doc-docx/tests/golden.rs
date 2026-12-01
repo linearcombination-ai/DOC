@@ -68,6 +68,16 @@ fn edge_cases() {
 }
 
 #[test]
+fn a_book_name_title_shares_the_section_of_the_resource_title_after_it() {
+    check("multibook")
+}
+
+#[test]
+fn links_without_a_written_bookmark_are_text_and_repeated_ids_have_one_bookmark() {
+    check("links-edge")
+}
+
+#[test]
 fn nothing_to_write() {
     check("empty");
     check("no-titles")

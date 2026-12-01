@@ -112,10 +112,9 @@ def sect(profile: Profile, cover: bool, header: str, footer: str, continuous: bo
 
 def document_xml(profile: Profile, title1: str, title2: str, title3: str) -> str:
     body = [
-        para("Title", title1),
-        # the second language string is a Title paragraph too: the same bold, size and style as the first (the PDF puts both in <h2>)
-        para("Title", title2),
-        para("Title", title3) if title3 else para("Subtitle"),
+        # the language strings are all Title paragraphs: the second one must look like the first (bold, size, style), as in the PDF where both are the
+        # same heading level. An empty string is an empty Subtitle paragraph (the PDF prints nothing for it).
+        *(para("Title", t) if t else para("Subtitle") for t in (title1, title2, title3)),
         para("Subtitle"),
         para("Subtitle"),
         para("Normal"),
