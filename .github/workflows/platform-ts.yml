@@ -430,7 +430,7 @@ jobs:
           merge-multiple: true
       - name: Load images
         run: for f in "${{ runner.temp }}"/images/*.tar; do docker load -i "$f"; done
-      - name: Start the stack (DOCX_ENGINE=compare: Luke, ceb and en with every resource type, in both docx writers; any difference between the parts fails the job)
+      - name: Start the stack (DOCX_ENGINE=compare, so Luke in ceb and en with every resource type goes through both docx writers and any difference between the parts fails the job)
         working-directory: platform-ts
         env:
           DOCX_ENGINE: compare
@@ -548,7 +548,7 @@ jobs:
         run: for f in "${{ runner.temp }}"/images/*.tar; do docker load -i "$f"; done
       - name: Retag the stack's images for compose (tag ${{ env.IMAGE_TAG }})
         run: for i in api worker gateway frontend; do docker tag "doc-ts/$i:ci" "doc-ts/$i:local"; done
-      - name: Start the stack (DOCX_ENGINE=compare: the core's docx writer runs beside the Python one on every request and any difference between the parts fails the job)
+      - name: Start the stack (DOCX_ENGINE=compare, so the core's docx writer runs beside the Python one on every request and any difference between the parts fails the job)
         working-directory: platform-ts
         env:
           DOCX_ENGINE: compare
