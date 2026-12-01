@@ -1,6 +1,6 @@
 [package]
 name = "doc-jobs"
-description = "P5: the job runner that would replace Celery: store (Redis Streams or in-memory), runner, DOC pipeline stages, the Python docx seam, the HTTP routes."
+description = "P5: the job runner that would replace Celery: store (Redis Streams or in-memory), runner, DOC pipeline stages, the in-process docx writer, the PDF engine commands, the HTTP routes."
 version.workspace = true
 edition.workspace = true
 rust-version.workspace = true
@@ -36,10 +36,8 @@ rustls-pki-types = "1"
 rustls-native-certs = "0.8"
 tokio-rustls = "0.26"
 nix = { version = "0.31", default-features = false, features = ["signal", "process", "fs"] }
-reqwest.workspace = true
 
 [dev-dependencies]
 doc-catalog.workspace = true
 doc-shell = { path = "../doc-shell" }
-reqwest.workspace = true
 tempfile = "3"

@@ -1,6 +1,6 @@
 #!/usr/bin/env bash
 # Operations scenarios against the running compose stack (run in the directory of docker-compose.yml, after the stack is healthy):
-#   OUT=ci-out SOAK_MINUTES=8 bash ci/ops.sh [scenario ...]        scenarios: limits drain kill pyworker engine valkey api burst rollback soak   (default: all, in that order)
+#   OUT=ci-out SOAK_MINUTES=8 bash ci/ops.sh [scenario ...]        scenarios: limits drain kill engine valkey api burst rollback soak   (default: all, in that order)
 # One line per check: PASS/FAIL name seconds detail. Exit 1 if any FAIL. Evidence (logs, JSON) goes to $OUT/ops-*.
 # The scenarios are the P6 fault tests carried over to containers: SIGTERM drain, SIGKILL mid-job (docker kill and a crash inside the container), Valkey restart, API crash, burst, soak, rollback.
 set -uo pipefail
@@ -49,7 +49,7 @@ until_state() { # task id, state substring, timeout: wait until the job reports 
   done
   return 1
 }
-ALL=(limits drain kill pyworker engine valkey api burst rollback soak)
+ALL=(limits drain kill engine valkey api burst rollback soak)
 LIST=("$@"); [ "${#LIST[@]}" -eq 0 ] && LIST=("${ALL[@]}")
 want() { for w in "${LIST[@]}"; do [ "$w" = "$1" ] && return 0; done; return 1; }
 
@@ -59,7 +59,7 @@ if want limits; then
   # resource limits actually applied (docker inspect), restart policy and stop grace period per container
   {
     echo "service memory_limit_mb nano_cpus restart_policy stop_timeout"
-    for s in valkey pyworker api worker gateway frontend; do
+    for s in valkey api worker gateway frontend; do
       id=$(cid "$s"); [ -z "$id" ] && continue
       mem=$(docker inspect -f '{{.HostConfig.Memory}}' "$id")
       echo "$s $(( mem / 1048576 )) $(docker inspect -f '{{.HostConfig.NanoCpus}} {{.HostConfig.RestartPolicy.Name}} {{index .Config "StopTimeout"}}' "$id")"
@@ -108,25 +108,6 @@ if want kill; then
   docker compose logs --no-color --timestamps worker > "$OUT/ops-crash-worker.log" 2>&1
   if [ "$ok" = yes ]; then pass restart-policy-worker "$r_s" "unless-stopped restarted the crashed worker (restart count $before -> $(restart_count worker)), healthy again after ${r_s}s"; else bad restart-policy-worker "$r_s" "no restart by the policy within 60 s"; fi
   if [ "$state" = SUCCESS ]; then pass crash-midjob-recovery "$(( $(now) - t ))" "document arrived after the worker process crashed mid-job"; else bad crash-midjob-recovery "$(( $(now) - t ))" "state=$state $res"; fi
-fi
-
-# ---------------------------------------------------------------------------------------------------------------------------------------------
-if want pyworker; then
-  # The ROLLBACK path (DOC_DOCX_ENGINE=python DOC_PDF_PATH=python: the Python service in its own container makes the documents). The service dies while it holds a job: the
-  # engine restarts it (policy), the worker's call fails as a transient error, the job is retried and ends with a document. Then the stack goes back to the defaults.
-  t=$(now)
-  DOC_DOCX_ENGINE=python DOC_PDF_PATH=python docker compose up -d --no-build --no-deps worker pyworker >/dev/null 2>&1; wait_running pyworker 120; wait_running worker 120; wait_api   # only the worker is recreated: the API (and the gateway's address for it) is not touched
-  id=$(lg submit pdf 24) && stage=$(until_state "$id" "Converting to PDF" 120)
-  before=$(restart_count pyworker)
-  echo "pyworker (rollback path): task $id in state '$stage' when the Python service process is SIGKILLed inside its container"
-  crash pyworker 'seam_server.py'; k0=$(now)
-  ok=no; for _ in $(seq 1 30); do sleep 2; [ "$(restart_count pyworker)" != "$before" ] && [ "$(docker inspect -f '{{.State.Status}}' "$(cid pyworker)" 2>/dev/null)" = running ] && { ok=yes; break; }; done
-  wait_running pyworker 120; r_s=$(( $(now) - k0 ))
-  res=$(lg wait "$id" 300); state=$(echo "$res" | python3 -c 'import sys,json; print(json.load(sys.stdin)["state"])' 2>/dev/null)
-  docker compose logs --no-color --timestamps worker pyworker > "$OUT/ops-pyworker-crash.log" 2>&1
-  if [ "$ok" = yes ]; then pass restart-policy-pyworker "$r_s" "unless-stopped restarted the crashed Python service (restart count $before -> $(restart_count pyworker)), healthy again after ${r_s}s"; else bad restart-policy-pyworker "$r_s" "no restart by the policy within 60 s"; fi
-  if [ "$state" = SUCCESS ]; then pass pyworker-crash-midjob-recovery "$(( $(now) - t ))" "PDF arrived after the Python service died mid-conversion (rollback path)"; else bad pyworker-crash-midjob-recovery "$(( $(now) - t ))" "state=$state $res"; fi
-  docker compose up -d --no-build --no-deps worker >/dev/null 2>&1; wait_running worker 120; wait_api   # back to the defaults (engine core, PDF direct)
 fi
 
 # ---------------------------------------------------------------------------------------------------------------------------------------------
@@ -186,7 +167,7 @@ if want rollback; then
   t=$(now)
   old=$(lg submit doc 5) && lg wait "$old" 120 >/dev/null; key=$(curl -fsS "$API/task_status/$old" | python3 -c 'import sys,json; print(json.load(sys.stdin)["result"])')
   before=$(docker run --rm -v doc-rs_output:/o:ro alpine sh -c 'ls /o | wc -l')
-  # the rollback mechanism: another image tag for the same service, same volumes, same Valkey
+  # the rollback mechanism (the only one: there is no engine switch any more): another image tag for the same service, same volumes, same Valkey
   docker tag "doc-rs/core:${DOC_RS_TAG:-local}" "doc-rs/core:rollback"
   docker tag "doc-rs/worker:${DOC_RS_TAG:-local}" "doc-rs/worker:rollback"
   DOC_RS_TAG=rollback docker compose up -d --no-build api worker >/dev/null 2>&1
@@ -202,11 +183,11 @@ fi
 # ---------------------------------------------------------------------------------------------------------------------------------------------
 if want soak; then
   t=$(now)
-  restarts_before=$(for s in api worker pyworker valkey gateway; do docker inspect -f '{{.RestartCount}}' "$(cid "$s")"; done | tr '\n' ' ')
+  restarts_before=$(for s in api worker valkey gateway; do docker inspect -f '{{.RestartCount}}' "$(cid "$s")"; done | tr '\n' ' ')
   bash ci/stats-sampler.sh "$OUT/ops-soak-stats.csv" 10 & sampler=$!
   lg soak "$SOAK_MINUTES" "$SOAK_RATE" "$OUT/ops-soak.json" > "$OUT/ops-soak.txt" 2>&1; rc=$?
   kill "$sampler" 2>/dev/null
-  restarts_after=$(for s in api worker pyworker valkey gateway; do docker inspect -f '{{.RestartCount}}' "$(cid "$s")"; done | tr '\n' ' ')
+  restarts_after=$(for s in api worker valkey gateway; do docker inspect -f '{{.RestartCount}}' "$(cid "$s")"; done | tr '\n' ' ')
   docker compose ps -a > "$OUT/ops-ps-end.txt"
   sum=$(tail -1 "$OUT/ops-soak.txt" | cut -c1-400)
   if [ "$rc" = 0 ] && [ "$restarts_before" = "$restarts_after" ]; then pass "soak-${SOAK_MINUTES}min" "$(( $(now) - t ))" "$sum restarts $restarts_before-> $restarts_after"; else bad "soak-${SOAK_MINUTES}min" "$(( $(now) - t ))" "rc=$rc restarts $restarts_before-> $restarts_after $sum"; fi

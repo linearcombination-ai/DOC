@@ -28,8 +28,7 @@ use crate::limits::Limits;
 use crate::metrics;
 use crate::model::{JobError, Progress};
 use crate::output::{place_atomic, write_atomic, Dirs};
-use crate::pdf::{run_pdf_worker, PdfConfig, PdfJob, PdfPath};
-use crate::pool::DocxBackend;
+use crate::pdf::PdfConfig;
 use crate::runner::{Handler, JobCtx};
 use crate::seam::DocxJob;
 use crate::store::JobStore;
@@ -64,7 +63,7 @@ pub struct PipelineConfig {
     /// The core's output structure for docx: `proposed_look` (what the template-free docx generator reads) or
     /// `as_built` (DOC's own HTML shapes, used to compare with the oracle). HTML jobs always use `as_built`.
     pub structure: String,
-    /// `docx` (default): a PDF is made in the docx's look from the core's proposed-look parts (the Python seam writes the HTML for the PDF engine
+    /// `docx` (default): a PDF is made in the docx's look from the core's proposed-look parts (the shell writes the HTML for the PDF engine
     /// from the docx's own style table); `doc`: the PDF is DOC's own HTML through the engine, as before. The HTML output never changes.
     pub pdf_look: String,
     /// Write the interleaver's parts next to the findings (`<key>.parts.json`); for comparison and debugging.
@@ -74,7 +73,7 @@ pub struct PipelineConfig {
     pub limits: Limits,
     pub email: Option<EmailConfig>,
     pub email_body_template: Option<PathBuf>,
-    /// The PDF engine behind the Python seam; `None` = `POST /documents` with `generate_pdf` answers a typed 501.
+    /// The PDF engine; `None` = `POST /documents` with `generate_pdf` answers a typed 501.
     pub pdf: Option<PdfConfig>,
     /// The clock the generated documents read (the "generated on" time and the copyright year); tests inject a fixed time.
     pub clock: crate::clock::Clock,
@@ -98,9 +97,6 @@ pub fn prepare(raw: &Value) -> Result<Prepared, Vec<doc_request::request::Violat
 pub struct DocPipeline<C: Catalog, A: Acquirer, S: JobStore> {
     pub app: Arc<App<C, A>>,
     pub cfg: PipelineConfig,
-    pub docx: Arc<DocxBackend>,
-    /// The Python seam service (container deployment): its configuration and a shared HTTP client.
-    pub remote: Option<(crate::remote::RemoteConfig, reqwest::Client)>,
     pub store: Arc<S>,
 }
 
@@ -564,21 +560,20 @@ impl<C: Catalog, A: Acquirer, S: JobStore> DocPipeline<C, A, S> {
                 year: self.cfg.clock.year(),
                         parts,
             };
-            let report = self.stage(ctx, &key, "docx", Duration::from_secs(3600), self.docx.run(&job, &scratch_path.join("docx-job.json"), Some(&ctx))).await?;
+            let report = self.stage(ctx, &key, "docx", Duration::from_secs(3600), crate::docx_core::run_core(&job, Some(ctx))).await?;
             if ctx.is_cancelled() {
                 return Err(JobError::transient("docx_worker_cancelled", "cancelled before placement"));
             }
             if self.cfg.dump_parts {
                 let bytes = serde_json::to_vec_pretty(&job.parts).map_err(|e| JobError::permanent("parts_encode", e.to_string()))?;
                 write_atomic(&self.cfg.dirs.output.join(format!("{key}.parts.json")), &bytes).await?;
+                // CI: exactly the writer's inputs, for the Python reference generator (python/docx/gen_docx.py) to be run on and compared part by part
+                let dumped = json!({"book_name": job.book_name, "title1": job.title1, "title2": job.title2, "year": job.year, "parts": job.parts});
+                write_atomic(&self.cfg.dirs.output.join(format!("{key}.docx-job.json")), &serde_json::to_vec(&dumped).map_err(|e| JobError::permanent("parts_encode", e.to_string()))?).await?;
             }
             // The findings first, then the document: when the document exists, its findings do.
             write_atomic(&self.cfg.dirs.findings_path(&key), &findings_bytes).await?;
             place_atomic(&out_scratch, doc_path).await?;
-            if self.docx.is_compare() {
-                // the writer's own file beside the served one (`<key>.core.docx`): the same request through both writers, for a look in Word
-                place_atomic(&crate::docx_core::core_copy_path(&out_scratch), &self.cfg.dirs.output.join(format!("{key}.core.docx"))).await?;
-            }
             info!(request_id = %ctx.request_id, key = %key, task_id = %ctx.task_id, total_ms = started.elapsed().as_millis() as u64, docx_wall_ms = report.wall.as_millis() as u64, worker_pid = report.pid, "document placed");
             if !report.result.warnings.is_empty() {
                 warn!(request_id = %ctx.request_id, key = %key, warnings = report.result.warnings.len(), "docx worker warnings");
@@ -625,60 +620,35 @@ impl<C: Catalog, A: Acquirer, S: JobStore> DocPipeline<C, A, S> {
     /// HTML to PDF with Prince or WeasyPrint; the PDF is placed under the request key.
     ///
     /// With `look` the PDF is made in the docx's look from the core's parts (`doc-look`, the port of `python/pdf_look.py`); `html_path` (DOC's own HTML) stays the
-    /// request's HTML output and is not rendered then. The direct path runs the engine command itself; the Python path (`DOC_PDF_PATH=python`) goes through
-    /// `python/pdf_worker.py`, locally or through the Python service.
+    /// request's HTML output and is not rendered then. The engine command is run here.
     async fn convert_pdf(&self, ctx: &JobCtx, key: &str, html_path: &Path, look: Option<LookData>, scratch: &Path, use_prince: bool) -> Result<PathBuf, JobError> {
         let Some(cfg) = self.cfg.pdf.as_ref() else { return Err(JobError::permanent("pdf_not_configured", "no PDF engine is configured")) };
         ctx.progress(Progress::ConvertingToPdf).await;
         let out_scratch = scratch.join("out.pdf");
         let engine = cfg.engine_for(use_prince).to_string();
         let year = self.cfg.clock.year();
-        let report = if cfg.path == PdfPath::Direct {
-            // the HTML the engine renders: the docx's look written here from the parts, or DOC's own HTML
-            let src = match &look {
-                Some(l) => {
-                    let body: String = l.parts.as_array().map(|a| a.iter().filter_map(|p| p.get("content").and_then(Value::as_str)).collect()).unwrap_or_default();
-                    let doc = doc_look::html::pdf_document(&body, &l.book, &l.title1, &l.title2, year);
-                    let path = scratch.join("out.pdf.look.html");
-                    tokio::fs::write(&path, doc.as_bytes()).await.map_err(|e| JobError::transient("scratch_io", format!("{}: {e}", path.display())))?;
-                    if self.cfg.dump_parts {
-                        // CI: the PDF's source and the parts it was made from, kept beside the PDF (the Python's pdf_look.py is run on the same parts and the two compared)
-                        let dumped = json!({"parts": l.parts, "book_name": l.book, "title1": l.title1, "title2": l.title2, "year": year});
-                        write_atomic(&self.cfg.dirs.output.join(format!("{key}.look-parts.json")), &serde_json::to_vec(&dumped).map_err(|e| JobError::permanent("parts_encode", e.to_string()))?).await?;
-                        write_atomic(&self.cfg.dirs.output.join(format!("{key}.look.html")), doc.as_bytes()).await?;
-                    }
-                    path
+        // the HTML the engine renders: the docx's look written here from the parts, or DOC's own HTML
+        let src = match &look {
+            Some(l) => {
+                let body: String = l.parts.as_array().map(|a| a.iter().filter_map(|p| p.get("content").and_then(Value::as_str)).collect()).unwrap_or_default();
+                let doc = doc_look::html::pdf_document(&body, &l.book, &l.title1, &l.title2, year);
+                let path = scratch.join("out.pdf.look.html");
+                tokio::fs::write(&path, doc.as_bytes()).await.map_err(|e| JobError::transient("scratch_io", format!("{}: {e}", path.display())))?;
+                if self.cfg.dump_parts {
+                    // CI: the PDF's source and the parts it was made from, kept beside the PDF (the Python's pdf_look.py is run on the same parts and the two compared)
+                    let dumped = json!({"parts": l.parts, "book_name": l.book, "title1": l.title1, "title2": l.title2, "year": year});
+                    write_atomic(&self.cfg.dirs.output.join(format!("{key}.look-parts.json")), &serde_json::to_vec(&dumped).map_err(|e| JobError::permanent("parts_encode", e.to_string()))?).await?;
+                    write_atomic(&self.cfg.dirs.output.join(format!("{key}.look.html")), doc.as_bytes()).await?;
                 }
-                None => html_path.to_path_buf(),
-            };
-            let d = self.stage(ctx, key, "pdf", Duration::from_secs(3600), crate::pdf::run_pdf_direct(cfg, &engine, &src, &out_scratch, &ctx.request_id, Some(ctx))).await?;
-            if let Some(why) = &d.fallback {
-                self.pdf_fallback_finding(key, d.engine, Some(why)).await;
+                path
             }
-            d.report
-        } else {
-            let look_parts = match &look {
-                Some(l) => {
-                    let doc = json!({"parts": l.parts, "book_name": l.book, "title1": l.title1, "title2": l.title2, "year": year});
-                    let bytes = serde_json::to_vec(&doc).map_err(|e| JobError::permanent("parts_encode", e.to_string()))?;
-                    let path = scratch.join("look-parts.json");
-                    tokio::fs::write(&path, &bytes).await.map_err(|e| JobError::transient("scratch_io", format!("{}: {e}", path.display())))?;
-                    Some(path)
-                }
-                None => None,
-            };
-            let job = PdfJob { version: 1, job_id: ctx.task_id.clone(), request_id: ctx.request_id.clone(), input_html: html_path.to_path_buf(), output_path: out_scratch.clone(), engine, look_parts };
-            if cfg.engine == "remote" || self.remote.is_some() {
-                let Some(remote) = self.remote.as_ref() else { return Err(JobError::permanent("pdf_not_configured", "DOC_PDF_ENGINE=remote needs DOC_PYWORKER_URL")) };
-                let (r, used, fell_back) = self.stage(ctx, key, "pdf", Duration::from_secs(3600), crate::remote::run_pdf_remote(&remote.1, &remote.0, &job, &scratch.join("pdf-job.json"), Some(ctx))).await?;
-                if fell_back {
-                    self.pdf_fallback_finding(key, used.as_str(), None).await;
-                }
-                r
-            } else {
-                self.stage(ctx, key, "pdf", Duration::from_secs(3600), run_pdf_worker(cfg, &job, &scratch.join("pdf-job.json"), Some(ctx))).await?
-            }
+            None => html_path.to_path_buf(),
         };
+        let d = self.stage(ctx, key, "pdf", Duration::from_secs(3600), crate::pdf::run_pdf_direct(cfg, &engine, &src, &out_scratch, &ctx.request_id, Some(ctx))).await?;
+        if let Some(why) = &d.fallback {
+            self.pdf_fallback_finding(key, d.engine, Some(why)).await;
+        }
+        let report = d.report;
         let dest = self.cfg.dirs.pdf_path(key);
         place_atomic(&out_scratch, &dest).await?;
         info!(request_id = %ctx.request_id, key, bytes = report.bytes, pdf_wall_ms = report.wall.as_millis() as u64, "pdf placed");

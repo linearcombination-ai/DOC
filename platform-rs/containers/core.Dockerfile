@@ -7,7 +7,7 @@
 #
 # Stages: kitchen (read-only clone of scripture-kitchen, the core's dependency) -> planner/builder (cargo-chef: the
 # dependency layer is cached until Cargo.lock changes) -> runtime (debian slim, git for clones, non-root, health check)
-# -> worker (the runtime plus the PDF engines the worker runs itself: Prince, WeasyPrint's command line, and the fonts).
+# -> worker (the runtime plus the PDF engines the worker runs itself: Prince, WeasyPrint's command line (the only Python, not DOC code), and the fonts).
 # The LAST stage, `api`, is the default target and the API image (the runtime and nothing else); `--target worker` is the worker image (compose builds both).
 
 ARG CHEF_IMAGE=lukemathwalker/cargo-chef:latest-rust-1.100.0-bookworm
@@ -72,11 +72,13 @@ HEALTHCHECK --interval=10s --timeout=5s --start-period=15s --retries=6 \
 STOPSIGNAL SIGTERM
 ENTRYPOINT ["/usr/local/bin/doc-jobd"]
 
-# The worker image: what the worker needs to make a PDF without Python code of DOC's. Same base packages, same Prince .deb and the same extra fonts as
-# python image pyworker.Dockerfile (and DOC's own Dockerfile), so a PDF comes out of the same engine with the same fonts. Prince runs in its non-commercial mode
-# (no licence file): its notice is on the first page. WeasyPrint is the fallback engine and is called as a command (`weasyprint in.html out.pdf`) from a venv
-# whose only job is that command; the interpreter runs no code of DOC's. The Prince .deb is for the image's own architecture and its absence does not fail
-# the build: the worker then uses WeasyPrint and says so in a finding.
+# The worker image: what the worker needs to make a PDF. Same base packages, same Prince .deb and the same extra fonts as DOC's own Dockerfile, so a PDF
+# comes out of the same engine with the same fonts. Prince runs in its non-commercial mode (no licence file): its notice is on the first page.
+# PYTHON IN THIS IMAGE: the ONLY Python in any production image is WeasyPrint, the PDF fallback engine: a pip package installed in a venv (/opt/weasyprint) and
+# called as a command (`weasyprint in.html out.pdf`), plus the python3 interpreter that package needs. It is not DOC code: no DOC Python file (python/docx,
+# gen_docx.py, pdf_look.py, ...) is copied into any image (the build context allowlist, core.Dockerfile.dockerignore, does not even contain the python dir).
+# The docx is made by the Rust writer inside doc-jobd. The Prince .deb is for the image's own architecture and its absence does not fail the build: the
+# worker then uses WeasyPrint and says so in a finding. Keep this stage's WeasyPrint: the proof (ci/default-engine-proof.sh) runs `weasyprint --version` here.
 # hadolint ignore=DL3006
 FROM runtime AS worker
 ARG PRINCE_VERSION=16.1-1
@@ -119,6 +121,6 @@ ENV DOC_PRINCE_BIN=prince \
     DOC_WEASYPRINT_BIN=weasyprint
 USER 10001:10001
 
-# The API image: the runtime stage as it is (no PDF engines, no fonts). It is the last stage so that a build with no `--target` makes it.
+# The API image: the runtime stage as it is (no PDF engines, no fonts, no Python at all). It is the last stage so that a build with no `--target` makes it.
 # hadolint ignore=DL3006
 FROM runtime AS api

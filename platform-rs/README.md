@@ -1,6 +1,6 @@
 # DOC platform experiment, P7: the Rust build as a full system
 
-An experiment, not a pull request: nothing here replaces DOC's code. DOC's own backend, frontend and compose files in the repository root are untouched; this directory is a second, complete backend (a Rust shell and core with a job runner, and a Python service for docx and PDF) that runs **instead of** DOC's FastAPI + Celery + .NET sidecar in its own compose file, behind DOC's own UI. The other build (a TypeScript shell around the same Rust core) lives on branch `exp/platform-ts`; the shell choice stays open until you have compared both.
+An experiment, not a pull request: nothing here replaces DOC's code. DOC's own backend, frontend and compose files in the repository root are untouched; this directory is a second, complete backend (a Rust shell and core with a job runner; the docx is written in-process by Rust, the PDF by Prince or WeasyPrint's command line run by the worker; no Python service) that runs **instead of** DOC's FastAPI + Celery + .NET sidecar in its own compose file, behind DOC's own UI. The other build (a TypeScript shell around the same Rust core) lives on branch `exp/platform-ts`; the shell choice stays open until you have compared both.
 
 ## Run it (shortest path)
 
@@ -23,7 +23,7 @@ Things to try, in this order:
 
 Stop: `docker compose down` (keep documents, clones and queue) or `docker compose down -v` (remove them too).
 
-Optional settings (environment or a `.env` file next to `docker-compose.yml`, see `.env.example`): `DATA_API_URL`, `ASSET_CACHING_PERIOD`, `SEND_EMAIL` with `SMTP_HOST`, `SMTP_PORT`, `SMTP_USER`, `SMTP_PASSWORD`, `FROM_EMAIL_ADDRESS`, `API_HOST_PORT`, `FRONTEND_HOST_PORT`, `FILESERVER_HOST_PORT`, `WORKER_MEM`, `WORKER_CONCURRENCY`, `PYWORKER_MEM`, `PYWORKER_CONCURRENCY`. Every setting and what it does: `docs/RUNBOOK.md`.
+Optional settings (environment or a `.env` file next to `docker-compose.yml`, see `.env.example`): `DATA_API_URL`, `ASSET_CACHING_PERIOD`, `SEND_EMAIL` with `SMTP_HOST`, `SMTP_PORT`, `SMTP_USER`, `SMTP_PASSWORD`, `FROM_EMAIL_ADDRESS`, `API_HOST_PORT`, `FRONTEND_HOST_PORT`, `FILESERVER_HOST_PORT`, `WORKER_MEM`, `WORKER_CONCURRENCY`. Every setting and what it does: `docs/RUNBOOK.md`.
 
 ## Rust on your own machine: a fresh clone
 
@@ -60,11 +60,11 @@ CI proves both on a clean checkout with only the pinned toolchain (commit marker
 
 | Path | What |
 |---|---|
-| `docker-compose.yml` | the full system (valkey, api, worker, gateway, frontend; `pyworker` is the profile `python`, not started by default); limits, restart policies, health checks, stop grace periods |
+| `docker-compose.yml` | the full system (valkey, api, worker, gateway, frontend: exactly these five services, no Python service); limits, restart policies, health checks, stop grace periods |
 | `docker-compose.e2e.yml` | override for the CI end-to-end runs (DOC's own tests in DOC's own image, pointed at the gateway) |
-| `containers/` | `core.Dockerfile` (the Rust shell, core and job runner: one image, roles `api` and `worker`), its `worker` stage (the worker image: Prince, WeasyPrint's command, fonts), `pyworker.Dockerfile` (the Python docx and PDF service, the rollback target and CI reference), `gateway/` (nginx), `valkey.conf` |
+| `containers/` | `core.Dockerfile` (the Rust shell, core and job runner: one image, roles `api` and `worker`), its `worker` stage (the worker image: Prince, WeasyPrint's command (the only Python in any image, not DOC code), fonts), `gateway/` (nginx), `valkey.conf` |
 | `crates/` | the Rust workspace: contract, core, adapters, job runner, the `doc-jobd` binary |
-| `python/` | the Python generator and PDF look: since the docx and the PDF are made in Rust (`crates/doc-docx`, `crates/doc-look`), this is the **rollback path and the CI reference** (goldens, `pdfcheck.py`, tests); `seam_server.py` is the HTTP service of the rollback path |
+| `python/` | the **CI-only oracle**: the Python docx generator (`docx/`), `pdf_look.py`, `pdfcheck.py`, `tests/` and (in `ci/`) the goldens and `docx_compare.py`. The docx and the PDF are made in Rust (`crates/doc-docx`, `crates/doc-look`); nothing in `python/` is in any image or runs at runtime |
 | `ci/` | scripts used by `.github/workflows/platform-rs.yml`: wait for health, smoke test, operations scenarios, load generator, pass table, stats sampler |
 | `e2e/`, `scripts/` | the pytest plugin that points DOC's tests at a URL, and the host-side scripts (the stack as plain processes, benchmarks) |
 | `docs/P7-PLAN.md` | the plan, written first |
@@ -80,7 +80,7 @@ Ten items of feedback after trying this build; what was done for each, how to ru
 |---|---|---|
 | 1. all 66 books, `ceb` + `en`, every resource type | `crates/doc-e2e/src/all66.rs` | stack up, then `cargo e2e all66 --langs ceb,en --docx` (slow: its own CI job, marker `[all66]`) |
 | 4. native end-to-end suite | `crates/doc-e2e`, `e2e-native/catalogue.json` (DOC's `tests/e2e/doc` as data), `e2e/record_catalogue.py` (writes it) | stack up, then `cargo e2e run --catalogue e2e-native/catalogue.json --concurrency 8` (fresh clone: see "Rust on your own machine"); DOC's pytest stays runnable as the oracle (`docker-compose.e2e.yml`); CI job `e2e-native` compares the two tables |
-| 2, 8, 9, 10. docx title page, blank page, running header, links | `python/docx/`, tests in `python/tests/`, checks in `ci/docx_check.py` | `python -m pytest python/tests`; `python ci/docx_check.py FILE.docx` on any docx; CI job `docx` runs ceb+en Luke with every resource type through the old and the new generator |
+| 2, 8, 9, 10. docx title page, blank page, running header, links | `python/docx/`, tests in `python/tests/`, checks in `ci/docx_check.py` | `python -m pytest python/tests`; `python ci/docx_check.py FILE.docx` on any docx; CI job `docx` runs ceb+en Luke with every resource type through the old and the new generator, and the new docx is compared with the current Python generator part by part (`ci/docx_compare.py`) |
 | 3. chapter labels option removed | `../frontend/src/routes/settings/` | the API field `use_chapter_labels` is still accepted (default `false`) |
 | 6. DOC's Playwright tests, one command | `docker-compose.ui-tests.yml` | `docker compose -f docker-compose.yml -f docker-compose.ui-tests.yml --profile ui run --rm ui-tests` (Linux host networking; see the file) |
 | 7. New Testament tab | `../frontend/src/routes/books/+page.svelte`, test `../frontend/tests/e2e/nt_tab_test.ts` | CI job `ui-layout` writes screenshots at 375, 640 and 1280 px |
@@ -92,7 +92,7 @@ Items 5 (semicolon-free TypeScript) and the TypeScript side of 6 belong to the o
 | Item | Where | Run it |
 |---|---|---|
 | 11. no table of contents in the docx | `python/docx/base_docx.py`, tests `python/tests/test_docx_items.py` | `python -m pytest python/tests`; CI job `docx` |
-| 12. the PDF has the docx's look (indents of the notes and commentary blocks, fonts, sizes, spacing, header, footer) | `python/docx/style_table.py` (`css()`: one table, docx styles and PDF CSS), `python/pdf_look.py`, `python/pdf_worker.py` (`look_parts`), `crates/doc-jobs/src/pipeline.rs` (`pdf_look_parts`), setting `DOC_PDF_LOOK` (`docx` default, `doc` = the old PDF) | `python -m pytest python/tests`; CI job `pdf-look` (marker `[pdf]`): ceb and en Luke, docx + PDF by WeasyPrint and by Prince, `python/pdfcheck.py` reads indents, sizes, bold and fonts from the PDF's glyphs and compares them with the docx's own styles; the files and page images are the artifact `pdf-look` |
+| 12. the PDF has the docx's look (indents of the notes and commentary blocks, fonts, sizes, spacing, header, footer) | `python/docx/style_table.py` (`css()`: one table, docx styles and PDF CSS), `python/pdf_look.py` (the oracle), `crates/doc-jobs/src/pipeline.rs` (`pdf_look_parts`), setting `DOC_PDF_LOOK` (`docx` default, `doc` = the old PDF) | `python -m pytest python/tests`; CI job `pdf-look` (marker `[pdf]`): ceb and en Luke, docx + PDF by WeasyPrint and by Prince, `python/pdfcheck.py` reads indents, sizes, bold and fonts from the PDF's glyphs and compares them with the docx's own styles; the files and page images are the artifact `pdf-look` |
 
 What was done, the evidence and what has no PDF equivalent: `docs/FEEDBACK-ROUND-2.md` and `data/doc-fb2-rs/report.md`.
 
@@ -111,17 +111,33 @@ Runs: API tests https://github.com/linearcombination-ai/DOC/actions/runs/4574024
 
 STET and Passages routes and tests are out of this phase (listed as excluded in the comparison). Word was not opened on any output: your visual check of the docx in Word is the open item. Prince runs in its non-commercial mode (as DOC's image does).
 
-## Docx and PDF without Python (default) and the rollback
+## Docx and PDF: no Python service, no engine switch; rollback is the image tag
 
-The docx is made by the Rust writer in the worker process (`crates/doc-docx`, engine `core`), the PDF by Prince (or WeasyPrint's command line as the fallback) run by the worker itself
-from the HTML that `crates/doc-look` writes (the docx's style table as CSS). No Python process and no Python service runs in the default stack (`docker compose up` does not start
-`pyworker`). Output is unchanged: CI runs the Python generator and the Rust writer on every request and fails on any byte of any part that differs (`DOC_DOCX_ENGINE=compare`), and
-checks the PDF against the docx's look (`pdfcheck.py`) on both engines.
+The docx is made by the Rust writer **in-process** in the worker (`crates/doc-docx`; there is no variable to choose another engine), the PDF by Prince or by the
+`weasyprint` command, run by the worker itself from the HTML that `crates/doc-look` writes (the docx's style table as CSS). `docker compose up` starts exactly
+`valkey`, `api`, `worker`, `gateway` and `frontend`; no Python process of DOC runs anywhere.
 
-**Rollback, no rebuild, no code change** (either one, or both):
+**WeasyPrint is the only Python in any production image, and it is not DOC code**: a pip package in a venv (`/opt/weasyprint`) in the worker image, called as the command
+`weasyprint` (the PDF fallback when Prince is missing or fails), plus the `python3` it needs. The API image has no Python at all. No file of DOC's Python (`python/`) is copied
+into any image (`containers/core.Dockerfile.dockerignore` does not list it). CI proves all of this on the default stack (`ci/default-engine-proof.sh`: the five services, the
+docx written by the core, the PDF by Prince run directly, no Python process, `weasyprint --version` works in the worker, no `python/docx` or `gen_docx.py` in the images).
+
+**Rollback** is the previous image tag, nothing else (same volumes, same Valkey; the `ops` scenario `rollback` proves it):
 
 ```
-DOC_DOCX_ENGINE=python DOC_PDF_PATH=python docker compose --profile python up -d     # starts pyworker, restarts api and worker with the old path
+DOC_RS_TAG=<previous tag> docker compose up -d --no-build api worker
 ```
 
-then `docker compose up -d` (without the variables) returns to the default. The Python generator, `python/tests`, `pdfcheck.py` and the goldens stay in the repository as the CI reference.
+**The Python generator is the CI-only oracle** (`python/docx`, `python/tests`, `python/pdfcheck.py`, `python/pdf_look.py`, the goldens in `ci/`). How CI compares: the jobs that make docx
+files start the worker with `DOC_JOBD_DUMP_PARTS=1`, which writes beside every `<key>.docx` a `<key>.docx-job.json` (`{"book_name","title1","title2","year","parts"}`: exactly the
+writer's inputs; PDF jobs also keep `<key>.parts.json` and `<key>.look-parts.json`). CI then copies the output volume's `*.docx-job.json` and `*.docx` out and runs
+
+```
+python3 ci/docx_compare.py OUTPUT_DIR --min N     # gen_docx.build() on each job, compared PART BY PART with the served docx (names, order, bytes); exit 1 on any difference
+```
+
+(standard library only). Locally: start the stack with `DOC_JOBD_DUMP_PARTS=1`, copy the files out of the `doc-rs_output` volume (`docker run --rm -v doc-rs_output:/o:ro -v "$PWD/jobs:/out" alpine
+sh -c 'cp /o/*.docx-job.json /o/*.docx /out/'`) and run the command above. `python -m pytest python/tests` and `python3 -I ci/docx_golden.py --check` / `ci/look_golden.py --check` need no stack
+(the PDF look tests need `weasyprint` importable). The PDF's HTML is compared by `ci/pdf_look_check.py` (job `pdf-look`).
+
+**`DOC_JOBD_FIXED_CLOCK_UNIX`** is a test hook: seconds since the epoch; the generated documents' "generated on" time and copyright year read it instead of the system clock. Never set it in production.

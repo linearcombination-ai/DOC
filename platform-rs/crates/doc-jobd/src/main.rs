@@ -14,13 +14,11 @@ use doc_acquire::GitAcquirer;
 use doc_app::App;
 use doc_catalog::{CatalogStats, HttpCatalog};
 use doc_jobs::api::{ops_routes, request_id_mw, routes, JobsApi};
-use doc_jobs::config::{DocxMode, JobdConfig, Role, StoreKind};
-use doc_jobs::docx_core::DocxEngine;
+use doc_jobs::config::{JobdConfig, Role, StoreKind};
 use doc_jobs::lock::{MemLock, RedisLock};
 use doc_jobs::mem_store::MemStore;
 use doc_jobs::metrics;
 use doc_jobs::pipeline::DocPipeline;
-use doc_jobs::pool::{DocxBackend, DocxPool};
 use doc_jobs::redis_store::{redact, RedisStore};
 use doc_jobs::runner::Runner;
 use doc_jobs::store::JobStore;
@@ -54,7 +52,6 @@ struct Beat {
     role: Role,
     started: Instant,
     catalog: Arc<CatalogStats>,
-    docx: Option<Arc<DocxBackend>>,
     clones: Arc<dyn Fn() -> u64 + Send + Sync>,
     running: Arc<dyn Fn() -> usize + Send + Sync>,
 }
@@ -64,7 +61,6 @@ struct Last {
     refreshes: u64,
     failures: u64,
     clones: u64,
-    restarts: [u64; 4],
 }
 
 impl Beat {
@@ -73,8 +69,6 @@ impl Beat {
         json!({
             "role": self.role.as_str(), "id": self.id, "pid": std::process::id(), "uptime_s": self.started.elapsed().as_secs(), "version": env!("CARGO_PKG_VERSION"),
             "catalog": {"last_ok_unix_s": c.last_ok_unix_s.load(Ordering::SeqCst), "refreshes": c.refreshes.load(Ordering::SeqCst), "failures": c.failures.load(Ordering::SeqCst)},
-            "docx": self.docx.as_ref().map(|d| d.info()),
-            "pool": self.docx.as_ref().and_then(|d| d.pool()).map(|p| p.info()),
             "clones": (self.clones)(), "running_jobs": (self.running)(),
         })
         .to_string()
@@ -93,14 +87,6 @@ impl Beat {
             items.push((metrics::counter("doc_catalog_refresh_failures_total", &[]), f - last.failures));
             items.push((metrics::counter("doc_repo_clones_total", &[]), cl - last.clones));
             (last.refreshes, last.failures, last.clones) = (r, f, cl);
-            if let Some(p) = self.docx.as_ref().and_then(|d| d.pool()) {
-                let s = &p.stats;
-                let now = [s.restart_crash.load(Ordering::SeqCst), s.restart_deadline.load(Ordering::SeqCst), s.restart_recycle.load(Ordering::SeqCst), s.restart_memory.load(Ordering::SeqCst)];
-                for (i, reason) in ["crash", "deadline", "recycle", "memory"].iter().enumerate() {
-                    items.push((metrics::counter("doc_docx_pool_restarts_total", &[("reason", reason)]), now[i] - last.restarts[i]));
-                }
-                last.restarts = now;
-            }
             items.retain(|(_, n)| *n > 0);
             let _ = store.metric_add(&items).await;
             tokio::select! { _ = tokio::time::sleep(every) => {}, _ = sd.changed() => {} }
@@ -156,45 +142,13 @@ async fn run<S: JobStore>(store: Arc<S>, store_kind: &'static str, cfg: JobdConf
     });
     let mut tasks = tokio::task::JoinSet::new();
     let worker_id = cfg.runner.worker_id.clone();
-    let mut docx: Option<Arc<DocxBackend>> = None;
     let mut running: Arc<dyn Fn() -> usize + Send + Sync> = Arc::new(|| 0);
-    let mut pool_for_shutdown: Option<Arc<DocxPool>> = None;
     if cfg.role.runs_worker() {
         let pc = cfg.pipeline.clone();
         // Scratch of dead attempts: older than two job ceilings cannot belong to a live attempt.
         let swept = pc.dirs.sweep_scratch(cfg.runner.job_ceiling * 2);
         info!(swept, output = %pc.dirs.output.display(), "worker starting; scratch of dead attempts removed");
-        // the Python side (per job, a pool, or the service), unless the Rust writer is the engine: then nothing of Python is started for the docx
-        let python_side = match cfg.docx_mode {
-            DocxMode::PerJob => Some(DocxBackend::PerJob(cfg.seam.clone())),
-            DocxMode::Remote => match cfg.remote.clone() {
-                Some(r) => Some(DocxBackend::Remote(r, doc_jobs::remote::client())),
-                None if cfg.docx_engine == DocxEngine::Core => None,
-                None => {
-                    error!("DOC_PYWORKER_URL is required for DOC_DOCX_MODE=remote");
-                    return std::process::ExitCode::from(2);
-                }
-            },
-            DocxMode::Persistent if cfg.docx_engine == DocxEngine::Core => None,
-            DocxMode::Persistent => {
-                let pool = DocxPool::new(cfg.pool.clone());
-                pool.warm().await;
-                pool_for_shutdown = Some(pool.clone());
-                Some(DocxBackend::Pool(pool))
-            }
-        };
-        let backend = match (cfg.docx_engine, python_side) {
-            (DocxEngine::Core, _) => Arc::new(DocxBackend::Core),
-            (DocxEngine::Python, Some(p)) => Arc::new(p),
-            (DocxEngine::Compare, Some(p)) => Arc::new(DocxBackend::Compare(Box::new(p))),
-            (_, None) => {
-                error!("the Python docx backend is required for DOC_DOCX_ENGINE=python or compare");
-                return std::process::ExitCode::from(2);
-            }
-        };
-        docx = Some(backend.clone());
-        let remote = cfg.remote.clone().map(|r| (r, doc_jobs::remote::client()));
-        let handler = Arc::new(DocPipeline { app: app.clone(), cfg: pc.clone(), docx: backend, remote, store: store.clone() });
+        let handler = Arc::new(DocPipeline { app: app.clone(), cfg: pc.clone(), store: store.clone() });
         let runner = Runner::new(store.clone(), handler, cfg.runner.clone());
         let r2 = runner.clone();
         running = Arc::new(move || r2.running_jobs());
@@ -216,7 +170,7 @@ async fn run<S: JobStore>(store: Arc<S>, store_kind: &'static str, cfg: JobdConf
             }
         });
     }
-    let beat = Beat { id: worker_id.clone(), role: cfg.role, started: Instant::now(), catalog: catalog_stats, docx, clones, running };
+    let beat = Beat { id: worker_id.clone(), role: cfg.role, started: Instant::now(), catalog: catalog_stats, clones, running };
     {
         let (st, sd, every) = (store.clone(), sd_rx.clone(), cfg.beat_every);
         tasks.spawn(async move { beat.run(st, every, sd).await });
@@ -255,24 +209,19 @@ async fn run<S: JobStore>(store: Arc<S>, store_kind: &'static str, cfg: JobdConf
         }
     }
     while tasks.join_next().await.is_some() {}
-    if let Some(p) = pool_for_shutdown {
-        p.shutdown().await;
-    }
     info!("doc-jobd stopped");
     std::process::ExitCode::SUCCESS
 }
 
 fn summary(cfg: &JobdConfig, config: &Config) -> String {
     format!(
-        "role={} store={:?} redis={} namespace={} addr={} output={} docx_mode={:?} docx_engine={:?} core_mode={:?} concurrency={} lease_ms={} max_attempts={} drain_ms={} fresh_for_s={} max_body={} min_free_mb={} email_enabled={}",
+        "role={} store={:?} redis={} namespace={} addr={} output={} core_mode={:?} concurrency={} lease_ms={} max_attempts={} drain_ms={} fresh_for_s={} max_body={} min_free_mb={} email_enabled={}",
         cfg.role.as_str(),
         cfg.store,
         redact(&cfg.redis.url),
         cfg.namespace,
         config.addr,
         cfg.pipeline.dirs.output.display(),
-        cfg.docx_mode,
-        cfg.docx_engine,
         cfg.pipeline.core.mode,
         cfg.runner.concurrency,
         cfg.runner.lease_ttl.as_millis(),
@@ -284,6 +233,22 @@ fn summary(cfg: &JobdConfig, config: &Config) -> String {
         cfg.pipeline.email.as_ref().is_some_and(|e| e.enabled),
     )
 }
+
+/// Settings of the removed Python docx/PDF workers: still set in an old deployment, ignored (with a warning), never a start-up error.
+const REMOVED_VARS: &[&str] = &[
+    "DOC_DOCX_ENGINE",
+    "DOC_DOCX_MODE",
+    "DOC_JOBD_PYTHON",
+    "DOC_JOBD_DOCX_WORKER",
+    "DOC_JOBD_DOCX_DEADLINE_MS",
+    "DOC_DOCX_POOL_SIZE",
+    "DOC_DOCX_RECYCLE_AFTER",
+    "DOC_DOCX_RSS_CEILING_MB",
+    "DOC_PYWORKER_URL",
+    "DOC_PDF_PATH",
+    "DOC_PDF_PYTHON",
+    "DOC_PDF_WORKER",
+];
 
 fn main() -> std::process::ExitCode {
     let args: Vec<String> = std::env::args().collect();
@@ -353,6 +318,11 @@ fn main() -> std::process::ExitCode {
     };
     rt.block_on(async move {
         info!(config = %summary(&cfg, &config), "starting");
+        for name in REMOVED_VARS {
+            if vars.contains_key(*name) {
+                warn!(variable = *name, "this environment variable no longer does anything (the docx is made in-process, the PDF by the engine command) and is ignored");
+            }
+        }
         match cfg.store {
             StoreKind::Memory => run(Arc::new(MemStore::new()), "memory", cfg.clone(), config, Some(MemLock::new(Duration::from_secs(30)) as Arc<dyn RepoLock>)).await,
             StoreKind::Redis => {

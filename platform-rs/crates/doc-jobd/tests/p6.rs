@@ -1,6 +1,6 @@
 #![allow(clippy::unwrap_used, clippy::expect_used, clippy::panic)]
 //! The P6 suite: what hardening added, each item with the test that proves it. Real Redis (or Valkey: set
-//! DOC_SERVER_BIN), real `doc-jobd` processes, a real Python docx worker; git, the catalog and SMTP are fakes.
+//! DOC_SERVER_BIN), real `doc-jobd` processes; git, the catalog and SMTP are fakes.
 
 mod support;
 use std::path::Path;
@@ -173,145 +173,38 @@ async fn a_crashing_core_child_is_a_transient_failure_not_a_dead_worker() {
     assert!(events(&d).iter().filter(|(m, f)| m == "attempt failed (transient); will retry" && f["code"] == "core_crashed").count() >= 2);
 }
 
-// ============================================================================= A: the persistent docx pool
-
-fn pool_env<'a>(extra: &[(&'a str, &'a str)]) -> Vec<(&'a str, &'a str)> {
-    let mut v = vec![("DOC_DOCX_MODE", "persistent"), ("DOC_JOBD_BEAT_EVERY_MS", "200")];
-    v.extend_from_slice(extra);
-    v
-}
-
-async fn pool_info(rig: &Rig, d: &Daemon) -> Value {
-    tokio::time::sleep(Duration::from_millis(500)).await; // a beat
-    let (_, text) = get_text(&rig.c, &format!("{}/health/status", d.base())).await;
-    let v: Value = serde_json::from_str(&text).unwrap();
-    v[0]["processes"][0]["docx"].clone()
-}
-
-#[tokio::test(flavor = "multi_thread")]
-async fn pool_worker_crash_is_replaced_and_the_job_still_ends_with_a_document() {
-    let rig = Rig::new("poolcrash").await;
-    let state = rig.dir.path().join("fault.state");
-    let d = rig.daemon("d", &pool_env(&[("DOCX_WORKER_FAULT", "crash"), ("DOCX_WORKER_FAULT_TIMES", "1"), ("DOCX_WORKER_FAULT_STATE", &state.display().to_string())])).await;
-    let id = rig.submit(&d, &jude_request(json!({}))).await;
-    let last = rig.done(&d, &id).await;
-    assert!(rig.hget(&id, "attempt").await.unwrap().parse::<u32>().unwrap() >= 2);
-    let info = pool_info(&rig, &d).await;
-    assert!(info["restarts"]["crash"].as_u64().unwrap() >= 1, "{info}");
-    assert!(info["spawned"].as_u64().unwrap() >= 2, "a replacement was started: {info}");
-    let key = last["result"].as_str().unwrap();
-    assert_eq!(check_docx(&rig.out().join(format!("{key}.docx")))["ok"], true);
-}
-
-#[tokio::test(flavor = "multi_thread")]
-async fn pool_worker_past_its_deadline_is_killed_with_its_group_and_replaced() {
-    let rig = Rig::new("poolhang").await;
-    let (state, pidfile) = (rig.dir.path().join("fault.state"), rig.dir.path().join("docx.pid"));
-    let d = rig
-        .daemon(
-            "d",
-            &pool_env(&[("DOCX_WORKER_FAULT", "hang-grandchild"), ("DOCX_WORKER_FAULT_TIMES", "1"), ("DOCX_WORKER_FAULT_STATE", &state.display().to_string()), ("DOCX_WORKER_PIDFILE", &pidfile.display().to_string()), ("DOC_JOBD_DOCX_DEADLINE_MS", "1500")]),
-        )
-        .await;
-    let id = rig.submit(&d, &jude_request(json!({}))).await;
-    rig.done(&d, &id).await;
-    let pids: Vec<i32> = std::fs::read_to_string(&pidfile).unwrap().split_whitespace().filter_map(|s| s.parse().ok()).collect();
-    wait_for("hung worker and its grandchild to be gone", Duration::from_secs(5), || pids.iter().all(|p| !pid_alive(*p))).await;
-    let info = pool_info(&rig, &d).await;
-    assert!(info["restarts"]["deadline"].as_u64().unwrap() >= 1, "{info}");
-}
-
-#[tokio::test(flavor = "multi_thread")]
-async fn pool_worker_is_recycled_after_n_jobs_and_when_it_grows_past_the_memory_ceiling() {
-    let rig = Rig::new("poolrecycle").await;
-    let d = rig.daemon("d", &pool_env(&[("DOC_DOCX_RECYCLE_AFTER", "2")])).await;
-    for i in 0..5 {
-        let id = rig.submit(&d, &variant(i)).await;
-        rig.done(&d, &id).await;
-    }
-    let info = pool_info(&rig, &d).await;
-    assert!(info["restarts"]["recycle"].as_u64().unwrap() >= 2, "5 jobs with recycle_after=2: {info}");
-    assert_eq!(info["jobs"], 5);
-
-    // memory: each job leaks 30 MB in the worker; the ceiling is 70 MB (a fresh interpreter is about 25 MB)
-    let rig2 = Rig::new("poolmem").await;
-    let d2 = rig2.daemon("d", &pool_env(&[("DOCX_WORKER_FAULT", "leak:30000"), ("DOC_DOCX_RSS_CEILING_MB", "70")])).await;
-    for i in 0..4 {
-        let id = rig2.submit(&d2, &variant(i)).await;
-        rig2.done(&d2, &id).await;
-    }
-    let info = pool_info(&rig2, &d2).await;
-    assert!(info["restarts"]["memory"].as_u64().unwrap() >= 1, "the leaking worker was retired: {info}");
-}
-
-#[tokio::test(flavor = "multi_thread")]
-async fn docx_seam_cost_per_job_in_both_modes() {
-    let mut out = serde_json::Map::new();
-    for mode in ["per_job", "persistent"] {
-        let rig = Rig::new(&format!("cost-{mode}")).await;
-        let d = rig.daemon("d", &[("DOC_DOCX_MODE", mode)]).await;
-        let mut walls: Vec<u64> = Vec::new();
-        let mut totals: Vec<f64> = Vec::new();
-        // fresh keys for the measurement: vary a tag in the request that enters the key
-        for i in 0..12 {
-            let chunk = ["chapter", "verse"][i % 2];
-            let req = jude_request(json!({"chunk_size": chunk, "show_tn_chapter_intro": i % 3 == 0, "show_tn_book_intro": i % 4 == 0, "use_chapter_labels": i % 5 == 0, "limit_words": i % 7 == 0}));
-            let t = Instant::now();
-            let id = rig.submit(&d, &req).await;
-            rig.done(&d, &id).await;
-            totals.push(t.elapsed().as_secs_f64() * 1000.0);
-        }
-        for (m, f) in events(&d) {
-            if m == "docx worker finished" || m == "docx worker finished (persistent)" {
-                if let Some(w) = f["wall_ms"].as_u64() {
-                    walls.push(w);
-                }
-            }
-        }
-        walls.sort_unstable();
-        totals.sort_by(|a, b| a.partial_cmp(b).unwrap());
-        let med = |v: &[u64]| v.get(v.len() / 2).copied().unwrap_or(0);
-        println!("{mode}: docx wall p50 {} ms (n={}), job end-to-end p50 {:.0} ms", med(&walls), walls.len(), totals[totals.len() / 2]);
-        out.insert(mode.into(), json!({"docx_wall_ms_p50": med(&walls), "docx_wall_ms_all": walls, "job_total_ms_p50": totals[totals.len() / 2], "jobs": totals.len()}));
-    }
-    let results = Path::new(env!("CARGO_MANIFEST_DIR")).join("../../results/seam-cost.json");
-    std::fs::write(results, serde_json::to_string_pretty(&Value::Object(out)).unwrap()).unwrap();
-}
-
 // ============================================================================= C: observability
 
 #[tokio::test(flavor = "multi_thread")]
-async fn the_request_id_reaches_the_worker_and_the_python_process() {
-    for mode in ["per_job", "persistent"] {
-        let rig = Rig::new(&format!("rid-{mode}")).await;
-        let d = rig.daemon("d", &[("DOC_DOCX_MODE", mode)]).await;
-        let resp = rig.c.post(format!("{}/documents_docx", d.base())).header("x-request-id", "req-abc.123").json(&jude_request(json!({}))).send().await.unwrap();
-        assert_eq!(resp.headers().get("x-request-id").unwrap(), "req-abc.123", "echoed");
-        let id = resp.json::<Value>().await.unwrap()["task_id"].as_str().unwrap().to_string();
-        rig.done(&d, &id).await;
-        tokio::time::sleep(Duration::from_millis(300)).await;
-        let ev = events(&d);
-        let with_rid = |msg: &str| ev.iter().any(|(m, f)| m == msg && f["request_id"] == "req-abc.123");
-        assert!(with_rid("request"), "[{mode}] the HTTP request line");
-        assert!(with_rid("document request accepted"), "[{mode}] accepted");
-        assert!(with_rid("attempt started"), "[{mode}] the worker's attempt line");
-        for st in ["locate", "provision", "core", "docx"] {
-            assert!(ev.iter().any(|(m, f)| m == "stage finished" && f["stage"] == st && f["request_id"] == "req-abc.123"), "[{mode}] stage {st}");
-        }
-        assert!(ev.iter().any(|(m, f)| m == "python docx worker" && f["event"] == "docx_start" && f["request_id"] == "req-abc.123"), "[{mode}] the Python process logged the same id");
-        assert!(with_rid("attempt succeeded; job done"), "[{mode}] terminal line");
-        // an id is made when none is sent
-        let r2 = rig.c.get(format!("{}/health/status", d.base())).send().await.unwrap();
-        assert!(r2.headers().get("x-request-id").is_some());
-        let bad = rig.c.get(format!("{}/health/status", d.base())).header("x-request-id", "bad id with spaces").send().await.unwrap();
-        assert_ne!(bad.headers().get("x-request-id").unwrap(), "bad id with spaces", "an unsafe id is replaced");
+async fn the_request_id_reaches_the_worker_and_its_log_lines() {
+    let rig = Rig::new("rid").await;
+    let d = rig.daemon("d", &[]).await;
+    let resp = rig.c.post(format!("{}/documents_docx", d.base())).header("x-request-id", "req-abc.123").json(&jude_request(json!({}))).send().await.unwrap();
+    assert_eq!(resp.headers().get("x-request-id").unwrap(), "req-abc.123", "echoed");
+    let id = resp.json::<Value>().await.unwrap()["task_id"].as_str().unwrap().to_string();
+    rig.done(&d, &id).await;
+    tokio::time::sleep(Duration::from_millis(300)).await;
+    let ev = events(&d);
+    let with_rid = |msg: &str| ev.iter().any(|(m, f)| m == msg && f["request_id"] == "req-abc.123");
+    assert!(with_rid("request"), "the HTTP request line");
+    assert!(with_rid("document request accepted"), "accepted");
+    assert!(with_rid("attempt started"), "the worker's attempt line");
+    for st in ["locate", "provision", "core", "docx"] {
+        assert!(ev.iter().any(|(m, f)| m == "stage finished" && f["stage"] == st && f["request_id"] == "req-abc.123"), "stage {st}");
     }
+    assert!(ev.iter().any(|(m, f)| m == "docx written by the core" && f["request_id"] == "req-abc.123"), "the writer logged the same id");
+    assert!(with_rid("attempt succeeded; job done"), "terminal line");
+    // an id is made when none is sent
+    let r2 = rig.c.get(format!("{}/health/status", d.base())).send().await.unwrap();
+    assert!(r2.headers().get("x-request-id").is_some());
+    let bad = rig.c.get(format!("{}/health/status", d.base())).header("x-request-id", "bad id with spaces").send().await.unwrap();
+    assert_ne!(bad.headers().get("x-request-id").unwrap(), "bad id with spaces", "an unsafe id is replaced");
 }
 
 #[tokio::test(flavor = "multi_thread")]
 async fn metrics_endpoint_is_valid_prometheus_text_and_every_family_moves() {
     let rig = Rig::new("metrics").await;
-    let d = rig.daemon("d", &[("DOC_DOCX_MODE", "persistent"), ("DOC_JOBD_BEAT_EVERY_MS", "200")]).await;
+    let d = rig.daemon("d", &[("DOC_JOBD_BEAT_EVERY_MS", "200")]).await;
     let (_, before) = get_text(&rig.c, &format!("{}/metrics", d.base())).await;
     let m0 = doc_jobs::metrics::validate_exposition(&before).expect("valid before any job");
     for fam in ["doc_queue_depth{state=\"queued\"}", "doc_queue_oldest_waiting_seconds", "doc_job_attempts_total", "doc_stalled_recoveries_total", "doc_repo_clones_total", "doc_catalog_refreshes_total", "doc_workers_alive", "doc_store_up"] {
@@ -354,9 +247,9 @@ async fn metrics_endpoint_is_valid_prometheus_text_and_every_family_moves() {
 }
 
 #[tokio::test(flavor = "multi_thread")]
-async fn health_reports_redis_queue_lag_catalog_pool_and_disk_and_degrades_honestly() {
+async fn health_reports_redis_queue_lag_catalog_and_disk_and_degrades_honestly() {
     let mut rig = Rig::new("health").await;
-    let d = rig.daemon("d", &[("DOC_DOCX_MODE", "persistent"), ("DOC_JOBD_BEAT_EVERY_MS", "200")]).await;
+    let d = rig.daemon("d", &[("DOC_JOBD_BEAT_EVERY_MS", "200")]).await;
     let id = rig.submit(&d, &jude_request(json!({}))).await;
     rig.done(&d, &id).await;
     tokio::time::sleep(Duration::from_millis(500)).await;
@@ -371,7 +264,6 @@ async fn health_reports_redis_queue_lag_catalog_pool_and_disk_and_degrades_hones
     assert!(h["queue"]["lag_s"].is_number() && h["queue"]["queued"].is_number());
     assert!(h["catalog"]["last_success_unix_s"].as_u64().unwrap() > 1_700_000_000);
     assert_eq!(h["processes"][0]["alive"], true);
-    assert_eq!(h["processes"][0]["docx"]["mode"], "persistent");
     assert!(h["disk"]["free_mb"].as_u64().is_some());
     // Redis down: still answers (liveness), says it is not ready, and the problem is named
     rig.redis.shutdown().await;
@@ -399,16 +291,17 @@ fn bad_configuration_is_reported_all_at_once_and_secrets_are_not_printed() {
         }
         c.output().unwrap()
     };
-    let o = run(&[("DOC_JOBD_ROLE", "bogus"), ("DOC_JOBD_CONCURRENCY", "0"), ("DOC_JOBD_LEASE_TTL_MS", "abc"), ("DOC_REDIS_CA_FILE", "/nope/ca.pem"), ("SMTP_PORT", "70000"), ("DOC_DOCX_MODE", "turbo"), ("DOC_JOBD_REDIS_URL", "http://x")]);
+    let o = run(&[("DOC_JOBD_ROLE", "bogus"), ("DOC_JOBD_CONCURRENCY", "0"), ("DOC_JOBD_LEASE_TTL_MS", "abc"), ("DOC_REDIS_CA_FILE", "/nope/ca.pem"), ("SMTP_PORT", "70000"), ("DOC_PDF_ENGINE", "remote"), ("DOC_JOBD_REDIS_URL", "http://x")]);
     assert_eq!(o.status.code(), Some(2));
     let err = String::from_utf8_lossy(&o.stderr);
-    for name in ["DATA_API_URL", "DOC_JOBD_ROLE", "DOC_JOBD_CONCURRENCY", "DOC_JOBD_LEASE_TTL_MS", "DOC_REDIS_CA_FILE", "SMTP_PORT", "DOC_DOCX_MODE", "DOC_JOBD_REDIS_URL"] {
+    for name in ["DATA_API_URL", "DOC_JOBD_ROLE", "DOC_JOBD_CONCURRENCY", "DOC_JOBD_LEASE_TTL_MS", "DOC_REDIS_CA_FILE", "SMTP_PORT", "DOC_PDF_ENGINE", "DOC_JOBD_REDIS_URL"] {
         assert!(err.contains(name), "problem naming {name} in:\n{err}");
     }
     assert!(err.matches("\n  ").count() >= 8, "every problem on its own line:\n{err}");
     println!("{err}");
     let dir = TempDir::new("cfg");
-    let ok = run(&[("DATA_API_URL", "http://127.0.0.1:1/v1"), ("DOC_JOBD_OUTPUT_DIR", &dir.path().join("o").display().to_string()), ("DOC_JOBD_REDIS_URL", "rediss://user:topsecret@redis:6380/0"), ("DOC_REDIS_PASSWORD", "alsosecret"), ("DOC_JOBD_DOCX_WORKER", &p5_root().join("python/docx_worker.py").display().to_string())]);
+    let ok = run(&[("DATA_API_URL", "http://127.0.0.1:1/v1"), ("DOC_JOBD_OUTPUT_DIR", &dir.path().join("o").display().to_string()), ("DOC_JOBD_REDIS_URL", "rediss://user:topsecret@redis:6380/0"), ("DOC_REDIS_PASSWORD", "alsosecret"), // the settings of the removed Python workers are still set in an old deployment: ignored, never a start-up error
+        ("DOC_DOCX_ENGINE", "python"), ("DOC_DOCX_MODE", "persistent"), ("DOC_JOBD_PYTHON", "/nope/python"), ("DOC_JOBD_DOCX_WORKER", "/nope/docx_worker.py"), ("DOC_DOCX_POOL_SIZE", "3"), ("DOC_PYWORKER_URL", "http://pyworker:9100"), ("DOC_PDF_PATH", "python"), ("DOC_PDF_PYTHON", "/nope/python"), ("DOC_PDF_WORKER", "/nope/pdf_worker.py")]);
     assert_eq!(ok.status.code(), Some(0), "{}", String::from_utf8_lossy(&ok.stderr));
     let out = String::from_utf8_lossy(&ok.stdout);
     assert!(out.contains("configuration ok") && !out.contains("topsecret") && !out.contains("alsosecret"), "{out}");
@@ -704,7 +597,7 @@ fn rr(lang: &str, rt: &str, book: &str) -> Value {
 #[tokio::test(flavor = "multi_thread")]
 async fn the_request_shapes_the_ui_can_post_end_to_end_as_docx_and_html() {
     let rig = Rig::with_catalog("shapes", full_catalog()).await;
-    let d = rig.daemon("d", &[("DOC_JOBD_CONCURRENCY", "4"), ("DOC_DOCX_MODE", "persistent"), ("DOC_JOBD_MAX_ATTEMPTS", "2")]).await;
+    let d = rig.daemon("d", &[("DOC_JOBD_CONCURRENCY", "4"), ("DOC_JOBD_MAX_ATTEMPTS", "2")]).await;
     // (name, body fields, must succeed)
     let shapes: Vec<(&str, Value, bool)> = vec![
         ("ulb only, lbo, 1 column", json!({"resource_requests": [rr("en", "ulb", "jud")]}), true),
@@ -807,41 +700,4 @@ async fn losing_redis_without_persistence_loses_queued_state_but_the_service_hea
     let ev = log_events(&d.log_text());
     assert!(ev.iter().any(|(m, _)| m.contains("lease lost") || m.contains("store unavailable")), "the worker noticed");
     assert!(std::path::Path::new(&format!("/proc/{}", d.pid())).exists(), "the daemon never died");
-}
-
-// ============================================================================= E: PDF through the Python seam (WeasyPrint)
-
-fn weasy_python() -> Option<String> {
-    let p = p5_root().join("../_exp/venv/bin/python");
-    let ok = std::process::Command::new(&p).args(["-I", "-c", "import weasyprint"]).output().map(|o| o.status.success()).unwrap_or(false);
-    ok.then(|| p.display().to_string())
-}
-
-#[tokio::test(flavor = "multi_thread")]
-async fn pdf_through_the_python_seam_and_a_hung_engine_is_killed() {
-    let Some(py) = weasy_python() else {
-        println!("SKIPPED: no interpreter with weasyprint on this host");
-        return;
-    };
-    let rig = Rig::new("pdf").await;
-    let smtp = FakeSmtp::start().await;
-    let port = smtp.port.to_string();
-    let (state, _) = (rig.dir.path().join("pdf.state"), 0);
-    let state_s = state.display().to_string();
-    let mut env = email_env(&smtp, &port, &[("DOC_PDF_ENGINE", "weasyprint"), ("DOC_PDF_PATH", "python"), ("DOC_PDF_PYTHON", &py), ("PDF_WORKER_FAULT", "hang"), ("PDF_WORKER_FAULT_TIMES", "1"), ("PDF_WORKER_FAULT_STATE", &state_s), ("DOC_PDF_DEADLINE_MS", "20000")]);
-    env.push(("DOC_JOBD_MAX_ATTEMPTS", "4"));
-    let d = rig.daemon("d", &env).await;
-    let req = jude_request(json!({"generate_docx": false, "generate_pdf": true, "email_address": "t@example.org"}));
-    let r = rig.c.post(format!("{}/documents", d.base())).json(&req).send().await.unwrap();
-    assert_eq!(r.status().as_u16(), 200);
-    let id = r.json::<Value>().await.unwrap()["task_id"].as_str().unwrap().to_string();
-    let (seen, last) = watch(&rig.c, &d.base(), &id, Duration::from_secs(180)).await;
-    assert_eq!(last["state"], "SUCCESS", "{seen:?}\n{}", tail_log(&d.log_text()));
-    assert!(seen.iter().any(|s| s == "Converting to PDF"), "{seen:?}");
-    let key = last["result"].as_str().unwrap();
-    let pdf = std::fs::read(rig.out().join(format!("{key}.pdf"))).unwrap();
-    assert!(pdf.starts_with(b"%PDF-") && pdf.len() > 1000, "{} bytes", pdf.len());
-    assert!(rig.out().join(format!("{key}.html")).exists());
-    assert_eq!(smtp.count(), 1, "the PDF was emailed once");
-    assert!(smtp.received.lock().unwrap()[0].contains(".pdf"));
 }

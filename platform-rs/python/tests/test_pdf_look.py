@@ -81,30 +81,6 @@ def test_pdf_check_fails_when_the_indent_is_missing(tmp_path: Path) -> None:
     assert any("Heading4: x" in p for p in report.problems) and any("IndentedDefinitionText: x" in p for p in report.problems)
 
 
-def test_pdf_worker_makes_the_look_pdf_from_the_parts_of_the_job(tmp_path: Path) -> None:
-    """The seam: a PdfJob with `look_parts` is rendered in the docx's look (and DOC's own HTML in `input_html` is not what is rendered)."""
-    _weasyprint()
-    import json
-    import pdf_worker
-
-    parts = tmp_path / "look-parts.json"
-    parts.write_text(json.dumps({"parts": [{"content": SAMPLE * 4}], "book_name": "Luke", "title1": "Cebuano: Translation Notes for Luke", "title2": "English: Translation Notes for Luke", "year": 2026}), encoding="utf-8")
-    doc_html = tmp_path / "doc.html"
-    doc_html.write_text("<html><body><p>DOC's own HTML, not rendered</p></body></html>", encoding="utf-8")
-    out = tmp_path / "out.pdf"
-    job = tmp_path / "job.json"
-    job.write_text(json.dumps({"version": 1, "job_id": "t", "request_id": "r", "input_html": str(doc_html), "output_path": str(out), "engine": "weasyprint", "look_parts": str(parts)}), encoding="utf-8")
-    assert pdf_worker.main(["--job", str(job)]) == 0
-    pdf_text = pdfcheck.pdf_text(out)
-    assert "Translation Notes" in pdf_text and "Wycliffe Associates" in pdf_text and "DOC's own HTML" not in pdf_text
-    assert pdfcheck.check(_docx_for(), out).problems == []
-    # a job without look_parts still renders the HTML as it is (PDF_LOOK=doc)
-    plain = tmp_path / "plain.pdf"
-    job.write_text(json.dumps({"version": 1, "job_id": "t", "request_id": "r", "input_html": str(doc_html), "output_path": str(plain), "engine": "weasyprint"}), encoding="utf-8")
-    assert pdf_worker.main(["--job", str(job)]) == 0
-    assert "DOC's own HTML" in pdfcheck.pdf_text(plain)
-
-
 def _docx_for() -> bytes:
     data, _warnings = gen_docx.build([{"content": SAMPLE * 4}], "Luke", "Cebuano: Translation Notes for Luke", "English: Translation Notes for Luke", 2026)
     return data

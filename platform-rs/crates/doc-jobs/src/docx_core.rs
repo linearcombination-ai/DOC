@@ -1,29 +1,15 @@
-//! The docx made in this process by the Rust writer (`doc-docx`), no Python: engine `core`; and engine `compare`, which runs the Python generator and the
-//! writer on the same job and fails the job when any part of the two packages differs by one byte (the differential test that every end-to-end run and the
-//! all-66-books run carry in CI). The shell serves the Python's file in `compare` mode; the writer's own file is placed beside it as `<key>.core.docx`.
+//! The docx, made in this process by the Rust writer (`doc-docx`). No Python runs in the shell. (The Python generator `python/docx/gen_docx.py` is a CI-only
+//! oracle: with `DOC_JOBD_DUMP_PARTS` the pipeline keeps each job's inputs as `<key>.docx-job.json` for it.)
 
-use std::path::{Path, PathBuf};
 use std::time::Instant;
 
 use doc_docx::{DocxError, ErrorKind, Job};
 use serde_json::Value;
-use tracing::{error, info};
+use tracing::info;
 
 use crate::model::JobError;
-use crate::pool::DocxBackend;
 use crate::runner::JobCtx;
 use crate::seam::{validate_docx_file, DocxJob, DocxResult, SeamReport};
-
-/// Which writer makes the docx (`DOC_DOCX_ENGINE`).
-#[derive(Clone, Copy, Debug, PartialEq, Eq)]
-pub enum DocxEngine {
-    /// The Python generator, through the seam (per job, pool or service).
-    Python,
-    /// The Rust writer in this process.
-    Core,
-    /// Both; any difference in any part is a failure.
-    Compare,
-}
 
 /// What the writer is given: the parts' `content` strings (a part without a string `content` is skipped, as the Python does).
 fn contents(job: &DocxJob) -> Result<Vec<&str>, JobError> {
@@ -47,12 +33,17 @@ fn typed(e: &DocxError) -> JobError {
 
 /// The package the writer makes for `job`, and its warnings (sorted, de-duplicated, as the Python worker reports them).
 async fn build(job: &DocxJob) -> Result<(Vec<u8>, Vec<String>, usize), JobError> {
+    build_with(job, doc_docx::build_docx).await
+}
+
+/// [`build`] with the writer given (the tests put a panicking one in).
+async fn build_with(job: &DocxJob, writer: fn(&Job) -> Result<(Vec<u8>, doc_docx::Built), DocxError>) -> Result<(Vec<u8>, Vec<String>, usize), JobError> {
     let (book, t1, t2, year) = (job.book_name.clone(), job.title1.clone(), job.title2.clone(), job.year);
     // owned copies cross into the blocking thread; the writer itself borrows
     let owned: Vec<String> = contents(job)?.into_iter().map(str::to_string).collect();
     let built = tokio::task::spawn_blocking(move || {
         let parts: Vec<&str> = owned.iter().map(String::as_str).collect();
-        doc_docx::build_docx(&Job { book: &book, title1: &t1, title2: &t2, year, parts: &parts }).map(|(bytes, b)| (bytes, b.warnings, b.paragraphs))
+        writer(&Job { book: &book, title1: &t1, title2: &t2, year, parts: &parts }).map(|(bytes, b)| (bytes, b.warnings, b.paragraphs))
     })
     .await
     .map_err(|e| JobError::transient("docx_render_failed", format!("the docx writer panicked or was cancelled: {e}")))?;
@@ -67,11 +58,11 @@ fn report(bytes: u64, started: Instant, warnings: Vec<String>) -> SeamReport {
     SeamReport {
         pid: std::process::id(),
         wall,
-        result: DocxResult { ok: true, bytes, worker_ms: wall.as_secs_f64() * 1000.0, maxrss_kb: 0, warnings, rss_kb: 0, jobs_done: 0, exit: 0, message: String::new() },
+        result: DocxResult { ok: true, bytes, worker_ms: wall.as_secs_f64() * 1000.0, warnings },
     }
 }
 
-/// Engine `core`: the writer makes the file at `job.output_path`.
+/// The writer makes the file at `job.output_path`.
 pub async fn run_core(job: &DocxJob, ctx: Option<&JobCtx>) -> Result<SeamReport, JobError> {
     let started = Instant::now();
     let (bytes, warnings, paragraphs) = build(job).await?;
@@ -88,53 +79,29 @@ pub async fn run_core(job: &DocxJob, ctx: Option<&JobCtx>) -> Result<SeamReport,
     Ok(r)
 }
 
-/// Where the writer's own file goes in `compare` mode, beside the Python's.
-pub fn core_copy_path(output: &Path) -> PathBuf {
-    let mut name = output.file_name().map(|n| n.to_os_string()).unwrap_or_default();
-    name.push(".core");
-    output.with_file_name(name)
-}
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use serde_json::json;
 
-/// The first byte at which two parts differ, with a little text around it.
-fn first_difference(a: &[u8], b: &[u8]) -> (usize, String, String) {
-    let at = a.iter().zip(b).position(|(x, y)| x != y).unwrap_or(a.len().min(b.len()));
-    let window = |d: &[u8]| String::from_utf8_lossy(&d[at.saturating_sub(60).min(d.len())..(at + 140).min(d.len())]).into_owned();
-    (at, window(a), window(b))
-}
-
-/// Engine `compare`: the Python generator makes the served file (through `inner`); the writer makes its own; every part must be equal, byte for byte, in the
-/// same order, and the warnings the same. A difference fails the job as the permanent `docx_engine_mismatch`, with the part names and the first differing bytes.
-pub async fn run_compare(inner: &DocxBackend, job: &DocxJob, job_file: &Path, ctx: Option<&JobCtx>) -> Result<SeamReport, JobError> {
-    let py = inner.run_python(job, job_file, ctx).await?;
-    let started = Instant::now();
-    let (core_bytes, core_warnings, paragraphs) = build(job).await?;
-    let py_bytes = tokio::fs::read(&job.output_path).await.map_err(|e| JobError::transient("docx_output_missing", format!("{}: {e}", job.output_path.display())))?;
-    let copy = core_copy_path(&job.output_path);
-    tokio::fs::write(&copy, &core_bytes).await.map_err(|e| JobError::transient("scratch_io", format!("{}: {e}", copy.display())))?;
-    let (a, b) = (
-        doc_docx::package::read_parts(&py_bytes).map_err(|e| JobError::transient("docx_output_invalid", format!("the Python package: {e}")))?,
-        doc_docx::package::read_parts(&core_bytes).map_err(|e| typed(&e))?,
-    );
-    let mut problems: Vec<String> = Vec::new();
-    let (an, bn): (Vec<&str>, Vec<&str>) = (a.iter().map(|p| p.0.as_str()).collect(), b.iter().map(|p| p.0.as_str()).collect());
-    if an != bn {
-        problems.push(format!("the parts differ in name or order: python {an:?}, core {bn:?}"));
+    fn job(parts: Value) -> DocxJob {
+        DocxJob { version: 2, job_id: "t".into(), request_id: "r".into(), request_key: "k".into(), output_path: std::env::temp_dir().join("docx-core-unit.docx"), book_name: "Luke".into(), title1: "A".into(), title2: "B".into(), year: 2026, parts }
     }
-    for ((name, x), (_, y)) in a.iter().zip(&b) {
-        if x != y {
-            let (at, px, cx) = first_difference(x, y);
-            problems.push(format!("{name}: python {} bytes, core {} bytes, first difference at byte {at}:\n  python …{px}…\n  core   …{cx}…", x.len(), y.len()));
+
+    #[tokio::test]
+    async fn parts_that_are_not_a_list_are_the_permanent_docx_input_rejected() {
+        for bad in [json!({"content": "x"}), json!("x"), json!([1, 2])] {
+            let e = run_core(&job(bad), None).await.err().unwrap();
+            assert!(matches!(&e, JobError::Permanent { code, .. } if *code == "docx_input_rejected"), "{e}");
         }
     }
-    if py.result.warnings != core_warnings {
-        problems.push(format!("warnings differ: python {:?}, core {:?}", py.result.warnings, core_warnings));
-    }
-    if problems.is_empty() {
-        info!(request_id = %job.request_id, engine = "compare", parts = a.len(), paragraphs, python_bytes = py_bytes.len(), core_bytes = core_bytes.len(), python_ms = py.wall.as_millis() as u64, core_ms = started.elapsed().as_millis() as u64, "docx engines identical");
-        Ok(py)
-    } else {
-        let detail = problems.join("\n");
-        error!(request_id = %job.request_id, engine = "compare", "docx engines differ:\n{detail}");
-        Err(JobError::permanent("docx_engine_mismatch", format!("the core's docx differs from the Python's: {}", detail.chars().take(1500).collect::<String>())))
+
+    #[tokio::test]
+    async fn a_panic_in_the_writer_is_the_transient_docx_render_failed() {
+        fn boom(_: &Job) -> Result<(Vec<u8>, doc_docx::Built), DocxError> {
+            panic!("the writer broke");
+        }
+        let e = build_with(&job(json!([{"content": "<p>x</p>"}])), boom).await.err().unwrap();
+        assert!(matches!(&e, JobError::Transient { code, .. } if *code == "docx_render_failed"), "{e}");
     }
 }

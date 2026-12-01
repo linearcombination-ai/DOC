@@ -121,7 +121,7 @@ pub fn run_core_with_readers(request: &Value, infos: &[RepoInfo], unresolved: &[
     Ok(CoreResult { parts, findings, title1: parsed.title1, title2: parsed.title2 })
 }
 
-/// Test hook, never set in production: make the core hang or crash for the first N runs.
+/// Test hook, never set in production: make the core hang, crash or run slowly (`slow:SECONDS`) for the first N runs.
 fn fault_due() -> Option<String> {
     let fault = std::env::var("DOC_CORE_FAULT").ok().filter(|f| !f.is_empty())?;
     let times: u32 = std::env::var("DOC_CORE_FAULT_TIMES").ok().and_then(|t| t.parse().ok()).unwrap_or(u32::MAX);
@@ -150,6 +150,13 @@ pub fn child_main(input: &Path, output: &Path) -> i32 {
                 }
             }
             "crash" => std::process::abort(),
+            // `slow:SECONDS`: a core that takes that long (a job in flight for the tests that kill, drain or restart things around it)
+            slow if slow.starts_with("slow:") => {
+                if let Ok(path) = std::env::var("DOC_CORE_PIDFILE") {
+                    let _ = std::fs::write(path, std::process::id().to_string());
+                }
+                std::thread::sleep(Duration::from_secs_f64(slow[5..].parse().unwrap_or(1.0)));
+            }
             _ => {}
         }
     }

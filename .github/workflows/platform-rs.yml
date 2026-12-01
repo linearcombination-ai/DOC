@@ -34,9 +34,9 @@ permissions:
 
 env:
   RUST_VERSION: "1.100.0"
-  # The Python service (pyworker) is a compose profile, not started by default. Every job but the smoke job runs the comparison and rollback paths and needs it;
-  # the smoke job runs the DEFAULT stack and says so (COMPOSE_PROFILES empty there).
-  COMPOSE_PROFILES: python
+  # There is no Python service and no engine switch: the worker makes the docx with the Rust writer and the PDF with Prince (or the `weasyprint` command).
+  # The Python generator (platform-rs/python/docx) is a CI-only oracle: the jobs that dump the writer's inputs (DOC_JOBD_DUMP_PARTS) compare each docx with it
+  # part by part afterwards (platform-rs/ci/docx_compare.py).
   KITCHEN_REF: v0.1.24
   KITCHEN_REPO: https://github.com/WycliffeAssociates/scripture-kitchen
 
@@ -114,7 +114,7 @@ jobs:
       - name: hadolint
         working-directory: platform-rs
         run: |
-          for f in containers/core.Dockerfile containers/pyworker.Dockerfile containers/gateway/Dockerfile; do echo "== $f"; hadolint --config .hadolint.yaml "$f"; done
+          for f in containers/core.Dockerfile containers/gateway/Dockerfile; do echo "== $f"; hadolint --config .hadolint.yaml "$f"; done
       - name: actionlint
         run: actionlint .github/workflows/platform-rs.yml
       - name: compose files (schema and docker compose config)
@@ -134,8 +134,8 @@ jobs:
       - name: mypy --strict, no typing.Any
         working-directory: platform-rs
         run: |
-          MYPYPATH=python/docx mypy --strict python/seam_server.py python/docx_worker.py python/pdf_worker.py e2e/e2e_remote.py ci/check_compose.py ci/check_build_paths.py ci/e2e_table.py ci/loadgen.py ci/stats_summary.py \
-            ci/docx_check.py ci/docx_pages.py ci/docx_real.py ci/native_parity.py ci/pdf_look_check.py ci/look_golden.py ci/docx_golden.py ci/gen_entities.py python/pdf_look.py python/pdfcheck.py python/tests/docx_fixture.py python/tests/test_docx_items.py python/tests/test_docx_pages.py python/tests/test_native_parity.py python/tests/test_pdf_look.py
+          MYPYPATH=python/docx mypy --strict e2e/e2e_remote.py ci/check_compose.py ci/check_build_paths.py ci/e2e_table.py ci/loadgen.py ci/stats_summary.py \
+            ci/docx_check.py ci/docx_pages.py ci/docx_real.py ci/docx_compare.py ci/native_parity.py ci/pdf_look_check.py ci/look_golden.py ci/docx_golden.py ci/gen_entities.py python/pdf_look.py python/pdfcheck.py python/tests/docx_fixture.py python/tests/test_docx_items.py python/tests/test_docx_pages.py python/tests/test_docx_compare.py python/tests/test_native_parity.py python/tests/test_pdf_look.py
           python ci/check_no_any.py python ci e2e scripts
       - name: Python tests of the docx writer (items 2, 8, 9, 10, 11), of the PDF look (item 12) and of the CI comparison scripts
         working-directory: platform-rs
@@ -152,7 +152,7 @@ jobs:
           python ci/gen_entities.py --check
 
   # ---------------------------------------------------------------------------------------------------------------------------------------------
-  # The Rust workspace: clippy, the whole test suite against a real Valkey (the binary the stack runs) and a real Python seam service.
+  # The Rust workspace: clippy, the whole test suite against a real Valkey (the binary the stack runs) (no Python service: the docx is made in-process; WeasyPrint is installed for the PDF fallback test).
   # ---------------------------------------------------------------------------------------------------------------------------------------------
   rust:
     name: Rust tests (clippy, unit and integration against Valkey)
@@ -236,10 +236,6 @@ jobs:
             context: .
             file: platform-rs/containers/core.Dockerfile
             tag: doc-rs/core:local
-          - name: pyworker
-            context: .
-            file: platform-rs/containers/pyworker.Dockerfile
-            tag: doc-rs/pyworker:local
           # the worker: the core image plus the PDF engines it runs itself (Prince, WeasyPrint's command line, fonts): the `worker` stage of core.Dockerfile
           - name: worker
             context: .
@@ -301,8 +297,6 @@ jobs:
     if: ${{ always() && needs.build.result == 'success' && needs.plan.outputs.stack == 'true' }}
     runs-on: ubuntu-24.04
     timeout-minutes: 30
-    env:
-      COMPOSE_PROFILES: ""  # the default stack: no pyworker, the worker makes the docx (engine core) and the PDF (Prince, run by the worker) itself
     steps:
       - uses: actions/checkout@v4
       - uses: actions/download-artifact@v4
@@ -440,7 +434,7 @@ jobs:
       matrix:
         group: [1, 2, 3]
     env:
-      DOC_DOCX_ENGINE: compare  # the Python generator and the Rust writer run on every request; any byte of any part that differs fails the job (step 3)
+      DOC_JOBD_DUMP_PARTS: "1"  # the worker dumps each docx job's inputs beside the docx; the last step compares it with the Python generator part by part
       PYTEST_SPLITS: "3"
       PYTEST_GROUP: ${{ matrix.group }}
     steps:
@@ -456,8 +450,8 @@ jobs:
         working-directory: platform-rs
         run: |
           mkdir -p -m 0777 e2e-results ../ci-out
-          docker compose up -d --no-build valkey pyworker api worker gateway
-          bash ci/wait-healthy.sh 300 valkey pyworker api worker gateway
+          docker compose up -d --no-build valkey api worker gateway
+          bash ci/wait-healthy.sh 300 valkey api worker gateway
           bash ci/stats-sampler.sh ../ci-out/stats.csv 5 &
       - name: DOC's tests/e2e/doc against the Rust stack
         working-directory: platform-rs
@@ -467,6 +461,18 @@ jobs:
           docker compose -f docker-compose.yml -f docker-compose.e2e.yml --profile e2e run --rm -T test-runner 2>&1 | tee ../ci-out/pytest.txt
           code=${PIPESTATUS[0]}
           echo "pytest_seconds=$(( $(date +%s) - start )) exit=$code" | tee ../ci-out/timing.txt "$GITHUB_STEP_SUMMARY"
+          exit "$code"
+      - name: "docx against the Python generator, part by part (CI-only oracle, this group's docx jobs, if it ran any)"
+        if: always()
+        working-directory: platform-rs
+        run: |
+          set +e
+          mkdir -p "$RUNNER_TEMP/docx-jobs" ../ci-out
+          # the dumped jobs and the served docx, copied out of the output volume (it is not published to the host); the copy is not uploaded (it can be large)
+          docker run --rm -v doc-rs_output:/o:ro -v "$RUNNER_TEMP/docx-jobs:/out" alpine sh -c 'cp /o/*.docx-job.json /o/*.docx /out/ && chmod -R a+rwX /out' || echo "no docx job file in the output volume"
+          python3 ci/docx_compare.py "$RUNNER_TEMP/docx-jobs" --min 0 2>&1 | tee ../ci-out/docx-compare.txt
+          code=${PIPESTATUS[0]}
+          { echo '### docx: Rust writer against the Python generator, part by part'; echo '```'; tail -n 40 ../ci-out/docx-compare.txt; echo '```'; } >> "$GITHUB_STEP_SUMMARY"
           exit "$code"
       - name: Logs and state
         if: always()
@@ -625,7 +631,7 @@ jobs:
         run: |
           mkdir -p -m 0777 ../ci-out ../e2e-results
           docker compose up -d --no-build
-          bash ci/wait-healthy.sh 300 valkey pyworker api worker gateway frontend
+          bash ci/wait-healthy.sh 300 valkey api worker gateway frontend
           bash ci/stats-sampler.sh ../ci-out/stats.csv 5 &
       - name: DOC's Playwright tests against the Rust stack
         run: |
@@ -679,7 +685,7 @@ jobs:
         run: |
           mkdir -p -m 0777 ../ci-out ../e2e-results
           docker compose up -d --no-build
-          bash ci/wait-healthy.sh 300 valkey pyworker api worker gateway frontend
+          bash ci/wait-healthy.sh 300 valkey api worker gateway frontend
       - name: DOC's Playwright tests, shard 1 of 4, with DOC's book-name rule
         run: |
           start=$(date +%s)
@@ -785,7 +791,7 @@ jobs:
           retention-days: 30
 
   # ---------------------------------------------------------------------------------------------------------------------------------------------
-  # Operations in containers (the P6 fault, burst and soak work carried over): limits, SIGTERM drain, SIGKILL mid-job, crash of the Python service,
+  # Operations in containers (the P6 fault, burst and soak work carried over): limits, SIGTERM drain, SIGKILL mid-job, crash of the PDF engine,
   # Valkey restart, API crash, 24 documents at once, rollback to another image tag on the same volumes, and a soak with memory sampled per container.
   # ---------------------------------------------------------------------------------------------------------------------------------------------
   ops:
@@ -810,7 +816,7 @@ jobs:
         run: |
           mkdir -p ../ci-out
           docker compose up -d --no-build
-          bash ci/wait-healthy.sh 300 valkey pyworker api worker gateway frontend
+          bash ci/wait-healthy.sh 300 valkey api worker gateway frontend
           docker stats --no-stream --format 'table {{.Name}}\t{{.MemUsage}}\t{{.MemPerc}}\t{{.CPUPerc}}\t{{.PIDs}}' | tee ../ci-out/ops-stats-at-rest.txt
       - name: Scenarios
         working-directory: platform-rs
@@ -849,13 +855,11 @@ jobs:
     timeout-minutes: 45
     # the native suite can keep every worker busy; the defaults (2 jobs at once) were what limited run 1 (388 s)
     env:
-      DOC_DOCX_ENGINE: compare  # the Python generator and the Rust writer run on every request; any byte of any part that differs fails the job (step 3)
+      DOC_JOBD_DUMP_PARTS: "1"  # the worker dumps each docx job's inputs beside the docx; the last step compares it with the Python generator part by part
       RUSTUP_TOOLCHAIN: "1.100.0"  # = RUST_VERSION (the env context is not available here); beats platform-rs/rust-toolchain.toml (the minimum), as in the rust job
       WORKER_CONCURRENCY: "6"
       WORKER_CPUS: "4"
       WORKER_MEM: 3g
-      PYWORKER_CONCURRENCY: "4"
-      PYWORKER_CPUS: "4"
       NATIVE_CONCURRENCY: "24"
     steps:
       - uses: actions/checkout@v4
@@ -885,8 +889,8 @@ jobs:
         working-directory: platform-rs
         run: |
           mkdir -p ../ci-out
-          docker compose up -d --no-build valkey pyworker api worker gateway
-          bash ci/wait-healthy.sh 300 valkey pyworker api worker gateway
+          docker compose up -d --no-build valkey api worker gateway
+          bash ci/wait-healthy.sh 300 valkey api worker gateway
       - name: The native suite
         working-directory: platform-rs
         run: |
@@ -896,6 +900,18 @@ jobs:
             --concurrency "${NATIVE_CONCURRENCY:-8}" --junit ../ci-out/junit.xml --markdown ../ci-out/native.md 2>&1 | tee ../ci-out/native.txt
           code=${PIPESTATUS[0]}
           echo "native_seconds=$(( $(date +%s) - start )) exit=$code" | tee ../ci-out/timing.txt "$GITHUB_STEP_SUMMARY"
+          exit "$code"
+      - name: "docx against the Python generator, part by part (CI-only oracle, the catalogue holds 23 distinct docx requests)"
+        if: always()
+        working-directory: platform-rs
+        run: |
+          set +e
+          mkdir -p "$RUNNER_TEMP/docx-jobs" ../ci-out
+          # the dumped jobs and the served docx, copied out of the output volume (it is not published to the host); the copy is not uploaded (it can be large)
+          docker run --rm -v doc-rs_output:/o:ro -v "$RUNNER_TEMP/docx-jobs:/out" alpine sh -c 'cp /o/*.docx-job.json /o/*.docx /out/ && chmod -R a+rwX /out' || echo "no docx job file in the output volume"
+          python3 ci/docx_compare.py "$RUNNER_TEMP/docx-jobs" --min 20 2>&1 | tee ../ci-out/docx-compare.txt
+          code=${PIPESTATUS[0]}
+          { echo '### docx: Rust writer against the Python generator, part by part'; echo '```'; tail -n 40 ../ci-out/docx-compare.txt; echo '```'; } >> "$GITHUB_STEP_SUMMARY"
           exit "$code"
       - name: Logs
         if: always()
@@ -949,7 +965,7 @@ jobs:
 
   # ---------------------------------------------------------------------------------------------------------------------------------------------
   # The all-66-books test (item 1): ceb and en, every book, every resource type each offers, one request; slow, so its own job (marker [all66], never
-  # started by [all]). More memory for the worker and the Python service than the defaults: the document is the largest the API takes.
+  # started by [all]). More memory for the worker than the default: the document is the largest the API takes.
   # ---------------------------------------------------------------------------------------------------------------------------------------------
   all66:
     name: All 66 books, ceb and en, every resource type
@@ -958,10 +974,9 @@ jobs:
     runs-on: ubuntu-24.04
     timeout-minutes: 120
     env:
-      DOC_DOCX_ENGINE: compare  # the Python generator and the Rust writer run on every request; any byte of any part that differs fails the job (step 3)
+      DOC_JOBD_DUMP_PARTS: "1"  # the worker dumps each docx job's inputs beside the docx; the last step compares it with the Python generator part by part
       RUSTUP_TOOLCHAIN: "1.100.0"  # = RUST_VERSION (the env context is not available here); beats platform-rs/rust-toolchain.toml (the minimum), as in the rust job
       WORKER_MEM: 4g
-      PYWORKER_MEM: 6g
       API_MEM: 1g
     steps:
       - uses: actions/checkout@v4
@@ -991,8 +1006,8 @@ jobs:
         working-directory: platform-rs
         run: |
           mkdir -p ../ci-out
-          docker compose up -d --no-build valkey pyworker api worker gateway
-          bash ci/wait-healthy.sh 300 valkey pyworker api worker gateway
+          docker compose up -d --no-build valkey api worker gateway
+          bash ci/wait-healthy.sh 300 valkey api worker gateway
           bash ci/stats-sampler.sh ../ci-out/stats.csv 10 &
       - name: The all-66-books test
         working-directory: platform-rs
@@ -1003,6 +1018,18 @@ jobs:
           code=${PIPESTATUS[0]}
           echo "all66_seconds=$(( $(date +%s) - start )) exit=$code" | tee ../ci-out/timing.txt
           { echo '### All 66 books'; echo '```'; cat ../ci-out/all66.txt ../ci-out/timing.txt; echo '```'; } >> "$GITHUB_STEP_SUMMARY"
+          exit "$code"
+      - name: "docx against the Python generator, part by part (CI-only oracle, the one all-books docx)"
+        if: always()
+        working-directory: platform-rs
+        run: |
+          set +e
+          mkdir -p "$RUNNER_TEMP/docx-jobs" ../ci-out
+          # the dumped jobs and the served docx, copied out of the output volume (it is not published to the host); the copy is not uploaded (it can be large)
+          docker run --rm -v doc-rs_output:/o:ro -v "$RUNNER_TEMP/docx-jobs:/out" alpine sh -c 'cp /o/*.docx-job.json /o/*.docx /out/ && chmod -R a+rwX /out' || echo "no docx job file in the output volume"
+          python3 ci/docx_compare.py "$RUNNER_TEMP/docx-jobs" --min 1 2>&1 | tee ../ci-out/docx-compare.txt
+          code=${PIPESTATUS[0]}
+          { echo '### docx: Rust writer against the Python generator, part by part'; echo '```'; tail -n 40 ../ci-out/docx-compare.txt; echo '```'; } >> "$GITHUB_STEP_SUMMARY"
           exit "$code"
       - name: Logs
         if: always()
@@ -1034,10 +1061,8 @@ jobs:
     runs-on: ubuntu-24.04
     timeout-minutes: 60
     env:
-      DOC_DOCX_ENGINE: compare  # the Python generator and the Rust writer run on every request; any byte of any part that differs fails the job (step 3)
+      DOC_JOBD_DUMP_PARTS: "1"  # the worker dumps each docx job's inputs beside the docx; the last step compares it with the Python generator part by part
       OLD_REF: b9d74bb1864351623949ae66e3e49cde4e1898a7
-      DOCX_KEEP_JOBS: /app/document_output/kept
-      PYWORKER_MEM: 4g
       WORKER_MEM: 4g
     steps:
       - uses: actions/checkout@v4
@@ -1060,13 +1085,25 @@ jobs:
         working-directory: platform-rs
         run: |
           mkdir -p ../ci-out
-          docker compose up -d --no-build valkey pyworker api worker gateway
-          bash ci/wait-healthy.sh 300 valkey pyworker api worker gateway
+          docker compose up -d --no-build valkey api worker gateway
+          bash ci/wait-healthy.sh 300 valkey api worker gateway
       - name: ceb + en, Luke, every resource type
         working-directory: platform-rs
         run: |
           set -o pipefail
           python3 ci/docx_real.py --api http://localhost:5005 --files http://localhost:8089 --out ../ci-out/docx --old-src "$RUNNER_TEMP/old/platform-rs/python/docx" 2>&1 | tee ../ci-out/docx-real.txt
+      - name: "docx against the Python generator, part by part (CI-only oracle, the one ceb+en docx)"
+        if: always()
+        working-directory: platform-rs
+        run: |
+          set +e
+          mkdir -p "$RUNNER_TEMP/docx-jobs" ../ci-out
+          # the dumped jobs and the served docx, copied out of the output volume (it is not published to the host); the copy is not uploaded (it can be large)
+          docker run --rm -v doc-rs_output:/o:ro -v "$RUNNER_TEMP/docx-jobs:/out" alpine sh -c 'cp /o/*.docx-job.json /o/*.docx /out/ && chmod -R a+rwX /out' || echo "no docx job file in the output volume"
+          python3 ci/docx_compare.py "$RUNNER_TEMP/docx-jobs" --min 1 2>&1 | tee ../ci-out/docx-compare.txt
+          code=${PIPESTATUS[0]}
+          { echo '### docx: Rust writer against the Python generator, part by part'; echo '```'; tail -n 40 ../ci-out/docx-compare.txt; echo '```'; } >> "$GITHUB_STEP_SUMMARY"
+          exit "$code"
       - name: Logs
         if: always()
         working-directory: platform-rs
@@ -1096,9 +1133,7 @@ jobs:
     runs-on: ubuntu-24.04
     timeout-minutes: 60
     env:
-      DOC_JOBD_DUMP_PARTS: "1"  # the worker keeps the PDF's HTML and its parts, so the Python pdf_look.py can be run on the same parts and compared
-      DOC_DOCX_ENGINE: compare  # the Python generator and the Rust writer run on every request; any byte of any part that differs fails the job (step 3)
-      PYWORKER_MEM: 4g
+      DOC_JOBD_DUMP_PARTS: "1"  # the worker keeps the PDF's HTML and its parts (the Python pdf_look.py is run on the same parts and compared) and each docx job's inputs (ci/docx_compare.py)
       WORKER_MEM: 4g
     steps:
       - uses: actions/checkout@v4
@@ -1117,8 +1152,8 @@ jobs:
         working-directory: platform-rs
         run: |
           mkdir -p ../ci-out
-          docker compose up -d --no-build valkey pyworker api worker gateway
-          bash ci/wait-healthy.sh 300 valkey pyworker api worker gateway
+          docker compose up -d --no-build valkey api worker gateway
+          bash ci/wait-healthy.sh 300 valkey api worker gateway
       - name: ceb + en, Luke, every resource type, docx and PDF (WeasyPrint, Prince)
         working-directory: platform-rs
         run: |
@@ -1143,6 +1178,18 @@ jobs:
             for v in 16.1 16.2; do echo "| Prince $v on this runner | $(pdfinfo "ci-out/pdf-look/luke-prince-$v.pdf" | awk '/^Pages:/{print $2}') | $(stat -c %s "ci-out/pdf-look/luke-prince-$v.pdf") |"; done
             echo "| the worker image's WeasyPrint | $(pdfinfo ci-out/pdf-look/luke-weasyprint.pdf | awk '/^Pages:/{print $2}') | $(stat -c %s ci-out/pdf-look/luke-weasyprint.pdf) |"
           } | tee -a ci-out/pdf-look/pdf-look-summary.md | tee -a "$GITHUB_STEP_SUMMARY"
+      - name: "docx against the Python generator, part by part (CI-only oracle, the one ceb+en docx)"
+        if: always()
+        working-directory: platform-rs
+        run: |
+          set +e
+          mkdir -p "$RUNNER_TEMP/docx-jobs" ../ci-out
+          # the dumped jobs and the served docx, copied out of the output volume (it is not published to the host); the copy is not uploaded (it can be large)
+          docker run --rm -v doc-rs_output:/o:ro -v "$RUNNER_TEMP/docx-jobs:/out" alpine sh -c 'cp /o/*.docx-job.json /o/*.docx /out/ && chmod -R a+rwX /out' || echo "no docx job file in the output volume"
+          python3 ci/docx_compare.py "$RUNNER_TEMP/docx-jobs" --min 1 2>&1 | tee ../ci-out/docx-compare.txt
+          code=${PIPESTATUS[0]}
+          { echo '### docx: Rust writer against the Python generator, part by part'; echo '```'; tail -n 40 ../ci-out/docx-compare.txt; echo '```'; } >> "$GITHUB_STEP_SUMMARY"
+          exit "$code"
       - name: Logs
         if: always()
         working-directory: platform-rs
@@ -1183,7 +1230,7 @@ jobs:
         run: |
           mkdir -p -m 0777 ../ci-out ../shots
           docker compose up -d --no-build
-          bash ci/wait-healthy.sh 300 valkey pyworker api worker gateway frontend
+          bash ci/wait-healthy.sh 300 valkey api worker gateway frontend
       - name: Playwright, the tab test with screenshots (through the one-command compose file of the README, item 6)
         working-directory: platform-rs
         run: |
@@ -1311,7 +1358,6 @@ jobs:
       matrix:
         group: [latency, concurrency, bible-docx, bible-conc, bible-types, bible-pdf, nearcap, limits, limits-heavy, content, tw-ladder]
     env:
-      COMPOSE_PROFILES: ""  # the default stack: no pyworker (the worker makes the docx with engine core and the PDF with Prince itself)
       ASSET_CACHING_PERIOD: "1440"
     steps:
       - uses: actions/checkout@v4

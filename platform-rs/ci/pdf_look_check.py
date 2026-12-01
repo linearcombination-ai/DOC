@@ -5,19 +5,18 @@ for looking at.
 
     API=http://localhost:5005 FILES=http://localhost:8089 OUT=ci-out/pdf-look python3 ci/pdf_look_check.py
 
+The docx the Rust writer made is compared with the Python generator's by `ci/docx_compare.py` over the dumped jobs (the workflow runs it after this script).
 Needs pdfplumber and pymupdf. Exit 0 only when every check passed. mypy --strict clean, no typing.Any.
 """
 
 from __future__ import annotations
 
-import io
 import json
 import os
 import re
 import sys
 import time
 import urllib.request
-import zipfile
 from pathlib import Path
 
 sys.path.insert(0, str(Path(__file__).resolve().parent.parent / "python"))
@@ -103,29 +102,6 @@ def page_images(pdf: Path, prefix: str) -> list[Path]:
     return out
 
 
-def package_parts(data: bytes) -> list[tuple[str, bytes]]:
-    with zipfile.ZipFile(io.BytesIO(data)) as z:
-        return [(i.filename, z.read(i.filename)) for i in z.infolist()]
-
-
-def core_docx_lines(key: str) -> tuple[list[str], bool]:
-    """With DOC_DOCX_ENGINE=compare the worker places the Rust writer's own docx beside the Python's (`<key>.core.docx`): keep it (for a look in Word) and say
-    whether every part is byte-equal to the Python's. Returns the summary lines and whether it was a failure; no file (another engine) is not a failure."""
-    try:
-        fetch(key, "core.docx", OUT / "luke-core.docx")
-    except OSError as e:
-        return [f"The Rust writer's own docx was not placed ({e}): the stack was not running DOC_DOCX_ENGINE=compare.", ""], False
-    a, b = package_parts((OUT / "luke.docx").read_bytes()), package_parts((OUT / "luke-core.docx").read_bytes())
-    same = a == b
-    lines = [
-        "## docx: Python generator against the Rust writer (same request)",
-        "",
-        f"parts: {len(a)} (python), {len(b)} (core); every part byte-equal and in the same order: **{same}**; python {(OUT / 'luke.docx').stat().st_size} bytes, core {(OUT / 'luke-core.docx').stat().st_size} bytes (the container differs, the parts do not)",
-        "",
-    ]
-    return lines, not same
-
-
 def look_html_lines(key: str) -> tuple[list[str], bool]:
     """With DOC_JOBD_DUMP_PARTS the worker keeps the parts the PDF was made from and the HTML it wrote for the engine (`<key>.look-parts.json`, `<key>.look.html`):
     the Python `pdf_look.pdf_document` is run on the same parts and the two documents compared (numbers normalised: Python prints `12.0` where Rust prints `12`).
@@ -174,11 +150,9 @@ def main() -> int:
     docx = (OUT / "luke.docx").read_bytes()
     failed = bool(missing)
     summary = ["# PDF look against the docx", "", f"Luke, languages {', '.join(LANGS)}, resource types {types}", ""]
-    core_lines, core_differs = core_docx_lines(keys["docx"])
-    summary += core_lines
     look_lines, look_differs = look_html_lines(keys["prince"])
     summary += look_lines
-    failed = failed or core_differs or look_differs
+    failed = failed or look_differs
     for engine in ("weasyprint", "prince"):
         report = pdfcheck.check(docx, OUT / f"luke-{engine}.pdf")
         summary += [f"## {engine}", "", "| docx style | expected x (pt from margin) | observed x | size pt | bold | sampled | found |", "|---|---:|---|---:|---|---:|---:|"]

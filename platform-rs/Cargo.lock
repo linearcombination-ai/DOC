@@ -653,7 +653,6 @@ dependencies = [
  "nix",
  "rand",
  "redis",
- "reqwest",
  "rustls",
  "rustls-native-certs",
  "rustls-pki-types",

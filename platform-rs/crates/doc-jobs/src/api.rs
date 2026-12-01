@@ -29,7 +29,7 @@ pub struct JobsApi<S: JobStore> {
     pub store_kind: &'static str,
     pub limits: Limits,
     pub output_dir: PathBuf,
-    /// Whether `POST /documents` with `generate_pdf` can be served (it is not, until the PDF seam exists).
+    /// Whether `POST /documents` with `generate_pdf` can be served (it is not, unless DOC_PDF_ENGINE names an engine).
     pub pdf_enabled: bool,
     /// A process whose last report is older than this is down.
     pub alive_within: Duration,

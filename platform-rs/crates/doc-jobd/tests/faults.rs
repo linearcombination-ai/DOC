@@ -1,6 +1,6 @@
 #![allow(clippy::unwrap_used, clippy::expect_used, clippy::panic)]
 //! The fault-injection suite: every production requirement of the brief, on this host, no docker.
-//! Real Redis 8.12 (built here), real `doc-jobd` subprocesses, a real Python docx worker; only git
+//! Real Redis 8.12 (built here), real `doc-jobd` subprocesses; only git
 //! (a script that copies fixtures) and the catalog (a scripted HTTP server) are fakes.
 
 mod support;
@@ -96,7 +96,7 @@ fn log_has(log: &str, code: &str) -> bool {
 #[tokio::test(flavor = "multi_thread")]
 async fn identical_requests_in_flight_coalesce_to_one_job_and_one_output() {
     let rig = Rig::new("coalesce").await;
-    let d = rig.daemon("d", &[("DOCX_WORKER_FAULT", "slow:1.5"), ("DOCX_WORKER_FAULT_TIMES", "1"), ("DOCX_WORKER_FAULT_STATE", &rig.dir.path().join("fs").display().to_string())]).await;
+    let d = rig.daemon("d", &[("DOC_CORE_FAULT", "slow:1.5"), ("DOC_CORE_FAULT_TIMES", "1"), ("DOC_CORE_FAULT_STATE", &rig.dir.path().join("fs").display().to_string())]).await;
     let body = jude_request(json!({}));
     let base = d.base();
     let results = join_all((0..8).map(|_| post_docx(&rig.c, &base, &body))).await;
@@ -223,34 +223,6 @@ async fn catalog_outage_is_waited_out_not_failed() {
 // ----------------------------------------------------------------------------- deadlines kill hung work
 
 #[tokio::test(flavor = "multi_thread")]
-async fn a_hung_docx_worker_and_its_grandchild_are_killed_and_the_job_completes_on_retry() {
-    let rig = Rig::new("hang").await;
-    let pidfile = rig.dir.path().join("docx.pid");
-    let state = rig.dir.path().join("fault.state");
-    let d = rig.daemon("d", &[("DOCX_WORKER_FAULT", "hang-grandchild"), ("DOCX_WORKER_FAULT_TIMES", "1"), ("DOCX_WORKER_FAULT_STATE", &state.display().to_string()), ("DOCX_WORKER_PIDFILE", &pidfile.display().to_string()), ("DOC_JOBD_DOCX_DEADLINE_MS", "1500")]).await;
-    let t0 = Instant::now();
-    let id = rig.submit(&d, &jude_request(json!({}))).await;
-    // wait until the hung worker exists, remember both pids
-    let end = Instant::now() + Duration::from_secs(20);
-    let pids = loop {
-        let p = pids_in(&pidfile);
-        if p.len() == 2 {
-            break p;
-        }
-        assert!(Instant::now() < end, "worker never started");
-        tokio::time::sleep(Duration::from_millis(20)).await;
-    };
-    assert!(pids.iter().all(|p| pid_alive(*p)), "alive while hung: {pids:?}");
-    assert!(wait_gone(&pids, Duration::from_secs(8)).await, "worker {} and grandchild {} must be gone after the deadline", pids[0], pids[1]);
-    let killed_after = t0.elapsed();
-    let (_, last) = watch(&rig.c, &d.base(), &id, Duration::from_secs(60)).await;
-    assert_eq!(last["state"], "SUCCESS");
-    assert_eq!(rig.hget(&id, "attempt").await.as_deref(), Some("2"));
-    assert!(log_has(&d.log_text(), "docx_worker_timeout"));
-    println!("hung worker pid {} + grandchild {} gone {} ms after submit (deadline 1500 ms); job completed on attempt 2", pids[0], pids[1], killed_after.as_millis());
-}
-
-#[tokio::test(flavor = "multi_thread")]
 async fn a_hung_clone_is_killed_at_the_clone_timeout_and_the_job_completes_once_git_recovers() {
     let rig = Rig::new("stage").await;
     rig.git.mode("hang");
@@ -279,11 +251,11 @@ async fn a_hung_clone_is_killed_at_the_clone_timeout_and_the_job_completes_once_
 }
 
 #[tokio::test(flavor = "multi_thread")]
-async fn the_per_attempt_ceiling_kills_a_slow_docx_worker() {
+async fn the_per_attempt_ceiling_kills_a_slow_core() {
     let rig = Rig::new("ceiling").await;
-    let pidfile = rig.dir.path().join("docx.pid");
+    let pidfile = rig.dir.path().join("core.pid");
     let state = rig.dir.path().join("fault.state");
-    let d = rig.daemon("d", &[("DOCX_WORKER_FAULT", "slow:30"), ("DOCX_WORKER_FAULT_TIMES", "1"), ("DOCX_WORKER_FAULT_STATE", &state.display().to_string()), ("DOCX_WORKER_PIDFILE", &pidfile.display().to_string()), ("DOC_JOBD_JOB_CEILING_MS", "2500")]).await;
+    let d = rig.daemon("d", &[("DOC_CORE_FAULT", "slow:30"), ("DOC_CORE_FAULT_TIMES", "1"), ("DOC_CORE_FAULT_STATE", &state.display().to_string()), ("DOC_CORE_PIDFILE", &pidfile.display().to_string()), ("DOC_JOBD_JOB_CEILING_MS", "2500")]).await;
     let id = rig.submit(&d, &jude_request(json!({}))).await;
     let end = Instant::now() + Duration::from_secs(20);
     let pids = loop {
@@ -294,46 +266,10 @@ async fn the_per_attempt_ceiling_kills_a_slow_docx_worker() {
         assert!(Instant::now() < end);
         tokio::time::sleep(Duration::from_millis(20)).await;
     };
-    assert!(wait_gone(&pids, Duration::from_secs(10)).await, "worker {pids:?} must die with its attempt");
+    assert!(wait_gone(&pids, Duration::from_secs(10)).await, "core {pids:?} must die with its attempt");
     let (_, last) = watch(&rig.c, &d.base(), &id, Duration::from_secs(60)).await;
     assert_eq!(last["state"], "SUCCESS");
     assert!(log_has(&d.log_text(), "job_ceiling"));
-}
-
-#[tokio::test(flavor = "multi_thread")]
-async fn a_crashing_docx_worker_is_transient_and_a_rejecting_one_is_permanent() {
-    let rig = Rig::new("crash").await;
-    let state = rig.dir.path().join("fault.state");
-    let d = rig.daemon("d", &[("DOCX_WORKER_FAULT", "crash"), ("DOCX_WORKER_FAULT_TIMES", "2"), ("DOCX_WORKER_FAULT_STATE", &state.display().to_string())]).await;
-    let id = rig.submit(&d, &jude_request(json!({}))).await;
-    let (_, last) = watch(&rig.c, &d.base(), &id, Duration::from_secs(60)).await;
-    assert_eq!(last["state"], "SUCCESS");
-    assert_eq!(rig.hget(&id, "attempt").await.as_deref(), Some("3"), "two segfaults, then success");
-    assert!(log_has(&d.log_text(), "docx_worker_crashed"));
-    // a version the worker does not know: exit 2, permanent
-    let rig2 = Rig::new("reject").await;
-    let spec = rig2.dir.path().join("worker.py");
-    std::fs::write(&spec, "import sys\nprint('unsupported DocxJob version', file=sys.stderr)\nsys.exit(2)\n").unwrap();
-    let d2 = rig2.daemon("d", &[("DOC_JOBD_DOCX_WORKER", &spec.display().to_string())]).await;
-    let id2 = rig2.submit(&d2, &jude_request(json!({}))).await;
-    let (_, last2) = watch(&rig2.c, &d2.base(), &id2, Duration::from_secs(60)).await;
-    assert_eq!(last2["state"], "FAILURE");
-    assert_eq!(last2["result"]["code"], "docx_input_rejected");
-    assert_eq!(last2["result"]["retryable"], false);
-    assert_eq!(rig2.hget(&id2, "attempt").await.as_deref(), Some("1"));
-}
-
-#[tokio::test(flavor = "multi_thread")]
-async fn a_truncated_docx_is_never_placed() {
-    let rig = Rig::new("truncated").await;
-    let state = rig.dir.path().join("fault.state");
-    let d = rig.daemon("d", &[("DOCX_WORKER_FAULT", "bad-output"), ("DOCX_WORKER_FAULT_TIMES", "1"), ("DOCX_WORKER_FAULT_STATE", &state.display().to_string())]).await;
-    let id = rig.submit(&d, &jude_request(json!({}))).await;
-    let (_, last) = watch(&rig.c, &d.base(), &id, Duration::from_secs(60)).await;
-    assert_eq!(last["state"], "SUCCESS");
-    assert!(log_has(&d.log_text(), "docx_output_invalid"), "the first, truncated output was refused");
-    let key = last["result"].as_str().unwrap();
-    assert_eq!(check_docx(&rig.setup().output.join(format!("{key}.docx")))["ok"], true);
 }
 
 // ----------------------------------------------------------------------------- worker death, Redis restart, shutdown
@@ -341,26 +277,26 @@ async fn a_truncated_docx_is_never_placed() {
 #[tokio::test(flavor = "multi_thread")]
 async fn sigkill_of_the_worker_mid_job_the_job_completes_once_and_the_output_is_valid() {
     let rig = Rig::new("sigkill").await;
-    let pidfile = rig.dir.path().join("docx.pid");
+    let pidfile = rig.dir.path().join("core.pid");
     let state = rig.dir.path().join("fault.state");
-    let faults: Vec<(&str, String)> = vec![("DOCX_WORKER_FAULT", "slow:6".into()), ("DOCX_WORKER_FAULT_TIMES", "1".into()), ("DOCX_WORKER_FAULT_STATE", state.display().to_string()), ("DOCX_WORKER_PIDFILE", pidfile.display().to_string())];
+    let faults: Vec<(&str, String)> = vec![("DOC_CORE_FAULT", "slow:6".into()), ("DOC_CORE_FAULT_TIMES", "1".into()), ("DOC_CORE_FAULT_STATE", state.display().to_string()), ("DOC_CORE_PIDFILE", pidfile.display().to_string())];
     let ex: Vec<(&str, &str)> = faults.iter().map(|(k, v)| (*k, v.as_str())).collect();
     let mut a = rig.daemon("a", &ex).await;
     let id = rig.submit(&a, &jude_request(json!({}))).await;
-    rig.wait_hist_contains(&id, "Converting to Docx", Duration::from_secs(30)).await;
+    rig.wait_hist_contains(&id, "Parsing asset files", Duration::from_secs(30)).await;
     let end = Instant::now() + Duration::from_secs(10);
     let orphan = loop {
         let p = pids_in(&pidfile);
         if p.len() == 1 {
             break p;
         }
-        assert!(Instant::now() < end, "docx worker never started");
+        assert!(Instant::now() < end, "core never started");
         tokio::time::sleep(Duration::from_millis(10)).await;
     };
     let t_kill = Instant::now();
     a.sigkill();
-    // nobody is left to kill the python worker's group: it must notice and leave by itself
-    assert!(wait_gone(&orphan, Duration::from_secs(5)).await, "orphaned docx worker {orphan:?} must exit when its parent dies");
+    // nobody is left to kill the core child's group: it ends by itself (its sleep is 6 s) and its answer goes nowhere
+    assert!(wait_gone(&orphan, Duration::from_secs(15)).await, "orphaned core {orphan:?} must end by itself");
     let orphan_gone_ms = t_kill.elapsed().as_millis();
     // a second worker takes over after the lease lapses
     let b = rig.daemon("b", &ex).await;
@@ -380,16 +316,16 @@ async fn sigkill_of_the_worker_mid_job_the_job_completes_once_and_the_output_is_
         tokio::time::sleep(Duration::from_millis(50)).await;
     }
     assert!(rig.scratch_dirs().is_empty(), "the dead attempt's scratch was removed: {:?}", rig.scratch_dirs());
-    println!("SIGKILL: orphan docx worker gone after {orphan_gone_ms} ms; SUCCESS {recovery_ms} ms after the kill (lease ttl 2000 ms); attempt 2; docx {v}");
+    println!("SIGKILL: orphan core gone after {orphan_gone_ms} ms; SUCCESS {recovery_ms} ms after the kill (lease ttl 2000 ms); attempt 2; docx {v}");
 }
 
 #[tokio::test(flavor = "multi_thread")]
 async fn redis_restart_mid_job_the_job_finishes_and_state_survives() {
     let mut rig = Rig::new("redisrestart").await;
     let state = rig.dir.path().join("fault.state");
-    let d = rig.daemon("d", &[("DOCX_WORKER_FAULT", "slow:4"), ("DOCX_WORKER_FAULT_TIMES", "1"), ("DOCX_WORKER_FAULT_STATE", &state.display().to_string()), ("DOC_JOBD_LEASE_TTL_MS", "6000")]).await;
+    let d = rig.daemon("d", &[("DOC_CORE_FAULT", "slow:4"), ("DOC_CORE_FAULT_TIMES", "1"), ("DOC_CORE_FAULT_STATE", &state.display().to_string()), ("DOC_JOBD_LEASE_TTL_MS", "6000")]).await;
     let id = rig.submit(&d, &jude_request(json!({}))).await;
-    rig.wait_hist_contains(&id, "Converting to Docx", Duration::from_secs(30)).await;
+    rig.wait_hist_contains(&id, "Parsing asset files", Duration::from_secs(30)).await;
     // a second request queued behind it must survive too
     let id2 = rig.submit(&d, &jude_request(json!({"use_chapter_labels": true}))).await;
     rig.redis.shutdown().await;
@@ -416,9 +352,9 @@ async fn redis_restart_mid_job_the_job_finishes_and_state_survives() {
 async fn sigterm_drains_the_running_job_before_exit() {
     let rig = Rig::new("drain").await;
     let state = rig.dir.path().join("fault.state");
-    let mut d = rig.daemon("d", &[("DOCX_WORKER_FAULT", "slow:3"), ("DOCX_WORKER_FAULT_TIMES", "1"), ("DOCX_WORKER_FAULT_STATE", &state.display().to_string())]).await;
+    let mut d = rig.daemon("d", &[("DOC_CORE_FAULT", "slow:3"), ("DOC_CORE_FAULT_TIMES", "1"), ("DOC_CORE_FAULT_STATE", &state.display().to_string())]).await;
     let id = rig.submit(&d, &jude_request(json!({}))).await;
-    rig.wait_hist_contains(&id, "Converting to Docx", Duration::from_secs(30)).await;
+    rig.wait_hist_contains(&id, "Parsing asset files", Duration::from_secs(30)).await;
     let t = Instant::now();
     d.sigterm();
     tokio::time::sleep(Duration::from_millis(1200)).await;
@@ -438,17 +374,25 @@ async fn sigterm_drains_the_running_job_before_exit() {
 #[tokio::test(flavor = "multi_thread")]
 async fn when_the_drain_deadline_passes_the_job_goes_back_to_the_queue_for_another_worker() {
     let rig = Rig::new("drainlate").await;
-    let pidfile = rig.dir.path().join("docx.pid");
+    let pidfile = rig.dir.path().join("core.pid");
     let state = rig.dir.path().join("fault.state");
-    let ex = [("DOCX_WORKER_FAULT", "slow:20"), ("DOCX_WORKER_FAULT_TIMES", "1"), ("DOCX_WORKER_FAULT_STATE", &*state.display().to_string()), ("DOCX_WORKER_PIDFILE", &*pidfile.display().to_string()), ("DOC_JOBD_DRAIN_DEADLINE_MS", "800")];
+    let ex = [("DOC_CORE_FAULT", "slow:20"), ("DOC_CORE_FAULT_TIMES", "1"), ("DOC_CORE_FAULT_STATE", &*state.display().to_string()), ("DOC_CORE_PIDFILE", &*pidfile.display().to_string()), ("DOC_JOBD_DRAIN_DEADLINE_MS", "800")];
     let mut a = rig.daemon("a", &ex).await;
     let id = rig.submit(&a, &jude_request(json!({}))).await;
-    rig.wait_hist_contains(&id, "Converting to Docx", Duration::from_secs(30)).await;
-    let pids = pids_in(&pidfile);
+    rig.wait_hist_contains(&id, "Parsing asset files", Duration::from_secs(30)).await;
+    let end = Instant::now() + Duration::from_secs(10);
+    let pids = loop {
+        let p = pids_in(&pidfile);
+        if !p.is_empty() {
+            break p;
+        }
+        assert!(Instant::now() < end, "core never started");
+        tokio::time::sleep(Duration::from_millis(10)).await;
+    };
     a.sigterm();
     let status = a.wait_exit(Duration::from_secs(20)).await.expect("exits after the short drain");
     assert!(status.success());
-    assert!(wait_gone(&pids, Duration::from_secs(3)).await, "the docx worker died with the drain");
+    assert!(wait_gone(&pids, Duration::from_secs(3)).await, "the core died with the drain");
     let mut rc = rig.redis.conn().await;
     let st: Option<String> = redis::cmd("HGET").arg(format!("t:job:{id}")).arg("st").query_async(&mut rc).await.unwrap();
     assert_eq!(st.as_deref(), Some("queued"), "released, not failed");
@@ -464,7 +408,7 @@ async fn when_the_drain_deadline_passes_the_job_goes_back_to_the_queue_for_anoth
 #[tokio::test(flavor = "multi_thread")]
 async fn concurrent_jobs_get_separate_scratch_directories_and_separate_outputs() {
     let rig = Rig::new("scratch").await;
-    let d = rig.daemon("d", &[("DOC_JOBD_CONCURRENCY", "4"), ("DOCX_WORKER_FAULT", "slow:1.5")]).await;
+    let d = rig.daemon("d", &[("DOC_JOBD_CONCURRENCY", "4"), ("DOC_CORE_FAULT", "slow:1.5")]).await;
     let bodies: Vec<Value> = vec![
         jude_request(json!({})),
         jude_request(json!({"use_chapter_labels": true})),
