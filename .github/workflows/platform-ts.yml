@@ -11,7 +11,7 @@ on:
   workflow_dispatch:
     inputs:
       jobs:
-        description: "Which jobs: all, static, unit, stack (build + smoke), e2e-api, e2e-native, e2e-all-books, e2e-ui, ops, pdf-look (a comma list also works). Note: workflow_dispatch only works for a workflow file on the default branch; on this branch use the commit-message markers instead"
+        description: "Which jobs: all, static, unit, stack (build + smoke), e2e-api, e2e-native, e2e-all-books, e2e-ui, ops, pdf-look, fresh-clone (a comma list also works). Note: workflow_dispatch only works for a workflow file on the default branch; on this branch use the commit-message markers instead"
         required: false
         default: all
 
@@ -45,6 +45,7 @@ jobs:
       e2e_ui: ${{ steps.sel.outputs.e2e_ui }}
       ops: ${{ steps.sel.outputs.ops }}
       pdf_look: ${{ steps.sel.outputs.pdf_look }}
+      fresh_clone: ${{ steps.sel.outputs.fresh_clone }}
     steps:
       - id: sel
         env:
@@ -61,13 +62,14 @@ jobs:
             case "$MSG" in *"[e2e-ui]"*) want="$want,e2e-ui";; esac
             case "$MSG" in *"[ops]"*) want="$want,ops";; esac
             case "$MSG" in *"[pdf]"*) want="$want,pdf-look";; esac
+            case "$MSG" in *"[e2e-fresh]"*) want="$want,fresh-clone";; esac
           fi
           has() { case ",$want," in *,all,*|*,"$1",*) echo true;; *) echo false;; esac; }
           # the stack job (build + smoke) is also needed by every end-to-end job
           stack=$(has stack); for j in e2e-api e2e-native e2e-all-books e2e-ui ops pdf-look; do [ "$(has $j)" = true ] && stack=true; done
           {
             echo "static=$(has static)"; echo "unit=$(has unit)"; echo "stack=$stack"
-            echo "e2e_api=$(has e2e-api)"; echo "e2e_native=$(has e2e-native)"; echo "e2e_all_books=$(has e2e-all-books)"; echo "e2e_ui=$(has e2e-ui)"; echo "ops=$(has ops)"; echo "pdf_look=$(has pdf-look)"
+            echo "e2e_api=$(has e2e-api)"; echo "e2e_native=$(has e2e-native)"; echo "e2e_all_books=$(has e2e-all-books)"; echo "e2e_ui=$(has e2e-ui)"; echo "ops=$(has ops)"; echo "pdf_look=$(has pdf-look)"; echo "fresh_clone=$(has fresh-clone)"
           } >> "$GITHUB_OUTPUT"
           echo "selected: $want" | tee -a "$GITHUB_STEP_SUMMARY"
 
@@ -147,6 +149,8 @@ jobs:
         run: |
           rustup toolchain install "$RUST_VERSION" --profile minimal --target wasm32-unknown-unknown
           rustup default "$RUST_VERSION"
+          # core/rust-toolchain.toml pins the fresh-clone toolchain (1.95.0); this job builds with the newer one on purpose, as the Docker images do
+          echo "RUSTUP_TOOLCHAIN=$RUST_VERSION" >> "$GITHUB_ENV"
           curl -fsSL "https://github.com/rustwasm/wasm-bindgen/releases/download/${WASM_BINDGEN_VERSION}/wasm-bindgen-${WASM_BINDGEN_VERSION}-x86_64-unknown-linux-musl.tar.gz" \
             | sudo tar -xz -C /usr/local/bin --strip-components=1 "wasm-bindgen-${WASM_BINDGEN_VERSION}-x86_64-unknown-linux-musl/wasm-bindgen"
       - uses: actions/cache@v4
@@ -191,6 +195,78 @@ jobs:
           name: unit-results
           path: ci-out
           retention-days: 7
+
+  # The README's "Fresh clone" commands, proved on a clean checkout: only node 24 and the toolchain core/rust-toolchain.toml pins are installed, vendor/kitchen
+  # must not exist before, and nothing creates it except scripts/fetch-kitchen.sh (called by the README's own line, and by `npm run core:wasm` itself).
+  # Selected by the commit marker [e2e-fresh]. No Docker, no image: it does not need the build job.
+  fresh-clone:
+    name: Fresh clone (README commands, node 24, pinned Rust)
+    needs: [plan]
+    if: ${{ needs.plan.outputs.fresh_clone == 'true' }}
+    runs-on: ubuntu-24.04
+    timeout-minutes: 45
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: "24"
+      - name: The clone is clean (no kitchen, no node_modules, no toolchain override)
+        run: |
+          test ! -e platform-ts/vendor/kitchen
+          test ! -e platform-ts/node_modules
+          test -z "${RUSTUP_TOOLCHAIN:-}"
+          node --version
+          case "$(node --version)" in v24.*) ;; *) echo "node 24 expected"; exit 1;; esac
+          rustup --version
+          cat platform-ts/core/rust-toolchain.toml
+      - name: README commands, in order
+        working-directory: platform-ts
+        env:
+          CARGO_BUILD_JOBS: "4"
+        run: |
+          set -euo pipefail
+          # the commands are read out of the README's fenced block between the fresh-clone markers; a command that is not there fails the job
+          block=$(awk '/<!-- fresh-clone:begin -->/{f=1;next} /<!-- fresh-clone:end -->/{f=0} f' README.md)
+          readme_cmd() {
+            local n; n=$(printf '%s\n' "$block" | awk -v p="$1" 'index($0, p) == 1' | wc -l)
+            [ "$n" = 1 ] || { echo "README's block must hold exactly one line starting with '$1' (found $n)"; exit 1; }
+            printf '%s\n' "$block" | awk -v p="$1" 'index($0, p) == 1' | sed -E 's/ {2,}#.*$//'
+          }
+          run() { local c; c=$(readme_cmd "$1"); echo "::group::$c"; bash -euo pipefail -c "$c"; echo "::endgroup::"; }
+          test ! -e vendor/kitchen
+          run "npm ci"
+          run "bash scripts/fetch-kitchen.sh"
+          test -f vendor/kitchen/canon/Cargo.toml
+          run "(cd core && rustup target add wasm32-unknown-unknown)"
+          (cd core && cargo --version && rustc --version && rustc --version | grep -q '^rustc 1\.95\.0 ')
+          run "cargo install wasm-bindgen-cli"
+          time run "npm run core:wasm"
+          ls -l core/pkg/doc_wasm_bg.wasm core/pkg-api/doc_wasm_bg.wasm
+          run "npm run typecheck"
+          run "npm run format:check"
+          run "npm run e2e:doc -- --list"
+      - name: npm run core:wasm alone fetches kitchen when it is missing
+        working-directory: platform-ts
+        run: |
+          rm -rf vendor/kitchen
+          test ! -e vendor/kitchen
+          WASM_ONLY=api CARGO_BUILD_JOBS=4 npm run core:wasm
+          test -f vendor/kitchen/canon/Cargo.toml
+          git -C vendor/kitchen rev-parse HEAD
+      - name: A wrong wasm-bindgen CLI is refused with the install command
+        working-directory: platform-ts
+        run: |
+          printf '#!/bin/sh\necho "wasm-bindgen 0.2.1"\n' > "$RUNNER_TEMP/wasm-bindgen"; chmod +x "$RUNNER_TEMP/wasm-bindgen"
+          if WASM_BINDGEN="$RUNNER_TEMP/wasm-bindgen" bash scripts/build-wasm.sh 2> "$RUNNER_TEMP/err.txt"; then echo "should have failed"; exit 1; fi
+          cat "$RUNNER_TEMP/err.txt"
+          grep -q "cargo install wasm-bindgen-cli --version 0.2.130 --locked" "$RUNNER_TEMP/err.txt"
+      - name: The e2e launchers say what to do when the lab directory is missing
+        working-directory: platform-ts
+        run: |
+          if bash tools/e2e/run-doc-e2e.sh x http://localhost:1 /tmp 2> "$RUNNER_TEMP/e2e-err.txt"; then echo "should have failed"; exit 1; fi
+          cat "$RUNNER_TEMP/e2e-err.txt"; grep -q "DOC_VENV" "$RUNNER_TEMP/e2e-err.txt"
+          if bash -c 'source tools/doc-celery/env.sh' 2> "$RUNNER_TEMP/env-err.txt"; then echo "should have failed"; exit 1; fi
+          cat "$RUNNER_TEMP/env-err.txt"; grep -q "LAB=" "$RUNNER_TEMP/env-err.txt"
 
   build:
     name: Build ${{ matrix.name }} image

@@ -4,6 +4,7 @@ description = "wasm-bindgen entry point: JSON in, JSON out."
 version.workspace = true
 edition.workspace = true
 publish.workspace = true
+rust-version.workspace = true
 [features]
 # `jobs` (default): the document-job ops (parse, assemble) and the crates they pull in (interleaver, markdown, kitchen USFM). The API process builds without it.
 default = ["jobs"]

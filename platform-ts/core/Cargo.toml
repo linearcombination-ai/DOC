@@ -3,7 +3,8 @@
 #   doc-books   pure core: catalog rows, locator, name rules, manifest reading, the book-list path   (no I/O, no kitchen)
 #   doc-kitchen the thin adapter: the only crate that names scripture-kitchen types
 #   doc-wasm    wasm-bindgen entry point: one JSON-in JSON-out function
-# kitchen is a read-only clone of WycliffeAssociates/scripture-kitchen v0.1.24 (0090c0be) at ../../.lab/_exp/kitchen.
+# kitchen is a read-only clone of WycliffeAssociates/scripture-kitchen v0.1.24 (0090c0be) at platform-ts/vendor/kitchen (gitignored); scripts/fetch-kitchen.sh creates it at the pinned commit, and scripts/build-wasm.sh runs that when it is missing.
+# kitchen v0.1.24 needs Rust 1.95 or newer: rust-toolchain.toml pins 1.95.0 and rust-version below says so.
 [workspace]
 resolver = "2"
 members = ["crates/doc-model", "crates/doc-books", "crates/doc-kitchen", "crates/doc-wasm", "crates/doc-request", "crates/doc-interleave", "crates/doc-md", "crates/doc-canon", "crates/doc-job"]
@@ -11,6 +12,7 @@ members = ["crates/doc-model", "crates/doc-books", "crates/doc-kitchen", "crates
 [workspace.package]
 version = "0.0.4"
 edition = "2021"
+rust-version = "1.95"
 publish = false
 
 [workspace.lints.rust]

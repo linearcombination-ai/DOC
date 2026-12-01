@@ -7,7 +7,7 @@ Experiment only. Nothing in DOC is changed, nothing is pushed, no pull request. 
 
 ## Ten-minute try-it path (no docker)
 
-Layout requirement: this directory sits one level under the DOC worktree root and the kitchen clone is at `<worktree>/_exp/kitchen` (`core/crates/doc-canon/Cargo.toml` paths); copy it elsewhere and those paths must be changed. Tools needed, all on a laptop: Node 26 (24 works), a Redis 8 or Valkey 9 server binary (built from source here, `BUILD_TLS=yes`; a distro package is fine), Python 3.12+, git, `curl`. To rebuild the wasm core: Rust stable with the `wasm32-unknown-unknown` target and the `wasm-bindgen` CLI 0.2.130. Where each was obtained on this host is in `docs/COMPARISON.md` (Run it).
+Layout requirement: this directory sits one level under the DOC worktree root and the kitchen clone is at `platform-ts/vendor/kitchen` (`bash scripts/fetch-kitchen.sh` creates it; `npm run core:wasm` runs that when it is missing; paths in `core/crates/doc-canon/Cargo.toml`). Tools needed, all on a laptop: Node 26 (24 works), a Redis 8 or Valkey 9 server binary (built from source here, `BUILD_TLS=yes`; a distro package is fine), Python 3.12+, git, `curl`. To rebuild the wasm core: the Rust toolchain `core/rust-toolchain.toml` pins (1.95.0, with the `wasm32-unknown-unknown` target) and the `wasm-bindgen` CLI 0.2.130 (`cargo install wasm-bindgen-cli --version 0.2.130 --locked`). Where each was obtained on this host is in `docs/COMPARISON.md` (Run it).
 
 ```bash
 cd prototype                                   # this directory
