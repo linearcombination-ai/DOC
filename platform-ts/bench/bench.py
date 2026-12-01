@@ -15,7 +15,8 @@ Groups (each is one CI job of at most 30 minutes; a group stops starting new cas
     nearcap       a docx request of 990 resources, raised worker limit (x3)
     limits        a ladder of growing requests at the compose memory limit until one fails, the failing rung again with a raised limit,
                   and the over-the-cap and over-the-body-size requests
-    limits-heavy  1000 resources (the cap) chosen as the heaviest mix (notes, words, commentary first), at the compose limit and raised
+    limits-heavy  1000 resources (the cap) chosen as the heaviest mix (notes, words, commentary first), then the words (tw) alone over many languages, at the compose limit and raised
+    content       small requests by resource type and size: what each build puts in the document (paragraphs, size, findings)
 
 Every case starts from a freshly created stack (containers recreated, output and queue volumes removed, git clones of the content kept), so each
 cgroup's own memory.peak is that case's peak and an out-of-memory kill is visible (memory.events oom_kill, docker State.OOMKilled and RestartCount,
@@ -719,12 +720,31 @@ class Ctx:
             rec["outcome"] = "success"
             if fetch:
                 rec.update(fetch_file(self.files, str(w["result"]), "docx" if kind == "docx" else "pdf", self.tmp))
+                rec["findings"] = self.findings(str(w["result"]))
         elif w["state"] == "FAILURE":
             r = w.get("result")
             rec["outcome"] = "typed_failure:" + (str(r.get("code")) if isinstance(r, dict) else "untyped")
         else:
             rec["outcome"] = "client_timeout"
         return rec
+
+    def findings(self, key: str) -> Json:
+        """The document's findings (what the shell says it skipped or could not do): their number and a tally by kind. The file server first, then the API route."""
+        for url in (f"{self.files}/{key}.findings.json", f"{self.api}/findings/documents/{key}"):
+            code, _, raw = http("GET", url, timeout=60)
+            j = jloads(raw) if code == 200 else None
+            if isinstance(j, dict) and isinstance(j.get("findings"), list):
+                j = j["findings"]
+            if isinstance(j, list):
+                tally: dict[str, int] = {}
+                for f in j:
+                    k = "?"
+                    if isinstance(f, dict):
+                        k = str(f.get("kind") or f.get("code") or f.get("type") or f.get("finding") or "?")
+                    tally[k] = tally.get(k, 0) + 1
+                top = sorted(tally.items(), key=lambda kv: -kv[1])[:6]
+                return {"count": len(j), "top": top, "first": j[0] if j and len(json.dumps(j[0])) < 400 else None}
+        return {"count": None}
 
     # --- planning from the public API (what the wizard offers) -----------------------------------------------------------------------------
     def get(self, path: str) -> object:
@@ -1097,6 +1117,35 @@ def g_limits(c: Ctx) -> None:
     c.case("over_the_limits", over_cap, need_s=60)
 
 
+def g_content(c: Ctx) -> None:
+    """What each build puts in a document for the same request: small requests by resource type and by size (one book, five epistles, the New Testament, the whole
+    Bible; ceb and en together, and each language alone for the whole Bible), docx paragraphs, size and findings. Cheap; it explains differences in the other cases."""
+    c.bootstrap()
+    bible = c.bible()
+    c.warm(bible, "bible")
+    nt = ["mat", "mrk", "luk", "jhn", "act", "rom", "1co", "2co", "gal", "eph", "php", "col", "1th", "2th", "1ti", "2ti", "tit", "heb", "jas", "1pe", "2pe", "1jn", "2jn", "3jn", "jud", "rev", "phm"]
+    sizes = [("jud", ["jud"]), ("epistles5", ["jud", "3jn", "2jn", "phm", "tit"]), ("luk", ["luk"]), ("nt", nt), ("all66", [])]
+
+    def probe() -> Json:
+        out: list[Json] = []
+        for t in ("ulb", "tn", "tq", "bc", "tw"):
+            for label, books in sizes:
+                reqs = [r for r in bible if r["resource_type"] == t and (not books or r["book_code"] in books)]
+                if not reqs or c.left() < 120:
+                    continue
+                r = c.doc("docx", body_of(reqs, "docx"), timeout=300, poll=0.5)
+                out.append({"type": t, "size": label, "resources": len(reqs), **{k: r.get(k) for k in ("outcome", "latency_s", "bytes", "paragraphs", "chapters", "verses", "sections", "findings")}})
+        for lang in ("en", "ceb"):
+            for t in ("tn", "ulb"):
+                reqs = [r for r in bible if r["resource_type"] == t and r["lang_code"] == lang]
+                if reqs and c.left() > 120:
+                    r = c.doc("docx", body_of(reqs, "docx"), timeout=300, poll=0.5)
+                    out.append({"type": t, "size": f"all66 {lang} only", "resources": len(reqs), **{k: r.get(k) for k in ("outcome", "latency_s", "bytes", "paragraphs", "chapters", "verses", "sections", "findings")}})
+        return {"outcome": "success", "probes": out}
+
+    c.case("content_probe", probe, mem=c.a.raised_mem, need_s=200)
+
+
 def g_limits_heavy(c: Ctx) -> None:
     """1000 resources (the cap) chosen to be the heaviest mix the catalogue offers: the translation notes, words and Bible-commentary types first, across the languages
     (English, Cebuano, then the others by size), at the compose memory limit and with the raised one."""
@@ -1108,6 +1157,11 @@ def g_limits_heavy(c: Ctx) -> None:
     c.warm(reqs, "heavy")
     whole_bible_case(c, "heavy1000_default", reqs, "docx", None, timeout=720, need_s=300, rung=1000)
     whole_bible_case(c, "heavy1000_raised", reqs, "docx", c.a.raised_mem, timeout=900, need_s=300, rung=1000)
+    # the words (tw) alone, 1000 requests over the languages that have them: whole-Bible parsing of the words was the biggest memory user in the per-type cases
+    tw = [r for r in big if r["resource_type"] == "tw"][:1000]
+    reqs2 = c.plan("tw_1000", lambda: tw)
+    whole_bible_case(c, "tw1000_default", reqs2, "docx", None, timeout=720, need_s=300, rung=len(tw))
+    whole_bible_case(c, "tw1000_raised", reqs2, "docx", c.a.raised_mem, timeout=900, need_s=300, rung=len(tw))
 
 
 GROUPS = {
@@ -1120,6 +1174,7 @@ GROUPS = {
     "nearcap": g_nearcap,
     "limits": g_limits,
     "limits-heavy": g_limits_heavy,
+    "content": g_content,
 }
 
 
