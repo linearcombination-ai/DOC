@@ -2,6 +2,36 @@
 
 An experiment, not a pull request: nothing here replaces DOC's code. DOC's own backend, frontend and compose files in the repository root are untouched; this directory is a second, complete backend (Rust core compiled to wasm, TypeScript shell, Python docx/PDF seam) that runs **instead of** DOC's FastAPI + Celery in its own compose file, behind DOC's own UI. The other build (Rust shell) lives on branch `exp/platform-rs`; the shell choice stays open until you have compared both.
 
+## Fresh clone (develop and test without Docker for the build, Docker for the stack)
+
+Exact commands, in order, from a clone with nothing installed but git. CI proves the build part on every commit that carries the marker `[e2e-fresh]` (job `fresh-clone`: clean checkout, only node 24 and rustup installed, `vendor/kitchen` asserted absent first, then these commands).
+
+<!-- fresh-clone:begin -->
+```bash
+cd platform-ts
+node --version                                     # must print v24 or newer (package.json "engines")
+npm ci                                             # the dependencies, from package-lock.json (typecheck, format:check, test and the e2e runners need them)
+bash scripts/fetch-kitchen.sh                      # scripture-kitchen at the pinned commit into vendor/kitchen (gitignored); `npm run core:wasm` runs it too when vendor/kitchen is missing
+(cd core && rustup target add wasm32-unknown-unknown)   # needs rustup (https://rustup.rs); run in core/ so it applies to the toolchain core/rust-toolchain.toml pins: Rust 1.95.0, the oldest that builds kitchen v0.1.24 (rustup installs it, and this target, by itself on the first cargo call in core/, so this line is the explicit form)
+cargo install wasm-bindgen-cli --version 0.2.130 --locked   # the CLI version Cargo.lock pins; core:wasm stops with this very command if the CLI is missing or another version
+npm run core:wasm                                  # builds core/pkg, core/pkg-api (and, with FAULT=1, core/pkg-fault): the wasm core
+npm run typecheck                                  # no Docker needed from here to e2e:doc -- --list
+npm run format:check
+npm run e2e:doc -- --list                          # lists the end-to-end cases without calling a service
+docker compose up -d --wait                        # the stack: UI :8001, API :5005, files :8089 (the first build takes 10 to 20 minutes)
+npm run e2e:doc                                    # DOC's own end-to-end tests, all of them (needs the stack)
+npm run e2e:doc -- --filter 'jude' --concurrency 4 # one test or a few (a regex on the test id), 4 requests at a time (default 8)
+npm run e2e:all-books                              # one request for all 66 books (slow; see the testing table below for the compose override it likes)
+pip install -r python/requirements.txt pytest pdfplumber   # the docx and PDF checks: weasyprint, jinja2, pytest, pdfplumber
+(cd python/tests && PYTHONPATH=../docxgen:.. python -m pytest -q .)   # the docx and PDF checks
+(cd ../frontend && npm ci && npx playwright install chromium && CI=true npx playwright test doc_test)   # DOC's Playwright tests against the running stack
+```
+<!-- fresh-clone:end -->
+
+No Docker is needed up to and including `npm run e2e:doc -- --list`. The docx and PDF checks also need Pango and a Noto font (`sudo apt-get install -y fonts-noto-core libpango-1.0-0 libpangoft2-1.0-0` on Debian or Ubuntu). `npm test` additionally needs a `valkey-server` or `redis-server` binary. The Docker images do not use `rust-toolchain.toml`: they build with their own pinned toolchain (`RUSTUP_TOOLCHAIN` in `docker/Dockerfile.*`), and so does CI.
+
+Files that default to the developer lab directory `_exp/` (gitignored, not part of a clone): `tools/doc-celery/env.sh` and `tools/e2e/run-doc-e2e.sh` (DOC's own FastAPI + Celery stack, for the comparison with DOC; both stop with a message that names the setup step), and `test/formats.test.ts` (`DOC_VENV_PYTHON`).
+
 ## Run it (shortest path)
 
 ```bash
@@ -63,7 +93,7 @@ Run: https://github.com/linearcombination-ai/DOC/actions/runs/45729013524 . The 
 | DOC's backend end-to-end tests, native TypeScript suite (454 tests, same ids and skips as DOC's `tests/e2e/doc`) | `npm run e2e:doc` | the stack running (API on :5005, files on :8089) |
 | The same backend tests as DOC's own pytest files (the parity oracle) | `docker compose -f docker-compose.yml -f docker-compose.e2e.yml --profile e2e run --rm test-runner` | Docker |
 | One request for all 66 books, `ceb` and `en`, every resource type both offer (slow, its own test) | `npm run e2e:all-books` (use `docker-compose.e2e-all-books.yml` for the larger deadlines and memory it needs) | the stack running |
-| docx checks (title page, no blank page, hyperlinks, running header) | `cd python/tests && PYTHONPATH=../docxgen python -m pytest -q .` | Python 3.12+ |
+| docx and PDF checks (title page, no blank page, hyperlinks, running header, PDF look) | `pip install -r python/requirements.txt pytest pdfplumber`, then `cd python/tests && PYTHONPATH=../docxgen:.. python -m pytest -q .` | Python 3.12+ |
 | Formatting (Prettier, no semicolons) | `npm run format:check` (fix with `npm run format`) | node |
 
 **DOC's Playwright tests, locally, with one command.** The tests are DOC's own (`frontend/tests/e2e/doc_test_*.ts`, built into the image from `frontend/testsDockerfile`, unchanged). The `ui-tests` service in `docker-compose.yml` runs them against the stack you have up: `docker compose up -d --wait` then `docker compose --profile ui-tests run --rm ui-tests`. The first run builds the test image (Playwright's Chromium image, a few minutes). Options by environment variable: `UI_TEST_FILTER` (a file name filter, default `doc_test`; e.g. `UI_TEST_FILTER=doc_test_layout_nt_tab`), `PLAYWRIGHT_SHARD=2/4`. Results are written to `ui-results/` (`junit.xml`, and `test-results/` with the screenshots and the traces of failures). The runner uses the host's network because the tests open `http://localhost:8001` and the page calls `http://localhost:5005` (DOC's own `docker-compose.frontend-test.yml` does the same): on Linux that just works; on Docker Desktop (macOS, Windows) either turn on host networking in its settings or run the tests with node on the host: `cd ../frontend && npm ci && npx playwright install chromium && CI=true npx playwright test doc_test`. STET and Passages tests are not part of this build.

@@ -9,6 +9,9 @@ ARG NODE_IMAGE=node:26.13.1-bookworm-slim
 FROM ${RUST_IMAGE} AS wasm
 SHELL ["/bin/bash", "-o", "pipefail", "-c"]
 ARG WASM_BINDGEN_VERSION=0.2.130
+# the image's own toolchain, not the older one core/rust-toolchain.toml pins for a fresh clone (keep in step with RUST_IMAGE)
+ARG RUST_TOOLCHAIN=1.100.0
+ENV RUSTUP_TOOLCHAIN=${RUST_TOOLCHAIN}
 RUN apt-get update \
  && apt-get install -y --no-install-recommends git ca-certificates curl \
  && rm -rf /var/lib/apt/lists/*

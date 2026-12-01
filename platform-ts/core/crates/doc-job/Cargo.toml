@@ -4,6 +4,7 @@ description = "The document-job pipeline in one JSON call: resource trees and US
 version.workspace = true
 edition.workspace = true
 publish.workspace = true
+rust-version.workspace = true
 [lints]
 workspace = true
 [dependencies]

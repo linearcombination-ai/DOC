@@ -4,6 +4,7 @@ description = "Markdown readers, link transformers, markdown engine adapter, nam
 version.workspace = true
 edition.workspace = true
 publish.workspace = true
+rust-version.workspace = true
 [lints]
 workspace = true
 [dependencies]

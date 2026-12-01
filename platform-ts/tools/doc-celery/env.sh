@@ -1,8 +1,14 @@
 # DOC's own FastAPI + Celery + Redis + .NET USFM sidecar, run without docker, for the P6 comparison (latency, DOC's e2e tests).
-# Source from anywhere. REPO is the DOC worktree root; LAB its _exp volume (venv, dotnet, sidecar build, redis binary, node).
+# DEVELOPER-ONLY: it needs the lab directory _exp/ (gitignored: venv, dotnet, sidecar build, redis binary, node), which a fresh clone does not have;
+# the documented way to run the stack is docker compose (README, "Fresh clone"). Source from anywhere. REPO is the DOC worktree root; LAB its _exp volume (venv, dotnet, sidecar build, redis binary, node).
 HERE="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
 export REPO="$(cd "$HERE/../../.." && pwd)"
-export LAB="$REPO/_exp" RUN="$REPO/_exp/p6/doc-run"
+export LAB="${LAB:-$REPO/_exp}" RUN="$LAB/p6/doc-run"
+if [ ! -d "$LAB/venv" ]; then
+  echo "doc-celery/env.sh: $LAB/venv does not exist. This script runs DOC's own FastAPI + Celery stack from the developer lab (_exp/: python venv, dotnet, redis, node)," >&2
+  echo "  which is not part of a clone. Set LAB=<your lab directory> (it must hold venv/), or use docker compose (README, 'Fresh clone')." >&2
+  return 1 2>/dev/null || exit 1
+fi
 # the real catalog by default; DATA_API_URL=http://127.0.0.1:PORT/v1/graphql points it at a mock instead
 export DATA_API_URL="${DATA_API_URL:-https://api.bibleineverylanguage.org/v1/graphql}"
 export USER_AGENT_STR="wa-doc" X_REQUESTED_WITH_VALUE="WA-Tool-Doc"

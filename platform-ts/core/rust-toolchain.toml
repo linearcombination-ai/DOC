@@ -1,0 +1,7 @@
+# The Rust toolchain for the core. 1.95.0 is the oldest release that builds scripture-kitchen v0.1.24 (1.94 and older fail on a type error in kitchen).
+# rustup reads this file when cargo runs in core/ and installs the toolchain and the wasm target by itself.
+# CI and the Docker images build with a newer toolchain on purpose and say so with RUSTUP_TOOLCHAIN, which overrides this file.
+[toolchain]
+channel = "1.95.0"
+profile = "minimal"
+targets = ["wasm32-unknown-unknown"]
