@@ -26,7 +26,8 @@ import { PdfRunner } from "./pdf.ts"
 import { sendEmailOnce, type EmailDeps } from "./email.ts"
 import { deadlineScale, scaled } from "./deadlines.ts"
 import { JobError } from "./errors.ts"
-import type { Finding, JobCore } from "./jobcore.ts"
+import type { DocxInput, Finding, JobCore } from "./jobcore.ts"
+import { diffParts, zipParts } from "./zipparts.ts"
 import { createScratch, isFresh, placeAtomically, removeScratch } from "./scratch.ts"
 import { STAGE, type JobData, type Stage } from "./types.ts"
 
@@ -351,6 +352,20 @@ export async function runDocumentJob(deps: PipelineDeps, data: JobData, ctx: Job
             await validateDocx(tmp, "pdf")
             return
           }
+          const docxParts = assembled.parts.map((p) => ({ content: typeof p["content"] === "string" ? p["content"] : "" }))
+          if (format === "docx" && jobs.DOCX_ENGINE === "core") {
+            // no Python: the core's writer makes the package, this process writes it
+            const started = performance.now()
+            const out = await deps.core.docx({ book, title1: parsed.title1, title2: parsed.title2, parts: docxParts }, signal)
+            for (const w of [...new Set(out.meta.warnings)].sort()) jlog.warn({ warning: w }, "generator warning")
+            await writeDurably(tmp, out.bytes)
+            jlog.info(
+              { format, engine: "core", ms: Math.round(performance.now() - started), bytes: out.bytes.length, ...out.meta, warnings: out.meta.warnings.length },
+              "docx written",
+            )
+            await validateDocx(tmp, "docx")
+            return
+          }
           const job: DocxJob = {
             version: 2,
             format,
@@ -395,6 +410,8 @@ export async function runDocumentJob(deps: PipelineDeps, data: JobData, ctx: Job
           )
           if (report.result.note) findings.push({ code: "PdfEngineFallback", severity: "warn", detail: report.result.note })
           await validateDocx(tmp, format)
+          if (format === "docx" && jobs.DOCX_ENGINE === "compare")
+            await compareDocxEngines(deps, signal, { book, title1: parsed.title1, title2: parsed.title2, parts: docxParts }, tmp, jlog)
         }),
       )
       produced.push({ format, tmp })
@@ -442,11 +459,36 @@ function pdfRunner(jobs: JobConfig, deps: PipelineDeps): PdfRunner {
   })
 }
 
+/**
+ * DOCX_ENGINE=compare: the core's writer makes the same document as the Python generator did for this request, and every part of the two packages must be equal
+ * byte for byte (the differential test: CI runs it on every end-to-end request). A difference fails the job with the parts and the first differing bytes; the
+ * Python file stays the served one.
+ */
+async function compareDocxEngines(deps: PipelineDeps, signal: AbortSignal, input: DocxInput, pythonFile: string, jlog: Log): Promise<void> {
+  const core = await deps.core.docx(input, signal)
+  const differences = diffParts(zipParts(await readFile(pythonFile)), zipParts(core.bytes))
+  if (differences.length > 0) {
+    jlog.error({ differences: differences.slice(0, 5), count: differences.length }, "the core's docx differs from the Python generator's")
+    throw new JobError(
+      "docx_engine_mismatch",
+      `the core's docx differs from the Python generator's in ${differences.length} part(s): ${differences.map((d) => `${d.part} (${d.kind})`).join(", ")}`,
+      {
+        transient: false,
+        detail: { differences: differences.slice(0, 10) },
+      },
+    )
+  }
+  jlog.info(
+    { parts: zipParts(core.bytes).length, paragraphs: core.meta.paragraphs, sections: core.meta.sections },
+    "docx engines identical: every part equal byte for byte",
+  )
+}
+
 /** Write a file and flush it to disk before it is renamed into place (what the Python worker did with `fsync`). */
-async function writeDurably(path: string, text: string): Promise<void> {
+async function writeDurably(path: string, text: string | Uint8Array): Promise<void> {
   const handle = await open(path, "w")
   try {
-    await handle.writeFile(text, "utf8")
+    await handle.writeFile(text)
     await handle.sync()
   } finally {
     await handle.close()

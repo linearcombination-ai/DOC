@@ -12,7 +12,7 @@ import { JobError } from "./errors.ts"
 interface Reply {
   id: number
   ok: boolean
-  output?: string
+  output?: string | Uint8Array
   error?: string
 }
 
@@ -21,7 +21,7 @@ export class CoreThread {
   readonly #fault: string
   #worker: Worker | undefined
   #nextId = 1
-  readonly #pending = new Map<number, { resolve: (s: string) => void; reject: (e: Error) => void }>()
+  readonly #pending = new Map<number, { resolve: (s: string | Uint8Array) => void; reject: (e: Error) => void }>()
   terminated = 0
 
   constructor(pkgDir: string, fault = "") {
@@ -50,11 +50,22 @@ export class CoreThread {
   }
 
   /** Run one core op; if `signal` aborts first the thread is terminated and the call rejects with a transient deadline error. */
-  call(op: string, input: string, signal: AbortSignal): Promise<string> {
+  async call(op: string, input: string, signal: AbortSignal): Promise<string> {
+    const out = await this.#send(op, input, signal, false)
+    return out as string
+  }
+
+  /** The same for an op that returns bytes (`call_bytes` of the module: the docx). */
+  async callBytes(op: string, input: string, signal: AbortSignal): Promise<Uint8Array> {
+    const out = await this.#send(op, input, signal, true)
+    return out as Uint8Array
+  }
+
+  #send(op: string, input: string, signal: AbortSignal, bytes: boolean): Promise<string | Uint8Array> {
     if (signal.aborted) return Promise.reject(new JobError("stage_deadline", `core ${op} not started: deadline already passed`, { transient: true }))
     const worker = (this.#worker ??= this.#start())
     const id = this.#nextId++
-    return new Promise<string>((resolve, reject) => {
+    return new Promise<string | Uint8Array>((resolve, reject) => {
       const onAbort = (): void => {
         this.#pending.delete(id)
         this.terminated += 1
@@ -75,7 +86,7 @@ export class CoreThread {
           reject(e)
         },
       })
-      worker.postMessage({ id, op, input })
+      worker.postMessage({ id, op, input, bytes })
     })
   }
 

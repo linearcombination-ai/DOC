@@ -112,6 +112,12 @@ export const JobEnvSchema = z.object({
   DOCX_WORKER_SCRIPT: z.string().default("python/docx_worker.py"),
   DOCX_SERVER_SCRIPT: z.string().default("python/docx_server.py"),
   /** `process`: one Python process per job. `persistent`: a pool of supervised long-lived processes speaking JSON lines. */
+  /**
+   * Which writer makes the .docx. `python`: the Python generator over the seam (the default until the differential test is green and the captain has checked
+   * the output in Word). `core`: the Rust writer in the wasm core, no Python. `compare`: both run, the Python file is served, and any difference between the
+   * two packages' parts (byte for byte) fails the job as `docx_engine_mismatch` (CI only: it is what the differential test runs on every end-to-end request).
+   */
+  DOCX_ENGINE: z.enum(["python", "core", "compare"]).default("python"),
   DOCX_MODE: z.enum(["process", "persistent"]).default("persistent"),
   DOCX_POOL_SIZE: Int(2),
   /** Recycle a persistent worker after this many jobs (a bound on slow leaks). */

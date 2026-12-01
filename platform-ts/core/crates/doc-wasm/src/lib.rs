@@ -31,6 +31,17 @@ pub fn call(op: &str, input: &str) -> String {
     }
 }
 
+/// The ops that return bytes: `job_docx` (the .docx; the framing is documented in `doc_docx::ops`). Never panics on input: a failure is JSON text starting with `{`.
+#[wasm_bindgen]
+#[cfg_attr(not(feature = "jobs"), allow(unused_variables))]
+pub fn call_bytes(op: &str, input: &str) -> Vec<u8> {
+    match op {
+        #[cfg(feature = "jobs")]
+        "job_docx" => doc_docx::ops::docx_bytes(input),
+        _ => String::from(r#"{"ok":false,"kind":"input","error":"unknown bytes op, or this wasm build has no job ops"}"#).into_bytes(),
+    }
+}
+
 /// The kitchen version the adapter was written against.
 #[wasm_bindgen]
 pub fn kitchen_version() -> String {

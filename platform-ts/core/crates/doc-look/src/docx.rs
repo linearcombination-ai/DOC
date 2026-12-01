@@ -3,7 +3,8 @@
 use crate::round;
 use crate::table::{Look, Style};
 
-fn tw(inches: f64) -> i64 {
+/// Inches to twips (Python `round(inches * 1440)`).
+pub fn tw(inches: f64) -> i64 {
     round(inches * 1440.0)
 }
 
