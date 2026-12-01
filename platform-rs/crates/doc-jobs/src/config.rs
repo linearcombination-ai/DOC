@@ -16,7 +16,7 @@ use crate::email::{EmailConfig, SmtpTls};
 use crate::html::Templates;
 use crate::limits::Limits;
 use crate::output::Dirs;
-use crate::pdf::PdfConfig;
+use crate::pdf::{PdfConfig, PdfPath};
 use crate::pipeline::{PipelineConfig, StageDeadlines};
 use crate::pool::PoolConfig;
 use crate::redis_store::RedisOptions;
@@ -303,24 +303,44 @@ impl JobdConfig {
             e.problems.push("SMTP credentials are set but SMTP_TLS=none: they would be sent in clear".into());
         }
         let email_body_template = templates_text_email(&templates);
-        // PDF: off unless an engine is named; an engine that cannot run is a start-up error, not a surprise at the first request
-        let engine = e.choice("DOC_PDF_ENGINE", "none", &["none", "weasyprint", "prince", "remote"]).to_string();
+        // PDF: off unless an engine is named; an engine that cannot run is a start-up error, not a surprise at the first request.
+        // `DOC_PDF_PATH`: `direct` (default) the shell writes the HTML and runs Prince / WeasyPrint's command itself; `python` the rollback through
+        // python/pdf_worker.py (locally, or the Python service when `DOC_PYWORKER_URL` is set). `DOC_PDF_ENGINE=remote` is the Python service, whatever the path.
+        let engine = e.choice("DOC_PDF_ENGINE", "none", &["none", "weasyprint", "prince", "auto", "remote"]).to_string();
         let engine_is_remote = engine == "remote";
+        let pdf_path = if engine_is_remote || e.choice("DOC_PDF_PATH", "direct", &["direct", "python"]) == "python" { PdfPath::Python } else { PdfPath::Direct };
         let pdf_python = PathBuf::from(e.get("DOC_PDF_PYTHON").unwrap_or_else(|| python.to_str().unwrap_or("python3")));
         let pdf_script = e.get("DOC_PDF_WORKER").map(PathBuf::from).unwrap_or_else(|| here.join("../../python/pdf_worker.py"));
         let pdf_deadline = e.ms("DOC_PDF_DEADLINE_MS", Duration::from_secs(600), 1000, 86_400_000);
+        let prince_bin = PathBuf::from(e.get("DOC_PRINCE_BIN").unwrap_or("prince"));
+        let weasyprint_bin = PathBuf::from(e.get("DOC_WEASYPRINT_BIN").unwrap_or("weasyprint"));
         let pdf = if engine == "none" {
             None
-        } else if engine == "remote" {
+        } else if engine_is_remote {
             // The container deployment: the engine (Prince, with WeasyPrint as the fallback) lives in the Python service.
-            Some(PdfConfig { python: pdf_python, script: pdf_script, engine, deadline: pdf_deadline, env: Vec::new() })
+            Some(PdfConfig { path: pdf_path, python: pdf_python, script: pdf_script, engine, deadline: pdf_deadline, env: Vec::new(), prince_bin, weasyprint_bin })
         } else {
-            let c = PdfConfig { python: pdf_python, script: pdf_script, engine, deadline: pdf_deadline, env: vars.iter().filter(|(k, _)| k.starts_with("PDF_WORKER_FAULT")).map(|(k, v)| (k.clone(), v.clone())).collect() };
-            if role.runs_worker() {
-                if !c.script.is_file() {
+            let c = PdfConfig {
+                path: pdf_path,
+                python: pdf_python,
+                script: pdf_script,
+                engine,
+                deadline: pdf_deadline,
+                env: vars.iter().filter(|(k, _)| k.starts_with("PDF_WORKER_FAULT")).map(|(k, v)| (k.clone(), v.clone())).collect(),
+                prince_bin,
+                weasyprint_bin,
+            };
+            let remote_configured = e.get("DOC_PYWORKER_URL").is_some();
+            if role.runs_worker() && !(c.path == PdfPath::Python && remote_configured) {
+                if c.path == PdfPath::Python && !c.script.is_file() {
                     e.problems.push(format!("DOC_PDF_WORKER={}: the PDF worker script does not exist", c.script.display()));
-                } else if let Err(m) = crate::pdf::probe(&c) {
-                    e.problems.push(format!("DOC_PDF_ENGINE={}: {m} (set DOC_PDF_PYTHON to an interpreter that can import weasyprint)", c.engine));
+                } else {
+                    match crate::pdf::probe(&c) {
+                        Ok(note) if !note.is_empty() => tracing::info!(path = "direct", engine = %c.engine, "PDF engines: {note}"),
+                        Ok(_) => {}
+                        Err(m) if c.path == PdfPath::Direct => e.problems.push(format!("DOC_PDF_ENGINE={}: {m} (DOC_PDF_PATH=python is the rollback to the Python worker)", c.engine)),
+                        Err(m) => e.problems.push(format!("DOC_PDF_ENGINE={}: {m} (set DOC_PDF_PYTHON to an interpreter that can import weasyprint)", c.engine)),
+                    }
                 }
             }
             Some(c)

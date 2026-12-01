@@ -230,6 +230,12 @@ jobs:
             context: .
             file: platform-rs/containers/pyworker.Dockerfile
             tag: doc-rs/pyworker:local
+          # the worker: the core image plus the PDF engines it runs itself (Prince, WeasyPrint's command line, fonts): the `worker` stage of core.Dockerfile
+          - name: worker
+            context: .
+            file: platform-rs/containers/core.Dockerfile
+            tag: doc-rs/worker:local
+            target: worker
           - name: gateway
             context: platform-rs/containers/gateway
             file: platform-rs/containers/gateway/Dockerfile
@@ -249,6 +255,7 @@ jobs:
           context: ${{ matrix.context }}
           file: ${{ matrix.file }}
           tags: ${{ matrix.tag }}
+          target: ${{ matrix.target }}
           build-args: ${{ matrix.name == 'frontend' && 'PUBLIC_DOC_VERSION_ARG=rs-build' || '' }}
           outputs: type=docker,dest=${{ runner.temp }}/${{ matrix.name }}.tar
           cache-from: type=gha,scope=rs-${{ matrix.name }}
@@ -310,6 +317,7 @@ jobs:
             docker version --format 'docker server {{.Server.Version}} client {{.Client.Version}}'
             docker compose version
             docker compose exec -T pyworker sh -c 'python --version; prince --version | head -1; python -c "import weasyprint; print(\"weasyprint\", weasyprint.__version__)"'
+            docker compose exec -T worker sh -c 'echo "worker image: PDF engines run by the worker itself"; prince --version | head -1; weasyprint --version'
             docker compose exec -T valkey valkey-server --version
             docker compose exec -T api cat /app/kitchen.rev
           } 2>&1 | tee ../ci-out/versions.txt
@@ -1009,7 +1017,7 @@ jobs:
       OLD_REF: b9d74bb1864351623949ae66e3e49cde4e1898a7
       DOCX_KEEP_JOBS: /app/document_output/kept
       PYWORKER_MEM: 4g
-      WORKER_MEM: 2g
+      WORKER_MEM: 4g
     steps:
       - uses: actions/checkout@v4
         with:
@@ -1068,7 +1076,7 @@ jobs:
     timeout-minutes: 60
     env:
       PYWORKER_MEM: 4g
-      WORKER_MEM: 2g
+      WORKER_MEM: 4g
     steps:
       - uses: actions/checkout@v4
       - uses: actions/setup-python@v5

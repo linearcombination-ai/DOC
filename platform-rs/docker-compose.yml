@@ -27,8 +27,11 @@ x-core-env: &core-env
   BACKEND_CORS_ORIGINS: '${BACKEND_CORS_ORIGINS:-["http://localhost:8001","http://127.0.0.1:8001"]}'
   RUST_LOG: ${RUST_LOG:-info}
   # The API role must know the PDF engine too: it answers a typed 501 for `generate_pdf` when none is configured.
+  # PDF: `direct` (default) the worker writes the HTML and runs Prince (WeasyPrint's command line as the fallback) itself, no Python; `auto` = the request's
+  # `use_prince` picks the engine. Rollback, no rebuild: DOC_PDF_PATH=python sends the PDF through the Python service (pyworker) as before.
+  DOC_PDF_ENGINE: ${DOC_PDF_ENGINE:-auto}
+  DOC_PDF_PATH: ${DOC_PDF_PATH:-direct}
   DOC_DOCX_MODE: remote
-  DOC_PDF_ENGINE: remote
   DOC_PYWORKER_URL: http://pyworker:9100
 
 services:
@@ -94,7 +97,11 @@ services:
     logging: *logging
 
   worker:
-    image: doc-rs/core:${DOC_RS_TAG:-local}
+    image: doc-rs/worker:${DOC_RS_TAG:-local}
+    build:
+      context: ..
+      dockerfile: platform-rs/containers/core.Dockerfile
+      target: worker
     environment:
       <<: *core-env
       DOC_JOBD_ROLE: worker
@@ -119,7 +126,7 @@ services:
         condition: service_healthy
     restart: unless-stopped
     init: true
-    mem_limit: ${WORKER_MEM:-1g}
+    mem_limit: ${WORKER_MEM:-3g}
     cpus: ${WORKER_CPUS:-2.0}
     pids_limit: 256
     stop_grace_period: 180s

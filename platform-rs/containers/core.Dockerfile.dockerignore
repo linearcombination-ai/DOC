@@ -3,5 +3,6 @@
 !platform-rs/Cargo.lock
 !platform-rs/crates
 !backend/templates
+!backend/requirements.txt
 platform-rs/crates/**/target
 **/*.log

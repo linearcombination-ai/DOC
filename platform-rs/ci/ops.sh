@@ -166,6 +166,7 @@ if want rollback; then
   before=$(docker run --rm -v doc-rs_output:/o:ro alpine sh -c 'ls /o | wc -l')
   # the rollback mechanism: another image tag for the same service, same volumes, same Valkey
   docker tag "doc-rs/core:${DOC_RS_TAG:-local}" "doc-rs/core:rollback"
+  docker tag "doc-rs/worker:${DOC_RS_TAG:-local}" "doc-rs/worker:rollback"
   DOC_RS_TAG=rollback docker compose up -d --no-build api worker >/dev/null 2>&1
   wait_running api 120; wait_running worker 120
   img=$(docker inspect -f '{{.Config.Image}}' "$(cid worker)")

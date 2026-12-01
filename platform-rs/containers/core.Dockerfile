@@ -6,7 +6,9 @@
 #   docker build -f platform-rs/containers/core.Dockerfile -t doc-rs/core:local .
 #
 # Stages: kitchen (read-only clone of scripture-kitchen, the core's dependency) -> planner/builder (cargo-chef: the
-# dependency layer is cached until Cargo.lock changes) -> runtime (debian slim, git for clones, non-root, health check).
+# dependency layer is cached until Cargo.lock changes) -> runtime (debian slim, git for clones, non-root, health check)
+# -> worker (the runtime plus the PDF engines the worker runs itself: Prince, WeasyPrint's command line, and the fonts).
+# The default stage, `runtime`, is the API image; `--target worker` is the worker image (compose builds both).
 
 ARG CHEF_IMAGE=lukemathwalker/cargo-chef:latest-rust-1.100.0-bookworm
 ARG RUNTIME_IMAGE=debian:bookworm-slim
@@ -69,3 +71,50 @@ HEALTHCHECK --interval=10s --timeout=5s --start-period=15s --retries=6 \
   CMD ["sh", "-c", "curl -fsS \"$DOC_HEALTH_URL\" > /dev/null"]
 STOPSIGNAL SIGTERM
 ENTRYPOINT ["/usr/local/bin/doc-jobd"]
+
+# The worker image: what the worker needs to make a PDF without Python code of DOC's. Same base packages, same Prince .deb and the same extra fonts as
+# python image pyworker.Dockerfile (and DOC's own Dockerfile), so a PDF comes out of the same engine with the same fonts. Prince runs in its non-commercial mode
+# (no licence file): its notice is on the first page. WeasyPrint is the fallback engine and is called as a command (`weasyprint in.html out.pdf`) from a venv
+# whose only job is that command; the interpreter runs no code of DOC's. The Prince .deb is for the image's own architecture and its absence does not fail
+# the build: the worker then uses WeasyPrint and says so in a finding.
+# hadolint ignore=DL3006
+FROM runtime AS worker
+ARG PRINCE_VERSION=16.1-1
+ARG FONTS_REPO=https://github.com/Bible-Translation-Tools/ScriptureAppBuilder-pipeline
+USER root
+RUN apt-get update && apt-get install -y --no-install-recommends \
+    wget fontconfig python3 python3-venv \
+    pango1.0-tools libpango-1.0-0 libpangoft2-1.0-0 libharfbuzz-subset0 \
+    texlive-fonts-recommended \
+    fonts-khmeros fonts-lklug-sinhala fonts-tlwg-garuda-otf fonts-lohit-orya fonts-lohit-mlym fonts-lohit-knda \
+    fonts-lohit-telu fonts-lohit-taml fonts-lohit-gujr fonts-lohit-guru fonts-lohit-beng-bengali fonts-lohit-deva \
+    fonts-noto fonts-noto-cjk fonts-dzongkha fonts-tibetan-machine fonts-baekmuk fonts-ipafont-mincho \
+    fonts-arphic-uming fonts-opensymbol fonts-liberation2 \
+    libaom3 libavif15 libgif7 libjpeg62-turbo liblcms2-2 libtiff6 libwebp7 libwebpdemux2 \
+ && rm -rf /var/lib/apt/lists/*
+RUN set -eu; \
+    arch="$(dpkg --print-architecture)"; \
+    deb="prince_${PRINCE_VERSION}_debian12_${arch}.deb"; \
+    if wget -nv -O "/tmp/${deb}" "https://www.princexml.com/download/${deb}"; then \
+      apt-get update; apt-get install -y --no-install-recommends "/tmp/${deb}"; \
+      rm -f "/tmp/${deb}"; rm -rf /var/lib/apt/lists/*; \
+      prince --version; \
+    else \
+      echo "WARNING: Prince ${PRINCE_VERSION} is not available for ${arch}; PDF output will use WeasyPrint" >&2; \
+    fi
+RUN git clone --depth 1 "${FONTS_REPO}" /tmp/ScriptureAppBuilder-pipeline \
+ && cp /tmp/ScriptureAppBuilder-pipeline/ContainerImage/home/fonts/*.ttf /usr/share/fonts/ \
+ && rm -rf /tmp/ScriptureAppBuilder-pipeline \
+ && fc-cache -f
+# WeasyPrint at DOC's pinned versions (backend/requirements.txt as a constraints file; pip refuses extras such as `fonttools[woff]` there).
+COPY backend/requirements.txt /tmp/doc-requirements.txt
+RUN python3 -m venv /opt/weasyprint \
+ && sed -E 's/\[[^]]*\]//' /tmp/doc-requirements.txt > /tmp/constraints.txt \
+ && /opt/weasyprint/bin/pip install --no-cache-dir --upgrade pip \
+ && /opt/weasyprint/bin/pip install --no-cache-dir -c /tmp/constraints.txt weasyprint \
+ && rm /tmp/doc-requirements.txt /tmp/constraints.txt \
+ && ln -s /opt/weasyprint/bin/weasyprint /usr/local/bin/weasyprint \
+ && weasyprint --version
+ENV DOC_PRINCE_BIN=prince \
+    DOC_WEASYPRINT_BIN=weasyprint
+USER 10001:10001
