@@ -91,11 +91,12 @@ impl NameProvider for KitchenCanon {
 }
 
 /// kitchen's name fold (case, diacritics, spacing), exposed so measurement tools never name `canon`.
-pub mod kitchen_gaps;
+// `usfm` and `kitchen_gaps` moved to `doc-usfm` (no interleaver dependency); the old paths stay.
+pub use doc_usfm::kitchen_gaps;
 pub mod look;
 pub mod repairs;
 pub mod stitch;
-pub mod usfm;
+pub use doc_usfm::usfm;
 pub mod usfm_fixes;
 mod usfm_fixes_tables;
 
