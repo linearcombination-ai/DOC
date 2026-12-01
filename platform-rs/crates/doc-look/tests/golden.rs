@@ -1,0 +1,102 @@
+#![allow(clippy::unwrap_used, clippy::expect_used, clippy::panic)]
+//! The Rust emitters against what the Python generator makes (tests/golden/, written by tools/look/look_golden.py, checked in CI).
+//! Text that carries numbers is compared after normalising Python's `12.0` to `12` (equivalent CSS); the XML is compared exactly.
+
+use doc_look::css::{look_css, page_css, style_css};
+use doc_look::docx::{numbering_xml, styles_xml};
+use doc_look::html::{front_matter, pdf_document};
+use doc_look::table::LOOK;
+use serde_json::Value;
+
+fn golden(name: &str) -> String {
+    std::fs::read_to_string(format!("{}/tests/golden/{name}", env!("CARGO_MANIFEST_DIR"))).unwrap_or_else(|e| panic!("golden {name}: {e}"))
+}
+
+/// `12.0` to `12`: a digit, `.0`, and no digit after.
+fn norm(s: &str) -> String {
+    let c: Vec<char> = s.chars().collect();
+    let mut out = String::with_capacity(s.len());
+    let mut i = 0;
+    while i < c.len() {
+        if c[i] == '.' && i > 0 && c[i - 1].is_ascii_digit() && c.get(i + 1) == Some(&'0') && !c.get(i + 2).is_some_and(|d| d.is_ascii_digit()) {
+            i += 2;
+            continue;
+        }
+        out.push(c[i]);
+        i += 1;
+    }
+    out
+}
+
+fn same(name: &str, got: &str) {
+    let want = golden(name);
+    if norm(&want) != norm(got) {
+        let at = norm(&want).chars().zip(norm(got).chars()).position(|(a, b)| a != b).unwrap_or(0);
+        let (w, g) = (norm(&want), norm(got));
+        let lo = at.saturating_sub(60);
+        panic!("{name} differs at char {at}:\n want …{}…\n  got …{}…", &w.chars().skip(lo).take(160).collect::<String>(), &g.chars().skip(lo).take(160).collect::<String>());
+    }
+}
+
+fn exactly(name: &str, got: &str) {
+    assert!(golden(name) == got, "{name} differs (first difference at byte {})", golden(name).bytes().zip(got.bytes()).position(|(a, b)| a != b).unwrap_or(got.len().min(golden(name).len())));
+}
+
+fn numerically_equal(a: &Value, b: &Value, path: &str) {
+    match (a, b) {
+        (Value::Number(x), Value::Number(y)) => assert!(x.as_f64() == y.as_f64(), "{path}: {x} != {y}"),
+        (Value::Array(x), Value::Array(y)) => {
+            assert_eq!(x.len(), y.len(), "{path}: length");
+            for (i, (p, q)) in x.iter().zip(y).enumerate() {
+                numerically_equal(p, q, &format!("{path}[{i}]"));
+            }
+        }
+        (Value::Object(x), Value::Object(y)) => {
+            assert_eq!(x.keys().collect::<Vec<_>>(), y.keys().collect::<Vec<_>>(), "{path}: keys");
+            for (k, v) in x {
+                numerically_equal(v, &y[k], &format!("{path}.{k}"));
+            }
+        }
+        _ => assert_eq!(a, b, "{path}"),
+    }
+}
+
+#[test]
+fn the_table_is_the_pythons() {
+    let want: Value = serde_json::from_str(&golden("look.json")).unwrap();
+    let got: Value = serde_json::from_str(&doc_look::table::look_json()).unwrap();
+    numerically_equal(&want, &got, "look");
+}
+
+#[test]
+fn styles_and_numbering_are_byte_identical() {
+    exactly("styles.xml", &styles_xml(&LOOK));
+    exactly("numbering.xml", &numbering_xml());
+}
+
+#[test]
+fn css_matches() {
+    same("css-style.css", &style_css(&LOOK));
+    same("css-look.css", &look_css());
+    same("css-page-luk.css", &page_css("luk"));
+    same("css-page-quote.css", &page_css("Tit \"us\" \\ one\ntwo"));
+}
+
+#[test]
+fn front_matter_matches() {
+    same("front-matter.html", &front_matter("Cebuano (Cebuano): ULB for Luke & <John>", "Lucas 'x'"));
+    same("front-matter-one.html", &front_matter("", "Only second"));
+}
+
+const BODY: [&str; 3] = [
+    r#"<h1 class="resource-title">Unlocked Literal Bible</h1><p class="line-space"></p>"#,
+    r##"<p class="ulb-chapter-num">1</p><p class="ulb-text"><sup class="vn">1</sup>In the beginning &amp; so on <a href="#x">link</a></p>"##,
+    r#"<h4 class="tn-note">Note</h4><p class="indented">Indented</p><ul><li class="bullet-3">b</li></ul>"#,
+];
+
+#[test]
+fn documents_match() {
+    let body = BODY.concat();
+    same("html-pdf-1c.html", &pdf_document(&body, "luk", "Cebuano: ULB <1>", r#"Lucas & "Juan""#));
+    same("html-pdf-1c-notitle.html", &pdf_document(&body, "", "", ""));
+}
