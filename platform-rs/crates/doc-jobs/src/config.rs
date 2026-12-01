@@ -246,9 +246,9 @@ impl JobdConfig {
             "remote" => DocxMode::Remote,
             _ => DocxMode::PerJob,
         };
-        // `DOC_DOCX_ENGINE`: `python` (the generator behind `DOC_DOCX_MODE`), `core` (the Rust writer in this process, no Python) or `compare` (both; any difference in any
-        // part of the two packages fails the job: the differential test). `core` is the rollback target's opposite: `DOC_DOCX_ENGINE=python` goes back, no rebuild.
-        let docx_engine = match e.choice("DOC_DOCX_ENGINE", "python", &["python", "core", "compare"]) {
+        // `DOC_DOCX_ENGINE`: `core` (default: the Rust writer in this process, no Python), `python` (the generator behind `DOC_DOCX_MODE`: the rollback, no rebuild) or
+        // `compare` (both; any difference in any part of the two packages fails the job: the differential test, CI).
+        let docx_engine = match e.choice("DOC_DOCX_ENGINE", "core", &["python", "core", "compare"]) {
             "core" => DocxEngine::Core,
             "compare" => DocxEngine::Compare,
             _ => DocxEngine::Python,

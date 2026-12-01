@@ -1,6 +1,6 @@
 #!/usr/bin/env bash
 # Operations scenarios against the running compose stack (run in the directory of docker-compose.yml, after the stack is healthy):
-#   OUT=ci-out SOAK_MINUTES=8 bash ci/ops.sh [scenario ...]        scenarios: limits drain kill pyworker valkey api burst rollback soak   (default: all, in that order)
+#   OUT=ci-out SOAK_MINUTES=8 bash ci/ops.sh [scenario ...]        scenarios: limits drain kill pyworker engine valkey api burst rollback soak   (default: all, in that order)
 # One line per check: PASS/FAIL name seconds detail. Exit 1 if any FAIL. Evidence (logs, JSON) goes to $OUT/ops-*.
 # The scenarios are the P6 fault tests carried over to containers: SIGTERM drain, SIGKILL mid-job (docker kill and a crash inside the container), Valkey restart, API crash, burst, soak, rollback.
 set -uo pipefail
@@ -45,7 +45,7 @@ until_state() { # task id, state substring, timeout: wait until the job reports 
   done
   return 1
 }
-ALL=(limits drain kill pyworker valkey api burst rollback soak)
+ALL=(limits drain kill pyworker engine valkey api burst rollback soak)
 LIST=("$@"); [ "${#LIST[@]}" -eq 0 ] && LIST=("${ALL[@]}")
 want() { for w in "${LIST[@]}"; do [ "$w" = "$1" ] && return 0; done; return 1; }
 
@@ -108,18 +108,36 @@ fi
 
 # ---------------------------------------------------------------------------------------------------------------------------------------------
 if want pyworker; then
-  # the Python docx/PDF service dies while it holds a job: the engine restarts it (policy), the worker's call fails as a transient error, the job is retried and ends with a document
+  # The ROLLBACK path (DOC_DOCX_ENGINE=python DOC_PDF_PATH=python: the Python service in its own container makes the documents). The service dies while it holds a job: the
+  # engine restarts it (policy), the worker's call fails as a transient error, the job is retried and ends with a document. Then the stack goes back to the defaults.
   t=$(now)
+  DOC_DOCX_ENGINE=python DOC_PDF_PATH=python docker compose up -d --no-build api worker pyworker >/dev/null 2>&1; wait_running pyworker 120; wait_running api 120; wait_running worker 120
   id=$(lg submit pdf 24) && stage=$(until_state "$id" "Converting to PDF" 120)
   before=$(restart_count pyworker)
-  echo "pyworker: task $id in state '$stage' when the Python service process is SIGKILLed inside its container"
+  echo "pyworker (rollback path): task $id in state '$stage' when the Python service process is SIGKILLed inside its container"
   crash pyworker 'seam_server.py'; k0=$(now)
   ok=no; for _ in $(seq 1 30); do sleep 2; [ "$(restart_count pyworker)" != "$before" ] && [ "$(docker inspect -f '{{.State.Status}}' "$(cid pyworker)" 2>/dev/null)" = running ] && { ok=yes; break; }; done
   wait_running pyworker 120; r_s=$(( $(now) - k0 ))
   res=$(lg wait "$id" 300); state=$(echo "$res" | python3 -c 'import sys,json; print(json.load(sys.stdin)["state"])' 2>/dev/null)
   docker compose logs --no-color --timestamps worker pyworker > "$OUT/ops-pyworker-crash.log" 2>&1
   if [ "$ok" = yes ]; then pass restart-policy-pyworker "$r_s" "unless-stopped restarted the crashed Python service (restart count $before -> $(restart_count pyworker)), healthy again after ${r_s}s"; else bad restart-policy-pyworker "$r_s" "no restart by the policy within 60 s"; fi
-  if [ "$state" = SUCCESS ]; then pass pyworker-crash-midjob-recovery "$(( $(now) - t ))" "PDF arrived after the Python service died mid-conversion"; else bad pyworker-crash-midjob-recovery "$(( $(now) - t ))" "state=$state $res"; fi
+  if [ "$state" = SUCCESS ]; then pass pyworker-crash-midjob-recovery "$(( $(now) - t ))" "PDF arrived after the Python service died mid-conversion (rollback path)"; else bad pyworker-crash-midjob-recovery "$(( $(now) - t ))" "state=$state $res"; fi
+  docker compose up -d --no-build api worker >/dev/null 2>&1; wait_running api 120; wait_running worker 120   # back to the defaults (engine core, PDF direct)
+fi
+
+# ---------------------------------------------------------------------------------------------------------------------------------------------
+if want engine; then
+  # The DEFAULT path: the PDF engine (WeasyPrint here: the load generator does not ask for Prince) is a child of the worker; it is SIGKILLed mid-conversion. The worker is not
+  # restarted (it is not the process that died); the attempt fails as a transient error (`pdf_engine_crashed`), is retried and the job ends with a PDF.
+  t=$(now)
+  id=$(lg submit pdf 25) && stage=$(until_state "$id" "Converting to PDF" 120)
+  before=$(restart_count worker)
+  echo "engine: task $id in state '$stage' when the PDF engine (a child of the worker) is SIGKILLed"
+  crash worker 'weasyprint'; k0=$(now)
+  res=$(lg wait "$id" 300); state=$(echo "$res" | python3 -c 'import sys,json; print(json.load(sys.stdin)["state"])' 2>/dev/null)
+  docker compose logs --no-color --timestamps worker > "$OUT/ops-engine-crash.log" 2>&1
+  if grep -q 'pdf_engine_crashed' "$OUT/ops-engine-crash.log"; then pass engine-crash-detected "$(( $(now) - k0 ))" "the worker saw the engine die (pdf_engine_crashed) and retried"; else bad engine-crash-detected "$(( $(now) - k0 ))" "no pdf_engine_crashed in the worker log (the engine was not running when it was killed?)"; fi
+  if [ "$state" = SUCCESS ]; then pass engine-crash-midjob-recovery "$(( $(now) - t ))" "PDF arrived after its engine was killed mid-conversion; worker restarts $before -> $(restart_count worker)"; else bad engine-crash-midjob-recovery "$(( $(now) - t ))" "state=$state $res"; fi
 fi
 
 # ---------------------------------------------------------------------------------------------------------------------------------------------

@@ -16,7 +16,7 @@ Things to try, in this order:
 
 1. **Make a document.** English, Jude (a short book), Unlocked Literal Bible + Translation Notes, *Generate File*. Watch the status text change ("Locating assets", "Provisioning asset files", "Parsing asset files"...). The link appears when it is done; the same file is also listed at http://localhost:8089 .
 2. **Make the same document again** (a cache hit: it answers at once from the 30-minute cache), then change one option (a new document).
-3. **PDF.** Choose PDF: the Python service uses Prince when the package for your CPU architecture installed (`docker compose logs pyworker` says which engine ran), otherwise WeasyPrint, and the document's findings file says so. Prince's non-commercial licence puts its notice on the first page, exactly as in DOC's own image today.
+3. **PDF.** Choose PDF: the worker runs Prince itself when the package for your CPU architecture installed (`docker compose logs worker` says which engine ran), otherwise WeasyPrint's command line, and the document's findings file says so. Prince's non-commercial licence puts its notice on the first page, exactly as in DOC's own image today.
 4. **A bigger request**: two languages, by chapter, with Translation Words. The first request clones the repositories; later ones use the cache.
 5. **Break it on purpose** (the point of the build): `docker compose kill -s KILL worker` while a document is in progress, then `docker compose start worker`; the job is picked up again and the document still arrives (a crash *inside* the container is restarted by the engine's policy by itself; `docker kill` counts as a manual stop). `docker compose stop worker` drains the running job first. `docker compose restart valkey`: the stack reconnects, queued work survives (append-only file).
 6. **Look inside**: `curl localhost:5005/health/status`, `curl localhost:5005/metrics` (Prometheus text), `docker compose logs -f worker` (one JSON line per stage and attempt, with the request id the UI call carried), `docker stats`, `curl localhost:8089/<key>.findings.json` (what was left out, repaired or substituted, in words, next to each document).
@@ -60,11 +60,11 @@ CI proves both on a clean checkout with only the pinned toolchain (commit marker
 
 | Path | What |
 |---|---|
-| `docker-compose.yml` | the full system (valkey, pyworker, api, worker, gateway, frontend); limits, restart policies, health checks, stop grace periods |
+| `docker-compose.yml` | the full system (valkey, api, worker, gateway, frontend; `pyworker` is the profile `python`, not started by default); limits, restart policies, health checks, stop grace periods |
 | `docker-compose.e2e.yml` | override for the CI end-to-end runs (DOC's own tests in DOC's own image, pointed at the gateway) |
-| `containers/` | `core.Dockerfile` (the Rust shell, core and job runner: one image, roles `api` and `worker`), `pyworker.Dockerfile` (Python docx and PDF service, Prince and WeasyPrint, fonts), `gateway/` (nginx), `valkey.conf` |
+| `containers/` | `core.Dockerfile` (the Rust shell, core and job runner: one image, roles `api` and `worker`), its `worker` stage (the worker image: Prince, WeasyPrint's command, fonts), `pyworker.Dockerfile` (the Python docx and PDF service, the rollback target and CI reference), `gateway/` (nginx), `valkey.conf` |
 | `crates/` | the Rust workspace: contract, core, adapters, job runner, the `doc-jobd` binary |
-| `python/` | the docx and PDF side of the seam (`seam_server.py` is the HTTP service the worker calls) |
+| `python/` | the Python generator and PDF look: since the docx and the PDF are made in Rust (`crates/doc-docx`, `crates/doc-look`), this is the **rollback path and the CI reference** (goldens, `pdfcheck.py`, tests); `seam_server.py` is the HTTP service of the rollback path |
 | `ci/` | scripts used by `.github/workflows/platform-rs.yml`: wait for health, smoke test, operations scenarios, load generator, pass table, stats sampler |
 | `e2e/`, `scripts/` | the pytest plugin that points DOC's tests at a URL, and the host-side scripts (the stack as plain processes, benchmarks) |
 | `docs/P7-PLAN.md` | the plan, written first |
@@ -110,3 +110,18 @@ Runs: API tests https://github.com/linearcombination-ai/DOC/actions/runs/4574024
 ## What it does not do yet
 
 STET and Passages routes and tests are out of this phase (listed as excluded in the comparison). Word was not opened on any output: your visual check of the docx in Word is the open item. Prince runs in its non-commercial mode (as DOC's image does).
+
+## Docx and PDF without Python (default) and the rollback
+
+The docx is made by the Rust writer in the worker process (`crates/doc-docx`, engine `core`), the PDF by Prince (or WeasyPrint's command line as the fallback) run by the worker itself
+from the HTML that `crates/doc-look` writes (the docx's style table as CSS). No Python process and no Python service runs in the default stack (`docker compose up` does not start
+`pyworker`). Output is unchanged: CI runs the Python generator and the Rust writer on every request and fails on any byte of any part that differs (`DOC_DOCX_ENGINE=compare`), and
+checks the PDF against the docx's look (`pdfcheck.py`) on both engines.
+
+**Rollback, no rebuild, no code change** (either one, or both):
+
+```
+DOC_DOCX_ENGINE=python DOC_PDF_PATH=python docker compose --profile python up -d     # starts pyworker, restarts api and worker with the old path
+```
+
+then `docker compose up -d` (without the variables) returns to the default. The Python generator, `python/tests`, `pdfcheck.py` and the goldens stay in the repository as the CI reference.
