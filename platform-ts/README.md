@@ -52,7 +52,21 @@ Things to try, in this order:
 
 Stop: `docker compose down` (keep documents, clones and queue) or `docker compose down -v` (remove them too).
 
-Optional settings (environment or a `.env` file next to `docker-compose.yml`): `PDF_ENGINE` (`auto` default, `prince`, `weasyprint`, `off`), `PDF_PATH` (`direct` default: the core writes the HTML and the engine is called from the worker with no Python; `python`: the old route, for rollback), `DOCX_ENGINE` (`python` default, `core`: the Rust writer in the core, `compare`: both, any difference fails the job), `DATA_API_URL`, `VALKEY_PASSWORD`, `SEND_EMAIL` with `SMTP_HOST`/`SMTP_PORT`/`SMTP_USER`/`SMTP_PASSWORD`/`FROM_EMAIL_ADDRESS`, `API_HOST_PORT`, `FRONTEND_HOST_PORT`, `FILESERVER_HOST_PORT`, `WORKER_MEM_LIMIT`, `WORKER_CONCURRENCY`. Every setting and what it does: `docs/RUNBOOK.md`.
+Optional settings (environment or a `.env` file next to `docker-compose.yml`): `PDF_ENGINE` (`auto` default, `prince`, `weasyprint`, `off`), `PDF_PATH` (`direct` default: the core writes the HTML and the engine is called from the worker with no Python; `python`: the old route, for rollback), `DOCX_ENGINE` (`core` default: the Rust writer in the core, no Python; `python`: the Python generator, for rollback; `compare`: both, any difference fails the job), `DATA_API_URL`, `VALKEY_PASSWORD`, `SEND_EMAIL` with `SMTP_HOST`/`SMTP_PORT`/`SMTP_USER`/`SMTP_PASSWORD`/`FROM_EMAIL_ADDRESS`, `API_HOST_PORT`, `FRONTEND_HOST_PORT`, `FILESERVER_HOST_PORT`, `WORKER_MEM_LIMIT`, `WORKER_CONCURRENCY`. Every setting and what it does: `docs/RUNBOOK.md`.
+
+## Docx engine and rollback
+
+The docx is written by the Rust core (`DOCX_ENGINE=core`, the default) and the PDF goes through the core's HTML and the engine called from the worker (`PDF_PATH=direct`, the default): with both defaults the worker starts no Python process. The three values of `DOCX_ENGINE`:
+
+| Value | What it does |
+|---|---|
+| `core` (default) | the Rust writer (`doc-docx`) makes the docx |
+| `python` | the Python generator makes the docx (the pre-flip behaviour) |
+| `compare` | both run, the Python file is served, any difference between the packages' parts fails the job (CI uses it) |
+
+**Rollback, no rebuild:** set `DOCX_ENGINE=python` (docx) and `PDF_PATH=python` (PDF) in the environment or `.env` and restart the worker. Python stays installed in the worker image for this.
+
+The Python generator (`python/docxgen`, `python/pdf_look.py`) and `python/tests` are kept as the CI-only reference the Rust goldens are checked against (`tools/docx/docx_golden.py`, `tools/look/look_golden.py`, `DOCX_ENGINE=compare` in the CI stacks): do not delete them without updating those golden checks.
 
 ## What is where
 

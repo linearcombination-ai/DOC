@@ -20,6 +20,8 @@ try {
       queue: jobs.QUEUE_NAME,
       prefix: jobs.QUEUE_PREFIX,
       docxMode: jobs.DOCX_MODE,
+      docxEngine: jobs.DOCX_ENGINE,
+      pdfPath: jobs.PDF_PATH,
       concurrency: jobs.WORKER_CONCURRENCY,
       drainMs: jobs.SHUTDOWN_GRACE_MS,
     },
@@ -28,7 +30,13 @@ try {
   const built = await buildApp(config, log, undefined, jobs, "worker")
   const docx = built.docx
   if (!docx) throw new Error("the worker has no docx runner")
-  await docx.warm()
+  // the Python pool is only needed when something still uses it (DOCX_ENGINE python or compare, or the PDF_PATH=python rollback)
+  if (jobs.DOCX_ENGINE !== "core" || jobs.PDF_PATH !== "direct") {
+    await docx.warm()
+    log.info({ docxEngine: jobs.DOCX_ENGINE, pdfPath: jobs.PDF_PATH }, "python docx pool warmed")
+  } else {
+    log.info({ docxEngine: jobs.DOCX_ENGINE, pdfPath: jobs.PDF_PATH }, "python docx pool not started (docx by the core, pdf direct)")
+  }
   const running = await startWorker(
     {
       config,
