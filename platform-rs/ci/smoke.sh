@@ -74,7 +74,19 @@ PY
 fi
 for f in pdf pdf-prince; do
   if [ -f "$OUT/$f.pdf" ]; then
-    if grep -a -q '/Author *(DOC)' "$OUT/$f.pdf"; then ok "author-$f" "$t" "/Author (DOC)"; else bad "author-$f" "no /Author (DOC) in the Info dictionary of $f.pdf"; fi
+    # the Info dictionary may sit in a compressed object stream (WeasyPrint): look in the inflated streams too
+    if python3 - "$OUT/$f.pdf" <<'PY'
+import re, sys, zlib
+data = open(sys.argv[1], "rb").read()
+text = data
+for m in re.finditer(rb"stream\r?\n(.*?)\r?\nendstream", data, re.S):
+    try:
+        text += b"\n" + zlib.decompress(m.group(1))
+    except zlib.error:
+        pass
+sys.exit(0 if re.search(rb"/Author\s*\(DOC\)", text) else 1)
+PY
+    then ok "author-$f" "$t" "/Author (DOC)"; else bad "author-$f" "no /Author (DOC) in the Info dictionary of $f.pdf"; fi
   fi
 done
 
