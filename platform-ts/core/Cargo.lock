@@ -250,6 +250,7 @@ dependencies = [
  "doc-books",
  "doc-job",
  "doc-kitchen",
+ "doc-look",
  "doc-request",
  "wasm-bindgen",
 ]
