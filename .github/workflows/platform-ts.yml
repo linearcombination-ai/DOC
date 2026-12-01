@@ -1137,7 +1137,7 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        group: [latency, concurrency, bible-docx, bible-conc, bible-types, bible-pdf, nearcap, limits, limits-heavy, content]
+        group: [latency, concurrency, bible-docx, bible-conc, bible-types, bible-pdf, nearcap, limits, limits-heavy, content, tw-ladder]
     env:
       IMAGE_TAG: ci
       ASSET_CACHING_PERIOD: "1440"
