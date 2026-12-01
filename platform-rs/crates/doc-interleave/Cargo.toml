@@ -3,6 +3,7 @@ name = "doc-interleave"
 description = "Interleavers and the Translation Words matcher."
 version.workspace = true
 edition.workspace = true
+rust-version.workspace = true
 publish.workspace = true
 [lints.rust]
 unsafe_code = "forbid"

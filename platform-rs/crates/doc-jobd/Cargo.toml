@@ -3,6 +3,7 @@ name = "doc-jobd"
 description = "P5: the Rust shell with the job runner. One binary, three roles: api, worker, all."
 version.workspace = true
 edition.workspace = true
+rust-version.workspace = true
 publish.workspace = true
 [lints]
 workspace = true

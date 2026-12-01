@@ -3,6 +3,7 @@ name = "doc-contract"
 description = "The single source of truth for request and response shapes: wire types, validators, error bodies. Feeds runtime validation, the OpenAPI document and (through it) the frontend's TypeScript types."
 version.workspace = true
 edition.workspace = true
+rust-version.workspace = true
 publish.workspace = true
 [lints]
 workspace = true

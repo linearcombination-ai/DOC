@@ -1,0 +1,4 @@
+# `cargo e2e run ...` from platform-rs/: the native end-to-end suite, a standalone crate (crates/doc-e2e/Cargo.toml)
+# that does not need the scripture-kitchen checkout the rest of the workspace needs.
+[alias]
+e2e = "run --release --manifest-path crates/doc-e2e/Cargo.toml --"

@@ -3,6 +3,7 @@ name = "doc-canon"
 description = "The only crate that imports scripture-kitchen (names today; USFM, Writer stitching later in P3)."
 version.workspace = true
 edition.workspace = true
+rust-version.workspace = true
 publish.workspace = true
 [lints.rust]
 unsafe_code = "forbid"
