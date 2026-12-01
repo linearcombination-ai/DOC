@@ -52,7 +52,7 @@ Things to try, in this order:
 
 Stop: `docker compose down` (keep documents, clones and queue) or `docker compose down -v` (remove them too).
 
-Optional settings (environment or a `.env` file next to `docker-compose.yml`): `PDF_ENGINE` (`auto` default, `prince`, `weasyprint`, `off`), `DATA_API_URL`, `VALKEY_PASSWORD`, `SEND_EMAIL` with `SMTP_HOST`/`SMTP_PORT`/`SMTP_USER`/`SMTP_PASSWORD`/`FROM_EMAIL_ADDRESS`, `API_HOST_PORT`, `FRONTEND_HOST_PORT`, `FILESERVER_HOST_PORT`, `WORKER_MEM_LIMIT`, `WORKER_CONCURRENCY`. Every setting and what it does: `docs/RUNBOOK.md`.
+Optional settings (environment or a `.env` file next to `docker-compose.yml`): `PDF_ENGINE` (`auto` default, `prince`, `weasyprint`, `off`), `PDF_PATH` (`direct` default: the core writes the HTML and the engine is called from the worker with no Python; `python`: the old route, for rollback), `DOCX_ENGINE` (`python` default, `core`: the Rust writer in the core, `compare`: both, any difference fails the job), `DATA_API_URL`, `VALKEY_PASSWORD`, `SEND_EMAIL` with `SMTP_HOST`/`SMTP_PORT`/`SMTP_USER`/`SMTP_PASSWORD`/`FROM_EMAIL_ADDRESS`, `API_HOST_PORT`, `FRONTEND_HOST_PORT`, `FILESERVER_HOST_PORT`, `WORKER_MEM_LIMIT`, `WORKER_CONCURRENCY`. Every setting and what it does: `docs/RUNBOOK.md`.
 
 ## What is where
 
