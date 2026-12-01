@@ -61,7 +61,7 @@ def parts_of(data: bytes) -> list[tuple[str, bytes]]:
 def build(path: Path) -> tuple[bytes, list[str]]:
     job = json.loads(path.read_text(encoding="utf-8"))
     parts: list[dict[str, object]] = job["parts"]
-    data, warnings = gen_docx.build(parts, job["book"], job["title1"], job["title2"])
+    data, warnings = gen_docx.build(parts, job["book"], job["title1"], job["title2"], int(job["year"]))
     return fixed_zip(data), sorted(set(warnings))
 
 

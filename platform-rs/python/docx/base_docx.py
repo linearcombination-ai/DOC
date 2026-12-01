@@ -110,7 +110,7 @@ def sect(profile: Profile, cover: bool, header: str, footer: str, continuous: bo
     )
 
 
-def document_xml(profile: Profile, title1: str, title2: str, title3: str) -> str:
+def document_xml(profile: Profile, title1: str, title2: str, title3: str, year: int) -> str:
     body = [
         # the language strings are all Title paragraphs: the second one must look like the first (bold, size, style), as in the PDF where both are the
         # same heading level. An empty string is an empty Subtitle paragraph (the PDF prints nothing for it).
@@ -120,7 +120,7 @@ def document_xml(profile: Profile, title1: str, title2: str, title3: str) -> str
         para("Normal"),
         para("Normal"),
         para("Normal"),
-        f'<w:p><w:pPr><w:pStyle w:val="LicenseText"/></w:pPr><w:r><w:br w:type="page"/></w:r>{runs_for("©2026 Wycliffe Associates")}</w:p>',
+        f'<w:p><w:pPr><w:pStyle w:val="LicenseText"/></w:pPr><w:r><w:br w:type="page"/></w:r>{runs_for(f"©{year} Wycliffe Associates")}</w:p>',
     ]
     for text, bullet in LICENSE:
         num = f'<w:numPr><w:ilvl w:val="0"/><w:numId w:val="{bullet}"/></w:numPr>' if bullet else ""
@@ -166,7 +166,7 @@ def running_header(book: str, resource: str) -> str:
     )
 
 
-def build_base(profile: Profile, title1: str, title2: str, title3: str = "", book: str = "", resource_titles: Sequence[str] = ()) -> bytes:
+def build_base(profile: Profile, title1: str, title2: str, title3: str, book: str, resource_titles: Sequence[str], year: int) -> bytes:
     running = running_header(book, "")
     page_x_of_y = para(
         "Footer", extra_ppr='<w:jc w:val="center"/>',
@@ -196,7 +196,7 @@ def build_base(profile: Profile, title1: str, title2: str, title3: str = "", boo
         ),
         "docProps/core.xml": (
             '<?xml version="1.0" encoding="UTF-8" standalone="yes"?><cp:coreProperties xmlns:cp="http://schemas.openxmlformats.org/package/2006/metadata/core-properties" '
-            'xmlns:dc="http://purl.org/dc/elements/1.1/"><dc:title>DOC</dc:title></cp:coreProperties>'
+            'xmlns:dc="http://purl.org/dc/elements/1.1/"><dc:title>DOC</dc:title><dc:creator>DOC</dc:creator><cp:lastModifiedBy>DOC</cp:lastModifiedBy></cp:coreProperties>'
         ),
         "word/_rels/document.xml.rels": (
             '<?xml version="1.0" encoding="UTF-8" standalone="yes"?><Relationships xmlns="http://schemas.openxmlformats.org/package/2006/relationships">'
@@ -212,7 +212,7 @@ def build_base(profile: Profile, title1: str, title2: str, title3: str = "", boo
             f'<Relationship Id="rIdL2" Type="{REL}/hyperlink" Target="https://BibleInEveryLanguage.org" TargetMode="External"/>'
             f'<Relationship Id="rIdI1" Type="{REL}/image" Target="media/image1.png"/></Relationships>'
         ),
-        "word/document.xml": document_xml(profile, title1, title2, title3),
+        "word/document.xml": document_xml(profile, title1, title2, title3, year),
         "word/styles.xml": styles_xml(profile),
         "word/numbering.xml": numbering_xml(),
         "word/settings.xml": f'<?xml version="1.0" encoding="UTF-8" standalone="yes"?><w:settings {W}><w:defaultTabStop w:val="720"/></w:settings>',

@@ -263,7 +263,6 @@ pub struct Part {
     pub is_rtl: bool,
     pub contained_in_two_column_section: bool,
     pub add_page_break: bool,
-    pub use_section_visual_separator: bool,
 }
 
 impl Part {
@@ -273,12 +272,7 @@ impl Part {
             is_rtl,
             contained_in_two_column_section: false,
             add_page_break: false,
-            use_section_visual_separator: false,
         }
-    }
-    pub fn sep(mut self, on: bool) -> Part {
-        self.use_section_visual_separator = on;
-        self
     }
     pub fn two_col(mut self, on: bool) -> Part {
         self.contained_in_two_column_section = on;
@@ -315,8 +309,6 @@ pub enum FindingCode {
     ChapterBeyondTable,
     /// `national_book_name` equals the English name for a non-English language.
     BookNameLooksEnglish,
-    /// "Include definitions" was chosen with a print layout: Translation Words are linked out.
-    TwIncludeForcedToLinkOut,
     /// `include_used` was chosen but no scripture is part of the request: all definitions kept.
     TwUsedWordsWithoutScripture,
     /// A TN cross-reference could not become a working link: the note's resource was not

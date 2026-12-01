@@ -52,7 +52,6 @@ def assemble_content_by_chapter(
     tw_books: Sequence[TWBook],
     bc_books: Sequence[BCBook],
     assembly_layout_kind: AssemblyLayoutEnum,
-    use_section_visual_separator: bool,
     use_two_column_layout_for_tn_notes: bool,
     use_two_column_layout_for_tq_notes: bool,
     show_tn_book_intro: bool,
@@ -89,7 +88,6 @@ def assemble_content_by_chapter(
                     selected_tq_books,
                     tw_books,
                     selected_bc_books,
-                    use_section_visual_separator,
                     use_two_column_layout_for_tn_notes,
                     use_two_column_layout_for_tq_notes,
                     show_tn_book_intro,
@@ -107,7 +105,6 @@ def assemble_content_by_chapter(
                     selected_tq_books,
                     tw_books,
                     selected_bc_books,
-                    use_section_visual_separator,
                     use_two_column_layout_for_tn_notes,
                     use_two_column_layout_for_tq_notes,
                     show_tn_book_intro,
@@ -130,7 +127,6 @@ def assemble_content_by_chapter(
                     selected_tq_books,
                     tw_books,
                     selected_bc_books,
-                    use_section_visual_separator,
                     use_two_column_layout_for_tq_notes,
                     show_tn_book_intro,
                     show_bc_book_intro,
@@ -152,7 +148,6 @@ def assemble_content_by_chapter(
                     selected_tq_books,
                     tw_books,
                     selected_bc_books,
-                    use_section_visual_separator,
                     show_bc_book_intro,
                 )
             )
@@ -167,7 +162,6 @@ def assemble_content_by_verse_chapter_at_a_time(
     tw_books: Sequence[TWBook],
     bc_books: Sequence[BCBook],
     assembly_layout_kind: AssemblyLayoutEnum,
-    use_section_visual_separator: bool,
     use_two_column_layout_for_tn_notes: bool,
     use_two_column_layout_for_tq_notes: bool,
     show_tn_book_intro: bool,
@@ -187,7 +181,6 @@ def assemble_content_by_verse_chapter_at_a_time(
                 tw_books,
                 bc_books,
                 assembly_layout_kind,
-                use_section_visual_separator,
                 use_two_column_layout_for_tn_notes,
                 use_two_column_layout_for_tq_notes,
                 show_tn_book_intro,
@@ -195,10 +188,7 @@ def assemble_content_by_verse_chapter_at_a_time(
                 show_tn_chapter_intro,
             )
         )
-    elif usfm_books and (
-        assembly_layout_kind == AssemblyLayoutEnum.ONE_COLUMN
-        or assembly_layout_kind == AssemblyLayoutEnum.ONE_COLUMN_COMPACT
-    ):
+    elif usfm_books and assembly_layout_kind == AssemblyLayoutEnum.ONE_COLUMN:
         book_codes = collect_unique_book_codes(
             usfm_books,
             tn_books,
@@ -222,9 +212,9 @@ def assemble_content_by_verse_chapter_at_a_time(
                 bc_books,
                 book_code,
             )
-            if selected_usfm_books and (
-                assembly_layout_kind == AssemblyLayoutEnum.ONE_COLUMN
-                or assembly_layout_kind == AssemblyLayoutEnum.ONE_COLUMN_COMPACT
+            if (
+                selected_usfm_books
+                and assembly_layout_kind == AssemblyLayoutEnum.ONE_COLUMN
             ):
                 document_parts.extend(
                     assemble_usfm_by_verse_chapter_at_a_time(
@@ -235,7 +225,6 @@ def assemble_content_by_verse_chapter_at_a_time(
                         selected_tq_books,
                         tw_books,
                         selected_bc_books,
-                        use_section_visual_separator,
                         use_two_column_layout_for_tn_notes,
                         use_two_column_layout_for_tq_notes,
                         show_tn_book_intro,
@@ -255,7 +244,6 @@ def assemble_usfm_by_chapter(
     tq_books: Sequence[TQBook],
     tw_books: Sequence[TWBook],
     bc_books: Sequence[BCBook],
-    use_section_visual_separator: bool,
     use_two_column_layout_for_tn_notes: bool,
     use_two_column_layout_for_tq_notes: bool,
     show_tn_book_intro: bool,
@@ -272,7 +260,6 @@ def assemble_usfm_by_chapter(
         is_rtl,
         show_tn_book_intro,
         show_bc_book_intro,
-        use_section_visual_separator,
     )
     document_parts.extend(book_intros)
     lang_codes = collect_unique_lang_codes(
@@ -310,7 +297,6 @@ def assemble_usfm_by_chapter(
                         usfm_book.chapters[chapter_num].content,
                         tw_book,
                         is_rtl,
-                        use_section_visual_separator,
                     )
                     document_parts.extend(usfm_and_tw)
             chapter_intros = get_chapter_intros_for_groups(
@@ -321,16 +307,13 @@ def assemble_usfm_by_chapter(
                 lang_code,
                 is_rtl,
                 show_tn_chapter_intro,
-                use_section_visual_separator,
             )
             document_parts.extend(chapter_intros)
             for bc_book in [
                 bc_book for bc_book in bc_books if bc_book.lang_code == lang_code
             ]:
                 document_parts.extend(
-                    chapter_commentary_parts(
-                        bc_book, chapter_num, is_rtl, use_section_visual_separator
-                    )
+                    chapter_commentary_parts(bc_book, chapter_num, is_rtl)
                 )
             for tn_book in [
                 tn_book for tn_book in tn_books if tn_book.lang_code == lang_code
@@ -341,7 +324,6 @@ def assemble_usfm_by_chapter(
                         chapter_num,
                         is_rtl,
                         use_two_column_layout_for_tn_notes,
-                        use_section_visual_separator,
                     )
                 )
             for tnc_book in [
@@ -353,7 +335,6 @@ def assemble_usfm_by_chapter(
                         chapter_num,
                         is_rtl,
                         use_two_column_layout_for_tn_notes,
-                        use_section_visual_separator,
                     )
                 )
             for tq_book in [
@@ -365,7 +346,6 @@ def assemble_usfm_by_chapter(
                         chapter_num,
                         is_rtl,
                         use_two_column_layout_for_tn_notes,
-                        use_section_visual_separator,
                     )
                 )
             if usfm_book2:
@@ -375,7 +355,6 @@ def assemble_usfm_by_chapter(
                         usfm_book2.chapters[chapter_num].content,
                         tw_book,
                         is_rtl,
-                        use_section_visual_separator,
                     )
                 )
     return document_parts
@@ -389,7 +368,6 @@ def assemble_usfm_by_verse_chapter_at_a_time(
     tq_books: Sequence[TQBook],
     tw_books: Sequence[TWBook],
     bc_books: Sequence[BCBook],
-    use_section_visual_separator: bool,
     use_two_column_layout_for_tn_notes: bool,
     use_two_column_layout_for_tq_notes: bool,
     show_tn_book_intro: bool,
@@ -413,7 +391,6 @@ def assemble_usfm_by_verse_chapter_at_a_time(
                     DocumentPart(
                         content=demote_headings_by_one(tn_book.book_intro),
                         is_rtl=is_rtl,
-                        use_section_visual_separator=use_section_visual_separator,
                     )
                 )
         for tnc_book in tnc_books:
@@ -428,7 +405,6 @@ def assemble_usfm_by_verse_chapter_at_a_time(
                     DocumentPart(
                         content=demote_headings_by_one(tnc_book.book_intro),
                         is_rtl=is_rtl,
-                        use_section_visual_separator=use_section_visual_separator,
                     )
                 )
     if show_bc_book_intro:
@@ -444,7 +420,6 @@ def assemble_usfm_by_verse_chapter_at_a_time(
                     DocumentPart(
                         content=demote_headings_by_one(bc_book.book_intro),
                         is_rtl=is_rtl,
-                        use_section_visual_separator=use_section_visual_separator,
                     )
                 )
     lang_codes = collect_unique_lang_codes(
@@ -510,7 +485,6 @@ def assemble_usfm_by_verse_chapter_at_a_time(
                             DocumentPart(
                                 content=commentary,
                                 is_rtl=is_rtl,
-                                use_section_visual_separator=use_section_visual_separator,
                             )
                         )
             if show_tn_chapter_intro:
@@ -527,14 +501,12 @@ def assemble_usfm_by_verse_chapter_at_a_time(
                             DocumentPart(
                                 content=intro,
                                 is_rtl=is_rtl,
-                                use_section_visual_separator=use_section_visual_separator,
                             )
                         )
                 for tnc_book in selected_tnc_books:
                     intro = tnc_chapter_intro(
                         tnc_book,
                         chapter_num,
-                        use_section_visual_separator,
                     )
                     if intro:
                         document_parts.append(
@@ -547,7 +519,6 @@ def assemble_usfm_by_verse_chapter_at_a_time(
                             DocumentPart(
                                 content=intro,
                                 is_rtl=is_rtl,
-                                use_section_visual_separator=use_section_visual_separator,
                             )
                         )
             primary_verses = None
@@ -567,7 +538,6 @@ def assemble_usfm_by_verse_chapter_at_a_time(
                             verse,
                             tw_book,
                             is_rtl,
-                            use_section_visual_separator,
                         )
                     )
                     if (
@@ -587,7 +557,6 @@ def assemble_usfm_by_verse_chapter_at_a_time(
                             DocumentPart(
                                 content=tn_chapter.verses[verse_ref],
                                 is_rtl=is_rtl,
-                                use_section_visual_separator=use_section_visual_separator,
                             )
                         )
                     if (
@@ -607,7 +576,6 @@ def assemble_usfm_by_verse_chapter_at_a_time(
                             DocumentPart(
                                 content=tnc_chapter.verses[verse_ref],
                                 is_rtl=is_rtl,
-                                use_section_visual_separator=use_section_visual_separator,
                             )
                         )
                     if (
@@ -627,7 +595,6 @@ def assemble_usfm_by_verse_chapter_at_a_time(
                             DocumentPart(
                                 content=tq_chapter.verses[verse_ref],
                                 is_rtl=is_rtl,
-                                use_section_visual_separator=use_section_visual_separator,
                             )
                         )
                     if (
@@ -644,7 +611,6 @@ def assemble_usfm_by_verse_chapter_at_a_time(
                                 secondary_verses[verse_ref],
                                 tw_book,
                                 is_rtl,
-                                use_section_visual_separator,
                             )
                         )
     return document_parts
@@ -658,7 +624,6 @@ def assemble_tn_by_chapter(
     tq_books: Sequence[TQBook],
     tw_books: Sequence[TWBook],
     bc_books: Sequence[BCBook],
-    use_section_visual_separator: bool,
     use_two_column_layout_for_tn_notes: bool,
     use_two_column_layout_for_tq_notes: bool,
     show_tn_book_intro: bool,
@@ -678,7 +643,6 @@ def assemble_tn_by_chapter(
             is_rtl,
             show_tn_book_intro,
             show_bc_book_intro,
-            use_section_visual_separator,
         )
     )
     lang_codes = collect_unique_lang_codes(
@@ -699,7 +663,6 @@ def assemble_tn_by_chapter(
                     lang_code,
                     is_rtl,
                     show_tn_chapter_intro,
-                    use_section_visual_separator,
                 )
             )
             for tn_book in [
@@ -711,7 +674,6 @@ def assemble_tn_by_chapter(
                         chapter_num,
                         is_rtl,
                         use_two_column_layout_for_tn_notes,
-                        use_section_visual_separator,
                     )
                 )
             for tnc_book in [
@@ -723,7 +685,6 @@ def assemble_tn_by_chapter(
                         chapter_num,
                         is_rtl,
                         use_two_column_layout_for_tn_notes,
-                        use_section_visual_separator,
                     )
                 )
             for tq_book in [
@@ -735,7 +696,6 @@ def assemble_tn_by_chapter(
                         chapter_num,
                         is_rtl,
                         use_two_column_layout_for_tq_notes,
-                        use_section_visual_separator,
                     )
                 )
     return document_parts
@@ -749,7 +709,6 @@ def assemble_tq_by_chapter(
     tq_books: Sequence[TQBook],
     tw_books: Sequence[TWBook],
     bc_books: Sequence[BCBook],
-    use_section_visual_separator: bool,
     use_two_column_layout_for_tq_notes: bool,
     show_tn_book_intro: bool,
     show_bc_book_intro: bool,
@@ -772,9 +731,7 @@ def assemble_tq_by_chapter(
                 bc_book for bc_book in bc_books if bc_book.lang_code == lang_code
             ]:
                 document_parts.extend(
-                    chapter_commentary_parts(
-                        bc_book, chapter_num, is_rtl, use_section_visual_separator
-                    )
+                    chapter_commentary_parts(bc_book, chapter_num, is_rtl)
                 )
             for tq_book in [
                 tq_book for tq_book in tq_books if tq_book.lang_code == lang_code
@@ -785,7 +742,6 @@ def assemble_tq_by_chapter(
                         chapter_num,
                         is_rtl,
                         use_two_column_layout_for_tq_notes,
-                        use_section_visual_separator,
                     )
                 )
     return document_parts
@@ -798,7 +754,6 @@ def assemble_tw_by_chapter(
     tq_books: Sequence[TQBook],
     tw_books: Sequence[TWBook],
     bc_books: Sequence[BCBook],
-    use_section_visual_separator: bool,
     show_bc_book_intro: bool,
 ) -> list[DocumentPart]:
     is_rtl = tw_books[0].lang_direction == LangDirEnum.RTL if tw_books else False
@@ -811,7 +766,6 @@ def assemble_tw_by_chapter(
             is_rtl,
             False,
             show_bc_book_intro,
-            use_section_visual_separator,
         )
         document_parts.extend(book_intros)
         chapters = bc_book.chapters if bc_book else []
@@ -823,7 +777,6 @@ def assemble_tw_by_chapter(
                 chapter_num,
                 is_rtl,
                 False,
-                use_section_visual_separator,
             )
             document_parts.extend(chapter_intros)
             non_usfm_resources = get_non_usfm_resources_chapter(
@@ -835,7 +788,6 @@ def assemble_tw_by_chapter(
                 is_rtl,
                 False,
                 False,
-                use_section_visual_separator,
             )
             document_parts.extend(non_usfm_resources)
     return document_parts

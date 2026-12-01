@@ -60,7 +60,7 @@ fn tail_log(s: &str) -> String {
 
 /// Distinct requests (distinct keys, same repositories): vary the options that enter the key.
 fn variant(i: usize) -> Value {
-    jude_request(json!({"layout_for_print": i % 2 == 1, "show_tn_book_intro": (i / 2) % 2 == 1, "use_chapter_labels": (i / 4) % 2 == 1}))
+    jude_request(json!({"show_tn_chapter_intro": i % 2 == 1, "show_tn_book_intro": (i / 2) % 2 == 1, "use_chapter_labels": (i / 4) % 2 == 1}))
 }
 
 async fn wait_for(what: &str, within: Duration, mut f: impl FnMut() -> bool) {
@@ -255,7 +255,7 @@ async fn docx_seam_cost_per_job_in_both_modes() {
         // fresh keys for the measurement: vary a tag in the request that enters the key
         for i in 0..12 {
             let chunk = ["chapter", "verse"][i % 2];
-            let req = jude_request(json!({"chunk_size": chunk, "layout_for_print": i % 3 == 0, "show_tn_book_intro": i % 4 == 0, "use_chapter_labels": i % 5 == 0, "limit_words": i % 7 == 0}));
+            let req = jude_request(json!({"chunk_size": chunk, "show_tn_chapter_intro": i % 3 == 0, "show_tn_book_intro": i % 4 == 0, "use_chapter_labels": i % 5 == 0, "limit_words": i % 7 == 0}));
             let t = Instant::now();
             let id = rig.submit(&d, &req).await;
             rig.done(&d, &id).await;
@@ -521,7 +521,7 @@ async fn start_up_removes_dead_scratch_and_the_janitor_expires_old_outputs_only(
 async fn html_output_for_post_documents_and_the_typed_501_for_pdf() {
     let rig = Rig::new("html").await;
     let d = rig.daemon("d", &[("DOC_JOBD_DUMP_PARTS", "1")]).await;
-    let req = jude_request(json!({"generate_docx": false, "generate_pdf": false, "layout_for_print": false}));
+    let req = jude_request(json!({"generate_docx": false, "generate_pdf": false}));
     let resp = rig.c.post(format!("{}/documents", d.base())).json(&req).send().await.unwrap();
     assert_eq!(resp.status().as_u16(), 200);
     let id = resp.json::<Value>().await.unwrap()["task_id"].as_str().unwrap().to_string();
@@ -548,6 +548,37 @@ async fn html_output_for_post_documents_and_the_typed_501_for_pdf() {
 }
 
 // ============================================================================= E: email
+
+/// The removed options (`layout_for_print`, `use_section_visual_separator`, the `_c` layouts) are still accepted by the
+/// HTTP API from old clients, ignored, and no longer part of the request key: the document is the plain one.
+#[tokio::test(flavor = "multi_thread")]
+async fn removed_options_from_old_clients_are_accepted_and_ignored() {
+    let rig = Rig::new("oldflags").await;
+    let d = rig.daemon("d", &[]).await;
+    let mut keys = Vec::new();
+    let mut htmls = Vec::new();
+    for extra in [
+        json!({}),
+        json!({"layout_for_print": true, "use_section_visual_separator": true}),
+        json!({"layout_for_print": false, "assembly_layout_kind": "1c_c"}),
+        json!({"layout_for_print": "yes", "use_section_visual_separator": null, "assembly_layout_kind": "1c"}),
+    ] {
+        let mut req = jude_request(extra.clone());
+        for (k, v) in json!({"generate_docx": false, "generate_pdf": false}).as_object().unwrap() {
+            req[k] = v.clone();
+        }
+        let resp = rig.c.post(format!("{}/documents", d.base())).json(&req).send().await.unwrap();
+        assert_eq!(resp.status().as_u16(), 200, "{extra} must be accepted");
+        let id = resp.json::<Value>().await.unwrap()["task_id"].as_str().unwrap().to_string();
+        let (seen, last) = watch(&rig.c, &d.base(), &id, Duration::from_secs(60)).await;
+        assert_eq!(last["state"], "SUCCESS", "{extra}: {seen:?}");
+        let key = last["result"].as_str().unwrap().to_string();
+        htmls.push(std::fs::read_to_string(rig.out().join(format!("{key}.html"))).unwrap());
+        keys.push(key);
+    }
+    assert!(keys.iter().all(|k| *k == keys[0]), "the removed fields do not enter the key: {keys:?}");
+    assert!(htmls.iter().all(|h| *h == htmls[0]), "and the document is the same");
+}
 
 fn email_env<'a>(smtp: &'a FakeSmtp, port: &'a str, extra: &[(&'a str, &'a str)]) -> Vec<(&'a str, &'a str)> {
     let _ = smtp;
@@ -679,7 +710,7 @@ async fn the_request_shapes_the_ui_can_post_end_to_end_as_docx_and_html() {
         ("ulb only, lbo, 1 column", json!({"resource_requests": [rr("en", "ulb", "jud")]}), true),
         ("ulb + tn, lbo", json!({"resource_requests": [rr("en", "ulb", "jud"), rr("en", "tn", "jud")]}), true),
         ("ulb + tn, blo (by chapter)", json!({"assembly_strategy_kind": "blo", "resource_requests": [rr("en", "ulb", "jud"), rr("en", "tn", "jud")]}), true),
-        ("ulb + tn, layout for print (compact)", json!({"layout_for_print": true, "resource_requests": [rr("en", "ulb", "jud"), rr("en", "tn", "jud")]}), true),
+        ("ulb + tn, no chapter introductions", json!({"show_tn_chapter_intro": false, "resource_requests": [rr("en", "ulb", "jud"), rr("en", "tn", "jud")]}), true),
         ("ulb + tn + bc", json!({"resource_requests": [rr("en", "ulb", "jud"), rr("en", "tn", "jud"), rr("en", "bc", "jud")]}), true),
         ("tn only", json!({"resource_requests": [rr("en", "tn", "jud")]}), true),
         ("tn-condensed only", json!({"resource_requests": [rr("en", "tn-condensed", "jud")]}), true),

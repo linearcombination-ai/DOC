@@ -382,7 +382,7 @@ async fn pdf_direct_path_falls_back_to_weasyprint_and_records_a_finding() {
     let findings = findings_of(&rig, &key).await.to_string();
     assert!(findings.contains("pdf_engine_fallback") && findings.contains("injected failure"), "typed finding with the reason: {findings}");
     // a request that does not ask for Prince goes straight to WeasyPrint, with no finding of its own
-    let body2 = jude_request(json!({"generate_pdf": true, "generate_docx": false, "use_prince": false, "email_address": null, "layout_for_print": true}));
+    let body2 = jude_request(json!({"generate_pdf": true, "generate_docx": false, "use_prince": false, "email_address": null, "show_tn_chapter_intro": false}));
     let id2 = rig.submit(&d, "documents", &body2).await;
     let key2 = rig.done(&d, &id2).await["result"].as_str().unwrap().to_string();
     assert!(std::fs::read(rig.out().join(format!("{key2}.pdf"))).unwrap().ends_with(b"weasyprint\n"));
@@ -405,6 +405,23 @@ async fn docx_engine_core_makes_the_docx_with_no_python_at_all() {
     assert_eq!(check_docx(&path)["ok"], true, "{}", check_docx(&path));
     assert!(d.log_text().contains("docx written by the core"), "{}", tail_log(&d.log_text()));
     assert!(!d.log_text().contains("persistent docx worker started"), "no Python process was started");
+}
+
+/// The copyright year of the title page is the year of the generation date, read from the daemon's clock: a daemon whose clock says 2031 writes
+/// 2031, one whose clock says 2040 writes 2040 (nothing in the writer or a template fixes it).
+#[tokio::test(flavor = "multi_thread")]
+async fn a_generated_docx_carries_the_year_of_the_clock() {
+    for (secs, year) in [("1938038400", 2031), ("2222121600", 2040)] {
+        let rig = Rig::new(&format!("year-{year}")).await;
+        let d = rig.daemon("d", &[("DOC_DOCX_ENGINE", "core"), ("DOC_JOBD_FIXED_CLOCK_UNIX", secs)]).await;
+        let id = rig.submit(&d, "documents_docx", &jude_request(json!({}))).await;
+        let last = rig.done(&d, &id).await;
+        let parts = parts_of(&rig.out().join(format!("{}.docx", last["result"].as_str().unwrap())));
+        let document = String::from_utf8(parts.iter().find(|p| p.0 == "word/document.xml").unwrap().1.clone()).unwrap();
+        assert!(document.contains(&format!("©{year} Wycliffe Associates")), "the title page names {year}");
+        let core = String::from_utf8(parts.iter().find(|p| p.0 == "docProps/core.xml").unwrap().1.clone()).unwrap();
+        assert!(core.contains("<dc:creator>DOC</dc:creator>") && core.contains("<cp:lastModifiedBy>DOC</cp:lastModifiedBy>"), "{core}");
+    }
 }
 
 #[tokio::test(flavor = "multi_thread")]
@@ -433,7 +450,7 @@ async fn docx_engine_compare_fails_the_job_when_one_byte_differs() {
 sys.path.insert(0, {gen:?})
 import gen_docx
 job = json.load(open(sys.argv[2]))
-data, warnings = gen_docx.build(job["parts"], job["book_name"], job["title1"], job["title2"])
+data, warnings = gen_docx.build(job["parts"], job["book_name"], job["title1"], job["title2"], job["year"])
 zin = zipfile.ZipFile(io.BytesIO(data)); out = io.BytesIO()
 with zipfile.ZipFile(out, "w", zipfile.ZIP_DEFLATED) as z:
     for i in zin.infolist():

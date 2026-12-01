@@ -2,6 +2,7 @@
  "book": "Jude",
  "title1": "One",
  "title2": "Two",
+ "year": 2026,
  "parts": [
   {
    "content": "<p class=\"ulb-text\">Only content</p>"

@@ -44,7 +44,7 @@ def test_every_document_request_field_carries_exactly_one_marker() -> None:
         assert len(markers) == 1, name
     hashed = model.DocumentRequest.hashed_fields()
     assert hashed <= set(model.DocumentRequest.model_fields)
-    assert len(hashed) == 15
+    assert len(hashed) == 13
 
 
 def test_unclassified_field_is_rejected_when_the_model_is_defined() -> None:
@@ -76,14 +76,12 @@ def test_document_request_key_differs_for_each_hashed_setting() -> None:
     base_key = document_generator.document_request_key(document_request())
     variations: dict[str, object] = {
         "assembly_strategy_kind": model.AssemblyStrategyEnum.INTERLEAVE_BY_CHAPTER,
-        "assembly_layout_kind": model.AssemblyLayoutEnum.ONE_COLUMN_COMPACT,
-        "layout_for_print": True,
+        "assembly_layout_kind": model.AssemblyLayoutEnum.TWO_COLUMN_SCRIPTURE_LEFT_SCRIPTURE_RIGHT,
         "limit_words": False,
         "use_chapter_labels": True,
         "use_prince": True,
         "use_two_column_layout_for_tn_notes": True,
         "use_two_column_layout_for_tq_notes": True,
-        "use_section_visual_separator": True,
         "show_tn_book_intro": False,
         "show_bc_book_intro": False,
         "show_tn_chapter_intro": False,
@@ -210,7 +208,7 @@ def test_document_request_key_golden_values() -> None:
                 resource_requests=[resource_request("en", "ulb", "mat")],
             )
         )
-        == "en_ulb_mat_70c7420bb621"
+        == "en_ulb_mat_51e0ec31fcf6"
     )
     assert (
         document_generator.document_request_key(
@@ -225,7 +223,7 @@ def test_document_request_key_golden_values() -> None:
                 limit_words=False,
             )
         )
-        == "en_ulb-tw_mat_50944a0aa352"
+        == "en_ulb-tw_mat_3aedae0c17cc"
     )
 
 

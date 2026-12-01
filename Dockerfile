@@ -99,7 +99,6 @@ COPY ./backend ./backend
 COPY ./tests ./tests
 COPY .env .
 COPY template.docx .
-COPY template_compact.docx .
 
 # Next two lines are useful when the data (graphql) API are down so
 # that we can still test

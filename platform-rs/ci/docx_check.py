@@ -141,21 +141,29 @@ class Docx:
                 fields[-1] += el.text or ""
         return fields
 
-    def resource_titles(self) -> list[str]:
-        """The Heading 1 texts that name a resource: a title directly followed by another (only empty paragraphs between), a book name before its
-        resource title, is not one."""
-        out: list[str] = []
-        pending: str | None = None
+    def heading_labels(self) -> list[tuple[str, str]]:
+        """Every Heading 1 as (its text, the resource its page header names): a title directly followed by another (only empty paragraphs between), a
+        book name before its resource title, shares the section of the title after it, so its label is that title's."""
+        texts: list[str] = []
+        joined: list[bool] = []  # joined[i]: no text paragraph between heading i and heading i + 1
+        gap_has_text = False
         for p in self.paragraphs():
             if self.style_of(p) == "Heading1":
-                pending = text_of(p).strip()
+                if texts:
+                    joined.append(not gap_has_text)
+                texts.append(text_of(p).strip())
+                gap_has_text = False
             elif text_of(p).strip():
-                if pending is not None:
-                    out.append(pending)
-                pending = None
-        if pending is not None:
-            out.append(pending)
-        return out
+                gap_has_text = True
+        joined.append(False)
+        labels: list[str] = [""] * len(texts)
+        for i in range(len(texts) - 1, -1, -1):
+            labels[i] = labels[i + 1] if joined[i] else texts[i]
+        return list(zip(texts, labels, strict=True))
+
+    def resource_titles(self) -> list[str]:
+        """The Heading 1 texts that name a resource (a book name before its resource title is not one)."""
+        return [text for text, label in self.heading_labels() if text == label]
 
 
 def title_page(doc: Docx) -> list[str]:

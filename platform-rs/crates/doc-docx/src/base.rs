@@ -78,7 +78,7 @@ pub fn sect(look: &Look, cover: bool, header: &str, footer: &str, continuous: bo
     )
 }
 
-fn document_xml(look: &Look, title1: &str, title2: &str, title3: &str) -> String {
+fn document_xml(look: &Look, title1: &str, title2: &str, title3: &str, year: i32) -> String {
     // the language strings are all Title paragraphs (the second looks like the first); an empty one is an empty Subtitle paragraph
     let mut body: Vec<String> = [title1, title2, title3].iter().map(|t| if t.is_empty() { para("Subtitle", "", "", None) } else { para("Title", t, "", None) }).collect();
     body.push(para("Subtitle", "", "", None));
@@ -86,7 +86,7 @@ fn document_xml(look: &Look, title1: &str, title2: &str, title3: &str) -> String
     for _ in 0..3 {
         body.push(para("Normal", "", "", None));
     }
-    body.push(format!(r#"<w:p><w:pPr><w:pStyle w:val="LicenseText"/></w:pPr><w:r><w:br w:type="page"/></w:r>{}</w:p>"#, runs_for("©2026 Wycliffe Associates", "")));
+    body.push(format!(r#"<w:p><w:pPr><w:pStyle w:val="LicenseText"/></w:pPr><w:r><w:br w:type="page"/></w:r>{}</w:p>"#, runs_for(&format!("©{year} Wycliffe Associates"), "")));
     for (text, bullet) in look.license {
         let num = if *bullet != 0 { format!(r#"<w:numPr><w:ilvl w:val="0"/><w:numId w:val="{bullet}"/></w:numPr>"#) } else { String::new() };
         let runs = match text.split_once('|') {
@@ -121,7 +121,7 @@ pub fn header_part(index: usize) -> String {
 }
 
 /// The base parts in the order the Python writes them (name, bytes).
-pub fn build_base(look: &Look, title1: &str, title2: &str, title3: &str, book: &str, resource_titles: &[String]) -> Vec<(String, Vec<u8>)> {
+pub fn build_base(look: &Look, title1: &str, title2: &str, title3: &str, book: &str, resource_titles: &[String], year: i32) -> Vec<(String, Vec<u8>)> {
     let page_x_of_y = para(
         "Footer",
         "",
@@ -141,9 +141,9 @@ pub fn build_base(look: &Look, title1: &str, title2: &str, title3: &str, book: &
     let mut parts: Vec<(String, Vec<u8>)> = vec![
         ("[Content_Types].xml".into(), x(format!(r#"{decl}<Types xmlns="http://schemas.openxmlformats.org/package/2006/content-types"><Default Extension="rels" ContentType="application/vnd.openxmlformats-package.relationships+xml"/><Default Extension="xml" ContentType="application/xml"/><Default Extension="png" ContentType="image/png"/><Override PartName="/word/document.xml" ContentType="{CT}.document.main+xml"/><Override PartName="/word/styles.xml" ContentType="{CT}.styles+xml"/><Override PartName="/word/numbering.xml" ContentType="{CT}.numbering+xml"/><Override PartName="/word/settings.xml" ContentType="{CT}.settings+xml"/><Override PartName="/word/header1.xml" ContentType="{CT}.header+xml"/><Override PartName="/word/header2.xml" ContentType="{CT}.header+xml"/>{header_overrides}<Override PartName="/word/footer1.xml" ContentType="{CT}.footer+xml"/><Override PartName="/word/footer2.xml" ContentType="{CT}.footer+xml"/><Override PartName="/docProps/core.xml" ContentType="application/vnd.openxmlformats-package.core-properties+xml"/></Types>"#))),
         ("_rels/.rels".into(), x(format!(r#"{rels_head}<Relationship Id="rId1" Type="{REL}/officeDocument" Target="word/document.xml"/><Relationship Id="rId2" Type="http://schemas.openxmlformats.org/package/2006/relationships/metadata/core-properties" Target="docProps/core.xml"/></Relationships>"#))),
-        ("docProps/core.xml".into(), x(format!(r#"{decl}<cp:coreProperties xmlns:cp="http://schemas.openxmlformats.org/package/2006/metadata/core-properties" xmlns:dc="http://purl.org/dc/elements/1.1/"><dc:title>DOC</dc:title></cp:coreProperties>"#))),
+        ("docProps/core.xml".into(), x(format!(r#"{decl}<cp:coreProperties xmlns:cp="http://schemas.openxmlformats.org/package/2006/metadata/core-properties" xmlns:dc="http://purl.org/dc/elements/1.1/"><dc:title>DOC</dc:title><dc:creator>DOC</dc:creator><cp:lastModifiedBy>DOC</cp:lastModifiedBy></cp:coreProperties>"#))),
         ("word/_rels/document.xml.rels".into(), x(format!(r#"{rels_head}<Relationship Id="rIdS" Type="{REL}/styles" Target="styles.xml"/><Relationship Id="rIdN" Type="{REL}/numbering" Target="numbering.xml"/><Relationship Id="rIdT" Type="{REL}/settings" Target="settings.xml"/><Relationship Id="rIdH1" Type="{REL}/header" Target="header1.xml"/><Relationship Id="rIdH2" Type="{REL}/header" Target="header2.xml"/>{header_rels}<Relationship Id="rIdF1" Type="{REL}/footer" Target="footer1.xml"/><Relationship Id="rIdF2" Type="{REL}/footer" Target="footer2.xml"/><Relationship Id="rIdL1" Type="{REL}/hyperlink" Target="http://creativecommons.org/licenses/by-sa/4.0/" TargetMode="External"/><Relationship Id="rIdL2" Type="{REL}/hyperlink" Target="https://BibleInEveryLanguage.org" TargetMode="External"/><Relationship Id="rIdI1" Type="{REL}/image" Target="media/image1.png"/></Relationships>"#))),
-        ("word/document.xml".into(), x(document_xml(look, title1, title2, title3))),
+        ("word/document.xml".into(), x(document_xml(look, title1, title2, title3, year))),
         ("word/styles.xml".into(), x(styles_xml(look))),
         ("word/numbering.xml".into(), x(numbering_xml())),
         ("word/settings.xml".into(), x(format!(r#"{decl}<w:settings {W}><w:defaultTabStop w:val="720"/></w:settings>"#))),

@@ -516,12 +516,12 @@ class Sampler(threading.Thread):
 Req = dict[str, str]
 
 
-def body_of(reqs: list[Req], kind: str, lfp: bool = False, limit_words: bool = True) -> Json:
+def body_of(reqs: list[Req], kind: str, key_toggle: bool = False, limit_words: bool = True) -> Json:
     b: Json = {
         "email_address": None,
         "assembly_strategy_kind": "lbo",
         "assembly_layout_kind": "1c",
-        "layout_for_print": lfp,
+        "use_two_column_layout_for_tq_notes": key_toggle,
         "generate_pdf": kind == "pdf",
         "generate_epub": False,
         "generate_docx": kind == "docx",
@@ -822,14 +822,14 @@ class Ctx:
         return self.plan("ordered_all_languages", build)
 
     def variant_body(self, i: int, kind: str = "docx") -> Json:
-        """Distinct small documents (a cache miss each): 20 books x 5 resource sets x layout x limit_words = 400 variants, all English."""
+        """Distinct small documents (a cache miss each): 20 books x 5 resource sets x tq-two-column x limit_words = 400 variants, all English."""
         books = ["jud", "3jn", "2jn", "phm", "tit", "2th", "col", "1th", "php", "gal", "jas", "1pe", "2pe", "1jn", "eph", "2ti", "1ti", "jon", "oba", "nam"]
         sets = [("ulb", "tn"), ("ulb", "tn", "tq"), ("ulb", "tn", "tq", "tw"), ("ulb", "tq"), ("tn", "tq")]
         book = books[i % 20]
         ts = sets[(i // 20) % 5]
-        lfp = (i // 100) % 2 == 1
+        key_toggle = (i // 100) % 2 == 1
         lw = (i // 200) % 2 == 0
-        return body_of([{"lang_code": "en", "resource_type": t, "book_code": book} for t in ts], kind, lfp=lfp, limit_words=lw)
+        return body_of([{"lang_code": "en", "resource_type": t, "book_code": book} for t in ts], kind, key_toggle=key_toggle, limit_words=lw)
 
     def medium_body(self, i: int, kind: str = "docx") -> Json:
         """Distinct medium documents: two New Testament books (a different pair each time, 253 pairs) with English ulb, tn, tw and bc."""
@@ -944,8 +944,8 @@ def g_latency(c: Ctx) -> None:
     for i in range(3):
         def luke_docx() -> Json:
             r = c.doc("docx", body_of(luke, "docx"), timeout=1500)
-            # the second request of the same process: the same content under a different key (layout_for_print only changes the key for a docx)
-            r["second_request"] = c.doc("docx", body_of(luke, "docx", lfp=True), timeout=1500)
+            # the second request of the same process: a different key (the two-column tq-notes option is hashed into it)
+            r["second_request"] = c.doc("docx", body_of(luke, "docx", key_toggle=True), timeout=1500)
             return r
 
         c.case(f"luke_docx_{i + 1}", luke_docx, need_s=240)
@@ -1049,12 +1049,12 @@ def g_bible_conc(c: Ctx) -> None:
     c.warm(bible, "bible")
 
     def four_at_once() -> Json:
-        # four different whole-Bible documents at once (layout and word-limit toggles: different keys, the same size); never more than 4
+        # four different whole-Bible documents at once (tq two-column and word-limit toggles: different keys, the same size); never more than 4
         combos = [(False, True), (True, True), (False, False), (True, False)]
         recs: list[Json] = [{} for _ in combos]
 
         def one(i: int) -> None:
-            recs[i] = c.doc("docx", body_of(bible, "docx", lfp=combos[i][0], limit_words=combos[i][1]), timeout=600, poll=1.0, fetch=True)
+            recs[i] = c.doc("docx", body_of(bible, "docx", key_toggle=combos[i][0], limit_words=combos[i][1]), timeout=600, poll=1.0, fetch=True)
 
         t0 = time.time()
         ths = [threading.Thread(target=one, args=(i,)) for i in range(4)]

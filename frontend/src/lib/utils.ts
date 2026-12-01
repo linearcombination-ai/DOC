@@ -20,7 +20,6 @@ import {
 } from '$lib/stores/ResourceTypesStore'
 import { documentReadyStore, errorStore } from '$lib/stores/NotificationStore'
 import {
-  layoutForPrintStore,
   assemblyStrategyKindStore,
   generatePdfStore,
   generateDocxStore,
@@ -61,7 +60,6 @@ export function resetStores(storeGroup: StoreGroup) {
   }
 
   if (storeGroup === 'settings') {
-    layoutForPrintStore.set(false)
     assemblyStrategyKindStore.set(languageBookOrder)
     generatePdfStore.set(true)
     generateDocxStore.set(false)

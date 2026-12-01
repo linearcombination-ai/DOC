@@ -32,7 +32,8 @@ fn check(name: &str) {
     let parts: Vec<&str> = job["parts"].as_array().expect("parts").iter().filter_map(|p| p["content"].as_str()).collect();
     let text = |k: &str| job[k].as_str().unwrap_or("").to_string();
     let (book, t1, t2) = (text("book"), text("title1"), text("title2"));
-    let (zip, built) = build_docx(&Job { book: &book, title1: &t1, title2: &t2, parts: &parts }).expect("build");
+    let year = i32::try_from(job["year"].as_i64().expect("fixture year")).expect("year");
+    let (zip, built) = build_docx(&Job { book: &book, title1: &t1, title2: &t2, year, parts: &parts }).expect("build");
     let want = parts_of(&read(&format!("golden/{name}.docx")));
     let got = parts_of(&zip);
     assert_eq!(want.iter().map(|p| &p.0).collect::<Vec<_>>(), got.iter().map(|p| &p.0).collect::<Vec<_>>(), "{name}: the parts differ in name or order");
@@ -100,7 +101,7 @@ fn character_references_are_pythons() {
 #[test]
 fn the_package_has_one_header_part_per_resource_title_and_a_cover() {
     let parts = [r#"<h1 class="resource-title">ULB</h1><p class="ulb-text">a</p>"#, r#"<h1 class="resource-title">TN</h1><p>b</p>"#, r#"<h1 class="resource-title">ULB</h1><p>c</p>"#];
-    let (zip, built) = build_docx(&Job { book: "Jude", title1: "One", title2: "", parts: &parts }).unwrap();
+    let (zip, built) = build_docx(&Job { book: "Jude", title1: "One", title2: "", year: 2026, parts: &parts }).unwrap();
     assert_eq!(built.header_parts, 2, "two distinct titles");
     assert_eq!(built.sections, 3);
     let names: Vec<String> = parts_of(&zip).into_iter().map(|p| p.0).collect();
@@ -113,4 +114,18 @@ fn bookmark_names_are_the_pythons() {
     // python: "b_" + re.sub(r"[^A-Za-z0-9]", "_", anchor)[:24] + "_" + sha1(anchor).hexdigest()[:8]
     assert_eq!(doc_docx::body::bookmark_name("tw-word"), "b_tw_word_3725b372");
     assert!(doc_docx::body::bookmark_name(&"x".repeat(60)).starts_with(&format!("b_{}_", "x".repeat(24))));
+}
+
+/// The license line carries the year it is given (the generation date's year, from the caller), nothing in the writer fixes it; the author is DOC.
+#[test]
+fn the_copyright_year_is_the_one_given_and_the_author_is_doc() {
+    for year in [2026, 2027, 2099] {
+        let (zip, _) = build_docx(&Job { book: "Jude", title1: "One", title2: "Two", year, parts: &["<p>x</p>"] }).unwrap();
+        let parts = parts_of(&zip);
+        let get = |name: &str| String::from_utf8(parts.iter().find(|p| p.0 == name).unwrap().1.clone()).unwrap();
+        assert!(get("word/document.xml").contains(&format!("©{year} Wycliffe Associates")));
+        assert_eq!(get("word/document.xml").matches("Wycliffe Associates").count(), 1);
+        let core = get("docProps/core.xml");
+        assert!(core.contains("<dc:creator>DOC</dc:creator>") && core.contains("<cp:lastModifiedBy>DOC</cp:lastModifiedBy>"), "{core}");
+    }
 }

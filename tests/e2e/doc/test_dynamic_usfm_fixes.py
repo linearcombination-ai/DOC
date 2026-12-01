@@ -16,7 +16,6 @@ from fastapi.testclient import TestClient
 
 from tests.shared.utils import check_finished_document_with_verses_success
 
-
 logger = settings.logger(__name__)
 
 
@@ -73,7 +72,6 @@ def test_all_usfm_books_for_language(lang_code: str) -> None:
                     "email_address": settings.TO_EMAIL_ADDRESS,
                     "assembly_strategy_kind": model.AssemblyStrategyEnum.INTERLEAVE_BY_BOOK,
                     "assembly_layout_kind": model.AssemblyLayoutEnum.ONE_COLUMN,
-                    "layout_for_print": False,
                     "generate_pdf": True,
                     "generate_docx": False,
                     "resource_requests": [
@@ -103,7 +101,6 @@ def test_known_defective_usfm_cases(
                 "email_address": settings.TO_EMAIL_ADDRESS,
                 "assembly_strategy_kind": model.AssemblyStrategyEnum.INTERLEAVE_BY_BOOK,
                 "assembly_layout_kind": model.AssemblyLayoutEnum.ONE_COLUMN,
-                "layout_for_print": False,
                 "generate_pdf": True,
                 "generate_docx": False,
                 "resource_requests": [

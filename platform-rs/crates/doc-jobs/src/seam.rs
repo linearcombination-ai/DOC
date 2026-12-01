@@ -36,7 +36,8 @@ pub struct DocxJob {
     pub book_name: String,
     pub title1: String,
     pub title2: String,
-    pub layout_for_print: bool,
+    /// The copyright year of the license line (the generation date's year).
+    pub year: i32,
     /// The interleaver's parts, exactly as the core returned them.
     pub parts: Value,
 }

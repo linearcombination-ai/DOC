@@ -19,9 +19,9 @@ from pathlib import Path
 from types import ModuleType
 
 DEFAULTS: dict[str, object] = {
-    "assembly_layout_kind": "1c", "layout_for_print": False, "generate_docx": False, "limit_words": True,
+    "assembly_layout_kind": "1c", "generate_docx": False, "limit_words": True,
     "use_chapter_labels": False, "use_prince": False, "use_two_column_layout_for_tn_notes": False,
-    "use_two_column_layout_for_tq_notes": False, "use_section_visual_separator": False,
+    "use_two_column_layout_for_tq_notes": False,
     "show_tn_book_intro": True, "show_bc_book_intro": True, "show_tn_chapter_intro": True, "show_bc_chapter_commentary": True,
 }
 STRATEGIES = ["lbo", "blo", "lvo", "bvo", "stet"]
@@ -47,7 +47,7 @@ def resolve_layout(req: Mapping[str, object]) -> str:
         return str(layout)
     if strategy == "stet":
         return "stet"
-    return "1c_c" if req.get("layout_for_print", False) else "1c"
+    return "1c"
 
 
 def key_of(rk: ModuleType, req: Mapping[str, object], resolve: bool) -> str:
@@ -77,11 +77,11 @@ def main(argv: list[str]) -> int:
     rk = load(doc_root)
     # the three goldens
     g1 = {"assembly_strategy_kind": "lbo", "resource_requests": [rr("en", "ulb", "mat")]}
-    assert key_of(rk, g1, resolve=False) == "en_ulb_mat_70c7420bb621", key_of(rk, g1, False)
+    assert key_of(rk, g1, resolve=False) == "en_ulb_mat_51e0ec31fcf6", key_of(rk, g1, False)
     g2 = {"assembly_strategy_kind": "lbo", "assembly_layout_kind": "1c", "document_request_source": "ui", "limit_words": False, "resource_requests": [rr("en", "ulb", "mat"), rr("en", "tw", "mat")]}
-    assert key_of(rk, g2, resolve=False) == "en_ulb-tw_mat_50944a0aa352", key_of(rk, g2, False)
+    assert key_of(rk, g2, resolve=False) == "en_ulb-tw_mat_3aedae0c17cc", key_of(rk, g2, False)
     g3 = {"assembly_strategy_kind": "lbo", "document_request_source": "ui", "resource_requests": [rr("en", "ulb", "jud"), rr("en", "tn", "jud")]}
-    assert key_of(rk, g3, resolve=True) == "en_ulb-tn_jud_d404fded3466", key_of(rk, g3, True)
+    assert key_of(rk, g3, resolve=True) == "en_ulb-tn_jud_1d0f1d2a5511", key_of(rk, g3, True)
     cases: list[dict[str, object]] = [
         {"name": "golden_test_default", "request": g1, "key": key_of(rk, g1, False)},
         {"name": "golden_ui_tw", "request": g2, "key": key_of(rk, g2, False)},
@@ -97,7 +97,7 @@ def main(argv: list[str]) -> int:
         }
         for f, d in DEFAULTS.items():
             if rnd.random() < 0.3:
-                req[f] = (rnd.choice(["1c", "1c_c", "2c_sl_sr", "2c_sl_sr_c", "stet", None]) if f == "assembly_layout_kind" else (not d))
+                req[f] = (rnd.choice(["1c", "2c_sl_sr", "stet", None]) if f == "assembly_layout_kind" else (not d))
         for f in ("email_address", "generate_pdf", "generate_epub"):
             if rnd.random() < 0.3:
                 req[f] = {"email_address": "a@b.co", "generate_pdf": rnd.random() < 0.5, "generate_epub": False}[f]

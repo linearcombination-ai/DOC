@@ -19,15 +19,15 @@ fn the_two_pinned_golden_keys() {
     }
     // the literals, as written in DOC's test file
     let p = prepare(&cases()[0]["request"]).unwrap();
-    assert_eq!(p.key, "en_ulb_mat_70c7420bb621");
+    assert_eq!(p.key, "en_ulb_mat_51e0ec31fcf6");
     let p = prepare(&cases()[1]["request"]).unwrap();
-    assert_eq!(p.key, "en_ulb-tw_mat_50944a0aa352");
+    assert_eq!(p.key, "en_ulb-tw_mat_3aedae0c17cc");
 }
 
 #[test]
 fn the_interleave_oracle_key_for_the_slice_request() {
     let p = prepare(&cases()[2]["request"]).unwrap();
-    assert_eq!(p.key, "en_ulb-tn_jud_d404fded3466");
+    assert_eq!(p.key, "en_ulb-tn_jud_1d0f1d2a5511");
 }
 
 #[test]

@@ -50,10 +50,10 @@ def files() -> dict[str, str]:
         "css-look.css": pdf_look.look_css(),
         "css-page-luk.css": pdf_look.page_css("luk"),
         "css-page-quote.css": pdf_look.page_css('Tit "us" \\ one\ntwo'),
-        "front-matter.html": pdf_look.front_matter("Cebuano (Cebuano): ULB for Luke & <John>", "Lucas 'x'"),
-        "front-matter-one.html": pdf_look.front_matter("", "Only second"),
-        "html-pdf-1c.html": pdf_look.pdf_document(body, "luk", "Cebuano: ULB <1>", 'Lucas & "Juan"'),
-        "html-pdf-1c-notitle.html": pdf_look.pdf_document(body, "", "", ""),
+        "front-matter.html": pdf_look.front_matter("Cebuano (Cebuano): ULB for Luke & <John>", "Lucas 'x'", 2026),
+        "front-matter-one.html": pdf_look.front_matter("", "Only second", 2026),
+        "html-pdf-1c.html": pdf_look.pdf_document(body, "luk", "Cebuano: ULB <1>", 'Lucas & "Juan"', 2026),
+        "html-pdf-1c-notitle.html": pdf_look.pdf_document(body, "", "", "", 2026),
     }
 
 

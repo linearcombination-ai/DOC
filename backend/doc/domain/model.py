@@ -12,7 +12,7 @@ from typing import Annotated, NamedTuple, Optional, Sequence, TypedDict, final
 from doc.domain.constants import USFM_RESOURCE_TYPES
 from doc.domain.bible_books import BOOK_NAMES
 from doc.utils.number_utils import is_even
-from pydantic import BaseModel, EmailStr, HttpUrl
+from pydantic import BaseModel, ConfigDict, EmailStr, HttpUrl
 from pydantic.functional_validators import model_validator
 
 # These type aliases give us more self-documenting code, but of course
@@ -57,30 +57,19 @@ class AssemblyLayoutEnum(str, Enum):
     * ONE_COLUMN
       All content in one column
 
-    * ONE_COLUMN_COMPACT
-      This layout minimizes whitespace in a one column layout so as to
-      be appropriate for printing to paper.
-
     * TWO_COLUMN_SCRIPTURE_LEFT_SCRIPTURE_RIGHT
       Two columns, with scripture on the left and a different
       scripture on the right. Obviously only applicable when at least
       two languages have been chosen.
-
-    * TWO_COLUMN_SCRIPTURE_LEFT_SCRIPTURE_RIGHT_COMPACT
-      This layout minimizes whitespace by using
-      TWO_COLUMN_SCRIPTURE_LEFT_SCRIPTURE_RIGHT layout but with a
-      different CSS styling that results in less whitespace.
     """
 
     ONE_COLUMN = "1c"
-    ONE_COLUMN_COMPACT = "1c_c"
     # NOTE The next two layouts only make sense
     # with an AssemblyStrategyEnum.BOOK_LANGUAGE_ORDER assembly
     # strategy and when more than one language is chosen for the same
     # book.
     # fmt: off
     TWO_COLUMN_SCRIPTURE_LEFT_SCRIPTURE_RIGHT = "2c_sl_sr"
-    TWO_COLUMN_SCRIPTURE_LEFT_SCRIPTURE_RIGHT_COMPACT = "2c_sl_sr_c"
     # fmt: on
     STET_LAYOUT = "stet"
 
@@ -199,11 +188,6 @@ class DocumentRequest(CacheKeyedModel):
     assembly_layout_kind: Annotated[Optional[AssemblyLayoutEnum], Hashed()] = (
         AssemblyLayoutEnum.ONE_COLUMN
     )
-    # The user can choose whether the result should be formatted to
-    # print. When the user selects yes/True to format for print
-    # then we'll choose a compact layout that makes sense for their
-    # document request.
-    layout_for_print: Annotated[bool, Hashed()] = False
     resource_requests: Annotated[Sequence[ResourceRequest], Hashed()]
     # Indicate whether PDF should be generated.
     generate_pdf: Annotated[bool, Ignored()] = True
@@ -236,8 +220,6 @@ class DocumentRequest(CacheKeyedModel):
     use_two_column_layout_for_tn_notes: Annotated[bool, Hashed()] = False
     # Some languages, e.g., Khmer, don't layout well in 2 column
     use_two_column_layout_for_tq_notes: Annotated[bool, Hashed()] = False
-    # Indicate whether to show visual separator between sections, e.g., hr element
-    use_section_visual_separator: Annotated[bool, Hashed()] = False
     show_tn_book_intro: Annotated[bool, Hashed()] = True
     show_bc_book_intro: Annotated[bool, Hashed()] = True
     show_tn_chapter_intro: Annotated[bool, Hashed()] = True
@@ -250,6 +232,40 @@ class DocumentRequest(CacheKeyedModel):
     document_request_source: Annotated[DocumentRequestSourceEnum, Ignored()] = (
         DocumentRequestSourceEnum.TEST
     )
+
+    # Request options that no longer exist. Existing clients (the API is
+    # in production) may still send them: the API accepts and ignores
+    # them so that such requests keep working and yield exactly the
+    # document, and the same cache key, as a request without them.
+    #
+    # * use_section_visual_separator and layout_for_print (any value)
+    #   are dropped.
+    # * the compact layouts "1c_c" and "2c_sl_sr_c" are mapped to the
+    #   layouts they were variants of, "1c" and "2c_sl_sr".
+    #
+    # Unknown fields are ignored by pydantic's default, which we make
+    # explicit here, so dropping the two fields below is for clarity.
+    model_config = ConfigDict(extra="ignore")
+
+    @model_validator(mode="before")
+    @classmethod
+    def drop_removed_options(cls, data: object) -> object:
+        """Accept and ignore the removed options, see comment above."""
+        if not isinstance(data, dict):
+            return data
+        data = {
+            key: value
+            for key, value in data.items()
+            if key not in ("use_section_visual_separator", "layout_for_print")
+        }
+        removed_layout_replacements = {
+            "1c_c": AssemblyLayoutEnum.ONE_COLUMN.value,
+            "2c_sl_sr_c": AssemblyLayoutEnum.TWO_COLUMN_SCRIPTURE_LEFT_SCRIPTURE_RIGHT.value,
+        }
+        layout = data.get("assembly_layout_kind")
+        if isinstance(layout, str) and layout in removed_layout_replacements:
+            data["assembly_layout_kind"] = removed_layout_replacements[layout]
+        return data
 
     @model_validator(mode="after")
     def ensure_valid_document_request(self) -> "DocumentRequest":
@@ -598,4 +614,3 @@ class DocumentPart(BaseModel):
     is_rtl: bool = False
     contained_in_two_column_section: bool = False
     add_page_break: bool = False
-    use_section_visual_separator: bool = False

@@ -51,9 +51,9 @@ def _weasyprint() -> _Weasy:
 def _docx_and_pdf(tmp_path: Path, copies: int = 6) -> tuple[bytes, Path]:
     weasy = _weasyprint()
     parts: list[dict[str, object]] = [{"content": SAMPLE * copies}]
-    data, _warnings = gen_docx.build(parts, "Luke", "Cebuano: Translation Notes for Luke", "English: Translation Notes for Luke")
+    data, _warnings = gen_docx.build(parts, "Luke", "Cebuano: Translation Notes for Luke", "English: Translation Notes for Luke", 2026)
     pdf = tmp_path / "out.pdf"
-    weasy.HTML(string=pdf_look.pdf_document(SAMPLE * copies, "Luke", "Cebuano: Translation Notes for Luke", "English: Translation Notes for Luke")).write_pdf(str(pdf))
+    weasy.HTML(string=pdf_look.pdf_document(SAMPLE * copies, "Luke", "Cebuano: Translation Notes for Luke", "English: Translation Notes for Luke", 2026)).write_pdf(str(pdf))
     return data, pdf
 
 
@@ -74,7 +74,7 @@ def test_pdf_check_fails_when_the_indent_is_missing(tmp_path: Path) -> None:
     """The check is not vacuous: a PDF whose notes blocks have no indent (the look before this change) is reported."""
     docx, pdf = _docx_and_pdf(tmp_path)
     weasy = _weasyprint()
-    flat = pdf_look.pdf_document(SAMPLE * 6, "Luke", "Cebuano: Translation Notes for Luke", "English: Translation Notes for Luke").replace("margin-left: 0.2in", "margin-left: 0in")
+    flat = pdf_look.pdf_document(SAMPLE * 6, "Luke", "Cebuano: Translation Notes for Luke", "English: Translation Notes for Luke", 2026).replace("margin-left: 0.2in", "margin-left: 0in")
     bad = tmp_path / "flat.pdf"
     weasy.HTML(string=flat).write_pdf(str(bad))
     report = pdfcheck.check(docx, bad)
@@ -106,5 +106,5 @@ def test_pdf_worker_makes_the_look_pdf_from_the_parts_of_the_job(tmp_path: Path)
 
 
 def _docx_for() -> bytes:
-    data, _warnings = gen_docx.build([{"content": SAMPLE * 4}], "Luke", "Cebuano: Translation Notes for Luke", "English: Translation Notes for Luke")
+    data, _warnings = gen_docx.build([{"content": SAMPLE * 4}], "Luke", "Cebuano: Translation Notes for Luke", "English: Translation Notes for Luke", 2026)
     return data

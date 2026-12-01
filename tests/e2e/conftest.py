@@ -99,11 +99,6 @@ def assembly_layout_kind() -> Optional[str]:
 
 
 @pytest.fixture
-def layout_for_print() -> bool:
-    return random.choice([True, False])
-
-
-@pytest.fixture
 def generate_pdf() -> bool:
     return random.choice([True, False])
 
@@ -267,7 +262,6 @@ def english_resource_requests(
 def english_document_request(
     email_address: pydantic.EmailStr,
     assembly_layout_kind: model.AssemblyLayoutEnum,
-    layout_for_print: bool,
     generate_pdf: bool,
     generate_docx: bool,
     english_resource_requests: Sequence[model.ResourceRequest],
@@ -277,7 +271,6 @@ def english_document_request(
         email_address=email_address,
         assembly_strategy_kind=model.AssemblyStrategyEnum.INTERLEAVE_BY_BOOK,
         assembly_layout_kind=assembly_layout_kind,
-        layout_for_print=layout_for_print,
         generate_pdf=generate_pdf,
         generate_docx=generate_docx,
         resource_requests=english_resource_requests,
@@ -288,7 +281,6 @@ def english_document_request(
 # def random_non_english_document_request(
 #     email_address: pydantic.EmailStr,
 #     assembly_layout_kind: model.AssemblyLayoutEnum,
-#     layout_for_print: bool,
 #     generate_pdf: bool,
 #     generate_docx: bool,
 #     random_non_english_resource_requests: Sequence[model.ResourceRequest],
@@ -310,7 +302,6 @@ def english_document_request(
 #         email_address=email_address,
 #         assembly_strategy_kind=model.AssemblyStrategyEnum.LANGUAGE_BOOK_ORDER,
 #         assembly_layout_kind=assembly_layout_kind,
-#         layout_for_print=layout_for_print,
 #         generate_pdf=generate_pdf,
 #         generate_docx=generate_docx,
 #         resource_requests=random_non_english_resource_requests,
@@ -324,7 +315,6 @@ def english_document_request(
 def random_english_and_non_english_document_request(
     email_address: pydantic.EmailStr,
     assembly_layout_kind: model.AssemblyLayoutEnum,
-    layout_for_print: bool,
     generate_pdf: bool,
     generate_docx: bool,
     english_lang_code: str,
@@ -396,7 +386,6 @@ def random_english_and_non_english_document_request(
         email_address=email_address,
         assembly_strategy_kind=model.AssemblyStrategyEnum.INTERLEAVE_BY_BOOK,
         assembly_layout_kind=assembly_layout_kind,
-        layout_for_print=layout_for_print,
         generate_pdf=generate_pdf,
         generate_docx=generate_docx,
         resource_requests=resource_requests,
@@ -407,7 +396,6 @@ def random_english_and_non_english_document_request(
 def random_two_non_english_languages_document_request(
     email_address: pydantic.EmailStr,
     assembly_layout_kind: model.AssemblyLayoutEnum,
-    layout_for_print: bool,
     generate_pdf: bool,
     generate_docx: bool,
     random_non_english_lang_code: str,
@@ -457,10 +445,7 @@ def random_two_non_english_languages_document_request(
             resource_type_and_name2[1] in [r1[1] for r1 in resource_types_and_names]
             or (
                 resource_type_and_name2[1] in USFM_RESOURCE_TYPES
-                and any(
-                    r[1] in USFM_RESOURCE_TYPES
-                    for r in resource_types_and_names
-                )
+                and any(r[1] in USFM_RESOURCE_TYPES for r in resource_types_and_names)
             )
         ) and book_code_and_name in book_codes_and_names2:
             resource_requests.append(
@@ -486,7 +471,6 @@ def random_two_non_english_languages_document_request(
             else model.AssemblyStrategyEnum.INTERLEAVE_BY_BOOK
         ),
         assembly_layout_kind=assembly_layout_kind,
-        layout_for_print=layout_for_print,
         generate_pdf=generate_pdf,
         generate_docx=generate_docx,
         resource_requests=resource_requests,

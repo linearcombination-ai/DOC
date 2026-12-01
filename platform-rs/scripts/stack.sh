@@ -39,7 +39,7 @@ daemon_stop() { kill -TERM "$(cat "$S/$1.pid")" 2>/dev/null && echo "daemon $1 t
 mirror_down() { kill -USR1 "$(cat "$S/mirror.pid")"; }
 mirror_up() { kill -USR1 "$(cat "$S/mirror.pid")"; }
 
-jude_json() { # extra JSON fields merged in, e.g. jude_json '{"layout_for_print": true}'
+jude_json() { # extra JSON fields merged in, e.g. jude_json '{"use_chapter_labels": true}'
   python3 -I - "${1:-{\}}" <<'PY'
 import json, sys
 body = {"assembly_strategy_kind": "lbo", "document_request_source": "ui", "generate_docx": True, "generate_pdf": False,

@@ -189,7 +189,6 @@ def translation_words_for_content(
 def translation_words_content(
     tw_book: TWBook,
     content: str,
-    use_section_visual_separator: bool,
     link_rather_than_include_tw_definitions: bool = settings.LINK_RATHER_THAN_INCLUDE_TW_DEFINITIONS,
     resource_type_name_fmt_str: str = RESOURCE_TYPE_NAME_FMT_STR,
     biel_tw_resource_path_fmt_str: str = BIEL_TW_RESOURCE_URL_FMT_STR,
@@ -206,7 +205,6 @@ def translation_words_content(
             DocumentPart(
                 content=resource_type_name_fmt_str.format(tw_book.resource_type_name),
                 is_rtl=is_rtl,
-                use_section_visual_separator=False,
             )
         )
         if link_rather_than_include_tw_definitions:
@@ -223,7 +221,6 @@ def translation_words_content(
                     )
                     + div_close,
                     is_rtl=is_rtl,
-                    use_section_visual_separator=False,
                 )
             )
         else:
@@ -240,7 +237,6 @@ def translation_words_content(
                     )
                     + div_close,
                     is_rtl=is_rtl,
-                    use_section_visual_separator=False,
                 )
             )
     return document_parts

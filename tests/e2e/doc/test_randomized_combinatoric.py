@@ -72,7 +72,6 @@ def test_random_non_english_document_request(
             email_address=settings.TO_EMAIL_ADDRESS,
             assembly_strategy_kind=model.AssemblyStrategyEnum.INTERLEAVE_BY_BOOK,
             assembly_layout_kind=model.AssemblyLayoutEnum.ONE_COLUMN,
-            layout_for_print=False,
             generate_pdf=True,
             generate_docx=False,
             resource_requests=resource_requests,
@@ -129,7 +128,6 @@ def test_non_english_usfm_only_document_request(
                     "email_address": settings.TO_EMAIL_ADDRESS,
                     "assembly_strategy_kind": model.AssemblyStrategyEnum.INTERLEAVE_BY_BOOK,
                     "assembly_layout_kind": model.AssemblyLayoutEnum.ONE_COLUMN,
-                    "layout_for_print": False,
                     "generate_pdf": True,
                     "generate_docx": False,
                     "resource_requests": [
@@ -223,7 +221,6 @@ def test_all_non_english_document_request(non_english_lang_code: str) -> None:
                 email_address=settings.TO_EMAIL_ADDRESS,
                 assembly_strategy_kind=model.AssemblyStrategyEnum.INTERLEAVE_BY_BOOK,
                 assembly_layout_kind=model.AssemblyLayoutEnum.ONE_COLUMN,
-                layout_for_print=False,
                 generate_pdf=True,
                 generate_docx=False,
                 resource_requests=resource_requests,

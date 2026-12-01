@@ -265,7 +265,7 @@ export interface components {
             retryable: boolean;
         };
         /** @enum {string} */
-        AssemblyLayout: "1c" | "1c_c" | "2c_sl_sr" | "2c_sl_sr_c" | "stet";
+        AssemblyLayout: "1c" | "2c_sl_sr" | "stet";
         /** @enum {string} */
         AssemblyStrategy: "lbo" | "blo" | "lvo" | "bvo" | "stet";
         /** @description `[book code, book name]` */
@@ -287,7 +287,6 @@ export interface components {
             email_address?: string | null;
             assembly_strategy_kind: components["schemas"]["AssemblyStrategy"];
             assembly_layout_kind?: components["schemas"]["AssemblyLayout"] | null;
-            layout_for_print?: boolean | null;
             /** @description At most 100. */
             resource_requests: components["schemas"]["ResourceRequestBody"][];
             generate_pdf?: boolean | null;
@@ -298,7 +297,6 @@ export interface components {
             use_prince?: boolean | null;
             use_two_column_layout_for_tn_notes?: boolean | null;
             use_two_column_layout_for_tq_notes?: boolean | null;
-            use_section_visual_separator?: boolean | null;
             show_tn_book_intro?: boolean | null;
             show_bc_book_intro?: boolean | null;
             show_tn_chapter_intro?: boolean | null;

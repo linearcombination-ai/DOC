@@ -17,6 +17,7 @@ mypy --strict clean, no typing.Any.
 from __future__ import annotations
 
 import argparse
+import datetime
 import hashlib
 import io
 import json
@@ -278,7 +279,8 @@ def plan_sections(kinds: list[tuple[str, str]]) -> tuple[list[str], list[int]]:
     return labels, ends
 
 
-def build(parts: list[dict[str, object]], book: str, title1: str, title2: str) -> tuple[bytes, list[str]]:
+def build(parts: list[dict[str, object]], book: str, title1: str, title2: str, year: int) -> tuple[bytes, list[str]]:
+    """The package and its warnings. `year` is the copyright year of the license line: the year of the generation date, given by the caller."""
     contents = [c for c in (part.get("content") for part in parts) if isinstance(c, str)]
     probe = Body(frozenset(), None)
     for c in contents:
@@ -296,7 +298,7 @@ def build(parts: list[dict[str, object]], book: str, title1: str, title2: str) -
         xml[last] = with_section_break(xml[last], base_docx.sect(LOOK, False, header_rid(labels[i], titles), "rIdF2", continuous=i > 0))
     final_sect = base_docx.sect(LOOK, False, header_rid(labels[-1], titles), "rIdF2", continuous=len(labels) > 1)
 
-    base = base_docx.build_base(LOOK, title1, title2, "", book, titles)
+    base = base_docx.build_base(LOOK, title1, title2, "", book, titles, year)
     zin = zipfile.ZipFile(io.BytesIO(base))
     out = io.BytesIO()
     with zipfile.ZipFile(out, "w", zipfile.ZIP_DEFLATED) as z:
@@ -329,9 +331,10 @@ def main(argv: list[str]) -> int:
     ap.add_argument("--book", default="Matthew")
     ap.add_argument("--title1", default="English (English): Bible Commentary, Translation Notes, Translation Words, Unlocked Literal Bible")
     ap.add_argument("--title2", default="Matthew 1-2")
+    ap.add_argument("--year", type=int, default=datetime.date.today().year, help="the copyright year (default: this year)")
     a = ap.parse_args(argv)
     parts = json.loads(Path(a.parts).read_text(encoding="utf-8"))
-    data, warnings = build(parts, a.book, a.title1, a.title2)
+    data, warnings = build(parts, a.book, a.title1, a.title2, a.year)
     Path(a.out).write_bytes(data)
     for w in sorted(set(warnings)):
         print("warning:", w, file=sys.stderr)

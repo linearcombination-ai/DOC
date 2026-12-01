@@ -29,7 +29,7 @@ impl Templates {
 
     /// Fail at start, not at the first request, when the template directory is wrong.
     pub fn check(&self) -> Result<(), String> {
-        for f in ["header_enclosing.html", "header_compact_enclosing.html", "header_no_css_enclosing.html"] {
+        for f in ["header_enclosing.html", "header_no_css_enclosing.html"] {
             if !self.dir.join(f).is_file() {
                 return Err(format!("template {} not found in {}", f, self.dir.display()));
             }
@@ -41,15 +41,15 @@ impl Templates {
         std::fs::read_to_string(self.dir.join(name)).map_err(|e| JobError::transient("template_io", format!("{}: {e}", self.dir.join(name).display())))
     }
 
-    /// `document_html_header`: the layout picks the template; `generate_docx` picks the CSS-free one.
-    pub fn header(&self, layout: &str, generate_docx: bool, title1: &str, title2: &str, title3: &str, timestring: &str) -> Result<String, JobError> {
+    /// `document_html_header`: `generate_docx` picks the CSS-free template.
+    pub fn header(&self, generate_docx: bool, title1: &str, title2: &str, title3: &str, timestring: &str, year: i32) -> Result<String, JobError> {
         if generate_docx {
             return self.load("header_no_css_enclosing.html");
         }
-        let name = if matches!(layout, "1c_c" | "2c_sl_sr_c") { "header_compact_enclosing.html" } else { "header_enclosing.html" };
-        let t = self.load(name)?;
+        let t = self.load("header_enclosing.html")?;
         let mut vars = HashMap::new();
         vars.insert("timestring", timestring.to_string());
+        vars.insert("year", year.to_string());
         vars.insert("title1", title1.to_string());
         vars.insert("title2", title2.to_string());
         vars.insert("title3", title3.to_string());
@@ -105,16 +105,13 @@ pub fn render(template: &str, vars: &HashMap<&str, String>) -> String {
     out
 }
 
-/// `compose_document`: the parts' content, each followed by a rule when the part asks for one.
+/// `compose_document`: the parts' content, concatenated.
 pub fn compose_document(parts: &Value) -> String {
     let mut out = String::new();
     if let Some(list) = parts.as_array() {
         for p in list {
             if let Some(c) = p.get("content").and_then(Value::as_str) {
                 out.push_str(c);
-            }
-            if p.get("use_section_visual_separator").and_then(Value::as_bool) == Some(true) {
-                out.push_str("<hr/>");
             }
         }
     }
@@ -154,9 +151,9 @@ mod tests {
 
     #[test]
     fn composes_and_checks() {
-        let parts = serde_json::json!([{"content": "<p>a</p>", "use_section_visual_separator": true}, {"content": "<p class=\"verse\">b</p>"}]);
+        let parts = serde_json::json!([{"content": "<p>a</p>"}, {"content": "<p class=\"verse\">b</p>"}]);
         let c = compose_document(&parts);
-        assert_eq!(c, "<p>a</p><hr/><p class=\"verse\">b</p>");
+        assert_eq!(c, "<p>a</p><p class=\"verse\">b</p>");
         assert_eq!(check_content_for_issues(c.clone()), (c, false));
         assert_eq!(check_content_for_issues("<p>x</p>".into()).0, NO_VERSES_NOTICE);
     }

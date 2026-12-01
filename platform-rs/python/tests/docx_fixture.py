@@ -8,7 +8,7 @@ LINK_TW = "https://bibleineverylanguage.org/resources/languages/{lang}?resource-
 
 
 def part(content: str) -> dict[str, object]:
-    return {"content": content, "is_rtl": False, "contained_in_two_column_section": False, "add_page_break": False, "use_section_visual_separator": False}
+    return {"content": content, "is_rtl": False, "contained_in_two_column_section": False, "add_page_break": False}
 
 
 def language(lang: str, resources: list[str], leading_intro: bool) -> list[dict[str, object]]:

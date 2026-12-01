@@ -796,7 +796,6 @@ def tn_book_content(
     resource_lookup_dto: ResourceLookupDto,
     resource_dir: str,
     resource_requests: Sequence[ResourceRequest],
-    layout_for_print: bool,
     show_tn_book_intro: bool = settings.SHOW_TN_BOOK_INTRO,
 ) -> TNBook:
     chapter_verses = tn_chapter_verses(
@@ -839,7 +838,6 @@ def tnc_book_content(
     resource_lookup_dto: ResourceLookupDto,
     resource_dir: str,
     resource_requests: Sequence[ResourceRequest],
-    layout_for_print: bool,
     show_tn_book_intro: bool = settings.SHOW_TN_BOOK_INTRO,
 ) -> TNCBook:
     chapter_verses = tnc_chapter_verses(
@@ -936,7 +934,6 @@ def tq_book_content(
     resource_lookup_dto: ResourceLookupDto,
     resource_dir: str,
     resource_requests: Sequence[ResourceRequest],
-    layout_for_print: bool,
 ) -> TQBook:
     chapter_verses = tq_chapter_verses(
         resource_dir,
@@ -1011,7 +1008,6 @@ def tw_book_content(
     resource_lookup_dto: ResourceLookupDto,
     resource_dir: str,
     resource_requests: Sequence[ResourceRequest],
-    layout_for_print: bool,
     generate_docx: bool,
 ) -> TWBook:
     name_content_pairs = tw_name_content_pairs(
@@ -1124,7 +1120,6 @@ def bc_book_content(
     resource_lookup_dto: ResourceLookupDto,
     resource_dir: str,
     resource_requests: Sequence[ResourceRequest],
-    layout_for_print: bool,
 ) -> BCBook:
     book_intro = bc_book_intro_content(resource_dir, resource_lookup_dto.book_code)
     book_intro = remove_sections(book_intro)
@@ -1154,7 +1149,6 @@ def books(
     resource_lookup_dtos: Sequence[ResourceLookupDto],
     resource_dirs: Sequence[str],
     resource_requests: Sequence[ResourceRequest],
-    layout_for_print: bool,
     use_chapter_labels: bool,
     generate_docx: bool,
     usfm_resource_types: Sequence[str] = USFM_RESOURCE_TYPES,
@@ -1188,19 +1182,19 @@ def books(
             usfm_books.append(usfm_book)
         elif resource_lookup_dto.resource_type == tn_resource_type:
             tn_book = tn_book_content(
-                resource_lookup_dto, resource_dir, resource_requests, layout_for_print
+                resource_lookup_dto, resource_dir, resource_requests
             )
             tn_books.append(tn_book)
         elif (
             resource_lookup_dto.resource_type == en_tn_condensed_resource_type
         ):  # Handle English Condensed TN
             tnc_book = tnc_book_content(
-                resource_lookup_dto, resource_dir, resource_requests, layout_for_print
+                resource_lookup_dto, resource_dir, resource_requests
             )
             tnc_books.append(tnc_book)
         elif resource_lookup_dto.resource_type == tq_resource_type:
             tq_book = tq_book_content(
-                resource_lookup_dto, resource_dir, resource_requests, layout_for_print
+                resource_lookup_dto, resource_dir, resource_requests
             )
             tq_books.append(tq_book)
         elif resource_lookup_dto.resource_type == tw_resource_type:
@@ -1208,13 +1202,12 @@ def books(
                 resource_lookup_dto,
                 resource_dir,
                 resource_requests,
-                layout_for_print,
                 generate_docx,
             )
             tw_books.append(tw_book)
         elif resource_lookup_dto.resource_type == bc_resource_type:
             bc_book = bc_book_content(
-                resource_lookup_dto, resource_dir, resource_requests, layout_for_print
+                resource_lookup_dto, resource_dir, resource_requests
             )
             bc_books.append(bc_book)
     return (

@@ -46,7 +46,6 @@ pub struct ReadBooks {
 }
 
 pub struct ReaderSettings {
-    pub layout_for_print: bool,
     pub generate_docx: bool,
     /// `settings.SHOW_TN_BOOK_INTRO`
     pub show_tn_book_intro: bool,

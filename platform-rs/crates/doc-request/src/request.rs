@@ -3,7 +3,7 @@
 //!
 //! `validate` reproduces `DocumentRequest.ensure_valid_document_request`
 //! (`DOC:backend/doc/domain/model.py:256-363`), including its known gaps (no language
-//! count rule, `2c_sl_sr_c` skips every check). It does not reproduce pydantic's lax
+//! count rule). It does not reproduce pydantic's lax
 //! type coercion (for example `"yes"` for a bool): a wrong JSON type is a violation.
 
 use std::collections::BTreeMap;
@@ -52,12 +52,8 @@ impl Strategy {
 pub enum Layout {
     #[serde(rename = "1c")]
     OneColumn,
-    #[serde(rename = "1c_c")]
-    OneColumnCompact,
     #[serde(rename = "2c_sl_sr")]
     TwoColumnSlSr,
-    #[serde(rename = "2c_sl_sr_c")]
-    TwoColumnSlSrCompact,
     #[serde(rename = "stet")]
     Stet,
 }
@@ -66,18 +62,16 @@ impl Layout {
     pub fn code(self) -> &'static str {
         match self {
             Layout::OneColumn => "1c",
-            Layout::OneColumnCompact => "1c_c",
             Layout::TwoColumnSlSr => "2c_sl_sr",
-            Layout::TwoColumnSlSrCompact => "2c_sl_sr_c",
             Layout::Stet => "stet",
         }
     }
     fn parse(s: &str) -> Option<Layout> {
         Some(match s {
-            "1c" => Layout::OneColumn,
-            "1c_c" => Layout::OneColumnCompact,
-            "2c_sl_sr" => Layout::TwoColumnSlSr,
-            "2c_sl_sr_c" => Layout::TwoColumnSlSrCompact,
+            // "1c_c" / "2c_sl_sr_c" (the removed compact layouts) are still accepted from old
+            // clients and mean the non-compact layout.
+            "1c" | "1c_c" => Layout::OneColumn,
+            "2c_sl_sr" | "2c_sl_sr_c" => Layout::TwoColumnSlSr,
             "stet" => Layout::Stet,
             _ => return None,
         })
@@ -144,14 +138,12 @@ pub struct ResourceRequest {
 
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub struct Options {
-    pub layout_for_print: bool,
     pub generate_docx: bool,
     pub limit_words: bool,
     pub use_chapter_labels: bool,
     pub use_prince: bool,
     pub use_two_column_layout_for_tn_notes: bool,
     pub use_two_column_layout_for_tq_notes: bool,
-    pub use_section_visual_separator: bool,
     pub show_tn_book_intro: bool,
     pub show_bc_book_intro: bool,
     pub show_tn_chapter_intro: bool,
@@ -234,7 +226,7 @@ fn plausible_email(s: &str) -> bool {
 }
 
 /// `select_assembly_layout_kind` (`DOC:backend/doc/domain/document_generator.py:823-862`).
-pub fn resolve_layout(strategy: Strategy, requested: Option<Layout>, source: Source, for_print: bool) -> Layout {
+pub fn resolve_layout(strategy: Strategy, requested: Option<Layout>, source: Source) -> Layout {
     if source == Source::Test {
         if let Some(l) = requested {
             return l;
@@ -243,11 +235,7 @@ pub fn resolve_layout(strategy: Strategy, requested: Option<Layout>, source: Sou
     if strategy == Strategy::Stet {
         return Layout::Stet;
     }
-    if for_print {
-        Layout::OneColumnCompact
-    } else {
-        Layout::OneColumn
-    }
+    Layout::OneColumn
 }
 
 /// Validate a request JSON value. All violations of the schema stage are returned
@@ -284,7 +272,7 @@ pub fn validate(json: &Value) -> Result<ValidRequest, Vec<Violation>> {
         Some(Value::String(s)) => match Layout::parse(s) {
             Some(l) => Some(l),
             None => {
-                errs.push(schema("assembly_layout_kind: Input should be '1c', '1c_c', '2c_sl_sr', '2c_sl_sr_c' or 'stet'"));
+                errs.push(schema("assembly_layout_kind: Input should be '1c', '2c_sl_sr' or 'stet'"));
                 None
             }
         },
@@ -328,14 +316,12 @@ pub fn validate(json: &Value) -> Result<ValidRequest, Vec<Violation>> {
         }
     };
     let options = Options {
-        layout_for_print: get_bool(obj, "layout_for_print", false, &mut errs),
         generate_docx: get_bool(obj, "generate_docx", false, &mut errs),
         limit_words: get_bool(obj, "limit_words", true, &mut errs),
         use_chapter_labels: get_bool(obj, "use_chapter_labels", false, &mut errs),
         use_prince: get_bool(obj, "use_prince", false, &mut errs),
         use_two_column_layout_for_tn_notes: get_bool(obj, "use_two_column_layout_for_tn_notes", false, &mut errs),
         use_two_column_layout_for_tq_notes: get_bool(obj, "use_two_column_layout_for_tq_notes", false, &mut errs),
-        use_section_visual_separator: get_bool(obj, "use_section_visual_separator", false, &mut errs),
         show_tn_book_intro: get_bool(obj, "show_tn_book_intro", true, &mut errs),
         show_bc_book_intro: get_bool(obj, "show_bc_book_intro", true, &mut errs),
         show_tn_chapter_intro: get_bool(obj, "show_tn_chapter_intro", true, &mut errs),
@@ -411,7 +397,7 @@ pub fn validate(json: &Value) -> Result<ValidRequest, Vec<Violation>> {
         }
     }
 
-    let layout = resolve_layout(strategy, requested_layout, source, options.layout_for_print);
+    let layout = resolve_layout(strategy, requested_layout, source);
     Ok(ValidRequest { strategy, layout, resources, options, tw_mode, generate_pdf, generate_epub, email_address })
 }
 
@@ -539,7 +525,6 @@ pub fn request_key(req: &ValidRequest) -> String {
     settings.insert("assembly_layout_kind".into(), Value::String(req.layout.code().into()));
     settings.insert("assembly_strategy_kind".into(), Value::String(req.strategy.code().into()));
     settings.insert("generate_docx".into(), Value::Bool(o.generate_docx));
-    settings.insert("layout_for_print".into(), Value::Bool(o.layout_for_print));
     settings.insert("limit_words".into(), limit_words);
     settings.insert("show_bc_book_intro".into(), Value::Bool(o.show_bc_book_intro));
     settings.insert("show_bc_chapter_commentary".into(), Value::Bool(o.show_bc_chapter_commentary));
@@ -547,7 +532,6 @@ pub fn request_key(req: &ValidRequest) -> String {
     settings.insert("show_tn_chapter_intro".into(), Value::Bool(o.show_tn_chapter_intro));
     settings.insert("use_chapter_labels".into(), Value::Bool(o.use_chapter_labels));
     settings.insert("use_prince".into(), Value::Bool(o.use_prince));
-    settings.insert("use_section_visual_separator".into(), Value::Bool(o.use_section_visual_separator));
     settings.insert("use_two_column_layout_for_tn_notes".into(), Value::Bool(o.use_two_column_layout_for_tn_notes));
     settings.insert("use_two_column_layout_for_tq_notes".into(), Value::Bool(o.use_two_column_layout_for_tq_notes));
     if has_tw && req.tw_mode.includes_definitions() {
@@ -574,4 +558,78 @@ pub fn request_key(req: &ValidRequest) -> String {
     let digest = Sha256::digest(canonical.as_bytes());
     let hex: String = digest.iter().map(|b| format!("{b:02x}")).collect();
     format!("{}_{}", slug, &hex[..HASH_HEX_LENGTH])
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use serde_json::json;
+
+    fn base() -> Value {
+        json!({
+            "assembly_strategy_kind": "lbo",
+            "resource_requests": [{"lang_code": "en", "resource_type": "ulb", "book_code": "jud"}],
+        })
+    }
+
+    fn with(extra: Value) -> Value {
+        let mut v = base();
+        for (k, val) in extra.as_object().unwrap() {
+            v[k] = val.clone();
+        }
+        v
+    }
+
+    #[test]
+    fn removed_flags_are_accepted_ignored_and_not_in_the_key() {
+        let plain = validate(&base()).unwrap();
+        let key = request_key(&plain);
+        for extra in [
+            json!({"layout_for_print": true}),
+            json!({"layout_for_print": false}),
+            json!({"layout_for_print": "whatever"}),
+            json!({"layout_for_print": null}),
+            json!({"use_section_visual_separator": true}),
+            json!({"use_section_visual_separator": [1, 2]}),
+            json!({"layout_for_print": true, "use_section_visual_separator": true}),
+        ] {
+            let v = validate(&with(extra.clone())).unwrap_or_else(|e| panic!("{extra} rejected: {e:?}"));
+            assert_eq!(v.layout, Layout::OneColumn, "{extra}");
+            assert_eq!(request_key(&v), key, "{extra}");
+        }
+    }
+
+    #[test]
+    fn removed_compact_layout_strings_map_to_the_plain_layouts() {
+        let one = validate(&with(json!({"assembly_layout_kind": "1c_c"}))).unwrap();
+        assert_eq!(one.layout, Layout::OneColumn);
+        assert_eq!(request_key(&one), request_key(&validate(&with(json!({"assembly_layout_kind": "1c"}))).unwrap()));
+
+        let two_c = json!({
+            "assembly_strategy_kind": "blo",
+            "assembly_layout_kind": "2c_sl_sr_c",
+            "resource_requests": [
+                {"lang_code": "en", "resource_type": "ulb", "book_code": "jud"},
+                {"lang_code": "fr", "resource_type": "ulb", "book_code": "jud"},
+            ],
+        });
+        let mut two = two_c.clone();
+        two["assembly_layout_kind"] = json!("2c_sl_sr");
+        let a = validate(&two_c).unwrap();
+        assert_eq!(a.layout, Layout::TwoColumnSlSr);
+        assert_eq!(request_key(&a), request_key(&validate(&two).unwrap()));
+        // Layout codes never come back as the removed ones.
+        assert!(!a.layout.code().ends_with("_c"));
+    }
+
+    #[test]
+    fn a_ui_request_with_print_flag_is_the_plain_layout() {
+        let v = validate(&with(json!({"document_request_source": "ui", "layout_for_print": true}))).unwrap();
+        assert_eq!(v.layout, Layout::OneColumn);
+    }
+
+    #[test]
+    fn unknown_layout_strings_are_still_rejected() {
+        assert!(validate(&with(json!({"assembly_layout_kind": "1c_x"}))).is_err());
+    }
 }

@@ -15,8 +15,7 @@ def test_stream_pdf() -> None:
             json={
                 "email_address": settings.TO_EMAIL_ADDRESS,
                 "assembly_strategy_kind": model.AssemblyStrategyEnum.INTERLEAVE_BY_CHAPTER,
-                "assembly_layout_kind": model.AssemblyLayoutEnum.ONE_COLUMN_COMPACT,
-                "layout_for_print": False,
+                "assembly_layout_kind": model.AssemblyLayoutEnum.ONE_COLUMN,
                 "generate_pdf": True,
                 "generate_docx": False,
                 "resource_requests": [

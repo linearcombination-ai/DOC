@@ -875,9 +875,7 @@
         "type": "string",
         "enum": [
           "1c",
-          "1c_c",
           "2c_sl_sr",
-          "2c_sl_sr_c",
           "stet"
         ]
       },
@@ -958,12 +956,6 @@
               }
             ]
           },
-          "layout_for_print": {
-            "type": [
-              "boolean",
-              "null"
-            ]
-          },
           "resource_requests": {
             "type": "array",
             "items": {
@@ -1014,12 +1006,6 @@
             ]
           },
           "use_two_column_layout_for_tq_notes": {
-            "type": [
-              "boolean",
-              "null"
-            ]
-          },
-          "use_section_visual_separator": {
             "type": [
               "boolean",
               "null"

@@ -32,7 +32,7 @@ def body(kind: str, variant: int) -> dict[str, object]:
         "email_address": None,
         "assembly_strategy_kind": "lbo",
         "assembly_layout_kind": "1c",
-        "layout_for_print": (variant // 30) % 2 == 1,
+        "use_two_column_layout_for_tq_notes": (variant // 30) % 2 == 1,
         "generate_pdf": kind == "pdf",
         "generate_epub": False,
         "generate_docx": kind == "docx",

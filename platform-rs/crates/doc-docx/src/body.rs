@@ -397,7 +397,7 @@ pub fn build(job: &Job) -> Result<Built, DocxError> {
     }
     let final_sect = sect(look, false, &header_rid(&labels[labels.len() - 1], &titles), "rIdF2", labels.len() > 1);
 
-    let mut files = build_base(look, job.title1, job.title2, "", job.book, &titles);
+    let mut files = build_base(look, job.title1, job.title2, "", job.book, &titles, job.year);
     for (name, data) in files.iter_mut() {
         let text = |d: &Vec<u8>| String::from_utf8(d.clone()).map_err(|e| DocxError::render(format!("{name} is not UTF-8: {e}")));
         match name.as_str() {
