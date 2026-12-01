@@ -1309,37 +1309,50 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        group: [latency, concurrency, bible-docx, bible-conc, bible-types, bible-pdf, nearcap, limits, limits-heavy]
+        group: [latency, concurrency, bible-docx, bible-conc, bible-types, bible-pdf, nearcap, limits, limits-heavy, content]
     env:
       COMPOSE_PROFILES: ""  # the default stack: no pyworker (the worker makes the docx with engine core and the PDF with Prince itself)
       ASSET_CACHING_PERIOD: "1440"
     steps:
       - uses: actions/checkout@v4
+      # a commit message with [bench-only:<group>] runs only the named groups (the others skip their steps and finish at once)
+      - id: pick
+        env:
+          MSG: ${{ github.event.head_commit.message }}
+          GROUP: ${{ matrix.group }}
+        run: |
+          run=true
+          case "$MSG" in *"[bench-only:"*) case "$MSG" in *"[bench-only:$GROUP]"*) run=true;; *) run=false;; esac;; esac
+          echo "run=$run" >> "$GITHUB_OUTPUT"
       - uses: actions/download-artifact@v4
+        if: ${{ steps.pick.outputs.run == 'true' }}
         with:
           pattern: image-*
           path: ${{ runner.temp }}/images
           merge-multiple: true
       - name: Load images
+        if: ${{ steps.pick.outputs.run == 'true' }}
         run: for f in "${{ runner.temp }}"/images/*.tar; do docker load -i "$f"; done
       - name: Runner facts, and the third-party image pulled beforehand (so the pull is not in a timed start)
+        if: ${{ steps.pick.outputs.run == 'true' }}
         working-directory: platform-rs
         run: |
           mkdir -p ../ci-out
           { echo "== lscpu"; lscpu | head -20; echo "== memory"; free -m; echo "== disk"; df -h /; echo "== docker"; docker info 2>/dev/null | grep -E 'Server Version|Cgroup|Storage Driver|CPUs|Total Memory'; } | tee ../ci-out/runner.txt
           docker compose pull valkey
       - name: Benchmark group ${{ matrix.group }}
+        if: ${{ steps.pick.outputs.run == 'true' }}
         timeout-minutes: 28
         run: python3 platform-rs/bench/bench.py ${{ matrix.group }} --compose-dir platform-rs --worker-mem-var WORKER_MEM --api-port 8081 --worker-port 8082 --raised-mem 10g --out ci-out --budget-min 25
       - name: Summary
-        if: always()
+        if: ${{ always() && steps.pick.outputs.run == 'true' }}
         run: python3 platform-rs/bench/summarize.py ci-out | tee -a "$GITHUB_STEP_SUMMARY"
       - name: Tear down
-        if: always()
+        if: ${{ always() && steps.pick.outputs.run == 'true' }}
         working-directory: platform-rs
         run: docker compose down -v -t 2
       - uses: actions/upload-artifact@v4
-        if: always()
+        if: ${{ always() && steps.pick.outputs.run == 'true' }}
         with:
           name: bench-${{ matrix.group }}
           path: ci-out
