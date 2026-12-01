@@ -316,90 +316,6 @@
   "custom": null
  },
  {
-  "id": "tests/e2e/doc/test_api.py::test_en_ulb_col_en_tn_col_en_tq_col_en_tw_col_sw_ulb_col_sw_tn_col_sw_tq_col_sw_tw_col_sw_ulb_tit_sw_tn_tit_sw_tq_tit_sw_tw_tit_language_book_order_1c_c",
-  "markers": [],
-  "skip": null,
-  "calls": [
-   {
-    "op": "post",
-    "path": "/documents",
-    "json": {
-     "email_address": "fake@example.com",
-     "assembly_strategy_kind": "lbo",
-     "assembly_layout_kind": null,
-     "generate_pdf": true,
-     "generate_epub": false,
-     "generate_docx": false,
-     "resource_requests": [
-      {
-       "lang_code": "en",
-       "resource_type": "ulb",
-       "book_code": "col"
-      },
-      {
-       "lang_code": "en",
-       "resource_type": "tn",
-       "book_code": "col"
-      },
-      {
-       "lang_code": "en",
-       "resource_type": "tq",
-       "book_code": "col"
-      },
-      {
-       "lang_code": "en",
-       "resource_type": "tw",
-       "book_code": "col"
-      },
-      {
-       "lang_code": "sw",
-       "resource_type": "ulb",
-       "book_code": "col"
-      },
-      {
-       "lang_code": "sw",
-       "resource_type": "tn",
-       "book_code": "col"
-      },
-      {
-       "lang_code": "sw",
-       "resource_type": "tq",
-       "book_code": "col"
-      },
-      {
-       "lang_code": "sw",
-       "resource_type": "tw",
-       "book_code": "col"
-      },
-      {
-       "lang_code": "sw",
-       "resource_type": "tn",
-       "book_code": "tit"
-      },
-      {
-       "lang_code": "sw",
-       "resource_type": "tq",
-       "book_code": "tit"
-      },
-      {
-       "lang_code": "sw",
-       "resource_type": "tw",
-       "book_code": "tit"
-      }
-     ]
-    },
-    "rid": "rec-13"
-   },
-   {
-    "op": "check",
-    "check": "verses",
-    "rid": "rec-13",
-    "suffix": "pdf"
-   }
-  ],
-  "custom": null
- },
- {
   "id": "tests/e2e/doc/test_api.py::test_en_ulb_col_en_tn_col_en_tw_col_sw_ulb_col_sw_tn_col_sw_tw_col_sw_ulb_tit_sw_tn_tit_sw_tw_tit_language_book_order_1c",
   "markers": [],
   "skip": null,
@@ -468,95 +384,6 @@
     "op": "check",
     "check": "verses",
     "rid": "rec-14",
-    "suffix": "pdf"
-   }
-  ],
-  "custom": null
- },
- {
-  "id": "tests/e2e/doc/test_api.py::test_en_ulb_col_en_tn_col_en_tw_col_sw_ulb_col_sw_tn_col_sw_tw_col_sw_ulb_tit_sw_tn_tit_sw_tw_tit_language_book_order_1c_c",
-  "markers": [],
-  "skip": null,
-  "calls": [
-   {
-    "op": "post",
-    "path": "/documents",
-    "json": {
-     "email_address": "fake@example.com",
-     "assembly_strategy_kind": "lbo",
-     "assembly_layout_kind": null,
-     "generate_pdf": true,
-     "generate_epub": false,
-     "generate_docx": false,
-     "resource_requests": [
-      {
-       "lang_code": "en",
-       "resource_type": "ulb",
-       "book_code": "col"
-      },
-      {
-       "lang_code": "en",
-       "resource_type": "tn",
-       "book_code": "col"
-      },
-      {
-       "lang_code": "en",
-       "resource_type": "tw",
-       "book_code": "col"
-      },
-      {
-       "lang_code": "en",
-       "resource_type": "ulb",
-       "book_code": "tit"
-      },
-      {
-       "lang_code": "en",
-       "resource_type": "tn",
-       "book_code": "tit"
-      },
-      {
-       "lang_code": "en",
-       "resource_type": "tw",
-       "book_code": "tit"
-      },
-      {
-       "lang_code": "sw",
-       "resource_type": "ulb",
-       "book_code": "col"
-      },
-      {
-       "lang_code": "sw",
-       "resource_type": "tn",
-       "book_code": "col"
-      },
-      {
-       "lang_code": "sw",
-       "resource_type": "tw",
-       "book_code": "col"
-      },
-      {
-       "lang_code": "sw",
-       "resource_type": "ulb",
-       "book_code": "tit"
-      },
-      {
-       "lang_code": "sw",
-       "resource_type": "tn",
-       "book_code": "tit"
-      },
-      {
-       "lang_code": "sw",
-       "resource_type": "tw",
-       "book_code": "tit"
-      }
-     ]
-    },
-    "rid": "rec-15"
-   },
-   {
-    "op": "check",
-    "check": "verses",
-    "rid": "rec-15",
     "suffix": "pdf"
    }
   ],
@@ -687,175 +514,12 @@
   "custom": null
  },
  {
-  "id": "tests/e2e/doc/test_api.py::test_en_ulb_col_en_tq_col_en_tw_col_sw_ulb_col_sw_tq_col_sw_tw_col_sw_ulb_tit_sw_tq_tit_sw_tw_tit_language_book_order_1c_c",
-  "markers": [],
-  "skip": null,
-  "calls": [
-   {
-    "op": "post",
-    "path": "/documents",
-    "json": {
-     "email_address": "fake@example.com",
-     "assembly_strategy_kind": "lbo",
-     "assembly_layout_kind": null,
-     "generate_pdf": true,
-     "generate_epub": false,
-     "generate_docx": false,
-     "resource_requests": [
-      {
-       "lang_code": "en",
-       "resource_type": "ulb",
-       "book_code": "col"
-      },
-      {
-       "lang_code": "en",
-       "resource_type": "tq",
-       "book_code": "col"
-      },
-      {
-       "lang_code": "en",
-       "resource_type": "tw",
-       "book_code": "col"
-      },
-      {
-       "lang_code": "en",
-       "resource_type": "ulb",
-       "book_code": "tit"
-      },
-      {
-       "lang_code": "en",
-       "resource_type": "tq",
-       "book_code": "tit"
-      },
-      {
-       "lang_code": "en",
-       "resource_type": "tw",
-       "book_code": "tit"
-      },
-      {
-       "lang_code": "sw",
-       "resource_type": "ulb",
-       "book_code": "col"
-      },
-      {
-       "lang_code": "sw",
-       "resource_type": "tq",
-       "book_code": "col"
-      },
-      {
-       "lang_code": "sw",
-       "resource_type": "tw",
-       "book_code": "col"
-      },
-      {
-       "lang_code": "sw",
-       "resource_type": "ulb",
-       "book_code": "tit"
-      },
-      {
-       "lang_code": "sw",
-       "resource_type": "tq",
-       "book_code": "tit"
-      },
-      {
-       "lang_code": "sw",
-       "resource_type": "tw",
-       "book_code": "tit"
-      }
-     ]
-    },
-    "rid": "rec-19"
-   },
-   {
-    "op": "check",
-    "check": "verses",
-    "rid": "rec-19",
-    "suffix": "pdf"
-   }
-  ],
-  "custom": null
- },
- {
   "id": "tests/e2e/doc/test_api.py::test_en_ulb_col_en_tq_col_en_tw_col_sw_ulb_col_sw_tq_col_sw_tw_col_zh_cuv_tit_sw_tq_tit_sw_tw_tit_language_book_order_1c",
   "markers": [
    "skip"
   ],
   "skip": "Skipped: unconditional skip",
   "calls": [],
-  "custom": null
- },
- {
-  "id": "tests/e2e/doc/test_api.py::test_en_ulb_col_en_tq_col_en_tw_col_sw_ulb_col_sw_tq_col_sw_tw_col_zh_cuv_tit_sw_tq_tit_sw_tw_tit_language_book_order_1c_c",
-  "markers": [],
-  "skip": null,
-  "calls": [
-   {
-    "op": "post",
-    "path": "/documents",
-    "json": {
-     "email_address": "fake@example.com",
-     "assembly_strategy_kind": "lbo",
-     "assembly_layout_kind": null,
-     "generate_pdf": true,
-     "generate_epub": false,
-     "generate_docx": false,
-     "resource_requests": [
-      {
-       "lang_code": "en",
-       "resource_type": "ulb",
-       "book_code": "col"
-      },
-      {
-       "lang_code": "en",
-       "resource_type": "tq",
-       "book_code": "col"
-      },
-      {
-       "lang_code": "en",
-       "resource_type": "tw",
-       "book_code": "col"
-      },
-      {
-       "lang_code": "sw",
-       "resource_type": "ulb",
-       "book_code": "col"
-      },
-      {
-       "lang_code": "sw",
-       "resource_type": "tq",
-       "book_code": "col"
-      },
-      {
-       "lang_code": "sw",
-       "resource_type": "tw",
-       "book_code": "col"
-      },
-      {
-       "lang_code": "zh",
-       "resource_type": "cuv",
-       "book_code": "tit"
-      },
-      {
-       "lang_code": "sw",
-       "resource_type": "tq",
-       "book_code": "tit"
-      },
-      {
-       "lang_code": "sw",
-       "resource_type": "tw",
-       "book_code": "tit"
-      }
-     ]
-    },
-    "rid": "rec-20"
-   },
-   {
-    "op": "check",
-    "check": "verses",
-    "rid": "rec-20",
-    "suffix": "pdf"
-   }
-  ],
   "custom": null
  },
  {
@@ -922,75 +586,6 @@
     "op": "check",
     "check": "verses",
     "rid": "rec-16",
-    "suffix": "pdf"
-   }
-  ],
-  "custom": null
- },
- {
-  "id": "tests/e2e/doc/test_api.py::test_en_ulb_col_en_tw_col_sw_ulb_col_sw_tw_col_sw_ulb_tit_sw_tw_tit_language_book_order_1c_c",
-  "markers": [],
-  "skip": null,
-  "calls": [
-   {
-    "op": "post",
-    "path": "/documents",
-    "json": {
-     "email_address": "fake@example.com",
-     "assembly_strategy_kind": "lbo",
-     "assembly_layout_kind": null,
-     "generate_pdf": true,
-     "generate_epub": false,
-     "generate_docx": false,
-     "resource_requests": [
-      {
-       "lang_code": "en",
-       "resource_type": "ulb",
-       "book_code": "col"
-      },
-      {
-       "lang_code": "en",
-       "resource_type": "tw",
-       "book_code": "col"
-      },
-      {
-       "lang_code": "en",
-       "resource_type": "ulb",
-       "book_code": "tit"
-      },
-      {
-       "lang_code": "en",
-       "resource_type": "tw",
-       "book_code": "tit"
-      },
-      {
-       "lang_code": "sw",
-       "resource_type": "ulb",
-       "book_code": "col"
-      },
-      {
-       "lang_code": "sw",
-       "resource_type": "tw",
-       "book_code": "col"
-      },
-      {
-       "lang_code": "sw",
-       "resource_type": "ulb",
-       "book_code": "tit"
-      },
-      {
-       "lang_code": "sw",
-       "resource_type": "tw",
-       "book_code": "tit"
-      }
-     ]
-    },
-    "rid": "rec-17"
-   },
-   {
-    "op": "check",
-    "check": "verses",
-    "rid": "rec-17",
     "suffix": "pdf"
    }
   ],
@@ -1084,15 +679,6 @@
   "custom": null
  },
  {
-  "id": "tests/e2e/doc/test_api.py::test_en_ulb_tn_jud_language_book_order_1c_c",
-  "markers": [
-   "skip"
-  ],
-  "skip": "Skipped: unconditional skip",
-  "calls": [],
-  "custom": null
- },
- {
   "id": "tests/e2e/doc/test_api.py::test_fa_ulb_tn_lbo_1c_chapter",
   "markers": [
    "docx"
@@ -1129,90 +715,6 @@
     "check": "result",
     "rid": "rec-23",
     "suffix": "docx"
-   }
-  ],
-  "custom": null
- },
- {
-  "id": "tests/e2e/doc/test_api.py::test_fr_ulb_col_fr_tn_col_fr_tq_col_language_book_order_1c_c",
-  "markers": [],
-  "skip": null,
-  "calls": [
-   {
-    "op": "post",
-    "path": "/documents",
-    "json": {
-     "email_address": "fake@example.com",
-     "assembly_strategy_kind": "lbo",
-     "assembly_layout_kind": "1c",
-     "generate_pdf": true,
-     "generate_epub": false,
-     "generate_docx": false,
-     "use_prince": true,
-     "resource_requests": [
-      {
-       "lang_code": "fr",
-       "resource_type": "ulb",
-       "book_code": "col"
-      },
-      {
-       "lang_code": "fr",
-       "resource_type": "tn",
-       "book_code": "col"
-      },
-      {
-       "lang_code": "fr",
-       "resource_type": "tq",
-       "book_code": "col"
-      }
-     ]
-    },
-    "rid": "rec-4"
-   },
-   {
-    "op": "check",
-    "check": "verses",
-    "rid": "rec-4",
-    "suffix": "pdf"
-   }
-  ],
-  "custom": null
- },
- {
-  "id": "tests/e2e/doc/test_api.py::test_fr_ulb_col_fr_tn_col_language_book_order_with_no_email_1c_c",
-  "markers": [],
-  "skip": null,
-  "calls": [
-   {
-    "op": "post",
-    "path": "/documents",
-    "json": {
-     "assembly_strategy_kind": "lbo",
-     "assembly_layout_kind": "1c",
-     "generate_pdf": true,
-     "generate_epub": false,
-     "generate_docx": false,
-     "use_prince": true,
-     "resource_requests": [
-      {
-       "lang_code": "fr",
-       "resource_type": "ulb",
-       "book_code": "col"
-      },
-      {
-       "lang_code": "fr",
-       "resource_type": "tn",
-       "book_code": "col"
-      }
-     ]
-    },
-    "rid": "rec-2"
-   },
-   {
-    "op": "check",
-    "check": "verses",
-    "rid": "rec-2",
-    "suffix": "pdf"
    }
   ],
   "custom": null
@@ -1269,40 +771,6 @@
   ],
   "skip": "Skipped: unconditional skip",
   "calls": [],
-  "custom": null
- },
- {
-  "id": "tests/e2e/doc/test_api.py::test_or_tn_mat_lbo_1c_chapter",
-  "markers": [],
-  "skip": null,
-  "calls": [
-   {
-    "op": "post",
-    "path": "/documents",
-    "json": {
-     "email_address": "fake@example.com",
-     "assembly_strategy_kind": "lbo",
-     "assembly_layout_kind": null,
-     "generate_pdf": true,
-     "generate_epub": false,
-     "generate_docx": false,
-     "resource_requests": [
-      {
-       "lang_code": "or",
-       "resource_type": "tn",
-       "book_code": "mat"
-      }
-     ]
-    },
-    "rid": "rec-24"
-   },
-   {
-    "op": "check",
-    "check": "body",
-    "rid": "rec-24",
-    "suffix": "pdf"
-   }
-  ],
   "custom": null
  },
  {
@@ -1385,45 +853,6 @@
   "custom": null
  },
  {
-  "id": "tests/e2e/doc/test_api.py::test_pt_br_ulb_luk_pt_br_tn_luk_language_book_order_1c_c",
-  "markers": [],
-  "skip": null,
-  "calls": [
-   {
-    "op": "post",
-    "path": "/documents",
-    "json": {
-     "email_address": "fake@example.com",
-     "assembly_strategy_kind": "lbo",
-     "assembly_layout_kind": null,
-     "generate_pdf": true,
-     "generate_epub": false,
-     "generate_docx": false,
-     "resource_requests": [
-      {
-       "lang_code": "pt-br",
-       "resource_type": "ulb",
-       "book_code": "luk"
-      },
-      {
-       "lang_code": "pt-br",
-       "resource_type": "tn",
-       "book_code": "luk"
-      }
-     ]
-    },
-    "rid": "rec-22"
-   },
-   {
-    "op": "check",
-    "check": "verses",
-    "rid": "rec-22",
-    "suffix": "pdf"
-   }
-  ],
-  "custom": null
- },
- {
   "id": "tests/e2e/doc/test_api.py::test_pt_br_ulb_tn_en_ulb_tn_luk_language_book_order_1c",
   "markers": [],
   "skip": null,
@@ -1468,96 +897,6 @@
     "op": "check",
     "check": "verses",
     "rid": "rec-8",
-    "suffix": "pdf"
-   }
-  ],
-  "custom": null
- },
- {
-  "id": "tests/e2e/doc/test_api.py::test_pt_br_ulb_tn_en_ulb_tn_luk_language_book_order_1c_c",
-  "markers": [],
-  "skip": null,
-  "calls": [
-   {
-    "op": "post",
-    "path": "/documents",
-    "json": {
-     "email_address": "fake@example.com",
-     "assembly_strategy_kind": "lbo",
-     "assembly_layout_kind": "1c",
-     "generate_pdf": true,
-     "generate_epub": false,
-     "generate_docx": false,
-     "use_prince": true,
-     "resource_requests": [
-      {
-       "lang_code": "pt-br",
-       "resource_type": "ulb",
-       "book_code": "luk"
-      },
-      {
-       "lang_code": "pt-br",
-       "resource_type": "tn",
-       "book_code": "luk"
-      },
-      {
-       "lang_code": "en",
-       "resource_type": "ulb",
-       "book_code": "luk"
-      },
-      {
-       "lang_code": "en",
-       "resource_type": "tn",
-       "book_code": "luk"
-      }
-     ]
-    },
-    "rid": "rec-9"
-   },
-   {
-    "op": "check",
-    "check": "verses",
-    "rid": "rec-9",
-    "suffix": "pdf"
-   }
-  ],
-  "custom": null
- },
- {
-  "id": "tests/e2e/doc/test_api.py::test_pt_br_ulb_tn_language_book_order_1c_c",
-  "markers": [],
-  "skip": null,
-  "calls": [
-   {
-    "op": "post",
-    "path": "/documents",
-    "json": {
-     "email_address": "fake@example.com",
-     "assembly_strategy_kind": "lbo",
-     "assembly_layout_kind": "1c",
-     "generate_pdf": true,
-     "generate_epub": false,
-     "generate_docx": false,
-     "use_prince": true,
-     "resource_requests": [
-      {
-       "lang_code": "pt-br",
-       "resource_type": "ulb",
-       "book_code": "gen"
-      },
-      {
-       "lang_code": "pt-br",
-       "resource_type": "tn",
-       "book_code": "gen"
-      }
-     ]
-    },
-    "rid": "rec-7"
-   },
-   {
-    "op": "check",
-    "check": "verses",
-    "rid": "rec-7",
     "suffix": "pdf"
    }
   ],
@@ -1624,65 +963,6 @@
   "custom": null
  },
  {
-  "id": "tests/e2e/doc/test_api.py::test_pt_br_ulb_tn_luk_en_ulb_tn_luk_sw_ulb_tn_col_language_book_order_1c_c",
-  "markers": [],
-  "skip": null,
-  "calls": [
-   {
-    "op": "post",
-    "path": "/documents",
-    "json": {
-     "email_address": "fake@example.com",
-     "assembly_strategy_kind": "lbo",
-     "assembly_layout_kind": "1c",
-     "generate_pdf": true,
-     "generate_epub": false,
-     "generate_docx": false,
-     "resource_requests": [
-      {
-       "lang_code": "pt-br",
-       "resource_type": "ulb",
-       "book_code": "luk"
-      },
-      {
-       "lang_code": "pt-br",
-       "resource_type": "tn",
-       "book_code": "luk"
-      },
-      {
-       "lang_code": "en",
-       "resource_type": "ulb",
-       "book_code": "luk"
-      },
-      {
-       "lang_code": "en",
-       "resource_type": "tn",
-       "book_code": "luk"
-      },
-      {
-       "lang_code": "sw",
-       "resource_type": "ulb",
-       "book_code": "col"
-      },
-      {
-       "lang_code": "sw",
-       "resource_type": "tn",
-       "book_code": "col"
-      }
-     ]
-    },
-    "rid": "rec-11"
-   },
-   {
-    "op": "check",
-    "check": "verses",
-    "rid": "rec-11",
-    "suffix": "pdf"
-   }
-  ],
-  "custom": null
- },
- {
   "id": "tests/e2e/doc/test_api.py::test_zh_cuv_jol_zh_tn_jol_language_book_order_1c",
   "markers": [
    "skip"
@@ -1692,25 +972,7 @@
   "custom": null
  },
  {
-  "id": "tests/e2e/doc/test_api.py::test_zh_cuv_jol_zh_tn_jol_language_book_order_1c_c",
-  "markers": [
-   "skip"
-  ],
-  "skip": "Skipped: unconditional skip",
-  "calls": [],
-  "custom": null
- },
- {
   "id": "tests/e2e/doc/test_api.py::test_zh_cuv_jol_zh_tn_jol_zh_tq_jol_zh_tw_jol_language_book_order_1c",
-  "markers": [
-   "skip"
-  ],
-  "skip": "Skipped: unconditional skip",
-  "calls": [],
-  "custom": null
- },
- {
-  "id": "tests/e2e/doc/test_api.py::test_zh_cuv_jol_zh_tn_jol_zh_tq_jol_zh_tw_jol_language_book_order_1c_c",
   "markers": [
    "skip"
   ],
@@ -1803,80 +1065,6 @@
   "custom": null
  },
  {
-  "id": "tests/e2e/doc/test_assemble_by_book.py::test_en_tn_col_en_tq_col_en_tw_col_sw_tn_col_sw_tq_col_sw_tw_col_sw_tn_tit_sw_tq_tit_sw_tw_tit_by_book_1c_c",
-  "markers": [],
-  "skip": null,
-  "calls": [
-   {
-    "op": "post",
-    "path": "/documents",
-    "json": {
-     "email_address": "fake@example.com",
-     "assembly_strategy_kind": "lbo",
-     "assembly_layout_kind": "1c",
-     "generate_pdf": false,
-     "generate_epub": false,
-     "generate_docx": false,
-     "resource_requests": [
-      {
-       "lang_code": "en",
-       "resource_type": "tn",
-       "book_code": "col"
-      },
-      {
-       "lang_code": "en",
-       "resource_type": "tq",
-       "book_code": "col"
-      },
-      {
-       "lang_code": "en",
-       "resource_type": "tw",
-       "book_code": "col"
-      },
-      {
-       "lang_code": "sw",
-       "resource_type": "tn",
-       "book_code": "col"
-      },
-      {
-       "lang_code": "sw",
-       "resource_type": "tq",
-       "book_code": "col"
-      },
-      {
-       "lang_code": "sw",
-       "resource_type": "tw",
-       "book_code": "col"
-      },
-      {
-       "lang_code": "sw",
-       "resource_type": "tn",
-       "book_code": "tit"
-      },
-      {
-       "lang_code": "sw",
-       "resource_type": "tq",
-       "book_code": "tit"
-      },
-      {
-       "lang_code": "sw",
-       "resource_type": "tw",
-       "book_code": "tit"
-      }
-     ]
-    },
-    "rid": "rec-45"
-   },
-   {
-    "op": "check",
-    "check": "no_verses",
-    "rid": "rec-45",
-    "suffix": "html"
-   }
-  ],
-  "custom": null
- },
- {
   "id": "tests/e2e/doc/test_assemble_by_book.py::test_en_tn_col_en_tq_col_sw_tn_col_sw_tq_col_sw_tn_tit_sw_tq_tit_by_book_1c",
   "markers": [],
   "skip": null,
@@ -1920,55 +1108,6 @@
     "op": "check",
     "check": "no_verses",
     "rid": "rec-50",
-    "suffix": "html"
-   }
-  ],
-  "custom": null
- },
- {
-  "id": "tests/e2e/doc/test_assemble_by_book.py::test_en_tn_col_en_tq_col_sw_tn_col_sw_tq_col_sw_tn_tit_sw_tq_tit_by_book_1c_c",
-  "markers": [],
-  "skip": null,
-  "calls": [
-   {
-    "op": "post",
-    "path": "/documents",
-    "json": {
-     "email_address": "fake@example.com",
-     "assembly_strategy_kind": "lbo",
-     "assembly_layout_kind": "1c",
-     "generate_pdf": false,
-     "generate_epub": false,
-     "generate_docx": false,
-     "resource_requests": [
-      {
-       "lang_code": "en",
-       "resource_type": "tn",
-       "book_code": "col"
-      },
-      {
-       "lang_code": "en",
-       "resource_type": "tq",
-       "book_code": "col"
-      },
-      {
-       "lang_code": "sw",
-       "resource_type": "tn",
-       "book_code": "col"
-      },
-      {
-       "lang_code": "sw",
-       "resource_type": "tq",
-       "book_code": "col"
-      }
-     ]
-    },
-    "rid": "rec-51"
-   },
-   {
-    "op": "check",
-    "check": "no_verses",
-    "rid": "rec-51",
     "suffix": "html"
    }
   ],
@@ -2034,15 +1173,6 @@
   "custom": null
  },
  {
-  "id": "tests/e2e/doc/test_assemble_by_book.py::test_en_tn_col_en_tw_col_sw_tn_col_sw_tw_col_sw_tn_tit_sw_tw_tit_by_book_1c_c",
-  "markers": [
-   "skip"
-  ],
-  "skip": "Skipped: unconditional skip",
-  "calls": [],
-  "custom": null
- },
- {
   "id": "tests/e2e/doc/test_assemble_by_book.py::test_en_tn_col_sw_tn_col_sw_tn_tit_by_book_1c",
   "markers": [],
   "skip": null,
@@ -2081,50 +1211,6 @@
     "op": "check",
     "check": "no_verses",
     "rid": "rec-54",
-    "suffix": "html"
-   }
-  ],
-  "custom": null
- },
- {
-  "id": "tests/e2e/doc/test_assemble_by_book.py::test_en_tn_col_sw_tn_col_sw_tn_tit_by_book_1c_c",
-  "markers": [],
-  "skip": null,
-  "calls": [
-   {
-    "op": "post",
-    "path": "/documents",
-    "json": {
-     "email_address": "fake@example.com",
-     "assembly_strategy_kind": "lbo",
-     "assembly_layout_kind": "1c",
-     "generate_pdf": false,
-     "generate_epub": false,
-     "generate_docx": false,
-     "resource_requests": [
-      {
-       "lang_code": "en",
-       "resource_type": "tn",
-       "book_code": "col"
-      },
-      {
-       "lang_code": "sw",
-       "resource_type": "tn",
-       "book_code": "col"
-      },
-      {
-       "lang_code": "sw",
-       "resource_type": "tn",
-       "book_code": "tit"
-      }
-     ]
-    },
-    "rid": "rec-55"
-   },
-   {
-    "op": "check",
-    "check": "no_verses",
-    "rid": "rec-55",
     "suffix": "html"
    }
   ],
@@ -2180,55 +1266,6 @@
   "custom": null
  },
  {
-  "id": "tests/e2e/doc/test_assemble_by_book.py::test_en_tq_col_en_tw_col_sw_tq_col_sw_tw_col_sw_tq_tit_sw_tw_tit_by_book_1c_c",
-  "markers": [],
-  "skip": null,
-  "calls": [
-   {
-    "op": "post",
-    "path": "/documents",
-    "json": {
-     "email_address": "fake@example.com",
-     "assembly_strategy_kind": "lbo",
-     "assembly_layout_kind": "1c",
-     "generate_pdf": false,
-     "generate_epub": false,
-     "generate_docx": false,
-     "resource_requests": [
-      {
-       "lang_code": "en",
-       "resource_type": "tq",
-       "book_code": "col"
-      },
-      {
-       "lang_code": "en",
-       "resource_type": "tw",
-       "book_code": "col"
-      },
-      {
-       "lang_code": "sw",
-       "resource_type": "tq",
-       "book_code": "col"
-      },
-      {
-       "lang_code": "sw",
-       "resource_type": "tw",
-       "book_code": "col"
-      }
-     ]
-    },
-    "rid": "rec-48"
-   },
-   {
-    "op": "check",
-    "check": "no_verses",
-    "rid": "rec-48",
-    "suffix": "html"
-   }
-  ],
-  "custom": null
- },
- {
   "id": "tests/e2e/doc/test_assemble_by_book.py::test_en_tq_col_sw_tq_col_sw_tq_tit_by_book_1c",
   "markers": [],
   "skip": null,
@@ -2262,45 +1299,6 @@
     "op": "check",
     "check": "no_verses",
     "rid": "rec-52",
-    "suffix": "html"
-   }
-  ],
-  "custom": null
- },
- {
-  "id": "tests/e2e/doc/test_assemble_by_book.py::test_en_tq_col_sw_tq_col_sw_tq_tit_by_book_1c_c",
-  "markers": [],
-  "skip": null,
-  "calls": [
-   {
-    "op": "post",
-    "path": "/documents",
-    "json": {
-     "email_address": "fake@example.com",
-     "assembly_strategy_kind": "lbo",
-     "assembly_layout_kind": "1c",
-     "generate_pdf": false,
-     "generate_epub": false,
-     "generate_docx": false,
-     "resource_requests": [
-      {
-       "lang_code": "en",
-       "resource_type": "tq",
-       "book_code": "col"
-      },
-      {
-       "lang_code": "sw",
-       "resource_type": "tq",
-       "book_code": "col"
-      }
-     ]
-    },
-    "rid": "rec-53"
-   },
-   {
-    "op": "check",
-    "check": "no_verses",
-    "rid": "rec-53",
     "suffix": "html"
    }
   ],
@@ -2415,75 +1413,6 @@
   "custom": null
  },
  {
-  "id": "tests/e2e/doc/test_assemble_by_book.py::test_en_ulb_col_en_tn_col_en_tq_col_en_tw_col_es_419_ulb_col_es_419_tn_col_es_419_tq_col_es_419_tw_col_by_book_1c_c",
-  "markers": [],
-  "skip": null,
-  "calls": [
-   {
-    "op": "post",
-    "path": "/documents",
-    "json": {
-     "email_address": "fake@example.com",
-     "assembly_strategy_kind": "lbo",
-     "assembly_layout_kind": "1c",
-     "generate_pdf": false,
-     "generate_epub": false,
-     "generate_docx": false,
-     "resource_requests": [
-      {
-       "lang_code": "en",
-       "resource_type": "ulb",
-       "book_code": "col"
-      },
-      {
-       "lang_code": "en",
-       "resource_type": "tn",
-       "book_code": "col"
-      },
-      {
-       "lang_code": "en",
-       "resource_type": "tq",
-       "book_code": "col"
-      },
-      {
-       "lang_code": "en",
-       "resource_type": "tw",
-       "book_code": "col"
-      },
-      {
-       "lang_code": "es-419",
-       "resource_type": "ulb",
-       "book_code": "col"
-      },
-      {
-       "lang_code": "es-419",
-       "resource_type": "tn",
-       "book_code": "col"
-      },
-      {
-       "lang_code": "es-419",
-       "resource_type": "tq",
-       "book_code": "col"
-      },
-      {
-       "lang_code": "es-419",
-       "resource_type": "tw",
-       "book_code": "col"
-      }
-     ]
-    },
-    "rid": "rec-64"
-   },
-   {
-    "op": "check",
-    "check": "verses",
-    "rid": "rec-64",
-    "suffix": "html"
-   }
-  ],
-  "custom": null
- },
- {
   "id": "tests/e2e/doc/test_assemble_by_book.py::test_en_ulb_col_en_tn_col_en_tq_col_sw_ulb_col_sw_tn_col_sw_tq_col_sw_ulb_tit_sw_tn_tit_sw_tq_tit_by_book_1c",
   "markers": [],
   "skip": null,
@@ -2558,80 +1487,6 @@
   "custom": null
  },
  {
-  "id": "tests/e2e/doc/test_assemble_by_book.py::test_en_ulb_col_en_tn_col_en_tq_col_sw_ulb_col_sw_tn_col_sw_tq_col_sw_ulb_tit_sw_tn_tit_sw_tq_tit_by_book_1c_c",
-  "markers": [],
-  "skip": null,
-  "calls": [
-   {
-    "op": "post",
-    "path": "/documents",
-    "json": {
-     "email_address": "fake@example.com",
-     "assembly_strategy_kind": "lbo",
-     "assembly_layout_kind": "1c",
-     "generate_pdf": false,
-     "generate_epub": false,
-     "generate_docx": false,
-     "resource_requests": [
-      {
-       "lang_code": "en",
-       "resource_type": "ulb",
-       "book_code": "col"
-      },
-      {
-       "lang_code": "en",
-       "resource_type": "tn",
-       "book_code": "col"
-      },
-      {
-       "lang_code": "en",
-       "resource_type": "tq",
-       "book_code": "col"
-      },
-      {
-       "lang_code": "sw",
-       "resource_type": "ulb",
-       "book_code": "col"
-      },
-      {
-       "lang_code": "sw",
-       "resource_type": "tn",
-       "book_code": "col"
-      },
-      {
-       "lang_code": "sw",
-       "resource_type": "tq",
-       "book_code": "col"
-      },
-      {
-       "lang_code": "sw",
-       "resource_type": "ulb",
-       "book_code": "tit"
-      },
-      {
-       "lang_code": "sw",
-       "resource_type": "tn",
-       "book_code": "tit"
-      },
-      {
-       "lang_code": "sw",
-       "resource_type": "tq",
-       "book_code": "tit"
-      }
-     ]
-    },
-    "rid": "rec-41"
-   },
-   {
-    "op": "check",
-    "check": "verses",
-    "rid": "rec-41",
-    "suffix": "html"
-   }
-  ],
-  "custom": null
- },
- {
   "id": "tests/e2e/doc/test_assemble_by_book.py::test_en_ulb_col_en_tn_col_sw_ulb_col_sw_tn_col_sw_ulb_tit_sw_tn_tit_by_book_1c",
   "markers": [],
   "skip": null,
@@ -2685,65 +1540,6 @@
     "op": "check",
     "check": "verses",
     "rid": "rec-38",
-    "suffix": "html"
-   }
-  ],
-  "custom": null
- },
- {
-  "id": "tests/e2e/doc/test_assemble_by_book.py::test_en_ulb_col_en_tn_col_sw_ulb_col_sw_tn_col_sw_ulb_tit_sw_tn_tit_by_book_1c_c",
-  "markers": [],
-  "skip": null,
-  "calls": [
-   {
-    "op": "post",
-    "path": "/documents",
-    "json": {
-     "email_address": "fake@example.com",
-     "assembly_strategy_kind": "lbo",
-     "assembly_layout_kind": "1c",
-     "generate_pdf": false,
-     "generate_epub": false,
-     "generate_docx": false,
-     "resource_requests": [
-      {
-       "lang_code": "en",
-       "resource_type": "ulb",
-       "book_code": "col"
-      },
-      {
-       "lang_code": "en",
-       "resource_type": "tn",
-       "book_code": "col"
-      },
-      {
-       "lang_code": "sw",
-       "resource_type": "ulb",
-       "book_code": "col"
-      },
-      {
-       "lang_code": "sw",
-       "resource_type": "tn",
-       "book_code": "col"
-      },
-      {
-       "lang_code": "sw",
-       "resource_type": "ulb",
-       "book_code": "tit"
-      },
-      {
-       "lang_code": "sw",
-       "resource_type": "tn",
-       "book_code": "tit"
-      }
-     ]
-    },
-    "rid": "rec-39"
-   },
-   {
-    "op": "check",
-    "check": "verses",
-    "rid": "rec-39",
     "suffix": "html"
    }
   ],
@@ -2809,65 +1605,6 @@
   "custom": null
  },
  {
-  "id": "tests/e2e/doc/test_assemble_by_book.py::test_en_ulb_col_en_tq_col_sw_ulb_col_sw_tq_col_sw_ulb_tit_sw_tq_tit_by_book_1c_c",
-  "markers": [],
-  "skip": null,
-  "calls": [
-   {
-    "op": "post",
-    "path": "/documents",
-    "json": {
-     "email_address": "fake@example.com",
-     "assembly_strategy_kind": "lbo",
-     "assembly_layout_kind": "1c",
-     "generate_pdf": false,
-     "generate_epub": false,
-     "generate_docx": false,
-     "resource_requests": [
-      {
-       "lang_code": "en",
-       "resource_type": "ulb",
-       "book_code": "col"
-      },
-      {
-       "lang_code": "en",
-       "resource_type": "tq",
-       "book_code": "col"
-      },
-      {
-       "lang_code": "sw",
-       "resource_type": "ulb",
-       "book_code": "col"
-      },
-      {
-       "lang_code": "sw",
-       "resource_type": "tq",
-       "book_code": "col"
-      },
-      {
-       "lang_code": "sw",
-       "resource_type": "ulb",
-       "book_code": "tit"
-      },
-      {
-       "lang_code": "sw",
-       "resource_type": "tq",
-       "book_code": "tit"
-      }
-     ]
-    },
-    "rid": "rec-43"
-   },
-   {
-    "op": "check",
-    "check": "verses",
-    "rid": "rec-43",
-    "suffix": "html"
-   }
-  ],
-  "custom": null
- },
- {
   "id": "tests/e2e/doc/test_assemble_by_book.py::test_en_ulb_col_sw_ulb_col_sw_ulb_tit_by_book_1c",
   "markers": [],
   "skip": null,
@@ -2906,50 +1643,6 @@
     "op": "check",
     "check": "verses",
     "rid": "rec-56",
-    "suffix": "html"
-   }
-  ],
-  "custom": null
- },
- {
-  "id": "tests/e2e/doc/test_assemble_by_book.py::test_en_ulb_col_sw_ulb_col_sw_ulb_tit_by_book_1c_c",
-  "markers": [],
-  "skip": null,
-  "calls": [
-   {
-    "op": "post",
-    "path": "/documents",
-    "json": {
-     "email_address": "fake@example.com",
-     "assembly_strategy_kind": "lbo",
-     "assembly_layout_kind": "1c",
-     "generate_pdf": false,
-     "generate_epub": false,
-     "generate_docx": false,
-     "resource_requests": [
-      {
-       "lang_code": "en",
-       "resource_type": "ulb",
-       "book_code": "col"
-      },
-      {
-       "lang_code": "sw",
-       "resource_type": "ulb",
-       "book_code": "col"
-      },
-      {
-       "lang_code": "sw",
-       "resource_type": "ulb",
-       "book_code": "tit"
-      }
-     ]
-    },
-    "rid": "rec-57"
-   },
-   {
-    "op": "check",
-    "check": "verses",
-    "rid": "rec-57",
     "suffix": "html"
    }
   ],
@@ -3034,45 +1727,6 @@
   "custom": null
  },
  {
-  "id": "tests/e2e/doc/test_assemble_by_book.py::test_en_ulb_tit_en_tn_tit_by_book_1c_c",
-  "markers": [],
-  "skip": null,
-  "calls": [
-   {
-    "op": "post",
-    "path": "/documents",
-    "json": {
-     "email_address": "fake@example.com",
-     "assembly_strategy_kind": "lbo",
-     "assembly_layout_kind": "1c",
-     "generate_pdf": false,
-     "generate_epub": false,
-     "generate_docx": false,
-     "resource_requests": [
-      {
-       "lang_code": "en",
-       "resource_type": "ulb",
-       "book_code": "tit"
-      },
-      {
-       "lang_code": "en",
-       "resource_type": "tn",
-       "book_code": "tit"
-      }
-     ]
-    },
-    "rid": "rec-33"
-   },
-   {
-    "op": "check",
-    "check": "verses",
-    "rid": "rec-33",
-    "suffix": "html"
-   }
-  ],
-  "custom": null
- },
- {
   "id": "tests/e2e/doc/test_assemble_by_book.py::test_fr_ulb_rev_fr_tn_rev_fr_tq_rev_fr_tw_rev_fr_f10_rev_by_book_1c",
   "markers": [],
   "skip": null,
@@ -3121,60 +1775,6 @@
     "op": "check",
     "check": "verses",
     "rid": "rec-60",
-    "suffix": "html"
-   }
-  ],
-  "custom": null
- },
- {
-  "id": "tests/e2e/doc/test_assemble_by_book.py::test_fr_ulb_rev_fr_tn_rev_fr_tq_rev_fr_tw_rev_fr_f10_rev_by_book_1c_c",
-  "markers": [],
-  "skip": null,
-  "calls": [
-   {
-    "op": "post",
-    "path": "/documents",
-    "json": {
-     "email_address": "fake@example.com",
-     "assembly_strategy_kind": "lbo",
-     "assembly_layout_kind": "1c",
-     "generate_pdf": false,
-     "generate_epub": false,
-     "generate_docx": false,
-     "resource_requests": [
-      {
-       "lang_code": "fr",
-       "resource_type": "ulb",
-       "book_code": "rev"
-      },
-      {
-       "lang_code": "fr",
-       "resource_type": "tn",
-       "book_code": "rev"
-      },
-      {
-       "lang_code": "fr",
-       "resource_type": "tq",
-       "book_code": "rev"
-      },
-      {
-       "lang_code": "fr",
-       "resource_type": "tw",
-       "book_code": "rev"
-      },
-      {
-       "lang_code": "fr",
-       "resource_type": "f10",
-       "book_code": "rev"
-      }
-     ]
-    },
-    "rid": "rec-59"
-   },
-   {
-    "op": "check",
-    "check": "verses",
-    "rid": "rec-59",
     "suffix": "html"
    }
   ],
@@ -3230,65 +1830,7 @@
   "custom": null
  },
  {
-  "id": "tests/e2e/doc/test_assemble_by_book.py::test_fr_ulb_rev_fr_tq_rev_fr_tw_rev_fr_f10_rev_by_book_1c_c",
-  "markers": [],
-  "skip": null,
-  "calls": [
-   {
-    "op": "post",
-    "path": "/documents",
-    "json": {
-     "email_address": "fake@example.com",
-     "assembly_strategy_kind": "lbo",
-     "assembly_layout_kind": "1c",
-     "generate_pdf": false,
-     "generate_epub": false,
-     "generate_docx": false,
-     "resource_requests": [
-      {
-       "lang_code": "fr",
-       "resource_type": "ulb",
-       "book_code": "rev"
-      },
-      {
-       "lang_code": "fr",
-       "resource_type": "tq",
-       "book_code": "rev"
-      },
-      {
-       "lang_code": "fr",
-       "resource_type": "tw",
-       "book_code": "rev"
-      },
-      {
-       "lang_code": "fr",
-       "resource_type": "f10",
-       "book_code": "rev"
-      }
-     ]
-    },
-    "rid": "rec-62"
-   },
-   {
-    "op": "check",
-    "check": "verses",
-    "rid": "rec-62",
-    "suffix": "html"
-   }
-  ],
-  "custom": null
- },
- {
   "id": "tests/e2e/doc/test_assemble_by_book.py::test_fr_ulb_rev_fr_tw_rev_fr_f10_rev_by_book_1c",
-  "markers": [
-   "skip"
-  ],
-  "skip": "Skipped: unconditional skip",
-  "calls": [],
-  "custom": null
- },
- {
-  "id": "tests/e2e/doc/test_assemble_by_book.py::test_fr_ulb_rev_fr_tw_rev_fr_f10_rev_by_book_1c_c",
   "markers": [
    "skip"
   ],
@@ -3345,25 +1887,7 @@
   "custom": null
  },
  {
-  "id": "tests/e2e/doc/test_assemble_by_book.py::test_kbt_reg_2co_ajg_reg_2co_pmm_reg_mrk_by_book_1c_c",
-  "markers": [
-   "skip"
-  ],
-  "skip": "Skipped: unconditional skip",
-  "calls": [],
-  "custom": null
- },
- {
   "id": "tests/e2e/doc/test_assemble_by_book.py::test_kbt_reg_2co_ajg_x_adjtalagbe_reg_2co_pmm_reg_mrk_by_book_1c",
-  "markers": [
-   "skip"
-  ],
-  "skip": "Skipped: unconditional skip",
-  "calls": [],
-  "custom": null
- },
- {
-  "id": "tests/e2e/doc/test_assemble_by_book.py::test_kbt_reg_2co_ajg_x_adjtalagbe_reg_2co_pmm_reg_mrk_by_book_1c_c",
   "markers": [
    "skip"
   ],
@@ -3405,45 +1929,6 @@
     "op": "check",
     "check": "verses",
     "rid": "rec-34",
-    "suffix": "html"
-   }
-  ],
-  "custom": null
- },
- {
-  "id": "tests/e2e/doc/test_assemble_by_book.py::test_sw_ulb_col_sw_tn_col_by_book_1c_c",
-  "markers": [],
-  "skip": null,
-  "calls": [
-   {
-    "op": "post",
-    "path": "/documents",
-    "json": {
-     "email_address": "fake@example.com",
-     "assembly_strategy_kind": "lbo",
-     "assembly_layout_kind": "1c",
-     "generate_pdf": false,
-     "generate_epub": false,
-     "generate_docx": false,
-     "resource_requests": [
-      {
-       "lang_code": "sw",
-       "resource_type": "ulb",
-       "book_code": "col"
-      },
-      {
-       "lang_code": "sw",
-       "resource_type": "tn",
-       "book_code": "col"
-      }
-     ]
-    },
-    "rid": "rec-35"
-   },
-   {
-    "op": "check",
-    "check": "verses",
-    "rid": "rec-35",
     "suffix": "html"
    }
   ],
@@ -3493,55 +1978,6 @@
     "op": "check",
     "check": "verses",
     "rid": "rec-36",
-    "suffix": "html"
-   }
-  ],
-  "custom": null
- },
- {
-  "id": "tests/e2e/doc/test_assemble_by_book.py::test_sw_ulb_col_sw_tn_col_sw_ulb_tit_sw_tn_tit_by_book_1c_c",
-  "markers": [],
-  "skip": null,
-  "calls": [
-   {
-    "op": "post",
-    "path": "/documents",
-    "json": {
-     "email_address": "fake@example.com",
-     "assembly_strategy_kind": "lbo",
-     "assembly_layout_kind": "1c",
-     "generate_pdf": false,
-     "generate_epub": false,
-     "generate_docx": false,
-     "resource_requests": [
-      {
-       "lang_code": "sw",
-       "resource_type": "ulb",
-       "book_code": "col"
-      },
-      {
-       "lang_code": "sw",
-       "resource_type": "tn",
-       "book_code": "col"
-      },
-      {
-       "lang_code": "sw",
-       "resource_type": "ulb",
-       "book_code": "tit"
-      },
-      {
-       "lang_code": "sw",
-       "resource_type": "tn",
-       "book_code": "tit"
-      }
-     ]
-    },
-    "rid": "rec-37"
-   },
-   {
-    "op": "check",
-    "check": "verses",
-    "rid": "rec-37",
     "suffix": "html"
    }
   ],
@@ -4720,100 +3156,6 @@
   "custom": null
  },
  {
-  "id": "tests/e2e/doc/test_assemble_by_chapter.py::test_ceb_ulb_mrk_ceb_tw_mrk_ceb_tq_mrk_ceb_tn_mrk_fr_ulb_mrk_fr_tw_mrk_fr_tq_mrk_fr_tn_mrk_fr_f10_mrk_pt_br_ulb_mrk_pt_br_tw_mrk_pt_br_tq_mrk_pt_br_tn_mrk_by_chapter_1c_c",
-  "markers": [],
-  "skip": null,
-  "calls": [
-   {
-    "op": "post",
-    "path": "/documents",
-    "json": {
-     "email_address": "fake@example.com",
-     "assembly_strategy_kind": "blo",
-     "assembly_layout_kind": "1c",
-     "generate_pdf": false,
-     "generate_epub": false,
-     "generate_docx": false,
-     "resource_requests": [
-      {
-       "lang_code": "ceb",
-       "resource_type": "ulb",
-       "book_code": "mrk"
-      },
-      {
-       "lang_code": "ceb",
-       "resource_type": "tw",
-       "book_code": "mrk"
-      },
-      {
-       "lang_code": "ceb",
-       "resource_type": "tq",
-       "book_code": "mrk"
-      },
-      {
-       "lang_code": "ceb",
-       "resource_type": "tn",
-       "book_code": "mrk"
-      },
-      {
-       "lang_code": "fr",
-       "resource_type": "ulb",
-       "book_code": "mrk"
-      },
-      {
-       "lang_code": "fr",
-       "resource_type": "tw",
-       "book_code": "mrk"
-      },
-      {
-       "lang_code": "fr",
-       "resource_type": "tq",
-       "book_code": "mrk"
-      },
-      {
-       "lang_code": "fr",
-       "resource_type": "tn",
-       "book_code": "mrk"
-      },
-      {
-       "lang_code": "fr",
-       "resource_type": "f10",
-       "book_code": "mrk"
-      },
-      {
-       "lang_code": "pt-br",
-       "resource_type": "ulb",
-       "book_code": "mrk"
-      },
-      {
-       "lang_code": "pt-br",
-       "resource_type": "tw",
-       "book_code": "mrk"
-      },
-      {
-       "lang_code": "pt-br",
-       "resource_type": "tq",
-       "book_code": "mrk"
-      },
-      {
-       "lang_code": "pt-br",
-       "resource_type": "tn",
-       "book_code": "mrk"
-      }
-     ]
-    },
-    "rid": "rec-111"
-   },
-   {
-    "op": "check",
-    "check": "verses",
-    "rid": "rec-111",
-    "suffix": "html"
-   }
-  ],
-  "custom": null
- },
- {
   "id": "tests/e2e/doc/test_assemble_by_chapter.py::test_en_tn_col_en_tq_col_en_tw_col_sw_tn_col_sw_tq_col_sw_tw_col_sw_tn_tit_sw_tq_tit_sw_tw_tit_by_chapter_1c",
   "markers": [],
   "skip": null,
@@ -4888,80 +3230,6 @@
   "custom": null
  },
  {
-  "id": "tests/e2e/doc/test_assemble_by_chapter.py::test_en_tn_col_en_tq_col_en_tw_col_sw_tn_col_sw_tq_col_sw_tw_col_sw_tn_tit_sw_tq_tit_sw_tw_tit_by_chapter_1c_c",
-  "markers": [],
-  "skip": null,
-  "calls": [
-   {
-    "op": "post",
-    "path": "/documents",
-    "json": {
-     "email_address": "fake@example.com",
-     "assembly_strategy_kind": "blo",
-     "assembly_layout_kind": "1c",
-     "generate_pdf": false,
-     "generate_epub": false,
-     "generate_docx": false,
-     "resource_requests": [
-      {
-       "lang_code": "en",
-       "resource_type": "tn",
-       "book_code": "col"
-      },
-      {
-       "lang_code": "en",
-       "resource_type": "tq",
-       "book_code": "col"
-      },
-      {
-       "lang_code": "en",
-       "resource_type": "tw",
-       "book_code": "col"
-      },
-      {
-       "lang_code": "sw",
-       "resource_type": "tn",
-       "book_code": "col"
-      },
-      {
-       "lang_code": "sw",
-       "resource_type": "tq",
-       "book_code": "col"
-      },
-      {
-       "lang_code": "sw",
-       "resource_type": "tw",
-       "book_code": "col"
-      },
-      {
-       "lang_code": "sw",
-       "resource_type": "tn",
-       "book_code": "tit"
-      },
-      {
-       "lang_code": "sw",
-       "resource_type": "tq",
-       "book_code": "tit"
-      },
-      {
-       "lang_code": "sw",
-       "resource_type": "tw",
-       "book_code": "tit"
-      }
-     ]
-    },
-    "rid": "rec-97"
-   },
-   {
-    "op": "check",
-    "check": "body",
-    "rid": "rec-97",
-    "suffix": "html"
-   }
-  ],
-  "custom": null
- },
- {
   "id": "tests/e2e/doc/test_assemble_by_chapter.py::test_en_tn_col_en_tq_col_sw_tn_col_sw_tq_col_sw_tn_tit_sw_tq_tit_by_chapter_1c",
   "markers": [],
   "skip": null,
@@ -5005,55 +3273,6 @@
     "op": "check",
     "check": "body",
     "rid": "rec-104",
-    "suffix": "html"
-   }
-  ],
-  "custom": null
- },
- {
-  "id": "tests/e2e/doc/test_assemble_by_chapter.py::test_en_tn_col_en_tq_col_sw_tn_col_sw_tq_col_sw_tn_tit_sw_tq_tit_by_chapter_1c_c",
-  "markers": [],
-  "skip": null,
-  "calls": [
-   {
-    "op": "post",
-    "path": "/documents",
-    "json": {
-     "email_address": "fake@example.com",
-     "assembly_strategy_kind": "blo",
-     "assembly_layout_kind": "1c",
-     "generate_pdf": false,
-     "generate_epub": false,
-     "generate_docx": false,
-     "resource_requests": [
-      {
-       "lang_code": "en",
-       "resource_type": "tn",
-       "book_code": "col"
-      },
-      {
-       "lang_code": "en",
-       "resource_type": "tq",
-       "book_code": "col"
-      },
-      {
-       "lang_code": "sw",
-       "resource_type": "tn",
-       "book_code": "col"
-      },
-      {
-       "lang_code": "sw",
-       "resource_type": "tq",
-       "book_code": "col"
-      }
-     ]
-    },
-    "rid": "rec-105"
-   },
-   {
-    "op": "check",
-    "check": "body",
-    "rid": "rec-105",
     "suffix": "html"
    }
   ],
@@ -5129,75 +3348,6 @@
   "custom": null
  },
  {
-  "id": "tests/e2e/doc/test_assemble_by_chapter.py::test_en_tn_col_en_tw_col_en_tn_tit_en_tw_tit_sw_tn_col_sw_tw_col_sw_tn_tit_sw_tw_tit_by_chapter_1c_c",
-  "markers": [],
-  "skip": null,
-  "calls": [
-   {
-    "op": "post",
-    "path": "/documents",
-    "json": {
-     "email_address": "fake@example.com",
-     "assembly_strategy_kind": "blo",
-     "assembly_layout_kind": "1c",
-     "generate_pdf": false,
-     "generate_epub": false,
-     "generate_docx": false,
-     "resource_requests": [
-      {
-       "lang_code": "en",
-       "resource_type": "tn",
-       "book_code": "col"
-      },
-      {
-       "lang_code": "en",
-       "resource_type": "tw",
-       "book_code": "col"
-      },
-      {
-       "lang_code": "en",
-       "resource_type": "tn",
-       "book_code": "tit"
-      },
-      {
-       "lang_code": "en",
-       "resource_type": "tw",
-       "book_code": "tit"
-      },
-      {
-       "lang_code": "sw",
-       "resource_type": "tn",
-       "book_code": "col"
-      },
-      {
-       "lang_code": "sw",
-       "resource_type": "tw",
-       "book_code": "col"
-      },
-      {
-       "lang_code": "sw",
-       "resource_type": "tn",
-       "book_code": "tit"
-      },
-      {
-       "lang_code": "sw",
-       "resource_type": "tw",
-       "book_code": "tit"
-      }
-     ]
-    },
-    "rid": "rec-99"
-   },
-   {
-    "op": "check",
-    "check": "body",
-    "rid": "rec-99",
-    "suffix": "html"
-   }
-  ],
-  "custom": null
- },
- {
   "id": "tests/e2e/doc/test_assemble_by_chapter.py::test_en_tn_col_sw_tn_col_sw_tn_tit_by_chapter_1c",
   "markers": [],
   "skip": null,
@@ -5236,50 +3386,6 @@
     "op": "check",
     "check": "body",
     "rid": "rec-106",
-    "suffix": "html"
-   }
-  ],
-  "custom": null
- },
- {
-  "id": "tests/e2e/doc/test_assemble_by_chapter.py::test_en_tn_col_sw_tn_col_sw_tn_tit_by_chapter_1c_c",
-  "markers": [],
-  "skip": null,
-  "calls": [
-   {
-    "op": "post",
-    "path": "/documents",
-    "json": {
-     "email_address": "fake@example.com",
-     "assembly_strategy_kind": "blo",
-     "assembly_layout_kind": "1c",
-     "generate_pdf": false,
-     "generate_epub": false,
-     "generate_docx": false,
-     "resource_requests": [
-      {
-       "lang_code": "en",
-       "resource_type": "tn",
-       "book_code": "col"
-      },
-      {
-       "lang_code": "sw",
-       "resource_type": "tn",
-       "book_code": "col"
-      },
-      {
-       "lang_code": "sw",
-       "resource_type": "tn",
-       "book_code": "tit"
-      }
-     ]
-    },
-    "rid": "rec-107"
-   },
-   {
-    "op": "check",
-    "check": "body",
-    "rid": "rec-107",
     "suffix": "html"
    }
   ],
@@ -5335,55 +3441,6 @@
   "custom": null
  },
  {
-  "id": "tests/e2e/doc/test_assemble_by_chapter.py::test_en_tq_col_en_tw_col_sw_tq_col_sw_tw_col_sw_tq_tit_sw_tw_tit_by_chapter_1c_c",
-  "markers": [],
-  "skip": null,
-  "calls": [
-   {
-    "op": "post",
-    "path": "/documents",
-    "json": {
-     "email_address": "fake@example.com",
-     "assembly_strategy_kind": "blo",
-     "assembly_layout_kind": "1c",
-     "generate_pdf": false,
-     "generate_epub": false,
-     "generate_docx": false,
-     "resource_requests": [
-      {
-       "lang_code": "en",
-       "resource_type": "tq",
-       "book_code": "col"
-      },
-      {
-       "lang_code": "en",
-       "resource_type": "tw",
-       "book_code": "col"
-      },
-      {
-       "lang_code": "sw",
-       "resource_type": "tq",
-       "book_code": "col"
-      },
-      {
-       "lang_code": "sw",
-       "resource_type": "tw",
-       "book_code": "col"
-      }
-     ]
-    },
-    "rid": "rec-101"
-   },
-   {
-    "op": "check",
-    "check": "body",
-    "rid": "rec-101",
-    "suffix": "html"
-   }
-  ],
-  "custom": null
- },
- {
   "id": "tests/e2e/doc/test_assemble_by_chapter.py::test_en_tw_col_sw_tw_col_sw_tw_tit_by_chapter_1c",
   "markers": [],
   "skip": null,
@@ -5417,45 +3474,6 @@
     "op": "check",
     "check": "body",
     "rid": "rec-102",
-    "suffix": "html"
-   }
-  ],
-  "custom": null
- },
- {
-  "id": "tests/e2e/doc/test_assemble_by_chapter.py::test_en_tw_col_sw_tw_col_sw_tw_tit_by_chapter_1c_c",
-  "markers": [],
-  "skip": null,
-  "calls": [
-   {
-    "op": "post",
-    "path": "/documents",
-    "json": {
-     "email_address": "fake@example.com",
-     "assembly_strategy_kind": "blo",
-     "assembly_layout_kind": "1c",
-     "generate_pdf": false,
-     "generate_epub": false,
-     "generate_docx": false,
-     "resource_requests": [
-      {
-       "lang_code": "en",
-       "resource_type": "tw",
-       "book_code": "col"
-      },
-      {
-       "lang_code": "sw",
-       "resource_type": "tw",
-       "book_code": "col"
-      }
-     ]
-    },
-    "rid": "rec-103"
-   },
-   {
-    "op": "check",
-    "check": "body",
-    "rid": "rec-103",
     "suffix": "html"
    }
   ],
@@ -5531,75 +3549,6 @@
   "custom": null
  },
  {
-  "id": "tests/e2e/doc/test_assemble_by_chapter.py::test_en_ulb_col_en_tn_col_en_tq_col_en_tw_col_es_419_ulb_col_es_419_tn_col_es_419_tq_col_es_419_tw_col_by_chapter_1c_c",
-  "markers": [],
-  "skip": null,
-  "calls": [
-   {
-    "op": "post",
-    "path": "/documents",
-    "json": {
-     "email_address": "fake@example.com",
-     "assembly_strategy_kind": "blo",
-     "assembly_layout_kind": "1c",
-     "generate_pdf": false,
-     "generate_epub": false,
-     "generate_docx": false,
-     "resource_requests": [
-      {
-       "lang_code": "en",
-       "resource_type": "ulb",
-       "book_code": "col"
-      },
-      {
-       "lang_code": "en",
-       "resource_type": "tn",
-       "book_code": "col"
-      },
-      {
-       "lang_code": "en",
-       "resource_type": "tq",
-       "book_code": "col"
-      },
-      {
-       "lang_code": "en",
-       "resource_type": "tw",
-       "book_code": "col"
-      },
-      {
-       "lang_code": "es-419",
-       "resource_type": "ulb",
-       "book_code": "col"
-      },
-      {
-       "lang_code": "es-419",
-       "resource_type": "tn",
-       "book_code": "col"
-      },
-      {
-       "lang_code": "es-419",
-       "resource_type": "tq",
-       "book_code": "col"
-      },
-      {
-       "lang_code": "es-419",
-       "resource_type": "tw",
-       "book_code": "col"
-      }
-     ]
-    },
-    "rid": "rec-117"
-   },
-   {
-    "op": "check",
-    "check": "verses",
-    "rid": "rec-117",
-    "suffix": "html"
-   }
-  ],
-  "custom": null
- },
- {
   "id": "tests/e2e/doc/test_assemble_by_chapter.py::test_en_ulb_col_en_tn_col_en_tq_col_en_tw_col_fr_f10_col_fr_tn_col_fr_tq_col_fr_tw_col_by_chapter_1c",
   "markers": [],
   "skip": null,
@@ -5669,75 +3618,6 @@
   "custom": null
  },
  {
-  "id": "tests/e2e/doc/test_assemble_by_chapter.py::test_en_ulb_col_en_tn_col_en_tq_col_en_tw_col_fr_f10_col_fr_tn_col_fr_tq_col_fr_tw_col_by_chapter_1c_c",
-  "markers": [],
-  "skip": null,
-  "calls": [
-   {
-    "op": "post",
-    "path": "/documents",
-    "json": {
-     "email_address": "fake@example.com",
-     "assembly_strategy_kind": "blo",
-     "assembly_layout_kind": "1c",
-     "generate_pdf": false,
-     "generate_epub": false,
-     "generate_docx": false,
-     "resource_requests": [
-      {
-       "lang_code": "en",
-       "resource_type": "ulb",
-       "book_code": "col"
-      },
-      {
-       "lang_code": "en",
-       "resource_type": "tn",
-       "book_code": "col"
-      },
-      {
-       "lang_code": "en",
-       "resource_type": "tq",
-       "book_code": "col"
-      },
-      {
-       "lang_code": "en",
-       "resource_type": "tw",
-       "book_code": "col"
-      },
-      {
-       "lang_code": "fr",
-       "resource_type": "f10",
-       "book_code": "col"
-      },
-      {
-       "lang_code": "fr",
-       "resource_type": "tn",
-       "book_code": "col"
-      },
-      {
-       "lang_code": "fr",
-       "resource_type": "tq",
-       "book_code": "col"
-      },
-      {
-       "lang_code": "fr",
-       "resource_type": "tw",
-       "book_code": "col"
-      }
-     ]
-    },
-    "rid": "rec-87"
-   },
-   {
-    "op": "check",
-    "check": "verses",
-    "rid": "rec-87",
-    "suffix": "html"
-   }
-  ],
-  "custom": null
- },
- {
   "id": "tests/e2e/doc/test_assemble_by_chapter.py::test_en_ulb_col_en_tn_col_en_tq_col_en_tw_col_pt_br_ulb_col_pt_br_tn_col_pt_br_tq_col_pt_br_tw_col_by_chapter_1c",
   "markers": [],
   "skip": null,
@@ -5801,75 +3681,6 @@
     "op": "check",
     "check": "verses",
     "rid": "rec-88",
-    "suffix": "html"
-   }
-  ],
-  "custom": null
- },
- {
-  "id": "tests/e2e/doc/test_assemble_by_chapter.py::test_en_ulb_col_en_tn_col_en_tq_col_en_tw_col_pt_br_ulb_col_pt_br_tn_col_pt_br_tq_col_pt_br_tw_col_by_chapter_1c_c",
-  "markers": [],
-  "skip": null,
-  "calls": [
-   {
-    "op": "post",
-    "path": "/documents",
-    "json": {
-     "email_address": "fake@example.com",
-     "assembly_strategy_kind": "blo",
-     "assembly_layout_kind": "1c",
-     "generate_pdf": false,
-     "generate_epub": false,
-     "generate_docx": false,
-     "resource_requests": [
-      {
-       "lang_code": "en",
-       "resource_type": "ulb",
-       "book_code": "col"
-      },
-      {
-       "lang_code": "en",
-       "resource_type": "tn",
-       "book_code": "col"
-      },
-      {
-       "lang_code": "en",
-       "resource_type": "tq",
-       "book_code": "col"
-      },
-      {
-       "lang_code": "en",
-       "resource_type": "tw",
-       "book_code": "col"
-      },
-      {
-       "lang_code": "pt-br",
-       "resource_type": "ulb",
-       "book_code": "col"
-      },
-      {
-       "lang_code": "pt-br",
-       "resource_type": "tn",
-       "book_code": "col"
-      },
-      {
-       "lang_code": "pt-br",
-       "resource_type": "tq",
-       "book_code": "col"
-      },
-      {
-       "lang_code": "pt-br",
-       "resource_type": "tw",
-       "book_code": "col"
-      }
-     ]
-    },
-    "rid": "rec-89"
-   },
-   {
-    "op": "check",
-    "check": "verses",
-    "rid": "rec-89",
     "suffix": "html"
    }
   ],
@@ -5950,80 +3761,6 @@
   "custom": null
  },
  {
-  "id": "tests/e2e/doc/test_assemble_by_chapter.py::test_en_ulb_col_en_tn_col_en_tq_col_sw_ulb_col_sw_tn_col_sw_tq_col_sw_ulb_tit_sw_tn_tit_sw_tq_tit_by_chapter_1c_c",
-  "markers": [],
-  "skip": null,
-  "calls": [
-   {
-    "op": "post",
-    "path": "/documents",
-    "json": {
-     "email_address": "fake@example.com",
-     "assembly_strategy_kind": "blo",
-     "assembly_layout_kind": "1c",
-     "generate_pdf": false,
-     "generate_epub": false,
-     "generate_docx": false,
-     "resource_requests": [
-      {
-       "lang_code": "en",
-       "resource_type": "ulb",
-       "book_code": "col"
-      },
-      {
-       "lang_code": "en",
-       "resource_type": "tn",
-       "book_code": "col"
-      },
-      {
-       "lang_code": "en",
-       "resource_type": "tq",
-       "book_code": "col"
-      },
-      {
-       "lang_code": "sw",
-       "resource_type": "ulb",
-       "book_code": "col"
-      },
-      {
-       "lang_code": "sw",
-       "resource_type": "tn",
-       "book_code": "col"
-      },
-      {
-       "lang_code": "sw",
-       "resource_type": "tq",
-       "book_code": "col"
-      },
-      {
-       "lang_code": "sw",
-       "resource_type": "ulb",
-       "book_code": "tit"
-      },
-      {
-       "lang_code": "sw",
-       "resource_type": "tn",
-       "book_code": "tit"
-      },
-      {
-       "lang_code": "sw",
-       "resource_type": "tq",
-       "book_code": "tit"
-      }
-     ]
-    },
-    "rid": "rec-93"
-   },
-   {
-    "op": "check",
-    "check": "verses",
-    "rid": "rec-93",
-    "suffix": "html"
-   }
-  ],
-  "custom": null
- },
- {
   "id": "tests/e2e/doc/test_assemble_by_chapter.py::test_en_ulb_col_en_tn_col_sw_ulb_col_sw_tn_col_sw_ulb_tit_sw_tn_tit_by_chapter_1c",
   "markers": [],
   "skip": null,
@@ -6077,65 +3814,6 @@
     "op": "check",
     "check": "verses",
     "rid": "rec-90",
-    "suffix": "html"
-   }
-  ],
-  "custom": null
- },
- {
-  "id": "tests/e2e/doc/test_assemble_by_chapter.py::test_en_ulb_col_en_tn_col_sw_ulb_col_sw_tn_col_sw_ulb_tit_sw_tn_tit_by_chapter_1c_c",
-  "markers": [],
-  "skip": null,
-  "calls": [
-   {
-    "op": "post",
-    "path": "/documents",
-    "json": {
-     "email_address": "fake@example.com",
-     "assembly_strategy_kind": "blo",
-     "assembly_layout_kind": "1c",
-     "generate_pdf": false,
-     "generate_epub": false,
-     "generate_docx": false,
-     "resource_requests": [
-      {
-       "lang_code": "en",
-       "resource_type": "ulb",
-       "book_code": "col"
-      },
-      {
-       "lang_code": "en",
-       "resource_type": "tn",
-       "book_code": "col"
-      },
-      {
-       "lang_code": "sw",
-       "resource_type": "ulb",
-       "book_code": "col"
-      },
-      {
-       "lang_code": "sw",
-       "resource_type": "tn",
-       "book_code": "col"
-      },
-      {
-       "lang_code": "sw",
-       "resource_type": "ulb",
-       "book_code": "tit"
-      },
-      {
-       "lang_code": "sw",
-       "resource_type": "tn",
-       "book_code": "tit"
-      }
-     ]
-    },
-    "rid": "rec-91"
-   },
-   {
-    "op": "check",
-    "check": "verses",
-    "rid": "rec-91",
     "suffix": "html"
    }
   ],
@@ -6201,65 +3879,6 @@
   "custom": null
  },
  {
-  "id": "tests/e2e/doc/test_assemble_by_chapter.py::test_en_ulb_col_en_tq_col_sw_ulb_col_sw_tq_col_sw_ulb_tit_sw_tq_tit_by_chapter_1c_c",
-  "markers": [],
-  "skip": null,
-  "calls": [
-   {
-    "op": "post",
-    "path": "/documents",
-    "json": {
-     "email_address": "fake@example.com",
-     "assembly_strategy_kind": "blo",
-     "assembly_layout_kind": "1c",
-     "generate_pdf": false,
-     "generate_epub": false,
-     "generate_docx": false,
-     "resource_requests": [
-      {
-       "lang_code": "en",
-       "resource_type": "ulb",
-       "book_code": "col"
-      },
-      {
-       "lang_code": "en",
-       "resource_type": "tq",
-       "book_code": "col"
-      },
-      {
-       "lang_code": "sw",
-       "resource_type": "ulb",
-       "book_code": "col"
-      },
-      {
-       "lang_code": "sw",
-       "resource_type": "tq",
-       "book_code": "col"
-      },
-      {
-       "lang_code": "sw",
-       "resource_type": "ulb",
-       "book_code": "tit"
-      },
-      {
-       "lang_code": "sw",
-       "resource_type": "tq",
-       "book_code": "tit"
-      }
-     ]
-    },
-    "rid": "rec-95"
-   },
-   {
-    "op": "check",
-    "check": "verses",
-    "rid": "rec-95",
-    "suffix": "html"
-   }
-  ],
-  "custom": null
- },
- {
   "id": "tests/e2e/doc/test_assemble_by_chapter.py::test_en_ulb_col_sw_ulb_col_sw_ulb_tit_by_chapter_1c",
   "markers": [],
   "skip": null,
@@ -6298,50 +3917,6 @@
     "op": "check",
     "check": "verses",
     "rid": "rec-108",
-    "suffix": "html"
-   }
-  ],
-  "custom": null
- },
- {
-  "id": "tests/e2e/doc/test_assemble_by_chapter.py::test_en_ulb_col_sw_ulb_col_sw_ulb_tit_by_chapter_1c_c",
-  "markers": [],
-  "skip": null,
-  "calls": [
-   {
-    "op": "post",
-    "path": "/documents",
-    "json": {
-     "email_address": "fake@example.com",
-     "assembly_strategy_kind": "blo",
-     "assembly_layout_kind": "1c",
-     "generate_pdf": false,
-     "generate_epub": false,
-     "generate_docx": false,
-     "resource_requests": [
-      {
-       "lang_code": "en",
-       "resource_type": "ulb",
-       "book_code": "col"
-      },
-      {
-       "lang_code": "sw",
-       "resource_type": "ulb",
-       "book_code": "col"
-      },
-      {
-       "lang_code": "sw",
-       "resource_type": "ulb",
-       "book_code": "tit"
-      }
-     ]
-    },
-    "rid": "rec-109"
-   },
-   {
-    "op": "check",
-    "check": "verses",
-    "rid": "rec-109",
     "suffix": "html"
    }
   ],
@@ -6436,55 +4011,6 @@
   "custom": null
  },
  {
-  "id": "tests/e2e/doc/test_assemble_by_chapter.py::test_es_419_ulb_col_es_419_tn_col_es419_tq_col_es_419_tw_col_by_chapter_1c_c",
-  "markers": [],
-  "skip": null,
-  "calls": [
-   {
-    "op": "post",
-    "path": "/documents",
-    "json": {
-     "email_address": "fake@example.com",
-     "assembly_strategy_kind": "blo",
-     "assembly_layout_kind": "1c",
-     "generate_pdf": false,
-     "generate_epub": false,
-     "generate_docx": false,
-     "resource_requests": [
-      {
-       "lang_code": "es-419",
-       "resource_type": "ulb",
-       "book_code": "col"
-      },
-      {
-       "lang_code": "es-419",
-       "resource_type": "tn",
-       "book_code": "col"
-      },
-      {
-       "lang_code": "es-419",
-       "resource_type": "tq",
-       "book_code": "col"
-      },
-      {
-       "lang_code": "es-419",
-       "resource_type": "tw",
-       "book_code": "col"
-      }
-     ]
-    },
-    "rid": "rec-119"
-   },
-   {
-    "op": "check",
-    "check": "verses",
-    "rid": "rec-119",
-    "suffix": "html"
-   }
-  ],
-  "custom": null
- },
- {
   "id": "tests/e2e/doc/test_assemble_by_chapter.py::test_es_419_ulb_rom_es_419_tn_rom_en_tq_rom_es_419_tw_rom_by_chapter_1c",
   "markers": [],
   "skip": null,
@@ -6528,55 +4054,6 @@
     "op": "check",
     "check": "verses",
     "rid": "rec-120",
-    "suffix": "html"
-   }
-  ],
-  "custom": null
- },
- {
-  "id": "tests/e2e/doc/test_assemble_by_chapter.py::test_es_419_ulb_rom_es_419_tn_rom_en_tq_rom_es_419_tw_rom_by_chapter_1c_c",
-  "markers": [],
-  "skip": null,
-  "calls": [
-   {
-    "op": "post",
-    "path": "/documents",
-    "json": {
-     "email_address": "fake@example.com",
-     "assembly_strategy_kind": "blo",
-     "assembly_layout_kind": "1c",
-     "generate_pdf": false,
-     "generate_epub": false,
-     "generate_docx": false,
-     "resource_requests": [
-      {
-       "lang_code": "es-419",
-       "resource_type": "ulb",
-       "book_code": "rom"
-      },
-      {
-       "lang_code": "es-419",
-       "resource_type": "tn",
-       "book_code": "rom"
-      },
-      {
-       "lang_code": "es-419",
-       "resource_type": "tq",
-       "book_code": "rom"
-      },
-      {
-       "lang_code": "es-419",
-       "resource_type": "tw",
-       "book_code": "rom"
-      }
-     ]
-    },
-    "rid": "rec-121"
-   },
-   {
-    "op": "check",
-    "check": "verses",
-    "rid": "rec-121",
     "suffix": "html"
    }
   ],
@@ -6637,60 +4114,6 @@
   "custom": null
  },
  {
-  "id": "tests/e2e/doc/test_assemble_by_chapter.py::test_fr_ulb_rev_fr_tn_rev_fr_tq_rev_fr_tw_rev_fr_f10_rev_by_chapter_1c_c",
-  "markers": [],
-  "skip": null,
-  "calls": [
-   {
-    "op": "post",
-    "path": "/documents",
-    "json": {
-     "email_address": "fake@example.com",
-     "assembly_strategy_kind": "blo",
-     "assembly_layout_kind": "1c",
-     "generate_pdf": false,
-     "generate_epub": false,
-     "generate_docx": false,
-     "resource_requests": [
-      {
-       "lang_code": "fr",
-       "resource_type": "ulb",
-       "book_code": "rev"
-      },
-      {
-       "lang_code": "fr",
-       "resource_type": "tn",
-       "book_code": "rev"
-      },
-      {
-       "lang_code": "fr",
-       "resource_type": "tq",
-       "book_code": "rev"
-      },
-      {
-       "lang_code": "fr",
-       "resource_type": "tw",
-       "book_code": "rev"
-      },
-      {
-       "lang_code": "fr",
-       "resource_type": "f10",
-       "book_code": "rev"
-      }
-     ]
-    },
-    "rid": "rec-113"
-   },
-   {
-    "op": "check",
-    "check": "verses",
-    "rid": "rec-113",
-    "suffix": "html"
-   }
-  ],
-  "custom": null
- },
- {
   "id": "tests/e2e/doc/test_assemble_by_chapter.py::test_fr_ulb_rev_fr_tq_rev_fr_tw_rev_fr_f10_rev_by_chapter_1c",
   "markers": [],
   "skip": null,
@@ -6740,65 +4163,7 @@
   "custom": null
  },
  {
-  "id": "tests/e2e/doc/test_assemble_by_chapter.py::test_fr_ulb_rev_fr_tq_rev_fr_tw_rev_fr_f10_rev_by_chapter_1c_c",
-  "markers": [],
-  "skip": null,
-  "calls": [
-   {
-    "op": "post",
-    "path": "/documents",
-    "json": {
-     "email_address": "fake@example.com",
-     "assembly_strategy_kind": "lbo",
-     "assembly_layout_kind": "1c",
-     "generate_pdf": false,
-     "generate_epub": false,
-     "generate_docx": false,
-     "resource_requests": [
-      {
-       "lang_code": "fr",
-       "resource_type": "ulb",
-       "book_code": "rev"
-      },
-      {
-       "lang_code": "fr",
-       "resource_type": "tq",
-       "book_code": "rev"
-      },
-      {
-       "lang_code": "fr",
-       "resource_type": "tw",
-       "book_code": "rev"
-      },
-      {
-       "lang_code": "fr",
-       "resource_type": "f10",
-       "book_code": "rev"
-      }
-     ]
-    },
-    "rid": "rec-115"
-   },
-   {
-    "op": "check",
-    "check": "verses",
-    "rid": "rec-115",
-    "suffix": "html"
-   }
-  ],
-  "custom": null
- },
- {
   "id": "tests/e2e/doc/test_assemble_by_verse_book_at_a_time.py::test_en_ulb_col_by_verse_with_no_email_1c",
-  "markers": [
-   "skip"
-  ],
-  "skip": "Skipped: unconditional skip",
-  "calls": [],
-  "custom": null
- },
- {
-  "id": "tests/e2e/doc/test_assemble_by_verse_chapter_at_a_time.py::test_en_ulb_col_en_tn_col_en_tq_col_en_tw_col_fr_f10_col_fr_tn_col_fr_tq_col_fr_tw_col_by_verse_chapter_at_a_time_1c_c",
   "markers": [
    "skip"
   ],
