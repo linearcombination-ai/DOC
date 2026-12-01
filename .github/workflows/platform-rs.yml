@@ -130,13 +130,16 @@ jobs:
         working-directory: platform-rs
         run: |
           MYPYPATH=python/docx mypy --strict python/seam_server.py python/docx_worker.py python/pdf_worker.py e2e/e2e_remote.py ci/check_compose.py ci/check_build_paths.py ci/e2e_table.py ci/loadgen.py ci/stats_summary.py \
-            ci/docx_check.py ci/docx_pages.py ci/docx_real.py ci/native_parity.py ci/pdf_look_check.py python/pdf_look.py python/pdfcheck.py python/tests/docx_fixture.py python/tests/test_docx_items.py python/tests/test_docx_pages.py python/tests/test_native_parity.py python/tests/test_pdf_look.py
+            ci/docx_check.py ci/docx_pages.py ci/docx_real.py ci/native_parity.py ci/pdf_look_check.py ci/look_golden.py python/pdf_look.py python/pdfcheck.py python/tests/docx_fixture.py python/tests/test_docx_items.py python/tests/test_docx_pages.py python/tests/test_native_parity.py python/tests/test_pdf_look.py
           python ci/check_no_any.py python ci e2e scripts
       - name: Python tests of the docx writer (items 2, 8, 9, 10, 11), of the PDF look (item 12) and of the CI comparison scripts
         working-directory: platform-rs
         run: |
           pip install --quiet pytest
           python -m pytest python/tests -q -o log_cli=false
+      - name: doc-look goldens are what the Python makes (the Rust crate's tests compare against them)
+        working-directory: platform-rs
+        run: python ci/look_golden.py --check
 
   # ---------------------------------------------------------------------------------------------------------------------------------------------
   # The Rust workspace: clippy, the whole test suite against a real Valkey (the binary the stack runs) and a real Python seam service.

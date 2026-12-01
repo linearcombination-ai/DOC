@@ -1,0 +1,144 @@
+//! The PDF's stylesheet from the table (port of style_table.py `css`, and pdf_look.py `look_css`, `page_css`).
+//!
+//! Numbers print the way Rust prints a float (`12`, not Python's `12.0`): the same CSS value, so the goldens are compared after normalising `.0`.
+
+use crate::table::{Line, Look, LOOK};
+use crate::IMAGE2_PNG;
+
+fn line(l: Line) -> String {
+    if l.0 == "exact" {
+        format!("{}pt", l.1)
+    } else {
+        format!("{}", l.1)
+    }
+}
+
+/// The per-style rules. Word adds a paragraph's space-after and the next paragraph's space-before; CSS margins collapse to the larger. So the space before
+/// is written as `padding-top` (it does not collapse) and the space after as `margin-bottom`. A style with contextual spacing has no space between two of
+/// its own paragraphs: the rule takes it only on the last of a run (`:last-child`). A character style gets only its character properties.
+pub fn style_css(p: &Look) -> String {
+    let pg = &p.page;
+    let mut r: Vec<String> = vec![
+        format!("@page {{ size: {}in {}in; margin: {}in {}in {}in {}in; }}", pg.width_in, pg.height_in, pg.top_in, pg.right_in, pg.bottom_in, pg.left_in),
+        format!("body {{ font-family: '{}'; font-size: {}pt; line-height: {}; color: #000; margin: 0; }}", p.font, p.size_pt, line(p.line)),
+        // the paragraph default (Normal): the profile's line and space after
+        format!("p {{ margin: 0 0 {}pt 0; padding: 0; line-height: {}; }}", p.after_pt, line(p.line)),
+    ];
+    for s in p.styles {
+        let Some(selector) = s.css.filter(|c| !c.is_empty()) else { continue };
+        let mut d: Vec<String> = Vec::new();
+        if let Some(f) = s.font.filter(|f| !f.is_empty()) {
+            d.push(format!("font-family: '{f}'"));
+        }
+        if let Some(z) = s.size_pt {
+            d.push(format!("font-size: {z}pt"));
+        }
+        if let Some(b) = s.bold {
+            d.push(format!("font-weight: {}", if b { "bold" } else { "normal" }));
+        }
+        if let Some(i) = s.italic {
+            d.push(format!("font-style: {}", if i { "italic" } else { "normal" }));
+        }
+        if let Some(c) = s.color.filter(|c| !c.is_empty()) {
+            d.push(format!("color: #{c}"));
+        }
+        if s.vert_align == Some("superscript") {
+            d.push("vertical-align: super; font-size: 58%; line-height: 0".to_string());
+        }
+        if s.kind == "paragraph" {
+            if let Some(a) = s.align.filter(|a| !a.is_empty()) {
+                d.push(format!("text-align: {}", if a == "both" { "justify" } else { a }));
+            }
+            d.push("margin-top: 0".to_string());
+            d.push(format!("padding-top: {}pt", s.before_pt.unwrap_or(0.0)));
+            d.push(format!("margin-bottom: {}pt", s.after_pt.unwrap_or(p.after_pt)));
+            d.push(format!("margin-left: {}in", s.left_in.unwrap_or(0.0)));
+            if let Some(f) = s.first_line_in.filter(|f| *f != 0.0) {
+                d.push(format!("text-indent: {f}in"));
+            }
+            if let Some(l) = s.line {
+                d.push(format!("line-height: {}", line(l)));
+            }
+            if s.keep_next {
+                d.push("break-after: avoid".to_string());
+            }
+            if s.keep_lines {
+                d.push("break-inside: avoid".to_string());
+            }
+        }
+        r.push(format!("{selector} {{ {}; }}", d.join("; ")));
+        if s.contextual_spacing {
+            r.push(format!("{selector}:not(:last-child) {{ margin-bottom: 0; }}"));
+        }
+    }
+    r.join("\n")
+}
+
+/// Rules that only exist on the PDF side: they translate a Word behaviour the table cannot say (a drop cap frame, the empty "Line space" paragraph, a
+/// numbered or bulleted paragraph, a link, the cover page) and carry the same values as the docx.
+pub fn look_css() -> String {
+    let line_space = LOOK.style("LineSpace").and_then(|s| s.line).map(|l| l.1).unwrap_or(15.0);
+    [
+        "ul, ol { margin: 0; padding: 0; counter-reset: item; }".to_string(),
+        "li { list-style: none; position: relative; counter-increment: item; }".to_string(),
+        "ol > li::before { content: counter(item) '.'; position: absolute; left: -0.25in; }".to_string(),
+        "ul > li::before { content: '\\2022'; position: absolute; left: -0.25in; }".to_string(),
+        format!("p.line-space {{ height: {line_space}pt; }}"),
+        format!("p.ulb-chapter-num {{ float: left; margin-right: 0.05in; height: {}pt; }}", 2.0 * 15.0),
+        "a { color: #000; text-decoration: underline; }".to_string(),
+        "div.front { break-after: page; }".to_string(),
+        "p.license { font-size: 10pt; margin: 0; padding: 0; }".to_string(),
+        "p.license-pad { margin: 0; height: 12pt; }".to_string(),
+    ]
+    .join("\n")
+}
+
+/// A CSS string literal (double quotes) for text.
+pub fn css_string(text: &str) -> String {
+    format!("\"{}\"", text.replace('\\', "\\\\").replace('"', "\\\"").replace('\n', " "))
+}
+
+/// Standard base64 with padding (the logo goes into the stylesheet as a data URL).
+pub fn base64(data: &[u8]) -> String {
+    const T: &[u8; 64] = b"ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz0123456789+/";
+    let mut out = String::with_capacity(data.len().div_ceil(3) * 4);
+    for c in data.chunks(3) {
+        let n = (u32::from(c[0]) << 16) | (u32::from(*c.get(1).unwrap_or(&0)) << 8) | u32::from(*c.get(2).unwrap_or(&0));
+        out.push(T[(n >> 18) as usize & 63] as char);
+        out.push(T[(n >> 12) as usize & 63] as char);
+        out.push(if c.len() > 1 { T[(n >> 6) as usize & 63] as char } else { '=' });
+        out.push(if c.len() > 2 { T[n as usize & 63] as char } else { '=' });
+    }
+    out
+}
+
+/// The margin boxes of the docx's header and footer. Header (`Header` style: Normal text, 12 pt): book, resource, chapter at the left, centre and right of
+/// the line 0.5 in from the page edge (`w:header`). The resource is the one in force where the page *starts* (`string(resource, start)`, the same rule as
+/// the docx's per-resource header parts), the chapter is the first chapter number on the page, else the last before it (Word's STYLEREF). Footer: the logo
+/// at the left and "Page n of N" centred, 0.5 in from the bottom edge (`w:footer`).
+pub fn page_css(book: &str) -> String {
+    let pg = &LOOK.page;
+    let logo = base64(IMAGE2_PNG);
+    // the logo is anchored in the footer paragraph (wp:anchor, 1100667 x 266223 EMU = 1.2 x 0.29 in, 0.03 in below the paragraph's top), behind the text
+    let logo_top = (pg.bottom_in - pg.footer_in) * 72.0 - 16.4 + 2.25;
+    let boxed = |va: &str, side: &str, pad: f64| format!("vertical-align: {va}; padding-{side}: {pad}in; font-family: '{}'; font-size: {}pt; color: #000;", LOOK.font, LOOK.size_pt);
+    let head = boxed("top", "top", pg.header_in);
+    let foot = boxed("bottom", "bottom", pg.footer_in);
+    [
+        format!("body {{ string-set: book {}; }}", css_string(book)),
+        "h1.resource-title { string-set: resource content(); }".to_string(),
+        "p.ulb-chapter-num { string-set: chapter content(); }".to_string(),
+        "@page {".to_string(),
+        format!("  @top-left {{ content: string(book); {head} }}"),
+        format!("  @top-center {{ content: string(resource, start); {head} }}"),
+        format!("  @top-right {{ content: string(chapter, first); {head} }}"),
+        format!("  @bottom-left {{ content: \"\"; width: 1.3in; background: url(\"data:image/png;base64,{logo}\") no-repeat 0 {logo_top:.1}pt / 1.2in auto; }}"),
+        format!("  @bottom-center {{ content: \"Page \" counter(page) \" of \" counter(pages); {foot} }}"),
+        "  @bottom-right { content: \"\"; width: 1.3in; }".to_string(),
+        "}".to_string(),
+        // the front matter has no running header or footer text of its own (the docx's first section: an empty header, the logo footer)
+        "@page front { @top-left { content: none; } @top-center { content: none; } @top-right { content: none; }  @bottom-center { content: none; } }".to_string(),
+        "div.front { page: front; }".to_string(),
+    ]
+    .join("\n")
+}

@@ -17,7 +17,7 @@ members = [
     "crates/doc-flight", "crates/doc-catalog", "crates/doc-acquire", "crates/doc-kitchen",
     "crates/doc-app", "crates/doc-shell",
     "crates/doc-request", "crates/doc-interleave", "crates/doc-md", "crates/doc-canon",
-    "crates/doc-jobs", "crates/doc-jobd",
+    "crates/doc-jobs", "crates/doc-jobd", "crates/doc-look",
 ]
 
 [workspace.package]
