@@ -31,9 +31,10 @@ x-core-env: &core-env
   # `use_prince` picks the engine. Rollback, no rebuild: DOC_PDF_PATH=python sends the PDF through the Python service (pyworker) as before.
   DOC_PDF_ENGINE: ${DOC_PDF_ENGINE:-auto}
   DOC_PDF_PATH: ${DOC_PDF_PATH:-direct}
-  # DOCX: the engine that makes the docx: `python` (the generator behind DOC_DOCX_MODE), `core` (the Rust writer in the worker, no Python) or `compare` (both, any
-  # byte of any part that differs fails the job; CI only)
-  DOC_DOCX_ENGINE: ${DOC_DOCX_ENGINE:-python}
+  # DOCX: the engine that makes the docx: `core` (default: the Rust writer in the worker, no Python), `python` (the generator behind DOC_DOCX_MODE: the service
+  # in the `pyworker` container; the rollback) or `compare` (both, any byte of any part that differs fails the job; CI only).
+  # ROLLBACK, no rebuild, no code change: `DOC_DOCX_ENGINE=python DOC_PDF_PATH=python docker compose --profile python up -d` (starts pyworker, restarts api and worker).
+  DOC_DOCX_ENGINE: ${DOC_DOCX_ENGINE:-core}
   DOC_DOCX_MODE: remote
   DOC_JOBD_DUMP_PARTS: ${DOC_JOBD_DUMP_PARTS:-}  # CI only: keep the parts and the PDF's HTML beside the documents
   DOC_PYWORKER_URL: http://pyworker:9100
@@ -59,7 +60,10 @@ services:
     stop_grace_period: 20s
     logging: *logging
 
+  # The Python docx and PDF service: NOT started by default (the worker makes the docx and the PDF itself). It is the rollback target and the CI reference:
+  # `docker compose --profile python up -d`, or name it (`docker compose up -d pyworker`).
   pyworker:
+    profiles: ["python"]
     image: doc-rs/pyworker:${DOC_RS_TAG:-local}
     build:
       context: ..
@@ -125,8 +129,6 @@ services:
       - assets:/app/assets_download
     depends_on:
       valkey:
-        condition: service_healthy
-      pyworker:
         condition: service_healthy
     restart: unless-stopped
     init: true

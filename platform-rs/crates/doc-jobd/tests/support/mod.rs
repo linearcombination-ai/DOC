@@ -263,6 +263,8 @@ impl Setup {
             ("DOC_JOBD_REDIS_URL".into(), self.redis_url.clone()),
             ("DOC_JOBD_OUTPUT_DIR".into(), self.output.display().to_string()),
             ("DOC_JOBD_DOCX_WORKER".into(), p5_root().join("python/docx_worker.py").display().to_string()),
+            // the suites that test the Python seam (fault injection, the pool, the service) keep the Python generator; the engine tests choose their own
+            ("DOC_DOCX_ENGINE".into(), "python".into()),
             ("DOC_JOBD_LEASE_TTL_MS".into(), "2000".into()),
             ("DOC_JOBD_REAP_EVERY_MS".into(), "300".into()),
             ("DOC_JOBD_PROMOTE_EVERY_MS".into(), "200".into()),

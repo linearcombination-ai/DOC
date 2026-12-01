@@ -34,6 +34,9 @@ permissions:
 
 env:
   RUST_VERSION: "1.100.0"
+  # The Python service (pyworker) is a compose profile, not started by default. Every job but the smoke job runs the comparison and rollback paths and needs it;
+  # the smoke job runs the DEFAULT stack and says so (COMPOSE_PROFILES empty there).
+  COMPOSE_PROFILES: python
   KITCHEN_REF: v0.1.24
   KITCHEN_REPO: https://github.com/WycliffeAssociates/scripture-kitchen
 
@@ -296,6 +299,8 @@ jobs:
     if: ${{ always() && needs.build.result == 'success' && needs.plan.outputs.stack == 'true' }}
     runs-on: ubuntu-24.04
     timeout-minutes: 30
+    env:
+      COMPOSE_PROFILES: ""  # the default stack: no pyworker, the worker makes the docx (engine core) and the PDF (Prince, run by the worker) itself
     steps:
       - uses: actions/checkout@v4
       - uses: actions/download-artifact@v4
@@ -312,7 +317,7 @@ jobs:
         run: |
           start=$(date +%s)
           docker compose up -d --no-build
-          bash ci/wait-healthy.sh 300 valkey pyworker api worker gateway frontend
+          bash ci/wait-healthy.sh 300 valkey api worker gateway frontend
           echo "up_seconds=$(( $(date +%s) - start ))" | tee -a "$GITHUB_STEP_SUMMARY"
       - name: Versions (docker, compose, runtimes inside the containers)
         working-directory: platform-rs
@@ -321,7 +326,6 @@ jobs:
           {
             docker version --format 'docker server {{.Server.Version}} client {{.Client.Version}}'
             docker compose version
-            docker compose exec -T pyworker sh -c 'python --version; prince --version | head -1; python -c "import weasyprint; print(\"weasyprint\", weasyprint.__version__)"'
             docker compose exec -T worker sh -c 'echo "worker image: PDF engines run by the worker itself"; prince --version | head -1; weasyprint --version'
             docker compose exec -T valkey valkey-server --version
             docker compose exec -T api cat /app/kitchen.rev
@@ -331,6 +335,12 @@ jobs:
         run: |
           mkdir -p ../ci-out
           SMOKE_PRINCE=1 OUT=../ci-out/smoke bash ci/smoke.sh 2>&1 | tee ../ci-out/smoke.txt
+      - name: Default engine proof (the stack above was started with no overrides)
+        working-directory: platform-rs
+        run: |
+          set -o pipefail
+          OUT=../ci-out bash ci/default-engine-proof.sh 2>&1 | tee ../ci-out/default-engine-proof.txt
+          { echo '### Default engine proof'; echo '```'; cat ../ci-out/default-engine-proof.txt; echo '```'; } >> "$GITHUB_STEP_SUMMARY"
       - name: Memory and CPU at rest and after the smoke test
         if: always()
         run: |
