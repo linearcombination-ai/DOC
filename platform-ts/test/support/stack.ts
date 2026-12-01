@@ -203,6 +203,8 @@ export async function createStack(opts: { env?: Record<string, string>; redis?: 
     DOCX_WORKER_SCRIPT: join(PROTO, "python/docx_worker.py"),
     DOCX_SERVER_SCRIPT: join(PROTO, "python/docx_server.py"),
     DOCX_MODE: process.env["DOCX_MODE"] ?? "process",
+    // the default engine is the core; the stacks of these tests keep the Python seam (fault injection, pool, gauges) unless a test sets the engine
+    DOCX_ENGINE: process.env["DOCX_ENGINE"] ?? "python",
     WASM_PKG_DIR: join(PROTO, "core/pkg"),
     WASM_API_PKG_DIR: join(PROTO, "core/pkg-api"),
     GIT_CONFIG_GLOBAL: fx.gitConfig,

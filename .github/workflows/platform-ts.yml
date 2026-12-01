@@ -382,6 +382,21 @@ jobs:
         run: |
           mkdir -p ../ci-out
           SMOKE_PRINCE=1 OUT=../ci-out/smoke bash ci/smoke.sh 2>&1 | tee ../ci-out/smoke.txt
+      - name: Default engine proof (DOCX_ENGINE and PDF_PATH unset on this stack - the docx above was made by the core, the Python pool was not started)
+        working-directory: platform-ts
+        run: |
+          set -o pipefail
+          mkdir -p ../ci-out
+          docker compose logs --no-color worker > ../ci-out/worker-default-engine.log 2>&1
+          docker compose exec -T worker sh -c 'echo "in the worker: DOCX_ENGINE=${DOCX_ENGINE:-<unset>} PDF_PATH=${PDF_PATH:-<unset>}"'
+          grep -m1 'worker configured' ../ci-out/worker-default-engine.log
+          grep -q '"docxEngine":"core"' ../ci-out/worker-default-engine.log && grep -q '"pdfPath":"direct"' ../ci-out/worker-default-engine.log
+          grep -m1 'python docx pool not started' ../ci-out/worker-default-engine.log
+          ! grep -q 'python docx pool warmed' ../ci-out/worker-default-engine.log
+          grep -m1 '"engine":"core".*docx written\|docx written.*"engine":"core"' ../ci-out/worker-default-engine.log
+          ! grep -q 'docx engines identical' ../ci-out/worker-default-engine.log
+          ! docker compose exec -T worker sh -c 'ps -eo args | grep -E "docx_(worker|server)\.py" | grep -v grep'
+          echo "PROOF: default stack, docx made by engine core, python docx pool not started" | tee -a "$GITHUB_STEP_SUMMARY"
       - name: Memory and CPU at rest and after the smoke test
         if: always()
         run: |

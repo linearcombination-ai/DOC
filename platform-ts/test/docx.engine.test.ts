@@ -45,8 +45,9 @@ describe("the core's docx op", () => {
 })
 
 describe("DOCX_ENGINE on the job path", () => {
-  it("defaults to python", () => {
-    expect(loadJobConfig({}).DOCX_ENGINE).toBe("python")
+  it("defaults to core, and python stays selectable", () => {
+    expect(loadJobConfig({}).DOCX_ENGINE).toBe("core")
+    expect(loadJobConfig({ DOCX_ENGINE: "python" }).DOCX_ENGINE).toBe("python")
   })
 
   it.each(["core", "compare"])(
