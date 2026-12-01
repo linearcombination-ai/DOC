@@ -632,6 +632,23 @@ def fetch_file(files: str, key: str, ext: str, tmp: str) -> Json:
     return out_d
 
 
+def cpu_calibration() -> Json:
+    """A fixed single-thread job (sha256 over 256 MB and a 3-million-step Python loop), median of three, run on the idle runner before the stack starts: GitHub's
+    runners are a mixed fleet (several AMD and Intel CPU models), so the time of this job says how fast the runner was and lets runs on different machines be read together."""
+    buf = b"x" * (1 << 20)
+    ts: list[float] = []
+    for _ in range(3):
+        t = time.perf_counter()
+        h = hashlib.sha256()
+        for _ in range(256):
+            h.update(buf)
+        x = 0
+        for i in range(3_000_000):
+            x += i * i % 7
+        ts.append(time.perf_counter() - t)
+    return {"calibration_s": round(statistics.median(ts), 3), "runs_s": [round(t, 3) for t in ts]}
+
+
 class Ctx:
     def __init__(self, a: argparse.Namespace) -> None:
         self.a = a
@@ -876,10 +893,12 @@ class Ctx:
 
     def bootstrap(self) -> None:
         """First start of the group's stack on a fresh runner: images are loaded, volumes are empty (assets are cloned in the warm-up and then kept)."""
+        calibration = cpu_calibration()
         self.stack.down(assets=True)
         first = self.stack.up()
         self.record({"case": "bootstrap_first_start", "start": first})
         env: Json = {"at": time.strftime("%Y-%m-%dT%H:%M:%SZ", time.gmtime()), "group": self.group, "compose_dir": self.stack.dir}
+        env["calibration"] = calibration
         env["uname"] = run(["uname", "-a"]).stdout.strip()
         env["nproc"] = run(["nproc"]).stdout.strip()
         env["cpu_model"] = run(["bash", "-c", "grep -m1 'model name' /proc/cpuinfo | cut -d: -f2"]).stdout.strip()
