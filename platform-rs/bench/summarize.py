@@ -42,7 +42,7 @@ def main() -> int:
     for d in dirs:
         rows = load(d)
         print(f"### {d}\n")
-        print("| case | outcome | latency s | out MB | paragraphs | worker peak MB (cgroup) | worker peak CPU % | api peak MB | oom kills | restarts | biggest rw anon mapping MB |")
+        print("| case | outcome | latency s | out MB | paragraphs | worker peak MB (cgroup) | worker peak CPU % | api peak MB | oom kills | restarts | biggest rw anon mapping RSS MB |")
         print("|---|---|---|---|---|---|---|---|---|---|---|")
         for r in rows:
             name = str(r.get("case"))
@@ -65,7 +65,7 @@ def main() -> int:
             rc = g(r, "containers", "worker", "restart_count")
             print(
                 f"| {name} | {fmt(outcome)} | {fmt(lat)} | {out_mb} | {fmt(g(res, 'paragraphs'))} | {fmt(g(w, 'cgroup_memory_peak_mb'))} ({fmt(g(w, 'peak_mem_current_mb'))}) | "
-                f"{fmt(g(w, 'peak_cpu_pct'))} | {fmt(g(a, 'cgroup_memory_peak_mb'))} | {fmt(oom)} | {fmt(rc)} | {fmt(g(w, 'largest_rw_anon_mapping_peak_mb'))} |"
+                f"{fmt(g(w, 'peak_cpu_pct'))} | {fmt(g(a, 'cgroup_memory_peak_mb'))} | {fmt(oom)} | {fmt(rc)} | {fmt(g(w, 'largest_rw_anon_mapping_rss_peak_mb') or g(w, 'largest_rw_anon_mapping_rss_at_peak_mb'))} |"
             )
             if raw:
                 print(f"|  | containers {json.dumps(r.get('containers'))} dmesg {json.dumps(r.get('dmesg_oom'))} | | | | | | | | | |")
