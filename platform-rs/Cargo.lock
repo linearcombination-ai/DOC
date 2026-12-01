@@ -621,6 +621,7 @@ dependencies = [
  "doc-catalog",
  "doc-contract",
  "doc-interleave",
+ "doc-look",
  "doc-lookup",
  "doc-md",
  "doc-model",

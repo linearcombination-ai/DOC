@@ -797,7 +797,7 @@ async fn pdf_through_the_python_seam_and_a_hung_engine_is_killed() {
     let port = smtp.port.to_string();
     let (state, _) = (rig.dir.path().join("pdf.state"), 0);
     let state_s = state.display().to_string();
-    let mut env = email_env(&smtp, &port, &[("DOC_PDF_ENGINE", "weasyprint"), ("DOC_PDF_PYTHON", &py), ("PDF_WORKER_FAULT", "hang"), ("PDF_WORKER_FAULT_TIMES", "1"), ("PDF_WORKER_FAULT_STATE", &state_s), ("DOC_PDF_DEADLINE_MS", "20000")]);
+    let mut env = email_env(&smtp, &port, &[("DOC_PDF_ENGINE", "weasyprint"), ("DOC_PDF_PATH", "python"), ("DOC_PDF_PYTHON", &py), ("PDF_WORKER_FAULT", "hang"), ("PDF_WORKER_FAULT_TIMES", "1"), ("PDF_WORKER_FAULT_STATE", &state_s), ("DOC_PDF_DEADLINE_MS", "20000")]);
     env.push(("DOC_JOBD_MAX_ATTEMPTS", "4"));
     let d = rig.daemon("d", &env).await;
     let req = jude_request(json!({"generate_docx": false, "generate_pdf": true, "email_address": "t@example.org"}));

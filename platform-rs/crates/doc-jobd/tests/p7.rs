@@ -320,3 +320,70 @@ fn the_service_script_is_where_the_dockerfile_expects_it() {
         assert!(Path::new(&root.join(f)).is_file(), "{f}");
     }
 }
+
+// =============================================================================================== PDF, direct path (no Python)
+
+/// A fake engine command: a shell script that keeps a copy of its input (`$1`) beside it and writes a minimal PDF to its last argument.
+fn fake_engine(dir: &Path, name: &str, fail: bool) -> PathBuf {
+    let p = dir.join(name);
+    let body = if fail {
+        format!("#!/bin/sh\ncp \"$1\" '{}'\necho '{name}: error: injected failure' >&2\nexit 1\n", dir.join(format!("{name}-input.html")).display())
+    } else {
+        format!(
+            "#!/bin/sh\ncp \"$1\" '{}'\nfor a; do out=\"$a\"; done\n{{ printf '%%PDF-1.4\\n'; head -c 2000 /dev/zero | tr '\\0' 'x'; printf '\\n%%%%EOF\\n'; echo '{name}'; }} > \"$out\"\n",
+            dir.join(format!("{name}-input.html")).display()
+        )
+    };
+    std::fs::write(&p, body).unwrap();
+    use std::os::unix::fs::PermissionsExt;
+    std::fs::set_permissions(&p, std::fs::Permissions::from_mode(0o755)).unwrap();
+    p
+}
+
+async fn findings_of(rig: &Rig, key: &str) -> Value {
+    serde_json::from_slice(&std::fs::read(rig.out().join(format!("{key}.findings.json"))).unwrap()).unwrap()
+}
+
+#[tokio::test(flavor = "multi_thread")]
+async fn pdf_direct_path_writes_the_docx_look_html_and_runs_prince_itself() {
+    let rig = Rig::new("pdf-direct").await;
+    let bin = rig.dir.path().join("bin");
+    std::fs::create_dir_all(&bin).unwrap();
+    let (prince, weasy) = (fake_engine(&bin, "prince", false), fake_engine(&bin, "weasyprint", false));
+    // no DOC_PYWORKER_URL, no Python for the PDF: the engine commands are the only thing the worker runs
+    let d = rig.daemon("d", &[("DOC_PDF_ENGINE", "auto"), ("DOC_PRINCE_BIN", prince.to_str().unwrap()), ("DOC_WEASYPRINT_BIN", weasy.to_str().unwrap()), ("DOC_PDF_PYTHON", "/nonexistent/python")]).await;
+    let body = jude_request(json!({"generate_pdf": true, "generate_docx": false, "use_prince": true}));
+    let id = rig.submit(&d, "documents", &body).await;
+    let last = rig.done(&d, &id).await;
+    let key = last["result"].as_str().unwrap().to_string();
+    let pdf = std::fs::read(rig.out().join(format!("{key}.pdf"))).unwrap();
+    assert!(pdf.starts_with(b"%PDF-") && pdf.ends_with(b"prince\n"), "Prince made the PDF");
+    assert!(!bin.join("weasyprint-input.html").exists(), "WeasyPrint was not asked");
+    let html = std::fs::read_to_string(bin.join("prince-input.html")).unwrap();
+    assert!(html.contains("<div class=\"front\">") && html.contains("@page front") && html.contains("string-set: resource content()"), "the docx's look: {}", &html[..html.len().min(300)]);
+    assert!(html.contains("class=\"ulb-text\"") || html.contains("class=\"resource-title\""), "the core's parts are the body");
+    assert!(rig.out().join(format!("{key}.html")).is_file(), "DOC's own HTML is placed too");
+    assert!(!findings_of(&rig, &key).await.to_string().contains("pdf_engine_fallback"));
+}
+
+#[tokio::test(flavor = "multi_thread")]
+async fn pdf_direct_path_falls_back_to_weasyprint_and_records_a_finding() {
+    let rig = Rig::new("pdf-direct-fallback").await;
+    let bin = rig.dir.path().join("bin");
+    std::fs::create_dir_all(&bin).unwrap();
+    let (prince, weasy) = (fake_engine(&bin, "prince", true), fake_engine(&bin, "weasyprint", false));
+    let d = rig.daemon("d", &[("DOC_PDF_ENGINE", "auto"), ("DOC_PRINCE_BIN", prince.to_str().unwrap()), ("DOC_WEASYPRINT_BIN", weasy.to_str().unwrap())]).await;
+    let body = jude_request(json!({"generate_pdf": true, "generate_docx": false, "use_prince": true}));
+    let id = rig.submit(&d, "documents", &body).await;
+    let last = rig.done(&d, &id).await;
+    let key = last["result"].as_str().unwrap().to_string();
+    let pdf = std::fs::read(rig.out().join(format!("{key}.pdf"))).unwrap();
+    assert!(pdf.starts_with(b"%PDF-") && pdf.ends_with(b"weasyprint\n"), "WeasyPrint made the PDF");
+    let findings = findings_of(&rig, &key).await.to_string();
+    assert!(findings.contains("pdf_engine_fallback") && findings.contains("injected failure"), "typed finding with the reason: {findings}");
+    // a request that does not ask for Prince goes straight to WeasyPrint, with no finding of its own
+    let body2 = jude_request(json!({"generate_pdf": true, "generate_docx": false, "use_prince": false, "email_address": null, "layout_for_print": true}));
+    let id2 = rig.submit(&d, "documents", &body2).await;
+    let key2 = rig.done(&d, &id2).await["result"].as_str().unwrap().to_string();
+    assert!(std::fs::read(rig.out().join(format!("{key2}.pdf"))).unwrap().ends_with(b"weasyprint\n"));
+}

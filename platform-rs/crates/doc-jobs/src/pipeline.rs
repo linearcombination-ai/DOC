@@ -28,7 +28,7 @@ use crate::limits::Limits;
 use crate::metrics;
 use crate::model::{JobError, Progress};
 use crate::output::{place_atomic, write_atomic, Dirs};
-use crate::pdf::{run_pdf_worker, PdfConfig, PdfJob};
+use crate::pdf::{run_pdf_worker, PdfConfig, PdfJob, PdfPath};
 use crate::pool::DocxBackend;
 use crate::runner::{Handler, JobCtx};
 use crate::seam::DocxJob;
@@ -606,47 +606,90 @@ impl<C: Catalog, A: Acquirer, S: JobStore> DocPipeline<C, A, S> {
 
     /// The parts the PDF in the docx's look is made from: the core run a second time with the structure the docx generator reads (`proposed_look`),
     /// next to the first run that made DOC's own HTML (which DOC's tests parse and which is unchanged). Locating and provisioning are repeated
-    /// (a lookup and the on-disk clones, no new download). Written as `look-parts.json` in the scratch directory for the Python side.
-    async fn pdf_look_parts(&self, ctx: &JobCtx, p: &Prepared, scratch: &Path) -> Result<PathBuf, JobError> {
+    /// (a lookup and the on-disk clones, no new download).
+    async fn pdf_look_parts(&self, ctx: &JobCtx, p: &Prepared, scratch: &Path) -> Result<LookData, JobError> {
         let key = &p.key;
         let located = self.stage(ctx, key, "locate", self.cfg.stages.locate, self.locate(p)).await?;
         let prov = self.stage(ctx, key, "provision", self.cfg.stages.provision, self.provision(&located)).await?;
         let core_limit = self.cfg.stages.parse + self.cfg.stages.assemble;
         let out = self.stage(ctx, key, "core", core_limit, self.core(ctx, p, &located, &prov, "proposed_look", true, scratch)).await?;
         let first = &p.valid.resources[0];
-        let doc = json!({"parts": out.parts, "book_name": first.book.english_name(), "title1": out.title1, "title2": out.title2});
-        let bytes = serde_json::to_vec(&doc).map_err(|e| JobError::permanent("parts_encode", e.to_string()))?;
-        let path = scratch.join("look-parts.json");
-        tokio::fs::write(&path, &bytes).await.map_err(|e| JobError::transient("scratch_io", format!("{}: {e}", path.display())))?;
-        Ok(path)
+        Ok(LookData { parts: out.parts, book: first.book.english_name().to_string(), title1: out.title1, title2: out.title2 })
     }
 
-    /// HTML to PDF through the Python seam (WeasyPrint or Prince); the PDF is placed under the request key.
+    /// HTML to PDF with Prince or WeasyPrint; the PDF is placed under the request key.
     ///
-    /// With `look_parts` the PDF is made in the docx's look from those parts (see `python/pdf_look.py`); `html_path` (DOC's own HTML) stays the
-    /// request's HTML output and is not rendered then.
-    async fn convert_pdf(&self, ctx: &JobCtx, key: &str, html_path: &Path, look_parts: Option<PathBuf>, scratch: &Path, use_prince: bool) -> Result<PathBuf, JobError> {
+    /// With `look` the PDF is made in the docx's look from the core's parts (`doc-look`, the port of `python/pdf_look.py`); `html_path` (DOC's own HTML) stays the
+    /// request's HTML output and is not rendered then. The direct path runs the engine command itself; the Python path (`DOC_PDF_PATH=python`) goes through
+    /// `python/pdf_worker.py`, locally or through the Python service.
+    async fn convert_pdf(&self, ctx: &JobCtx, key: &str, html_path: &Path, look: Option<LookData>, scratch: &Path, use_prince: bool) -> Result<PathBuf, JobError> {
         let Some(cfg) = self.cfg.pdf.as_ref() else { return Err(JobError::permanent("pdf_not_configured", "no PDF engine is configured")) };
         ctx.progress(Progress::ConvertingToPdf).await;
         let out_scratch = scratch.join("out.pdf");
-        let engine = if cfg.engine == "remote" { (if use_prince { "prince" } else { "weasyprint" }).to_string() } else { cfg.engine.clone() };
-        let job = PdfJob { version: 1, job_id: ctx.task_id.clone(), request_id: ctx.request_id.clone(), input_html: html_path.to_path_buf(), output_path: out_scratch.clone(), engine, look_parts };
-        let report = if cfg.engine == "remote" {
-            let Some(remote) = self.remote.as_ref() else { return Err(JobError::permanent("pdf_not_configured", "DOC_PDF_ENGINE=remote needs DOC_PYWORKER_URL")) };
-            let (r, used, fell_back) = self.stage(ctx, key, "pdf", Duration::from_secs(3600), crate::remote::run_pdf_remote(&remote.1, &remote.0, &job, &scratch.join("pdf-job.json"), Some(ctx))).await?;
-            if fell_back {
-                let _ = self.store.metric_add(&[(metrics::counter("doc_pdf_engine_fallbacks_total", &[("engine", used.as_str())]), 1)]).await;
-                self.append_findings(key, vec![json!({"code": "pdf_engine_fallback", "severity": "info", "message": format!("the PDF was made with {used} because the requested engine could not be used for this document")})]).await;
+        let engine = cfg.engine_for(use_prince).to_string();
+        let report = if cfg.path == PdfPath::Direct {
+            // the HTML the engine renders: the docx's look written here from the parts, or DOC's own HTML
+            let src = match &look {
+                Some(l) => {
+                    let body: String = l.parts.as_array().map(|a| a.iter().filter_map(|p| p.get("content").and_then(Value::as_str)).collect()).unwrap_or_default();
+                    let doc = doc_look::html::pdf_document(&body, &l.book, &l.title1, &l.title2);
+                    let path = scratch.join("out.pdf.look.html");
+                    tokio::fs::write(&path, doc.as_bytes()).await.map_err(|e| JobError::transient("scratch_io", format!("{}: {e}", path.display())))?;
+                    path
+                }
+                None => html_path.to_path_buf(),
+            };
+            let d = self.stage(ctx, key, "pdf", Duration::from_secs(3600), crate::pdf::run_pdf_direct(cfg, &engine, &src, &out_scratch, &ctx.request_id, Some(ctx))).await?;
+            if let Some(why) = &d.fallback {
+                self.pdf_fallback_finding(key, d.engine, Some(why)).await;
             }
-            r
+            d.report
         } else {
-            self.stage(ctx, key, "pdf", Duration::from_secs(3600), run_pdf_worker(cfg, &job, &scratch.join("pdf-job.json"), Some(ctx))).await?
+            let look_parts = match &look {
+                Some(l) => {
+                    let doc = json!({"parts": l.parts, "book_name": l.book, "title1": l.title1, "title2": l.title2});
+                    let bytes = serde_json::to_vec(&doc).map_err(|e| JobError::permanent("parts_encode", e.to_string()))?;
+                    let path = scratch.join("look-parts.json");
+                    tokio::fs::write(&path, &bytes).await.map_err(|e| JobError::transient("scratch_io", format!("{}: {e}", path.display())))?;
+                    Some(path)
+                }
+                None => None,
+            };
+            let job = PdfJob { version: 1, job_id: ctx.task_id.clone(), request_id: ctx.request_id.clone(), input_html: html_path.to_path_buf(), output_path: out_scratch.clone(), engine, look_parts };
+            if cfg.engine == "remote" || self.remote.is_some() {
+                let Some(remote) = self.remote.as_ref() else { return Err(JobError::permanent("pdf_not_configured", "DOC_PDF_ENGINE=remote needs DOC_PYWORKER_URL")) };
+                let (r, used, fell_back) = self.stage(ctx, key, "pdf", Duration::from_secs(3600), crate::remote::run_pdf_remote(&remote.1, &remote.0, &job, &scratch.join("pdf-job.json"), Some(ctx))).await?;
+                if fell_back {
+                    self.pdf_fallback_finding(key, used.as_str(), None).await;
+                }
+                r
+            } else {
+                self.stage(ctx, key, "pdf", Duration::from_secs(3600), run_pdf_worker(cfg, &job, &scratch.join("pdf-job.json"), Some(ctx))).await?
+            }
         };
         let dest = self.cfg.dirs.pdf_path(key);
         place_atomic(&out_scratch, &dest).await?;
         info!(request_id = %ctx.request_id, key, bytes = report.bytes, pdf_wall_ms = report.wall.as_millis() as u64, "pdf placed");
         Ok(dest)
     }
+
+    /// Prince was asked for and the PDF is WeasyPrint's: a counter and a finding next to the document.
+    async fn pdf_fallback_finding(&self, key: &str, used: &str, why: Option<&str>) {
+        let _ = self.store.metric_add(&[(metrics::counter("doc_pdf_engine_fallbacks_total", &[("engine", used)]), 1)]).await;
+        let message = match why {
+            Some(w) => format!("the PDF was made with {used} because the requested engine could not be used for this document: {w}"),
+            None => format!("the PDF was made with {used} because the requested engine could not be used for this document"),
+        };
+        self.append_findings(key, vec![json!({"code": "pdf_engine_fallback", "severity": "warning", "message": message})]).await;
+    }
+}
+
+/// What the PDF in the docx's look is made from: the core's proposed-look parts (the very ones the docx is made from) and the strings around them.
+struct LookData {
+    parts: Value,
+    book: String,
+    title1: String,
+    title2: String,
 }
 
 impl<C: Catalog, A: Acquirer, S: JobStore> Handler for DocPipeline<C, A, S> {
@@ -687,8 +730,8 @@ impl<C: Catalog, A: Acquirer, S: JobStore> Handler for DocPipeline<C, A, S> {
         }
         let mut attach: Option<(PathBuf, &'static str)> = if is_docx { Some((doc_path.clone(), DOCX_MIME)) } else { None };
         if want_pdf {
-            let look_parts = if self.cfg.pdf_look == "docx" { Some(self.pdf_look_parts(&ctx, &p, &scratch.path).await?) } else { None };
-            let pdf = self.convert_pdf(&ctx, &key, &doc_path, look_parts, &scratch.path, p.valid.options.use_prince).await?;
+            let look = if self.cfg.pdf_look == "docx" { Some(self.pdf_look_parts(&ctx, &p, &scratch.path).await?) } else { None };
+            let pdf = self.convert_pdf(&ctx, &key, &doc_path, look, &scratch.path, p.valid.options.use_prince).await?;
             attach = Some((pdf, PDF_MIME));
         }
         if let Some((path, mime)) = attach {
