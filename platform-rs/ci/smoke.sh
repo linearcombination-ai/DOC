@@ -62,6 +62,22 @@ if [ "${SMOKE_PRINCE:-0}" = 1 ]; then
   fi
 fi
 
+# the author in the documents' metadata is DOC, never a person: docx core.xml (creator, lastModifiedBy) and the PDFs' Info dictionary
+t=$(now)
+if [ -f "$OUT/docx.docx" ]; then
+  if python3 - "$OUT/docx.docx" <<'PY'
+import sys, zipfile
+core = zipfile.ZipFile(sys.argv[1]).read("docProps/core.xml").decode("utf-8")
+sys.exit(0 if "<dc:creator>DOC</dc:creator>" in core and "<cp:lastModifiedBy>DOC</cp:lastModifiedBy>" in core else 1)
+PY
+  then ok author-docx "$t" "creator and lastModifiedBy are DOC"; else bad author-docx "docProps/core.xml of the docx does not name DOC as creator and last modifier"; fi
+fi
+for f in pdf pdf-prince; do
+  if [ -f "$OUT/$f.pdf" ]; then
+    if grep -a -q '/Author *(DOC)' "$OUT/$f.pdf"; then ok "author-$f" "$t" "/Author (DOC)"; else bad "author-$f" "no /Author (DOC) in the Info dictionary of $f.pdf"; fi
+  fi
+done
+
 if [ "${SKIP_UI:-0}" != 1 ]; then
   t=$(now)
   if curl -fsS --max-time 30 "$UI/" -o "$OUT/ui.html" && grep -q -i '<html' "$OUT/ui.html"; then ok ui-home "$t"; else bad ui-home "no HTML from $UI/"; fi
