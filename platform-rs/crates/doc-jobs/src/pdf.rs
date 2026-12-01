@@ -402,9 +402,9 @@ mod tests {
     async fn no_engine_installed_is_a_permanent_error() {
         let d = tempfile::tempdir().unwrap();
         let e = run(&cfg(d.path().join("no-prince"), d.path().join("no-weasy"), "auto", Duration::from_secs(20)), "prince", d.path()).await.err().unwrap();
-        assert!(matches!(&e, JobError::Permanent { code, .. } if code == "pdf_unavailable"), "{e}");
+        assert!(matches!(&e, JobError::Permanent { code, .. } if *code == "pdf_unavailable"), "{e}");
         let e = run(&cfg(d.path().join("no-prince"), d.path().join("no-weasy"), "weasyprint", Duration::from_secs(20)), "weasyprint", d.path()).await.err().unwrap();
-        assert!(matches!(&e, JobError::Permanent { code, .. } if code == "pdf_unavailable"), "{e}");
+        assert!(matches!(&e, JobError::Permanent { code, .. } if *code == "pdf_unavailable"), "{e}");
     }
 
     #[tokio::test]
@@ -412,7 +412,7 @@ mod tests {
         let d = tempfile::tempdir().unwrap();
         let weasy = script(d.path(), "weasyprint", "echo boom >&2\nexit 3");
         let e = run(&cfg(d.path().join("none"), weasy, "weasyprint", Duration::from_secs(20)), "weasyprint", d.path()).await.err().unwrap();
-        assert!(matches!(&e, JobError::Transient { code, message } if code == "pdf_engine_failed" && message.contains("boom")), "{e}");
+        assert!(matches!(&e, JobError::Transient { code, message } if *code == "pdf_engine_failed" && message.contains("boom")), "{e}");
     }
 
     fn pid_alive(pid: i32) -> bool {
@@ -448,7 +448,7 @@ mod tests {
         let started = Instant::now();
         let e = run(&cfg(d.path().join("none"), weasy, "weasyprint", Duration::from_secs(1)), "weasyprint", d.path()).await.err().unwrap();
         assert!(started.elapsed() < Duration::from_secs(20));
-        assert!(matches!(&e, JobError::Transient { code, .. } if code == "pdf_engine_timeout"), "{e}");
+        assert!(matches!(&e, JobError::Transient { code, .. } if *code == "pdf_engine_timeout"), "{e}");
     }
 
     #[test]
