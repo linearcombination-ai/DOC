@@ -1,12 +1,8 @@
-//! PDF output. Two paths to the same engines:
-//!
-//! * **direct** (the default): the shell makes the PDF's HTML itself (`doc-look`: the docx's style table as CSS, the front matter, the running header and
-//!   footer, around the core's proposed-look parts) and runs the engine as a command: Prince (`prince <html> -o <pdf>`), or WeasyPrint's command line
-//!   (`weasyprint <html> <pdf>`) as the fallback. No Python is involved. The engine is a child in its own process group with a deadline and a cancel
-//!   signal, killed whole and reaped, its output validated before placement, like the docx worker. When Prince was asked for and is missing or fails,
-//!   WeasyPrint makes the PDF and the caller records a typed finding (`pdf_engine_fallback`).
-//! * **python** (rollback, `DOC_PDF_PATH=python`): `python/pdf_worker.py` takes the HTML (or the parts, for the docx's look) and writes the PDF with WeasyPrint
-//!   or Prince, locally or through the Python service (`DOC_PYWORKER_URL`).
+//! PDF output: the shell makes the PDF's HTML itself (`doc-look`: the docx's style table as CSS, the front matter, the running header and footer, around
+//! the core's proposed-look parts) and runs the engine as a command: Prince (`prince <html> -o <pdf>`), or WeasyPrint's command line
+//! (`weasyprint <html> <pdf>`) as the fallback. No DOC Python is involved (WeasyPrint is a third-party program that happens to be written in Python).
+//! The engine is a child in its own process group with a deadline and a cancel signal, killed whole and reaped, its output validated before
+//! placement. When Prince was asked for and is missing or fails, WeasyPrint makes the PDF and the caller records a typed finding (`pdf_engine_fallback`).
 //!
 //! Prince is a licensed engine whose terms are the captain's call (non-commercial: its notice is on the first page).
 
@@ -16,41 +12,25 @@ use std::time::{Duration, Instant};
 
 use nix::sys::signal::{killpg, Signal};
 use nix::unistd::Pid;
-use serde::Serialize;
-use serde_json::Value;
 use tokio::process::Command;
 use tracing::{info, warn};
 
 use crate::model::JobError;
 use crate::runner::JobCtx;
-use crate::seam::{read_capped, relay_worker_log, tail, GroupGuard};
-
-/// How the PDF is made.
-#[derive(Clone, Copy, Debug, PartialEq, Eq)]
-pub enum PdfPath {
-    /// The shell writes the HTML and runs the engine command itself.
-    Direct,
-    /// `python/pdf_worker.py` (locally, or through the Python service): the rollback path.
-    Python,
-}
+use crate::seam::{read_capped, tail, GroupGuard};
 
 #[derive(Clone, Debug)]
 pub struct PdfConfig {
-    pub path: PdfPath,
-    /// The interpreter that can `import weasyprint` (DOC's venv); may differ from the docx interpreter. Python path only.
-    pub python: PathBuf,
-    pub script: PathBuf,
-    /// `prince`, `weasyprint`, `auto` (the request's `use_prince` picks: Prince, else WeasyPrint) or `remote` (`auto` through the Python service).
+    /// `prince`, `weasyprint` or `auto` (the request's `use_prince` picks: Prince, else WeasyPrint).
     pub engine: String,
     pub deadline: Duration,
-    pub env: Vec<(String, String)>,
-    /// The commands of the direct path (`DOC_PRINCE_BIN`, `DOC_WEASYPRINT_BIN`).
+    /// The commands (`DOC_PRINCE_BIN`, `DOC_WEASYPRINT_BIN`).
     pub prince_bin: PathBuf,
     pub weasyprint_bin: PathBuf,
 }
 
 impl PdfConfig {
-    /// The engine for a request: the configured one, or for `auto` and `remote` the one the request asks for.
+    /// The engine for a request: the configured one, or for `auto` the one the request asks for.
     pub fn engine_for(&self, use_prince: bool) -> &'static str {
         match self.engine.as_str() {
             "prince" => "prince",
@@ -66,40 +46,15 @@ impl PdfConfig {
     }
 }
 
-#[derive(Clone, Debug, Serialize)]
-pub struct PdfJob {
-    pub version: u32,
-    pub job_id: String,
-    pub request_id: String,
-    pub input_html: PathBuf,
-    pub output_path: PathBuf,
-    pub engine: String,
-    /// The JSON file (`parts`, `book_name`, `title1`, `title2`) the PDF in the docx's look is made from; absent: render `input_html` as it is.
-    #[serde(skip_serializing_if = "Option::is_none")]
-    pub look_parts: Option<PathBuf>,
-}
-
 /// At start: can the engine be used at all? An error is a configuration problem, not a runtime surprise. Ok carries a line for the log.
 pub fn probe(cfg: &PdfConfig) -> Result<String, String> {
-    if cfg.path == PdfPath::Direct {
-        let prince = command_works(&cfg.prince_bin, "--version");
-        let weasy = command_works(&cfg.weasyprint_bin, "--version");
-        let note = format!("prince: {}, weasyprint: {}", if prince { "available" } else { "missing" }, if weasy { "available" } else { "missing" });
-        return match cfg.engine.as_str() {
-            "weasyprint" if !weasy => Err(format!("the weasyprint command {} cannot be run (DOC_WEASYPRINT_BIN)", cfg.weasyprint_bin.display())),
-            _ if !prince && !weasy => Err(format!("neither {} nor {} can be run (DOC_PRINCE_BIN, DOC_WEASYPRINT_BIN)", cfg.prince_bin.display(), cfg.weasyprint_bin.display())),
-            _ => Ok(note),
-        };
-    }
-    let out = match cfg.engine.as_str() {
-        "weasyprint" => std::process::Command::new(&cfg.python).args(["-I", "-c", "import weasyprint"]).output(),
-        "prince" | "auto" => std::process::Command::new(&cfg.prince_bin).arg("--version").output(),
-        other => return Err(format!("unknown PDF engine {other:?}")),
-    };
-    match out {
-        Ok(o) if o.status.success() => Ok(String::new()),
-        Ok(o) => Err(format!("the {} engine is not usable: {}", cfg.engine, String::from_utf8_lossy(&o.stderr).lines().last().unwrap_or(""))),
-        Err(e) => Err(format!("cannot run the {} engine check: {e}", cfg.engine)),
+    let prince = command_works(&cfg.prince_bin, "--version");
+    let weasy = command_works(&cfg.weasyprint_bin, "--version");
+    let note = format!("prince: {}, weasyprint: {}", if prince { "available" } else { "missing" }, if weasy { "available" } else { "missing" });
+    match cfg.engine.as_str() {
+        "weasyprint" if !weasy => Err(format!("the weasyprint command {} cannot be run (DOC_WEASYPRINT_BIN)", cfg.weasyprint_bin.display())),
+        _ if !prince && !weasy => Err(format!("neither {} nor {} can be run (DOC_PRINCE_BIN, DOC_WEASYPRINT_BIN)", cfg.prince_bin.display(), cfg.weasyprint_bin.display())),
+        _ => Ok(note),
     }
 }
 
@@ -239,71 +194,6 @@ pub async fn run_pdf_direct(cfg: &PdfConfig, requested: &str, html: &Path, out: 
     }
 }
 
-pub async fn run_pdf_worker(cfg: &PdfConfig, job: &PdfJob, job_file: &Path, ctx: Option<&JobCtx>) -> Result<PdfReport, JobError> {
-    let bytes = serde_json::to_vec(job).map_err(|e| JobError::permanent("pdf_job_encode", e.to_string()))?;
-    tokio::fs::write(job_file, &bytes).await.map_err(|e| JobError::transient("scratch_io", format!("{}: {e}", job_file.display())))?;
-    let mut cmd = Command::new(&cfg.python);
-    cmd.arg("-I").arg(&cfg.script).arg("--job").arg(job_file);
-    for (k, v) in &cfg.env {
-        cmd.env(k, v);
-    }
-    cmd.stdin(Stdio::null()).stdout(Stdio::piped()).stderr(Stdio::piped()).kill_on_drop(true).process_group(0);
-    let started = Instant::now();
-    let mut child = cmd.spawn().map_err(|e| JobError::transient("pdf_worker_spawn", format!("{}: {e}", cfg.python.display())))?;
-    let pid = child.id().unwrap_or(0);
-    let mut guard = GroupGuard { pgid: i32::try_from(pid).ok().filter(|p| *p > 0) };
-    let out = child.stdout.take().map(|s| tokio::spawn(read_capped(s, 64 * 1024)));
-    let err = child.stderr.take().map(|s| tokio::spawn(read_capped(s, 64 * 1024)));
-    let cancelled = async {
-        match ctx {
-            Some(c) => c.cancelled().await,
-            None => std::future::pending::<()>().await,
-        }
-    };
-    let status = tokio::select! {
-        r = tokio::time::timeout(cfg.deadline, child.wait()) => match r {
-            Ok(Ok(s)) => Ok(s),
-            Ok(Err(e)) => Err(JobError::transient("pdf_worker_wait", e.to_string())),
-            Err(_) => Err(JobError::transient("pdf_worker_timeout", format!("the PDF worker (pid {pid}) did not finish in {} s and was killed", cfg.deadline.as_secs()))),
-        },
-        _ = cancelled => Err(JobError::transient("pdf_worker_cancelled", format!("the job was cancelled; PDF worker (pid {pid}) killed"))),
-    };
-    let status = match status {
-        Ok(s) => {
-            guard.disarm();
-            s
-        }
-        Err(e) => {
-            guard.kill();
-            let _ = child.wait().await;
-            warn!(pid, error = %e, "PDF worker killed (process group)");
-            return Err(e);
-        }
-    };
-    let _ = killpg(Pid::from_raw(i32::try_from(pid).unwrap_or(0)), Signal::SIGKILL);
-    let stdout = match out {
-        Some(h) => h.await.unwrap_or_default(),
-        None => Vec::new(),
-    };
-    let stderr = match err {
-        Some(h) => h.await.unwrap_or_default(),
-        None => Vec::new(),
-    };
-    relay_worker_log(&stderr, &job.request_id);
-    match status.code() {
-        Some(0) => {}
-        Some(2) => return Err(JobError::permanent("pdf_input_rejected", format!("the PDF worker rejected the job: {}", tail(&stderr)))),
-        Some(c) => return Err(JobError::transient("pdf_worker_failed", format!("the PDF worker exited {c}: {}", tail(&stderr)))),
-        None => return Err(JobError::transient("pdf_worker_crashed", format!("the PDF worker (pid {pid}) died from a signal: {}", tail(&stderr)))),
-    }
-    let line = String::from_utf8_lossy(&stdout).lines().rev().find(|l| l.trim_start().starts_with('{')).map(str::to_string).unwrap_or_default();
-    let v: Value = serde_json::from_str(&line).map_err(|e| JobError::transient("pdf_worker_protocol", format!("no JSON answer ({e}): {}", tail(&stdout))))?;
-    validate_pdf_file(&job.output_path).await?;
-    let wall = started.elapsed();
-    info!(pid, wall_ms = wall.as_millis() as u64, engine = %job.engine, worker_ms = v.get("worker_ms").and_then(serde_json::Value::as_f64).unwrap_or(0.0), "pdf worker finished");
-    Ok(PdfReport { pid, wall, bytes: v.get("bytes").and_then(serde_json::Value::as_u64).unwrap_or(0) })
-}
-
 #[cfg(test)]
 mod tests {
     use super::*;
@@ -321,7 +211,7 @@ mod tests {
     const WRITE_PDF: &str = r#"for a; do out="$a"; done; { printf '%%PDF-1.4\n'; head -c 400 /dev/zero | tr '\0' 'x'; printf '\n%%%%EOF\n'; } > "$out""#;
 
     fn cfg(prince: PathBuf, weasy: PathBuf, engine: &str, deadline: Duration) -> PdfConfig {
-        PdfConfig { path: PdfPath::Direct, python: PathBuf::from("python3"), script: PathBuf::from("pdf_worker.py"), engine: engine.into(), deadline, env: Vec::new(), prince_bin: prince, weasyprint_bin: weasy }
+        PdfConfig { engine: engine.into(), deadline, prince_bin: prince, weasyprint_bin: weasy }
     }
 
     async fn run(c: &PdfConfig, requested: &str, dir: &Path) -> Result<DirectReport, JobError> {
@@ -331,11 +221,10 @@ mod tests {
     }
 
     #[test]
-    fn the_engine_follows_the_request_for_auto_and_remote_only() {
+    fn the_engine_follows_the_request_for_auto_only() {
         let (p, w) = (PathBuf::from("p"), PathBuf::from("w"));
         assert_eq!(cfg(p.clone(), w.clone(), "auto", Duration::from_secs(1)).engine_for(true), "prince");
         assert_eq!(cfg(p.clone(), w.clone(), "auto", Duration::from_secs(1)).engine_for(false), "weasyprint");
-        assert_eq!(cfg(p.clone(), w.clone(), "remote", Duration::from_secs(1)).engine_for(true), "prince");
         assert_eq!(cfg(p.clone(), w.clone(), "weasyprint", Duration::from_secs(1)).engine_for(true), "weasyprint");
         assert_eq!(cfg(p, w, "prince", Duration::from_secs(1)).engine_for(false), "prince");
     }

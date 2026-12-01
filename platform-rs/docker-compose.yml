@@ -4,7 +4,7 @@
 #
 # Same host ports as DOC's own compose file, so DOC's UI, links and tests work unchanged:
 #   8001 the UI (DOC's own frontend image)      5005 the API (the gateway, in front of the Rust service)
-#   8089 the generated documents (the gateway)  -- nothing else is published; Valkey and the Python worker stay private
+#   8089 the generated documents (the gateway)  -- nothing else is published; Valkey stays private
 #
 # Architecture, volumes, limits and operations: docs/RUNBOOK.md. Variables you may want to set (all optional) are listed in
 # .env.example. DOC's own backend (FastAPI + Celery + the .NET sidecar) is NOT in this file: this stack replaces it.
@@ -27,17 +27,12 @@ x-core-env: &core-env
   BACKEND_CORS_ORIGINS: '${BACKEND_CORS_ORIGINS:-["http://localhost:8001","http://127.0.0.1:8001"]}'
   RUST_LOG: ${RUST_LOG:-info}
   # The API role must know the PDF engine too: it answers a typed 501 for `generate_pdf` when none is configured.
-  # PDF: `direct` (default) the worker writes the HTML and runs Prince (WeasyPrint's command line as the fallback) itself, no Python; `auto` = the request's
-  # `use_prince` picks the engine. Rollback, no rebuild: DOC_PDF_PATH=python sends the PDF through the Python service (pyworker) as before.
+  # PDF: the worker writes the HTML and runs Prince (the `weasyprint` command as the fallback) itself; `auto` = the request's `use_prince` picks the engine.
   DOC_PDF_ENGINE: ${DOC_PDF_ENGINE:-auto}
-  DOC_PDF_PATH: ${DOC_PDF_PATH:-direct}
-  # DOCX: the engine that makes the docx: `core` (default: the Rust writer in the worker, no Python), `python` (the generator behind DOC_DOCX_MODE: the service
-  # in the `pyworker` container; the rollback) or `compare` (both, any byte of any part that differs fails the job; CI only).
-  # ROLLBACK, no rebuild, no code change: `DOC_DOCX_ENGINE=python DOC_PDF_PATH=python docker compose --profile python up -d` (starts pyworker, restarts api and worker).
-  DOC_DOCX_ENGINE: ${DOC_DOCX_ENGINE:-core}
-  DOC_DOCX_MODE: remote
-  DOC_JOBD_DUMP_PARTS: ${DOC_JOBD_DUMP_PARTS:-}  # CI only: keep the parts and the PDF's HTML beside the documents
-  DOC_PYWORKER_URL: http://pyworker:9100
+  # DOCX: always made in-process by the Rust writer in the worker. There is no Python service and no engine switch.
+  # ROLLBACK = start the previous image tag (DOC_RS_TAG=<previous> docker compose up -d); nothing else to change.
+  DOC_JOBD_DUMP_PARTS: ${DOC_JOBD_DUMP_PARTS:-}  # CI only: keep each docx job's inputs (<key>.docx-job.json), the parts and the PDF's HTML beside the documents
+  DOC_JOBD_FIXED_CLOCK_UNIX: ${DOC_JOBD_FIXED_CLOCK_UNIX:-}  # TEST HOOK, never in production: seconds since the epoch used instead of the system clock for "generated on" and the copyright year
 
 services:
   valkey:
@@ -58,28 +53,6 @@ services:
     cpus: 1.0
     pids_limit: 64
     stop_grace_period: 20s
-    logging: *logging
-
-  # The Python docx and PDF service: NOT started by default (the worker makes the docx and the PDF itself). It is the rollback target and the CI reference:
-  # `docker compose --profile python up -d`, or name it (`docker compose up -d pyworker`).
-  pyworker:
-    profiles: ["python"]
-    image: doc-rs/pyworker:${DOC_RS_TAG:-local}
-    build:
-      context: ..
-      dockerfile: platform-rs/containers/pyworker.Dockerfile
-    environment:
-      PYWORKER_CONCURRENCY: ${PYWORKER_CONCURRENCY:-2}
-      PYWORKER_DRAIN_SECONDS: "120"
-      DOCX_KEEP_JOBS: ${DOCX_KEEP_JOBS:-}  # CI only: keep a copy of each docx job's parts (ci/docx_real.py)
-    volumes:
-      - output:/app/document_output
-    restart: unless-stopped
-    init: true
-    mem_limit: ${PYWORKER_MEM:-3g}
-    cpus: ${PYWORKER_CPUS:-2.0}
-    pids_limit: 512
-    stop_grace_period: 150s
     logging: *logging
 
   api:

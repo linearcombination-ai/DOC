@@ -1,6 +1,6 @@
 # Override for the end-to-end run (used by CI and by anyone who wants to run DOC's own tests against this stack):
 #
-#   docker compose -f docker-compose.yml -f docker-compose.e2e.yml up -d --no-build valkey pyworker api worker gateway
+#   docker compose -f docker-compose.yml -f docker-compose.e2e.yml up -d --no-build valkey api worker gateway
 #   docker compose -f docker-compose.yml -f docker-compose.e2e.yml --profile e2e run --rm -T test-runner
 #
 # test-runner is DOC's own API image (wycliffeassociates/doc:local, built from DOC's Dockerfile) holding DOC's tests, run

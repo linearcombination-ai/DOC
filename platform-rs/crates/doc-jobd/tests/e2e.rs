@@ -1,5 +1,5 @@
 #![allow(clippy::unwrap_used, clippy::expect_used, clippy::panic)]
-//! End to end on this host: real Redis, real doc-jobd, fake git over fixture content, the Python docx worker.
+//! End to end on this host: real Redis, real doc-jobd, fake git over fixture content, the in-process docx writer.
 
 mod support;
 use std::time::Duration;

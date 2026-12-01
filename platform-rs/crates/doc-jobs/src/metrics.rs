@@ -156,10 +156,6 @@ pub fn render(snap: &Snapshot<'_>) -> String {
     for outcome in ["sent", "already_sent", "in_doubt", "failed", "skipped"] {
         o.sample("doc_email_total", &[("outcome", outcome)], get("doc_email_total", &[("outcome", outcome)]));
     }
-    o.family("doc_docx_pool_restarts_total", "counter", "Persistent docx workers replaced, by reason (crash, deadline, recycle, memory).");
-    for reason in ["crash", "deadline", "recycle", "memory"] {
-        o.sample("doc_docx_pool_restarts_total", &[("reason", reason)], get("doc_docx_pool_restarts_total", &[("reason", reason)]));
-    }
 
     o.family("doc_worker_up", "gauge", "1 when the process has reported within the liveness window.");
     let mut alive = 0u64;
@@ -174,10 +170,6 @@ pub fn render(snap: &Snapshot<'_>) -> String {
     o.family("doc_catalog_last_success_timestamp_seconds", "gauge", "Unix time of the newest successful catalog fetch among live processes (0 when none).");
     let last_ok = snap.workers.iter().filter_map(|w| w.info.pointer("/catalog/last_ok_unix_s").and_then(|v| v.as_u64())).max().unwrap_or(0);
     o.sample("doc_catalog_last_success_timestamp_seconds", &[], last_ok);
-    o.family("doc_docx_pool_workers", "gauge", "Persistent docx workers by state, summed over live processes.");
-    let sum = |p: &str| snap.workers.iter().filter(|w| w.age_ms <= snap.alive_within_ms).filter_map(|w| w.info.pointer(p).and_then(|v| v.as_u64())).sum::<u64>();
-    o.sample("doc_docx_pool_workers", &[("state", "live")], sum("/pool/live"));
-    o.sample("doc_docx_pool_workers", &[("state", "busy")], sum("/pool/busy"));
     o.family("doc_scrape_timestamp_seconds", "gauge", "Unix time of this scrape.");
     o.sample("doc_scrape_timestamp_seconds", &[], snap.now_unix_s);
     o.s
@@ -237,7 +229,7 @@ mod tests {
         incr(&store, "doc_job_failures_total", &[("code", "docx_worker_timeout"), ("kind", "transient")]).await;
         let counters = store.metrics().await.unwrap_or_default();
         let q = QueueHealth { queued: 2, running: 1, delayed: 0, stalled_recovered_total: 3, oldest_queued_age_ms: 1500 };
-        let w = vec![WorkerView { id: "w1".into(), age_ms: 100, info: serde_json::json!({"role":"worker","catalog":{"last_ok_unix_s":1700000000},"pool":{"live":2,"busy":1}}) }];
+        let w = vec![WorkerView { id: "w1".into(), age_ms: 100, info: serde_json::json!({"role":"worker","catalog":{"last_ok_unix_s":1700000000}}) }];
         let text = render(&Snapshot { counters: &counters, queue: &q, workers: &w, alive_within_ms: 15_000, now_unix_s: 1700000100 });
         let m = validate_exposition(&text).unwrap_or_default();
         assert_eq!(m.get("doc_queue_depth{state=\"queued\"}"), Some(&2.0));
@@ -248,6 +240,5 @@ mod tests {
         assert_eq!(m.get("doc_job_failures_total{code=\"docx_worker_timeout\",kind=\"transient\"}"), Some(&1.0));
         assert_eq!(m.get("doc_workers_alive"), Some(&1.0));
         assert_eq!(m.get("doc_catalog_last_success_timestamp_seconds"), Some(&1700000000.0));
-        assert_eq!(m.get("doc_docx_pool_workers{state=\"live\"}"), Some(&2.0));
     }
 }

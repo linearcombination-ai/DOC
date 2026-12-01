@@ -916,7 +916,7 @@ class Ctx:
                 size, layers, iid = q.stdout.strip().split("|")
                 imgs[im] = {"bytes": int(size), "layers": int(layers), "id": iid}
         env["images"] = imgs
-        env["compose_env"] = {k: v for k, v in os.environ.items() if k in ("IMAGE_TAG", "COMPOSE_PROFILES", "ASSET_CACHING_PERIOD", "WORKER_MEM_LIMIT", "WORKER_MEM", "DOCX_ENGINE", "DOC_DOCX_ENGINE", "PDF_PATH", "DOC_PDF_PATH")}
+        env["compose_env"] = {k: v for k, v in os.environ.items() if k in ("IMAGE_TAG", "ASSET_CACHING_PERIOD", "WORKER_MEM_LIMIT", "WORKER_MEM")}
         with open(os.path.join(self.out, "env.json"), "w", encoding="utf-8") as f:
             json.dump(env, f, indent=1, sort_keys=True)
         log(f"env: {json.dumps(env)[:600]}")

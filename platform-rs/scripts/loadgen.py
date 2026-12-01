@@ -180,7 +180,7 @@ class Stack:
             env = {
                 "PATH": os.environ["PATH"], "DATA_API_URL": cat_url, "DOC_SHELL_ADDR": f"127.0.0.1:{port}", "DOC_SHELL_MODE": "fixed", "DOC_SHELL_LOG_FORMAT": "json",
                 "DOC_SHELL_CACHE_DIR": str(self.work / "cache"), "DOC_JOBD_REDIS_URL": f"redis://127.0.0.1:{rport}/0", "DOC_JOBD_NAMESPACE": "load",
-                "DOC_JOBD_OUTPUT_DIR": str(self.work / "out"), "DOC_JOBD_DOCX_WORKER": str(ROOT / "python/docx_worker.py"), "DOC_TEMPLATES_DIR": str(ROOT.parent / "backend/templates/html"),
+                "DOC_JOBD_OUTPUT_DIR": str(self.work / "out"), "DOC_TEMPLATES_DIR": str(ROOT.parent / "backend/templates/html"),
                 "DOC_JOBD_WORKER_ID": f"load-{i}", "RUST_LOG": "info", "DOC_JOBD_BEAT_EVERY_MS": "2000",
             }
             if not real:
@@ -240,7 +240,7 @@ def soak(a: argparse.Namespace) -> int:
         return 3
     out = Path(a.out)
     out.mkdir(parents=True, exist_ok=True)
-    stack = Stack(a, a.daemons, {"DOC_DOCX_MODE": "persistent", "DOC_DOCX_RECYCLE_AFTER": "300", "DOC_JOBD_CONCURRENCY": "3", "ASSET_CACHING_PERIOD": "2", "DOC_JOBD_OUTPUT_GRACE_MS": "60000", "DOC_JOBD_JANITOR_EVERY_MS": "30000"}, False)
+    stack = Stack(a, a.daemons, {"DOC_JOBD_CONCURRENCY": "3", "ASSET_CACHING_PERIOD": "2", "DOC_JOBD_OUTPUT_GRACE_MS": "60000", "DOC_JOBD_JANITOR_EVERY_MS": "30000"}, False)
     rows: list[Json] = []
     lock = threading.Lock()
     stop_at = time.time() + a.minutes * 60
@@ -323,7 +323,7 @@ def soak(a: argparse.Namespace) -> int:
 def burst(a: argparse.Namespace) -> int:
     out = Path(a.out)
     out.mkdir(parents=True, exist_ok=True)
-    stack = Stack(a, 2, {"DOC_DOCX_MODE": "persistent", "DOC_JOBD_CONCURRENCY": "8", "DOC_DOCX_POOL_SIZE": "8"}, False)
+    stack = Stack(a, 2, {"DOC_JOBD_CONCURRENCY": "8"}, False)
     warm = run_job(stack.bases[0], request(0, True, 0), True)
     res: dict[str, object] = {"load_before": os.getloadavg(), "warm_first_job_s": warm}
     for mode, docx in (("docx", True), ("html", False), ("mixed", None)):
@@ -361,7 +361,7 @@ def burst(a: argparse.Namespace) -> int:
 def real(a: argparse.Namespace) -> int:
     out = Path(a.out)
     out.mkdir(parents=True, exist_ok=True)
-    stack = Stack(a, 1, {"DOC_DOCX_MODE": "persistent", "DOC_SHELL_CLONE_TIMEOUT_SECS": "600"}, True)
+    stack = Stack(a, 1, {"DOC_SHELL_CLONE_TIMEOUT_SECS": "600"}, True)
     res: dict[str, object] = {"load_before": os.getloadavg(), "catalog": "https://api.bibleineverylanguage.org/v1/graphql", "git_host": "https://content.bibletranslationtools.org"}
     body: Json = {"assembly_strategy_kind": "lbo", "document_request_source": "ui", "generate_docx": True, "generate_pdf": False, "resource_requests": [rr("en", "ulb"), rr("en", "tn")]}
     t0 = time.perf_counter()

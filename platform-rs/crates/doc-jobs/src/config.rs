@@ -16,14 +16,11 @@ use crate::email::{EmailConfig, SmtpTls};
 use crate::html::Templates;
 use crate::limits::Limits;
 use crate::output::Dirs;
-use crate::docx_core::DocxEngine;
-use crate::pdf::{PdfConfig, PdfPath};
+use crate::pdf::PdfConfig;
 use crate::pipeline::{PipelineConfig, StageDeadlines};
-use crate::pool::PoolConfig;
 use crate::redis_store::RedisOptions;
 use crate::retry::Backoff;
 use crate::runner::RunnerConfig;
-use crate::seam::SeamConfig;
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub enum Role {
@@ -54,14 +51,6 @@ pub enum StoreKind {
     Memory,
 }
 
-#[derive(Clone, Copy, Debug, PartialEq, Eq)]
-pub enum DocxMode {
-    PerJob,
-    Persistent,
-    /// A Python service in another container (`DOC_PYWORKER_URL`): the container deployment.
-    Remote,
-}
-
 #[derive(Clone, Debug)]
 pub struct JobdConfig {
     pub role: Role,
@@ -70,13 +59,6 @@ pub struct JobdConfig {
     pub namespace: String,
     pub runner: RunnerConfig,
     pub pipeline: PipelineConfig,
-    pub seam: SeamConfig,
-    pub docx_mode: DocxMode,
-    /// Which writer makes the docx: the Python generator (through `docx_mode`), the Rust writer in this process, or both compared.
-    pub docx_engine: DocxEngine,
-    pub pool: PoolConfig,
-    /// The Python seam service, when `DOC_DOCX_MODE=remote` or `DOC_PDF_ENGINE=remote`.
-    pub remote: Option<crate::remote::RemoteConfig>,
     /// How often a process reports itself to the store (workers, API nodes); `3 x` this is the liveness window.
     pub beat_every: Duration,
     /// Output files older than `fresh_for + output_grace` are deleted by the janitor.
@@ -241,34 +223,6 @@ impl JobdConfig {
         stages.parse = e.ms("DOC_JOBD_STAGE_PARSE_MS", stages.parse, 100, 86_400_000);
         stages.assemble = e.ms("DOC_JOBD_STAGE_ASSEMBLE_MS", stages.assemble, 100, 86_400_000);
         let here = std::env::current_exe().ok().and_then(|p| p.parent().map(PathBuf::from)).unwrap_or_default();
-        let docx_mode = match e.choice("DOC_DOCX_MODE", "per_job", &["per_job", "persistent", "remote"]) {
-            "persistent" => DocxMode::Persistent,
-            "remote" => DocxMode::Remote,
-            _ => DocxMode::PerJob,
-        };
-        // `DOC_DOCX_ENGINE`: `core` (default: the Rust writer in this process, no Python), `python` (the generator behind `DOC_DOCX_MODE`: the rollback, no rebuild) or
-        // `compare` (both; any difference in any part of the two packages fails the job: the differential test, CI).
-        let docx_engine = match e.choice("DOC_DOCX_ENGINE", "core", &["python", "core", "compare"]) {
-            "core" => DocxEngine::Core,
-            "compare" => DocxEngine::Compare,
-            _ => DocxEngine::Python,
-        };
-        let script = e.get("DOC_JOBD_DOCX_WORKER").map(PathBuf::from).unwrap_or_else(|| here.join("../../python/docx_worker.py"));
-        let python = PathBuf::from(e.get("DOC_JOBD_PYTHON").unwrap_or("python3"));
-        if role.runs_worker() && docx_engine != DocxEngine::Core && docx_mode != DocxMode::Remote && !script.is_file() {
-            e.bad("DOC_JOBD_DOCX_WORKER", &script.display().to_string(), "the docx worker script does not exist");
-        }
-        let docx_deadline = e.ms("DOC_JOBD_DOCX_DEADLINE_MS", Duration::from_secs(300), 100, 86_400_000);
-        let fault_env: Vec<(String, String)> = vars.iter().filter(|(k, _)| k.starts_with("DOCX_WORKER_FAULT") || k == &"DOCX_WORKER_PIDFILE").map(|(k, v)| (k.clone(), v.clone())).collect();
-        let pool = PoolConfig {
-            python: python.clone(),
-            script: script.clone(),
-            size: e.num("DOC_DOCX_POOL_SIZE", r.concurrency.max(1), 1, 64),
-            deadline: docx_deadline,
-            recycle_after: e.num("DOC_DOCX_RECYCLE_AFTER", 200, 1, 1_000_000),
-            rss_ceiling_kb: e.num::<u64>("DOC_DOCX_RSS_CEILING_MB", 512, 0, 65_536) * 1024,
-            env: fault_env.clone(),
-        };
         let core_mode = if e.choice("DOC_CORE_MODE", "child", &["child", "inline"]) == "inline" { CoreMode::Inline } else { CoreMode::Child };
         let mut core = CoreConfig::production();
         core.mode = core_mode;
@@ -313,60 +267,26 @@ impl JobdConfig {
             e.problems.push("SMTP credentials are set but SMTP_TLS=none: they would be sent in clear".into());
         }
         let email_body_template = templates_text_email(&templates);
-        // PDF: off unless an engine is named; an engine that cannot run is a start-up error, not a surprise at the first request.
-        // `DOC_PDF_PATH`: `direct` (default) the shell writes the HTML and runs Prince / WeasyPrint's command itself; `python` the rollback through
-        // python/pdf_worker.py (locally, or the Python service when `DOC_PYWORKER_URL` is set). `DOC_PDF_ENGINE=remote` is the Python service, whatever the path.
-        let engine = e.choice("DOC_PDF_ENGINE", "none", &["none", "weasyprint", "prince", "auto", "remote"]).to_string();
-        let engine_is_remote = engine == "remote";
-        let pdf_path = if engine_is_remote || e.choice("DOC_PDF_PATH", "direct", &["direct", "python"]) == "python" { PdfPath::Python } else { PdfPath::Direct };
-        let pdf_python = PathBuf::from(e.get("DOC_PDF_PYTHON").unwrap_or_else(|| python.to_str().unwrap_or("python3")));
-        let pdf_script = e.get("DOC_PDF_WORKER").map(PathBuf::from).unwrap_or_else(|| here.join("../../python/pdf_worker.py"));
+        // PDF: off unless an engine is named; an engine that cannot run is a start-up error, not a surprise at the first request. The shell writes the HTML
+        // and runs Prince, or WeasyPrint's command line (the non-Prince engine), itself.
+        let engine = e.choice("DOC_PDF_ENGINE", "none", &["none", "weasyprint", "prince", "auto"]).to_string();
         let pdf_deadline = e.ms("DOC_PDF_DEADLINE_MS", Duration::from_secs(600), 1000, 86_400_000);
         let prince_bin = PathBuf::from(e.get("DOC_PRINCE_BIN").unwrap_or("prince"));
         let weasyprint_bin = PathBuf::from(e.get("DOC_WEASYPRINT_BIN").unwrap_or("weasyprint"));
         let pdf = if engine == "none" {
             None
-        } else if engine_is_remote {
-            // The container deployment: the engine (Prince, with WeasyPrint as the fallback) lives in the Python service.
-            Some(PdfConfig { path: pdf_path, python: pdf_python, script: pdf_script, engine, deadline: pdf_deadline, env: Vec::new(), prince_bin, weasyprint_bin })
         } else {
-            let c = PdfConfig {
-                path: pdf_path,
-                python: pdf_python,
-                script: pdf_script,
-                engine,
-                deadline: pdf_deadline,
-                env: vars.iter().filter(|(k, _)| k.starts_with("PDF_WORKER_FAULT")).map(|(k, v)| (k.clone(), v.clone())).collect(),
-                prince_bin,
-                weasyprint_bin,
-            };
-            let remote_configured = e.get("DOC_PYWORKER_URL").is_some();
-            if role.runs_worker() && !(c.path == PdfPath::Python && remote_configured) {
-                if c.path == PdfPath::Python && !c.script.is_file() {
-                    e.problems.push(format!("DOC_PDF_WORKER={}: the PDF worker script does not exist", c.script.display()));
-                } else {
-                    match crate::pdf::probe(&c) {
-                        Ok(note) if !note.is_empty() => tracing::info!(path = "direct", engine = %c.engine, "PDF engines: {note}"),
-                        Ok(_) => {}
-                        Err(m) if c.path == PdfPath::Direct => e.problems.push(format!("DOC_PDF_ENGINE={}: {m} (DOC_PDF_PATH=python is the rollback to the Python worker)", c.engine)),
-                        Err(m) => e.problems.push(format!("DOC_PDF_ENGINE={}: {m} (set DOC_PDF_PYTHON to an interpreter that can import weasyprint)", c.engine)),
-                    }
+            let c = PdfConfig { engine, deadline: pdf_deadline, prince_bin, weasyprint_bin };
+            if role.runs_worker() {
+                match crate::pdf::probe(&c) {
+                    Ok(note) if !note.is_empty() => tracing::info!(engine = %c.engine, "PDF engines: {note}"),
+                    Ok(_) => {}
+                    Err(m) => e.problems.push(format!("DOC_PDF_ENGINE={}: {m}", c.engine)),
                 }
             }
             Some(c)
         };
 
-        let remote = match e.get("DOC_PYWORKER_URL").map(|u| u.trim_end_matches('/').to_string()) {
-            Some(u) if u.starts_with("http://") || u.starts_with("https://") => Some(crate::remote::RemoteConfig { base_url: u, docx_deadline, pdf_deadline }),
-            Some(u) => {
-                e.bad("DOC_PYWORKER_URL", &u, "must start with http:// or https://");
-                None
-            }
-            None => None,
-        };
-        if role.runs_worker() && remote.is_none() && ((docx_mode == DocxMode::Remote && docx_engine != DocxEngine::Core) || engine_is_remote) {
-            e.problems.push("DOC_PYWORKER_URL must be set when DOC_DOCX_MODE=remote or DOC_PDF_ENGINE=remote (for example http://pyworker:9100)".into());
-        }
         let pipeline = PipelineConfig {
             dirs: Dirs::new(output),
             fresh_for: Duration::from_secs(period_min * 60),
@@ -390,14 +310,13 @@ impl JobdConfig {
                 None => crate::clock::Clock::system(),
             },
         };
-        let seam = SeamConfig { python, script, deadline: docx_deadline, env: fault_env };
         let beat_every = e.ms("DOC_JOBD_BEAT_EVERY_MS", Duration::from_secs(5), 100, 600_000);
         let output_grace = e.ms("DOC_JOBD_OUTPUT_GRACE_MS", Duration::from_secs(30 * 60), 0, 30 * 86_400_000);
         let janitor_every = e.ms("DOC_JOBD_JANITOR_EVERY_MS", Duration::from_secs(300), 100, 86_400_000);
         let ops_addr = e.get("DOC_JOBD_OPS_ADDR").map(str::to_string);
         let clone_lock = e.flag("DOC_JOBD_CLONE_LOCK", true);
         if e.problems.is_empty() {
-            Ok(JobdConfig { role, store, redis, namespace, runner: r, pipeline, seam, docx_mode, docx_engine, pool, remote, beat_every, output_grace, janitor_every, ops_addr, clone_lock })
+            Ok(JobdConfig { role, store, redis, namespace, runner: r, pipeline, beat_every, output_grace, janitor_every, ops_addr, clone_lock })
         } else {
             Err(JobdConfigError(e.problems))
         }

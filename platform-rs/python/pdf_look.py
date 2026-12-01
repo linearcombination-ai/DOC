@@ -5,7 +5,7 @@ a Word style table does not say: the front matter (title strings, license), the 
 "book, resource, chapter" and "Page n of N"), the drop-cap chapter number, list reset rules. The body is the core's proposed-look markup
 (`h1.resource-title`, `h4.tn-note`, `p.indented`, ...), the same the docx generator reads, so a paragraph has the same style in both.
 
-The HTML output of a request (`format` html) is not made here: it keeps DOC's own markup and CSS (`pdf_worker.py` renders the HTML file the shell wrote; the shell asks for this look only for the PDF).
+The HTML output of a request (`format` html) is not made here: it keeps DOC's own markup and CSS (the PDF engine renders the HTML file the shell wrote; the shell asks for this look only for the PDF).
 mypy --strict clean, no typing.Any.
 """
 

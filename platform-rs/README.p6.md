@@ -3,7 +3,7 @@
 An axum service (`doc-jobd`) that runs **beside** DOC's FastAPI and replaces nothing: the seven read endpoints
 (with the findings routes), `POST /documents_docx`, `POST /documents` (HTML), `GET /task_status/{id}`,
 `GET /health/status`, `GET /metrics`. The core is Rust (scripture-kitchen v0.1.24 behind a thin adapter), the job runner is
-hand-written on Redis Streams and Lua (Valkey works too), and docx generation stays Python behind a seam. Nothing here changes
+hand-written on Redis Streams and Lua (Valkey works too), and the docx is made in-process by the Rust writer (`doc-docx`; the Python generator in `python/docx` is a CI-only oracle, not part of the runtime). Nothing here changes
 DOC; it is an experiment kept apart so it can be compared with the TypeScript build (`docs/COMPARISON.md`).
 
 Docs: `docs/P6-PLAN.md` (what was planned and how each item was proved), `docs/RUNBOOK.md` (operating it),
@@ -29,7 +29,7 @@ them, so nothing needs the network):
 
 ```bash
 . scripts/stack.sh && stack_up redis       # or: stack_up valkey      (API on http://127.0.0.1:8081)
-curl -s localhost:8081/health/status | python3 -m json.tool | head -20     # ready, redis, queue lag, processes, docx pool, catalog, disk
+curl -s localhost:8081/health/status | python3 -m json.tool | head -20     # ready, redis, queue lag, processes, catalog, disk
 ```
 
 To use the real catalog and the real content host instead of the mirror and the fake git:
@@ -59,14 +59,14 @@ One task id is returned eight times, and seven responses carry `x-doc-coalesced:
 
 ```bash
 daemon_stop a; sleep 1.5
-daemon_start a DOCX_WORKER_FAULT=slow:8 DOCX_WORKER_FAULT_TIMES=1 DOCX_WORKER_FAULT_STATE=$P6/scratch/stack/fault.state
+daemon_start a
 body=$(jude_json '{"use_chapter_labels": true}'); id=$(post_docx "$body" | tail -1 | python3 -c 'import json,sys; print(json.load(sys.stdin)["task_id"])')
-sleep 3; daemon_kill a                       # SIGKILL in the middle of the docx stage
+sleep 1; daemon_kill a                       # SIGKILL while the job runs (use a larger request if it already finished)
 daemon_start b                               # a second worker (port 8082)
 PORT_API=8082 watch_task "$id"               # the job finishes on attempt 2, a few seconds after the lease expires
 $P6/.p6env/redis/bin/redis-cli -p 6399 HGET docjobs:job:$id attempt
 ```
-The job completes exactly once with a valid docx (`attempt` is 2); the orphaned Python process leaves by itself.
+The job completes exactly once with a valid docx (`attempt` is 2).
 
 ### 4. The findings routes and header
 
@@ -89,7 +89,7 @@ mirror_up; daemon_stop c
 
 ```bash
 curl -s localhost:8081/metrics | grep -E '^doc_(queue_depth|jobs_total|job_attempts_total|stage_duration_seconds_count|repo_clones_total|workers_alive)'
-curl -si -X POST localhost:8081/documents -H 'content-type: application/json' -d "$(jude_json '{"generate_pdf": true, "generate_docx": false}')" | head -3   # 501 pdf_not_implemented (typed) unless DOC_PDF_ENGINE=weasyprint and DOC_PDF_PYTHON=<interpreter with weasyprint> are set when the daemon starts, then a PDF job runs
+curl -si -X POST localhost:8081/documents -H 'content-type: application/json' -d "$(jude_json '{"generate_pdf": true, "generate_docx": false}')" | head -3   # 501 pdf_not_implemented (typed) unless DOC_PDF_ENGINE=weasyprint (with the `weasyprint` command on PATH, or DOC_WEASYPRINT_BIN) is set when the daemon starts, then a PDF job runs
 python3 -I scripts/fake_smtp.py --port 2525 & sleep 1                 # email demo: a fake SMTP server that prints what it receives
 daemon_stop a; sleep 1.5; daemon_start a SEND_EMAIL=true SMTP_HOST=127.0.0.1 SMTP_PORT=2525 SMTP_TLS=none
 post_docx "$(jude_json '{"email_address": "translator@example.org", "use_chapter_labels": true}')" | tail -1   # then watch the fake server print the message (once)
@@ -104,7 +104,7 @@ Stop everything: `stack_down` (and `kill %1` for the fake SMTP server).
 ```bash
 export DOC_SERVER_BIN=$P6/.p6env/redis/bin/redis-server          # or .p6env/valkey/bin/valkey-server
 cargo test --workspace -- --test-threads=2                        # about 4 minutes cold (debug build), about 90 s warm; 100+ tests
-MYPYPATH=../backend ../_exp/venv/bin/mypy --strict python scripts   # the Python side: strict, no Any
+MYPYPATH=../backend ../_exp/venv/bin/mypy --strict python scripts   # the Python side (CI oracle scripts): strict, no Any
 ```
 `crates/doc-jobd/tests/faults.rs` (15 fault tests, from P5), `crates/doc-jobd/tests/p6.rs` (what P6 added), `crates/doc-shell/tests`
 (the read endpoints). The TypeScript types: `contract/api.d.ts`, checked by `contract/frontend-dropin.ts` (see `docs/COMPARISON.md`).
@@ -115,9 +115,9 @@ MYPYPATH=../backend ../_exp/venv/bin/mypy --strict python scripts   # the Python
 crates/doc-contract    wire types, validators, the OpenAPI document (read endpoints and job endpoints)
 crates/doc-lookup/-app/-catalog/-acquire/-kitchen/-ports/-flight/-shell    the P4 shell (catalog, git acquirer, names, read endpoints)
 crates/doc-request/-interleave/-md/-canon/-model    the P3b core (kitchen v0.1.24 read-only through ../_exp/kitchen)
-crates/doc-jobs        runner, Redis/Valkey and memory stores, Lua, pipeline, core child, docx seam and pool, email, html, metrics, config
+crates/doc-jobs        runner, Redis/Valkey and memory stores, Lua, pipeline, core child, in-process docx writer, email, html, metrics, config
 crates/doc-jobd        the binary: roles, signals, subcommands check-config, print-openapi, core-stage; the integration tests
-python/                docx_worker.py (per-job and --serve) and the template-free docx generator
+python/                the CI-only oracle: the Python docx generator (docx/), pdf_look.py, pdfcheck.py, tests (no runtime code, in no image)
 scripts/               stack.sh, build-servers.sh, loadgen.py (soak, burst, real network), mock_data_api.py, fake_smtp.py, replay.sh, ...
 contract/              openapi.json, api.d.ts, frontend-dropin.ts (must compile), frontend-mismatch.ts (fails on purpose)
 results/               every number in COMPARISON.md, as the tools wrote it

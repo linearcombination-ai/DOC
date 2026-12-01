@@ -26,7 +26,7 @@ daemon_start() {
   local env=(
     "DATA_API_URL=${DATA_API_URL:-http://127.0.0.1:$PORT_MIRROR/v1/graphql}" "DOC_SHELL_ADDR=127.0.0.1:$port" "DOC_SHELL_LOG_FORMAT=json"
     "DOC_SHELL_CACHE_DIR=$S/cache" "DOC_JOBD_REDIS_URL=redis://127.0.0.1:$PORT_REDIS/0" "DOC_JOBD_OUTPUT_DIR=$S/out"
-    "DOC_JOBD_DOCX_WORKER=$P6/python/docx_worker.py" "DOC_TEMPLATES_DIR=$P6/../backend/templates/html" "DOC_JOBD_WORKER_ID=$name"
+    "DOC_TEMPLATES_DIR=$P6/../backend/templates/html" "DOC_JOBD_WORKER_ID=$name"
     "DOC_JOBD_LEASE_TTL_MS=${LEASE_MS:-4000}" "DOC_JOBD_REAP_EVERY_MS=500" "DOC_JOBD_BEAT_EVERY_MS=1000" "RUST_LOG=${RUST_LOG:-info}" "PATH=$PATH"
   )
   if [ -z "${REAL_GIT:-}" ]; then env+=("DOC_SHELL_GIT_BIN=$P6/scripts/fake-git.sh" "FAKEGIT_CONTENT=$P6/fixtures/content"); fi

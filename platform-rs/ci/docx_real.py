@@ -5,8 +5,10 @@
 What it does:
   1. asks the API what resource types ceb and en offer for Luke, requests one docx with all of them (the captain's case for item 9);
   2. runs `docx_check` on the new docx (title page styles, no blank page, running headers, hyperlinks);
-  3. takes the parts the Python seam received (the worker keeps a copy of each job when DOCX_KEEP_JOBS is set), runs the generator of the commit before
-     these changes (`--old-src`) over the SAME parts, and checks the old docx the same way: that is the reproduction, same content, old code against new;
+  3. reads the job the worker dumped for that docx (`<key>.docx-job.json`, written beside the served `<key>.docx` when DOC_JOBD_DUMP_PARTS is set: the
+     writer's exact inputs), runs the generator of the commit before these changes (`--old-src`: an older copy of python/docx, CI only) over the SAME
+     parts, and checks the old docx the same way: that is the reproduction, same content, old code against new. (The byte comparison of the new docx with the
+     CURRENT Python generator is `ci/docx_compare.py`, a separate step of the job.);
   4. renders both docx with LibreOffice (when available) and reads the pages: where each Heading 1 falls, what the old header would show on each page
      under Word's STYLEREF rule (`docx_pages.word_styleref`), what the new header shows, and which pages name a resource before its first page in that
      language (`docx_pages.early_reports`);
@@ -77,13 +79,14 @@ def request_docx(api: str, files: str, body: dict[str, JsonValue], suffixes: tup
     raise SystemExit(f"no SUCCESS within {timeout_s} s")
 
 
-def kept_job(files: str, out: Path) -> Path:
-    listing = http(f"{files}/kept/").decode("utf-8", errors="replace")
-    names = sorted(set(re.findall(r'href="([^"]+\.json)"', listing)))
-    if not names:
-        raise SystemExit("the worker kept no docx job (is DOCX_KEEP_JOBS set on the pyworker?)")
+def dumped_job(files: str, key: str, out: Path) -> Path:
+    """The writer's inputs for this docx, dumped by the worker (DOC_JOBD_DUMP_PARTS) and served next to it by the gateway."""
+    try:
+        data = http(f"{files}/{key}.docx-job.json", timeout=300)
+    except urllib.error.URLError as e:
+        raise SystemExit(f"the worker dumped no docx job for {key} (is DOC_JOBD_DUMP_PARTS set on the worker?): {e}")
     path = out / "job.json"
-    path.write_bytes(http(f"{files}/kept/{names[-1]}", timeout=300))
+    path.write_bytes(data)
     return path
 
 
@@ -162,13 +165,13 @@ def main() -> int:
     html_body = {**body, "generate_docx": False}
     request_docx(a.api, a.files, html_body, ("html",), out, "new", path="/documents")  # the HTML the PDF is made from, for the link comparison
     say(f"document key {key}: new.docx {(out / 'new.docx').stat().st_size} bytes, new.html {(out / 'new.html').stat().st_size} bytes")
-    job = kept_job(a.files, out)
+    job = dumped_job(a.files, key, out)
     old = generate_old(a.old_src, job, out)
     say(f"old.docx written by the generator of {a.old_src} from the same parts ({old.stat().st_size} bytes)")
 
     spec = json.loads(job.read_text(encoding="utf-8"))
     joined = "\n".join(str(x.get("content", "")) for x in spec["parts"] if isinstance(x, dict))
-    say(f"parts the seam received: {len(spec['parts'])}; <a> with an internal href: {len(re.findall(r'<a [^>]*href=.#', joined))}, with an external href: {len(re.findall(r'<a [^>]*href=.https?://', joined))}, elements with an id: {len(re.findall(r' id=.', joined))}")
+    say(f"parts the writer received: {len(spec['parts'])}; <a> with an internal href: {len(re.findall(r'<a [^>]*href=.#', joined))}, with an external href: {len(re.findall(r'<a [^>]*href=.https?://', joined))}, elements with an id: {len(re.findall(r' id=.', joined))}")
     new_doc, old_doc = docx_check.Docx.open(out / "new.docx"), docx_check.Docx.open(old)
     new_res, old_res = docx_check.run_all(out / "new.docx"), docx_check.run_all(old)
     say("")

@@ -143,7 +143,6 @@ def main() -> int:
     ap.add_argument("--out", required=True)
     ap.add_argument("--runs", type=int, default=20)
     ap.add_argument("--real-network", action="store_true")
-    ap.add_argument("--docx-mode", default="per_job", choices=["per_job", "persistent"])
     a = ap.parse_args()
     work = Path(os.environ.get("BENCH_TMP", str(ROOT / "scratch/bench")))
     shutil.rmtree(work, ignore_errors=True)
@@ -164,8 +163,8 @@ def main() -> int:
             "PATH": os.environ["PATH"], "DATA_API_URL": f"http://127.0.0.1:{cat_port}/v1/graphql", "DOC_SHELL_ADDR": f"127.0.0.1:{port}",
             "DOC_SHELL_GIT_BIN": str(ROOT / "scripts/fake-git.sh"), "FAKEGIT_CONTENT": str(ROOT / "fixtures/content"), "DOC_SHELL_CACHE_DIR": str(work / f"cache-{tag}"),
             "DOC_SHELL_MODE": "fixed", "DOC_SHELL_LOG_FORMAT": "json", "DOC_JOBD_REDIS_URL": f"redis://127.0.0.1:{redis_port}/0", "DOC_JOBD_NAMESPACE": tag,
-            "DOC_JOBD_OUTPUT_DIR": str(out), "DOC_JOBD_DOCX_WORKER": str(ROOT / "python/docx_worker.py"), "DOC_JOBD_CLAIM_BLOCK_MS": "200", "DOC_JOBD_PROMOTE_EVERY_MS": "200",
-            "RUST_LOG": "info", "DOC_DOCX_MODE": a.docx_mode, "DOC_TEMPLATES_DIR": str(ROOT.parent / "backend/templates/html"),
+            "DOC_JOBD_OUTPUT_DIR": str(out), "DOC_JOBD_CLAIM_BLOCK_MS": "200", "DOC_JOBD_PROMOTE_EVERY_MS": "200",
+            "RUST_LOG": "info", "DOC_TEMPLATES_DIR": str(ROOT.parent / "backend/templates/html"),
         }
         env.update(extra)
         p = subprocess.Popen([a.bin], env=env, stdout=log.open("wb"), stderr=subprocess.STDOUT)

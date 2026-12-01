@@ -14,15 +14,15 @@ browser -> :8001 frontend  (DOC's own SvelteKit image, built from frontend/Docke
 api, worker <--> valkey:6379 (AOF everysec, noeviction, volume valkey-data)
 worker (doc-jobd, DOC_JOBD_ROLE=worker) --> git clones (volume assets) --> core child process --> docx: the Rust writer (doc-docx), in the worker process
                                                                                             --> PDF: Prince, or WeasyPrint's command line, run by the worker (own process group)
-   (rollback only, profile `python`: --> HTTP --> pyworker:9100, the Python docx + PDF service)
-volumes: output (/app/document_output, shared by api, worker, gateway, and pyworker when it runs), assets (git clones: the 30-minute cache), valkey-data
+   (no Python service, no engine switch: the docx is always the in-process Rust writer. The only Python in any image is WeasyPrint, a pip package in a venv
+    in the worker image, run as the command `weasyprint`: it is not DOC code. The Python generator python/docx is a CI-only oracle and is in no image.)
+volumes: output (/app/document_output, shared by api, worker and gateway), assets (git clones: the 30-minute cache), valkey-data
 ```
 
 | Service | Image | Memory limit | CPUs | Restart | Stop grace | Health check |
 |---|---|---|---|---|---|---|
 | `valkey` | `valkey/valkey:9.2.0-alpine` | 256 MB | 1 | unless-stopped | 20 s | `valkey-cli ping` |
-| `pyworker` (profile `python`: **not started by default**, the rollback target) | `doc-rs/pyworker` (python 3.13, Prince 16.1, WeasyPrint, fonts) | 3 GB | 2 | unless-stopped | 150 s | `GET /readyz` |
-| `api` | `doc-rs/core` (Rust, 187 MB) | 768 MB | 1 | unless-stopped | 30 s | `GET /health/status` |
+| `api` | `doc-rs/core` (Rust, 187 MB; no Python at all) | 768 MB | 1 | unless-stopped | 30 s | `GET /health/status` |
 | `worker` | `doc-rs/worker` (the core image, role `worker`, plus Prince 16.1, WeasyPrint's command and the fonts: the `worker` stage of `core.Dockerfile`) | 3 GB | 2 | unless-stopped | 180 s | `GET :8082/health/status` |
 | `gateway` | `doc-rs/gateway` (nginx unprivileged) | 128 MB | 0.5 | unless-stopped | default | `/gateway/health` on both ports |
 | `frontend` | `doc-rs/frontend` (DOC's) | 384 MB | 1 | unless-stopped | default | `GET /health` |
@@ -36,11 +36,11 @@ All limits can be overridden by environment variables (`.env.example`). The appl
 |---|---|
 | Start, building what is missing | `docker compose up --build -d` (wait for `docker compose ps` to show every service healthy; about 30 s after the images exist) |
 | State, health | `docker compose ps`; `curl localhost:5005/health/status` (API and queue), `curl localhost:5005/metrics` |
-| Logs of one service, one request | `docker compose logs -f worker`; `docker compose logs worker \| grep '"request_id":"<id>"'` (add `pyworker` on the rollback path) |
+| Logs of one service, one request | `docker compose logs -f worker`; `docker compose logs worker \| grep '"request_id":"<id>"'` (the docx is written by the core inside the worker: its lines are in the worker's log) |
 | More workers | `docker compose up -d --scale worker=3` (each one claims jobs from the same queue; a PDF engine runs inside each worker, so size `WORKER_MEM` for WeasyPrint's peak, about 1 GB on the largest requests) |
 | Graceful stop of one service | `docker compose stop worker` (SIGTERM: the running jobs finish for up to 120 s, then are handed back to the queue; exit code 0) |
 | Everything down, data kept / removed | `docker compose down` / `docker compose down -v` |
-| Roll the application back | `docker tag doc-rs/core:<good tag> doc-rs/core:rollback && DOC_RS_TAG=rollback docker compose up -d --no-build api worker` (same volumes, same Valkey: earlier documents are still served and queued jobs survive); `DOC_RS_TAG=<normal tag> docker compose up -d --no-build api worker` goes back |
+| Roll the application back (the only rollback: there is no engine environment variable any more) | roll back the image tag: `docker tag doc-rs/core:<good tag> doc-rs/core:rollback && docker tag doc-rs/worker:<good tag> doc-rs/worker:rollback && DOC_RS_TAG=rollback docker compose up -d --no-build api worker` (same volumes, same Valkey: earlier documents are still served and queued jobs survive); `DOC_RS_TAG=<normal tag> docker compose up -d --no-build api worker` goes back. The `ops` scenario `rollback` proves it |
 | Look inside Valkey | `docker compose exec valkey valkey-cli` (keys under `docjobs:`) |
 
 **What the engine does by itself (RAN in CI, `ops` job; numbers in `COMPARISON.md`):** a crash inside a container (an out-of-memory kill, a segfault) is
@@ -49,7 +49,7 @@ and are **not** restarted (start the service again); Valkey restarts with its ap
 answers a typed 503 while Valkey is away and recovers without a restart. A PDF request that Prince cannot make (missing, crashed, hung) is made with
 WeasyPrint and the document's findings file (`<key>.findings.json`) carries `pdf_engine_fallback`.
 
-**Prince and its licence.** The `worker` image (and `doc-rs/pyworker`) installs the Prince `.deb` exactly as DOC's own Dockerfile does (same version, same source). There is no licence
+**Prince and its licence.** The `worker` image installs the Prince `.deb` exactly as DOC's own Dockerfile does (same version, same source). There is no licence
 file, so Prince runs in its non-commercial mode and puts its notice on the first page, as DOC's PDFs do today. Where Prince has no package for the image's CPU
 architecture the build does not fail: the worker makes PDFs with WeasyPrint and the findings file says so. Installing a licence file is the captain's decision
 (not built here, INFERRED: Prince reads `license.dat` from its `license/` directory).
@@ -62,11 +62,11 @@ x86_64 Prince package in CI; the Dockerfile asks for the package of its own arch
 One binary, `doc-jobd`, with a role (`DOC_JOBD_ROLE`): `all` (API and worker, the default), `api` or `worker`. The API
 accepts requests and enqueues; workers run the jobs; they meet only in Redis (or Valkey). Any process can be restarted,
 scaled or killed without the others noticing. A worker runs, per job: *locate* (catalog) -> *provision* (git clones, one
-per repository across all workers) -> *core* (parse and assemble, in a killable child process) -> *docx* (a Python process,
-per job or from a persistent pool) or *html* -> placement of the file in the output directory -> the optional *email*.
+per repository across all workers) -> *core* (parse and assemble, in a killable child process) -> *docx* (the Rust
+writer, `doc-docx`, in the worker process) or *html* -> placement of the file in the output directory -> the optional *email*.
 
 ```
-client -> [API] -> Redis stream -> [worker] -> catalog, git, core child, Python docx worker -> output dir -> fileserver
+client -> [API] -> Redis stream -> [worker] -> catalog, git, core child, docx writer (in process) -> output dir -> fileserver
                        ^ counters, leases, locks, email records, process registry
 ```
 
@@ -97,14 +97,13 @@ redacted, status 0, or the problems, status 2). DOC's own names are kept where D
 | `DOC_JOBD_JOB_CEILING_MS` | `1800000` | One attempt's ceiling over all stages. |
 | `DOC_JOBD_STAGE_{LOCATE,PROVISION,PARSE,ASSEMBLE}_MS` | 300000 / 900000 / 300000 / 300000 | Per-stage deadlines (generous: a request should end with a document). |
 | `DOC_JOBD_DRAIN_DEADLINE_MS` | `120000` | On SIGTERM: how long running jobs may finish before they are handed back to the queue. |
-| `DOC_DOCX_ENGINE` | `core` | Who makes the docx: `core` (the Rust writer, `doc-docx`, in the worker process: no Python process, no Python service), `python` (the generator behind `DOC_DOCX_MODE`) or `compare` (both on every request; any byte of any part of the two packages that differs fails the job as `docx_engine_mismatch`, and the writer's own file is kept as `<key>.core.docx`: CI). **Rollback: `DOC_DOCX_ENGINE=python`**, no rebuild. |
-| `DOC_PDF_PATH` | `direct` | `direct`: the worker writes the PDF's HTML (`doc-look`) and runs Prince, or WeasyPrint's command line as the fallback, itself (own process group, deadline `DOC_PDF_DEADLINE_MS`, cancel, output validated; Prince asked for and missing or failing: WeasyPrint makes the PDF and the findings file carries `pdf_engine_fallback` with the reason). `python`: the previous path through `python/pdf_worker.py` (locally, or the Python service when `DOC_PYWORKER_URL` is set). **Rollback: `DOC_PDF_PATH=python`**. |
-| `DOC_PRINCE_BIN` / `DOC_WEASYPRINT_BIN` | `prince` / `weasyprint` | The commands of the direct path. |
-| `DOC_DOCX_MODE` | `per_job` | `per_job` (a Python process per document), `persistent` (a pool, `DOC_DOCX_POOL_SIZE` = concurrency) or `remote` (an HTTP call to the Python service at `DOC_PYWORKER_URL`: the container deployment). Only used when `DOC_DOCX_ENGINE` is `python` or `compare`. `DOC_PDF_ENGINE` = `none`, `prince`, `weasyprint`, `auto` (the request's `use_prince` picks: Prince, else WeasyPrint; the compose default) or `remote` (`auto` through the Python service, what the P7 stack used). |
-| `DOC_PDF_LOOK` | `docx` | `docx`: a PDF request runs the core a second time in the structure the docx reads (`proposed_look`) and the PDF is made in the docx's look from those parts (`python/pdf_look.py`: the docx's style table as CSS, its front matter, running header and footer); the request's HTML (DOC's own markup, which DOC's tests parse) is unchanged. `doc`: the PDF is DOC's own HTML through the engine, as before. |
+| `DOC_PDF_ENGINE` | `none` (compose: `auto`) | `none`, `prince`, `weasyprint` or `auto` (the request's `use_prince` picks: Prince, else WeasyPrint). Set it on **both** the API (it answers 501 for `generate_pdf` when it is `none`) and the worker. The worker writes the PDF's HTML (`doc-look`) and runs the engine itself (own process group, deadline `DOC_PDF_DEADLINE_MS`, cancel, output validated; Prince asked for and missing or failing: `weasyprint` makes the PDF and the findings file carries `pdf_engine_fallback` with the reason). There is no Python path and no remote service. |
+| (the docx) | always the Rust writer | The docx is made in-process by `doc-docx` in the worker. There is no engine variable, no Python process, no Python service. |
+| `DOC_JOBD_DUMP_PARTS` | unset | **CI only.** Set (to `1`) and the worker keeps, beside the served documents, for every docx job `<key>.docx-job.json` = `{"book_name","title1","title2","year","parts"}` (exactly the writer's inputs), and for every PDF job `<key>.parts.json`, `<key>.look-parts.json` (with `year`) and `<key>.look.html`. `ci/docx_compare.py` reads the first. Never set in production (extra disk, and the files are served). |
+| `DOC_JOBD_FIXED_CLOCK_UNIX` | unset | **Test hook; never set it in production.** Seconds since the epoch: the generated documents' "generated on" time and copyright year read this instead of the system clock. |
+| `DOC_PRINCE_BIN` / `DOC_WEASYPRINT_BIN` | `prince` / `weasyprint` | The commands the worker runs for the PDF. `weasyprint` is a pip package in a venv in the worker image (the only Python in any production image; not DOC code). |
+| `DOC_PDF_LOOK` | `docx` | `docx`: a PDF request runs the core a second time in the structure the docx reads (`proposed_look`) and the PDF is made in the docx's look from those parts (`crates/doc-look`; `python/pdf_look.py` is its CI oracle: the docx's style table as CSS, its front matter, running header and footer); the request's HTML (DOC's own markup, which DOC's tests parse) is unchanged. `doc`: the PDF is DOC's own HTML through the engine, as before. |
 | `DOC_BOOK_NAME_RULE` | `written` | `written` keeps the book names translators wrote (a finding says what DOC's rule would show); `doc` applies DOC's normalisation (`2ኛ ቆሮንቶስ` becomes `2 ኛ ቆሮንቶስ`), which DOC's own UI test for Amharic reads. |
-| `DOC_DOCX_RECYCLE_AFTER` / `DOC_DOCX_RSS_CEILING_MB` | 200 / 512 | A pooled worker is replaced after N jobs or when its resident size passes the ceiling. |
-| `DOC_JOBD_DOCX_DEADLINE_MS` | `300000` | One docx job; past it the worker and its process group are killed. |
 | `DOC_CORE_MODE` | `child` | `child` (killable process, `DOC_JOBD_CORE_DEADLINE_MS`) or `inline` (blocking pool; not cancellable). |
 | `DOC_JOBD_MAX_BODY_BYTES` | `262144` | Larger request bodies get 413. |
 | `DOC_JOBD_MAX_RESOURCES` | `1000` (was 100; raised so a request for all 66 books in two languages with every resource type, 555 to 700 entries, is accepted) | Most resource requests per document request (422 above). Language codes are 1 to 35 letters, digits, hyphens (422 otherwise). |
@@ -133,7 +132,7 @@ redacted, status 0, or the problems, status 2). DOC's own names are kept where D
 * **Start:** `doc-jobd` with the environment above. It waits for Redis if Redis is not up yet (it does not exit). On start a
   worker removes scratch directories older than two job ceilings (dead attempts) and logs how many.
 * **Stop / drain:** `kill -TERM <pid>`. The process stops claiming jobs, lets running jobs finish for up to
-  `DOC_JOBD_DRAIN_DEADLINE_MS` (log line `draining`), then cancels what is left: the Python worker and the core child are
+  `DOC_JOBD_DRAIN_DEADLINE_MS` (log line `draining`), then cancels what is left: the PDF engine and the core child are
   killed and the job is **handed back to the queue without counting an attempt** (`drain deadline: handing the job back
   to the queue`); another worker, or this one after a restart, finishes it. The process exits 0. Set the platform's stop
   grace period above the drain deadline plus about 30 s. SIGKILL is also safe, at the price of the lease wait (section 6).
@@ -142,7 +141,7 @@ redacted, status 0, or the problems, status 2). DOC's own names are kept where D
 ## 5. Logs: what each line means
 
 JSON lines with `DOC_SHELL_LOG_FORMAT=json` (fields at the top level). **Every job line carries `request_id`** (the HTTP
-request's `X-Request-Id`, or one made by the API; echoed in the response header), also the lines the Python process writes.
+request's `X-Request-Id`, or one made by the API; echoed in the response header), 
 Follow one request: `grep '"request_id":"<id>"' log`.
 
 | Message | Meaning |
@@ -152,15 +151,14 @@ Follow one request: `grep '"request_id":"<id>"' log`.
 | `attempt started` | A worker claimed the job (`attempt` n of `max`). One line per attempt. |
 | `stage finished` / `stage failed` | One line per stage per attempt: `stage` (locate, provision, core, docx), `ms`, `ok`, `error`. |
 | `cache hit: a fresh document exists` | The output was younger than the window; nothing was rebuilt. |
-| `python docx worker` | Relayed from the Python process: `event` docx_start/docx_done/docx_failed/docx_rejected, `pid`, `worker_ms`. |
-| `docx worker finished` / `(persistent)` | Wall time, worker time, `maxrss_kb`/`rss_kb`, `jobs_done` of the pooled worker. |
+| `docx written by the core` | The docx was made by the Rust writer in the worker process (wall time). |
+| `pdf engine finished` | The PDF engine (`engine` prince or weasyprint) ran to the end; `pdf_engine_fallback` in the findings says Prince was replaced. |
 | `document placed` | The file is in the output directory (atomic rename); `total_ms`. |
 | `attempt succeeded; job done` | Terminal success. |
 | `attempt failed (transient); will retry` | `code`, `error`, `retry_in_ms`: the job is parked and comes back. The UI never sees FAILURE for this. |
 | `attempt failed; job failed` | Terminal failure: `code`, `retryable`, `exhausted` (attempts used up). The status answer is `FAILURE` with `{code, message, retryable}`. |
 | `lease lost: another worker owns this job now` | This worker was stalled past the lease; it stops and writes nothing (fencing). |
 | `stalled jobs (worker lost) queued again` | The reaper found jobs whose worker died; counted in `doc_stalled_recoveries_total`. |
-| `persistent docx worker replaced` | `reason` crash, deadline, recycle or memory (also `doc_docx_pool_restarts_total`). |
 | `core stage killed (process group)` | A hung or runaway core child was killed at its deadline; the attempt is retried. |
 | `repository fetched` / `clone attempt failed, will retry` / `clone failed, giving up` | One line per clone attempt. |
 | `clone lock unavailable; cloning without it` | Redis could not grant the lock; the clone proceeds (a duplicate clone is only wasted work). |
@@ -170,7 +168,7 @@ Follow one request: `grep '"request_id":"<id>"' log`.
 | `store unavailable while claiming; will retry`, `cannot reach Redis; retrying` | Redis is down; the process waits with backoff and recovers by itself. |
 
 Error codes in `attempt failed` and in the FAILURE result: transient (retried): `catalog_unavailable`, `repo_unavailable`,
-`docx_worker_timeout`, `docx_worker_crashed`, `docx_worker_failed`, `docx_output_invalid`, `core_timeout`, `core_crashed`,
+`docx_render_failed` (a panic in the writer), `docx_output_invalid`, `core_timeout`, `core_crashed`,
 `stage_timeout`, `job_ceiling`, `disk_space_low`, `output_io`, `scratch_io`, `email_retry`, `internal_panic`; permanent:
 `resource_unavailable` (every requested book is absent from the repository that holds it; a request whose language or resource the catalog does not have is *not* an error: it is left out of the document and `resource_not_in_catalog` is in the findings), `book_not_found`, `invalid_request`, `docx_input_rejected`, `core_rejected`, `resource_unreadable`,
 `usfm_unreadable`, `worker_lost_repeatedly` (the job took workers down more than max attempts + 2 times).
@@ -185,13 +183,12 @@ Counters live in Redis, so any API node shows the cluster's totals. Suggested al
 | `doc_queue_depth{state="queued"}`, `doc_queue_oldest_waiting_seconds` | Oldest waiting > 60 s for 5 min: not enough workers, or all stuck. |
 | `doc_queue_depth{state="delayed"}` | Growing: jobs keep failing transiently (look at `doc_job_failures_total`). |
 | `doc_workers_alive` | `< 1` (or fewer than deployed): no process is reporting. `doc_worker_up{worker=...}` names the missing one. |
-| `rate(doc_job_failures_total[5m])` by `code` | `kind="transient"` bursts: an upstream is down (`catalog_unavailable`, `repo_unavailable`) or the docx worker is sick. `kind="permanent"` ones are request problems (`resource_not_found`) unless they spike. |
+| `rate(doc_job_failures_total[5m])` by `code` | `kind="transient"` bursts: an upstream is down (`catalog_unavailable`, `repo_unavailable`) or the writer is sick (`docx_render_failed`). `kind="permanent"` ones are request problems (`resource_not_found`) unless they spike. |
 | `rate(doc_jobs_total{outcome="failed"}[15m])` | Any sustained rate: users are getting FAILURE. |
 | `doc_stalled_recoveries_total` | Any increase: a worker died mid-job (OOM, SIGKILL, host loss). |
 | `doc_stage_duration_seconds` (p95 by `stage`) | A stage far above its norm (docx: seconds; locate and provision: tens of seconds cold). |
 | `doc_repo_clones_total` | A rate much higher than the number of distinct repositories per `ASSET_CACHING_PERIOD`: the clone lock is off or failing (`clone lock unavailable`). |
 | `doc_catalog_refresh_failures_total`, `doc_catalog_last_success_timestamp_seconds` | `time() - last_success > 900`: the data API has been unreachable for 15 min. |
-| `doc_docx_pool_restarts_total{reason}` | `crash` or `deadline` > 0 repeatedly: the generator is failing; `memory`/`recycle`: expected slowly. |
 | `doc_email_total{outcome="failed"\|"in_doubt"}` | SMTP trouble; the documents were delivered regardless. |
 | `doc_cache_hits_total{kind}` | Informational (hit ratio). |
 
@@ -206,12 +203,12 @@ its last catalog fetch), `catalog.last_success_unix_s`, `disk`. `status` stays `
 |---|---|---|
 | Requests get 503 `queue_unavailable` (with `Retry-After`) | Redis down or unreachable | Restore Redis. Nothing else: the API and workers retry with backoff and resume; polling keeps working after. If Redis lost its data see section 8. |
 | 503 `disk_space_low` | Output filesystem below `DOC_JOBD_MIN_FREE_MB` | Free space (the janitor already deletes expired outputs; lower `ASSET_CACHING_PERIOD` or `DOC_JOBD_OUTPUT_GRACE_MS`), or enlarge the volume. Requests resume by themselves. |
-| 501 `pdf_not_implemented` | `generate_pdf=true` on `POST /documents` while the API role has no PDF engine configured (`DOC_PDF_ENGINE`) | Set `DOC_PDF_ENGINE=auto` on **both** the API and the worker (the compose file does; the rollback `remote` also needs `DOC_PYWORKER_URL`); a PDF request is accepted by the API only when it knows an engine exists. |
+| 501 `pdf_not_implemented` | `generate_pdf=true` on `POST /documents` while the API role has no PDF engine configured (`DOC_PDF_ENGINE`) | Set `DOC_PDF_ENGINE=auto` on **both** the API and the worker (the compose file does); a PDF request is accepted by the API only when it knows an engine exists. |
 | Jobs stay `PENDING` | No live worker (see `doc_workers_alive`), or the queue is long, or the id is unknown (Redis lost its data) | Start workers; check `/health/status` `problems`. |
 | Many `attempt failed (transient)` with `catalog_unavailable` | The data API is down | Nothing to do; jobs retry with jittered backoff up to `max` attempts over minutes; raise `DOC_JOBD_MAX_ATTEMPTS` for longer outages. Reads are served from the stale catalog for up to 24 h (`serving the stale catalog`). |
 | `repo_unavailable` | Git host down, repository missing (`Repository not found` is not retried within a request), or a clone timeout | Check the host; the stale copy is used when there is one. |
-| `docx_worker_timeout` / `core_timeout` | A hung process was killed at its deadline | If frequent, look at the document that triggers it (the log line has the key and request id); raise the deadline only for genuinely large books. |
-| `stalled recoveries` increasing | Workers dying | Look for OOM kills (`dmesg`), reduce `DOC_JOBD_CONCURRENCY`, lower `DOC_DOCX_RSS_CEILING_MB`. |
+| `core_timeout` / `docx_render_failed` | A hung core child was killed at its deadline, or the writer panicked | If frequent, look at the document that triggers it (the log line has the key and request id); raise the deadline only for genuinely large books. |
+| `stalled recoveries` increasing | Workers dying | Look for OOM kills (`dmesg`), reduce `DOC_JOBD_CONCURRENCY`. |
 | A user says the email never came | `doc_email_total{outcome}` / the document's `findings` | `email_not_sent` (refused for good) or `email_in_doubt` (an attempt died or lost the connection after the message was handed to the server: not resent, by design) are in `<key>.findings.json`. |
 
 ### Email, exactly
@@ -255,5 +252,23 @@ location / { proxy_pass http://api:5005; }   # everything else (and STET/Passage
 ```
 Rollback is one gateway line. Share the output volume (`shared`) with the file server, keep `<key>.<ext>` naming, and use a
 Redis (or Valkey) database or `DOC_JOBD_NAMESPACE` that Celery does not use (Celery uses `redis://redis:6379/0`; this service's keys all
-start with `docjobs:` so they coexist). A container would be: the release binary, `python3` with `python/` and `docx_worker.py`,
-`git`, and DOC's `backend/templates`; stop grace period >= drain deadline + 30 s; one worker container per CPU pair.
+start with `docjobs:` so they coexist). A container would be: the release binary, `git`, and DOC's `backend/templates` (the worker also Prince and the `weasyprint` command; no DOC Python); stop grace period >= drain deadline + 30 s; one worker container per CPU pair.
+
+## 10. The Python oracle (CI only, not deployed)
+
+`python/docx/` (the docx generator), `python/pdf_look.py`, `python/pdfcheck.py`, `python/tests/` and the goldens (`ci/docx_golden.py`, `ci/look_golden.py`) are
+the specification the Rust crates are tested against. They run in CI only and are in **no image** (the `core.Dockerfile` build context does not contain `python/`).
+Nothing at runtime calls them.
+
+* **How CI compares the docx.** The jobs that make docx files on the stack start the worker with `DOC_JOBD_DUMP_PARTS=1`; afterwards CI copies every `<key>.docx` and
+  `<key>.docx-job.json` out of the output volume and runs `python ci/docx_compare.py DIR --min N`: for each job it runs `gen_docx.build(parts, book_name, title1,
+  title2, year)` and compares the package with the served docx **part by part** (same names, same order, every part byte-equal; the zip containers differ and are
+  never compared). One line per key, exit 1 on any difference or when fewer than N jobs were found.
+* **Locally**, against a stack started with `DOC_JOBD_DUMP_PARTS=1 docker compose up -d`:
+  ```
+  mkdir -p /tmp/jobs && docker run --rm -v doc-rs_output:/o:ro -v /tmp/jobs:/out alpine sh -c 'cp /o/*.docx-job.json /o/*.docx /out/'
+  python3 ci/docx_compare.py /tmp/jobs --min 1
+  ```
+  `python -m pytest python/tests` (the PDF look tests need `weasyprint` importable), `python3 -I ci/docx_golden.py --check`, `python3 -I ci/look_golden.py --check`.
+* **WeasyPrint** is the one Python thing in production: a pip package in a venv (`/opt/weasyprint`) in the worker image, called as the command `weasyprint` for the PDF fallback.
+* **Rollback** is the previous image tag (section 0); there is no engine variable to flip.
