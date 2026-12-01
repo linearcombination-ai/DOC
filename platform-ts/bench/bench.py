@@ -15,8 +15,9 @@ Groups (each is one CI job of at most 30 minutes; a group stops starting new cas
     nearcap       a docx request of 990 resources, raised worker limit (x3)
     limits        a ladder of growing requests at the compose memory limit until one fails, the failing rung again with a raised limit,
                   and the over-the-cap and over-the-body-size requests
-    limits-heavy  1000 resources (the cap) chosen as the heaviest mix (notes, words, commentary first), then the words (tw) alone over many languages, at the compose limit and raised
+    limits-heavy  1000 resources (the cap) chosen as the heaviest mix (notes, words, commentary first), at the compose limit and raised
     content       small requests by resource type and size: what each build puts in the document (paragraphs, size, findings)
+    tw-ladder     the words (tw) alone, 264 / 528 / 792 / 1000 resources with the raised limit, then the 1000 at the compose limit
 
 Every case starts from a freshly created stack (containers recreated, output and queue volumes removed, git clones of the content kept), so each
 cgroup's own memory.peak is that case's peak and an out-of-memory kill is visible (memory.events oom_kill, docker State.OOMKilled and RestartCount,
@@ -1176,11 +1177,24 @@ def g_limits_heavy(c: Ctx) -> None:
     c.warm(reqs, "heavy")
     whole_bible_case(c, "heavy1000_default", reqs, "docx", None, timeout=720, need_s=300, rung=1000)
     whole_bible_case(c, "heavy1000_raised", reqs, "docx", c.a.raised_mem, timeout=900, need_s=300, rung=1000)
-    # the words (tw) alone, 1000 requests over the languages that have them: whole-Bible parsing of the words was the biggest memory user in the per-type cases
+
+
+def g_tw_ladder(c: Ctx) -> None:
+    """The words (tw) alone over the languages that have them, 264 to 1000 resources: whole-Bible parsing of the words was the biggest memory user in the per-type cases.
+    With the raised worker limit first (where does the build's own ceiling come), then the 1000 at the compose limit."""
+    c.bootstrap()
+    big = c.big_ordered()
     tw = [r for r in big if r["resource_type"] == "tw"][:1000]
-    reqs2 = c.plan("tw_1000", lambda: tw)
-    whole_bible_case(c, "tw1000_default", reqs2, "docx", None, timeout=720, need_s=300, rung=len(tw))
-    whole_bible_case(c, "tw1000_raised", reqs2, "docx", c.a.raised_mem, timeout=900, need_s=300, rung=len(tw))
+    c.warm(tw, "tw")
+    for n in (264, 528, 792, 1000):
+        if n <= len(tw):
+            reqs = c.plan(f"tw_{n}", lambda n=n: tw[:n])  # type: ignore[misc]
+            r = whole_bible_case(c, f"tw{n}_raised", reqs, "docx", c.a.raised_mem, timeout=720, need_s=240, rung=n)
+            if r is not None and not ok_of(r):
+                log(f"tw ladder: {n} did not succeed with the raised limit; stopping the raised ladder")
+                break
+    reqs = c.plan("tw_1000", lambda: tw[:1000])
+    whole_bible_case(c, "tw1000_default", reqs, "docx", None, timeout=360, need_s=240, rung=len(tw[:1000]))
 
 
 GROUPS = {
@@ -1194,6 +1208,7 @@ GROUPS = {
     "limits": g_limits,
     "limits-heavy": g_limits_heavy,
     "content": g_content,
+    "tw-ladder": g_tw_ladder,
 }
 
 
