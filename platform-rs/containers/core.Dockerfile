@@ -81,7 +81,7 @@ ENTRYPOINT ["/usr/local/bin/doc-jobd"]
 FROM runtime AS worker
 ARG PRINCE_VERSION=16.1-1
 ARG FONTS_REPO=https://github.com/Bible-Translation-Tools/ScriptureAppBuilder-pipeline
-USER root
+USER 0
 RUN apt-get update && apt-get install -y --no-install-recommends \
     wget fontconfig python3 python3-venv \
     pango1.0-tools libpango-1.0-0 libpangoft2-1.0-0 libharfbuzz-subset0 \
