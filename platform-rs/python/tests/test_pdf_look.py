@@ -88,7 +88,7 @@ def test_pdf_worker_makes_the_look_pdf_from_the_parts_of_the_job(tmp_path: Path)
     import pdf_worker
 
     parts = tmp_path / "look-parts.json"
-    parts.write_text(json.dumps({"parts": [{"content": SAMPLE * 4}], "book_name": "Luke", "title1": "Cebuano: Translation Notes for Luke", "title2": "English: Translation Notes for Luke"}), encoding="utf-8")
+    parts.write_text(json.dumps({"parts": [{"content": SAMPLE * 4}], "book_name": "Luke", "title1": "Cebuano: Translation Notes for Luke", "title2": "English: Translation Notes for Luke", "year": 2026}), encoding="utf-8")
     doc_html = tmp_path / "doc.html"
     doc_html.write_text("<html><body><p>DOC's own HTML, not rendered</p></body></html>", encoding="utf-8")
     out = tmp_path / "out.pdf"
