@@ -1,0 +1,12 @@
+[package]
+name = "doc-look"
+description = "The one style table of the proposed look as Rust data, and its emitters: docx styles.xml and numbering.xml, the PDF's CSS and HTML document, DOC's own HTML header."
+version.workspace = true
+edition.workspace = true
+publish.workspace = true
+rust-version.workspace = true
+[lints]
+workspace = true
+[dependencies]
+serde = { version = "1", features = ["derive"] }
+serde_json = "1"

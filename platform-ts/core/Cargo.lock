@@ -206,6 +206,14 @@ dependencies = [
 ]
 
 [[package]]
+name = "doc-look"
+version = "0.0.4"
+dependencies = [
+ "serde",
+ "serde_json",
+]
+
+[[package]]
 name = "doc-md"
 version = "0.0.4"
 dependencies = [
