@@ -30,6 +30,10 @@ wait_api() { # until the API answers through the gateway (a recreated container 
   for _ in $(seq 1 45); do curl -fsS --max-time 3 "$API/health/status" >/dev/null 2>&1 && return 0; sleep 2; done
   return 1
 }
+restart_gateway() { # the gateway resolves the API's address once, when it starts: after the API container is recreated, restart it and wait until the API answers through it
+  docker compose restart gateway >/dev/null 2>&1; wait_running gateway 60
+  wait_api || bad gateway-after-api-recreate 0 "the API does not answer through the gateway after the gateway was restarted"
+}
 restart_count() { docker inspect -f '{{.RestartCount}}' "$(cid "$1")" 2>/dev/null; }
 until_processing() { # task id, timeout: wait until the job has left the queue and is working (any state but the first two)
   local deadline=$(( $(now) + $2 )) st
@@ -172,11 +176,12 @@ if want rollback; then
   docker tag "doc-rs/worker:${DOC_RS_TAG:-local}" "doc-rs/worker:rollback"
   DOC_RS_TAG=rollback docker compose up -d --no-build api worker >/dev/null 2>&1
   wait_running api 120; wait_running worker 120
+  restart_gateway   # a recreated API container may get another address and the gateway resolves it once, at start (RUNBOOK, rolling back)
   img=$(docker inspect -f '{{.Config.Image}}' "$(cid worker)")
   code=$(curl -s -o /dev/null -w '%{http_code}' "$FILES/$key.html")
   new=$(lg submit doc 16) && ns=$(lg wait "$new" 120 | python3 -c 'import sys,json; print(json.load(sys.stdin)["state"])' 2>/dev/null)
   after=$(docker run --rm -v doc-rs_output:/o:ro alpine sh -c 'ls /o | wc -l')
-  DOC_RS_TAG="${DOC_RS_TAG:-local}" docker compose up -d --no-build api worker >/dev/null 2>&1; wait_running api 120; wait_running worker 120; wait_api
+  DOC_RS_TAG="${DOC_RS_TAG:-local}" docker compose up -d --no-build api worker >/dev/null 2>&1; wait_running api 120; wait_running worker 120; restart_gateway
   if [ "$code" = 200 ] && [ "$ns" = SUCCESS ] && [ "$after" -ge "$before" ]; then pass rollback-image-tag "$(( $(now) - t ))" "worker ran $img on the same volumes: earlier document still served ($code), new document $ns, files $before -> $after; switched back"; else bad rollback-image-tag "$(( $(now) - t ))" "earlier=$code new=$ns files $before -> $after image=$img"; fi
 fi
 
