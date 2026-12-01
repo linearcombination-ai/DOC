@@ -1,7 +1,8 @@
 //! Port of python/docx/gen_docx.py: the parts' HTML to WordprocessingML paragraphs (one table maps tag and class to a Word style), links and bookmarks,
-//! the numbering restarts, the cut of the body into continuous sections at the resource titles, and the assembly of the package. Every quirk of the Python
-//! is kept on purpose (the acceptance test is a byte comparison against it): the two passes (the first finds the ids and the linked anchors), one relationship
-//! per distinct external URL, an empty bookmark where a linked id sits, a link to a missing target left as text (with the hyperlink character style).
+//! the numbering restarts, the cut of the body into continuous sections at the resource titles (`plan_sections`), and the assembly of the package. Every
+//! rule of the Python is kept on purpose (the acceptance test is a byte comparison against it): the two passes (the first finds the ids a bookmark can be
+//! written for and the anchors that are linked to), one relationship per distinct external URL, an empty bookmark where a linked id sits (the first holder of
+//! an id wins), and a link whose bookmark is not written is plain text plus a warning.
 
 use crate::base::{build_base, escape, sect};
 use crate::error::DocxError;
@@ -84,9 +85,10 @@ pub struct Body {
     list_kind: String,
     pub warnings: Vec<String>,
     known_ids: BTreeSet<String>,
-    linked: BTreeSet<String>,
-    /// every id seen
-    ids: BTreeSet<String>,
+    /// the ids that get a bookmark (`None`: every id, the first pass)
+    linked: Option<BTreeSet<String>>,
+    /// the ids that got a bookmark: the first holder of an id wins, one bookmark per name
+    written: BTreeSet<String>,
     /// every `#id` link target seen inside a block
     anchors: BTreeSet<String>,
     /// URL to relationship id, in the order first seen
@@ -97,14 +99,23 @@ pub struct Body {
     bookmark_id: i64,
     link_start: Option<usize>,
     link_target: String,
-    /// (index in `xml` of a Heading 1 resource-title paragraph, its text): where a resource run starts
-    sections: Vec<(usize, String)>,
+    /// the id of an internal link that has no bookmark to go to
+    link_dead: String,
+    /// one entry per body paragraph written: a resource title (with its text), a line space, or content
+    kinds: Vec<Kind>,
     links_internal: usize,
     links_external: usize,
 }
 
+#[derive(Clone, PartialEq)]
+enum Kind {
+    Title(String),
+    Space,
+    Content,
+}
+
 impl Body {
-    fn new(known_ids: BTreeSet<String>, linked: BTreeSet<String>) -> Body {
+    fn new(known_ids: BTreeSet<String>, linked: Option<BTreeSet<String>>) -> Body {
         Body { known_ids, linked, bookmark_id: 100, next_num_id: 20, ..Body::default() }
     }
 
@@ -124,7 +135,6 @@ impl Body {
     }
 
     fn note_id(&mut self, value: &str) {
-        self.ids.insert(value.to_string());
         if self.cur.is_some() {
             self.cur_ids.push(value.to_string());
         } else {
@@ -153,6 +163,7 @@ impl Body {
             self.runs.push("<w:r><w:br/></w:r>".into());
         } else if tag == "a" && self.cur.is_some() {
             self.link_start = Some(self.runs.len());
+            self.link_dead.clear();
             let href = attrs.iter().find(|(k, _)| k == "href").map(|(_, v)| v.as_str()).unwrap_or("");
             self.link_target = self.link_target_of(href);
         }
@@ -167,6 +178,10 @@ impl Body {
     fn link_target_of(&mut self, href: &str) -> String {
         if href.starts_with('#') && href.len() > 1 {
             self.anchors.insert(href[1..].to_string());
+            if !self.known_ids.contains(&href[1..]) {
+                self.link_dead = href[1..].to_string(); // no bookmark will be written for it: plain text, not a link
+                return String::new();
+            }
             return href.to_string();
         }
         if href.starts_with("http://") || href.starts_with("https://") || href.starts_with("mailto:") {
@@ -197,16 +212,18 @@ impl Body {
     fn end_link(&mut self) {
         let Some(start) = self.link_start.take() else { return };
         let target = std::mem::take(&mut self.link_target);
-        if start >= self.runs.len() || target.is_empty() {
+        let dead = std::mem::take(&mut self.link_dead);
+        if start >= self.runs.len() {
+            return;
+        }
+        if !dead.is_empty() {
+            self.warnings.push(format!("internal link to #{dead} has no target in the document; left as text"));
+            return;
+        }
+        if target.is_empty() {
             return;
         }
         let open = if let Some(name) = target.strip_prefix('#') {
-            if !self.known_ids.contains(name) {
-                if !self.known_ids.is_empty() {
-                    self.warnings.push(format!("link to #{name} has no target in the document (the PDF's link is dead too)"));
-                }
-                return;
-            }
             self.links_internal += 1;
             format!(r#"<w:hyperlink w:anchor="{}" w:history="1">"#, bookmark_name(name))
         } else {
@@ -245,11 +262,12 @@ impl Body {
         }
     }
 
-    /// An empty bookmark for each id of the element that a link points at (the same id on two elements gets two bookmarks, as the Python writes them).
+    /// An empty bookmark for each id of the element that a link points at (the first holder of an id gets it, a second holder gets none).
     fn bookmarks(&mut self) -> String {
         let mut out = String::new();
         for anchor in self.cur_ids.clone() {
-            if self.linked.contains(&anchor) {
+            if self.linked.as_ref().is_none_or(|l| l.contains(&anchor)) && !self.written.contains(&anchor) {
+                self.written.insert(anchor.clone());
                 self.bookmark_id += 1;
                 out += &format!(r#"<w:bookmarkStart w:id="{}" w:name="{}"/><w:bookmarkEnd w:id="{}"/>"#, self.bookmark_id, bookmark_name(&anchor), self.bookmark_id);
             }
@@ -280,9 +298,13 @@ impl Body {
         }
         let marks = self.bookmarks();
         if style == "Heading1" || !py_strip(&runs).is_empty() || !marks.is_empty() || style == "LineSpace" {
-            if style == "Heading1" && cls == "resource-title" {
-                self.sections.push((self.xml.len(), py_strip(&self.cur_text.concat()).to_string()));
-            }
+            self.kinds.push(if style == "Heading1" && cls == "resource-title" {
+                Kind::Title(py_strip(&self.cur_text.concat()).to_string())
+            } else if style == "LineSpace" {
+                Kind::Space
+            } else {
+                Kind::Content
+            });
             self.xml.push(format!("<w:p><w:pPr>{ppr}</w:pPr>{marks}{runs}</w:p>"));
         }
     }
@@ -305,38 +327,61 @@ fn header_rid(title: &str, titles: &[String]) -> String {
     }
 }
 
+/// Cut the body into continuous sections at the resource titles, so the running header names the resource of the page, never a later one. Returns the
+/// header label of every section and the index of the last paragraph of every section but the last. A title that follows content starts a new section
+/// unless the section already has that label (two runs of one resource are one section); titles that follow each other with nothing but line spaces
+/// between (a book name, then the resource title) share one section, labelled with the last; content before the first title belongs to a first section
+/// with the label "" (python/docx/gen_docx.py `plan_sections`).
+fn plan_sections(kinds: &[Kind]) -> (Vec<String>, Vec<usize>) {
+    let mut labels = vec![String::new()];
+    let mut ends = Vec::new();
+    let mut has_content = false;
+    for (i, kind) in kinds.iter().enumerate() {
+        match kind {
+            Kind::Content => has_content = true,
+            Kind::Space => {}
+            Kind::Title(label) => {
+                if !has_content {
+                    let last = labels.len() - 1;
+                    labels[last] = label.clone();
+                } else if labels.last() != Some(label) {
+                    ends.push(i - 1);
+                    labels.push(label.clone());
+                    has_content = false;
+                }
+            }
+        }
+    }
+    (labels, ends)
+}
+
 /// The whole package, in the order the Python writes it.
 pub fn build(job: &Job) -> Result<Built, DocxError> {
     let look = &LOOK;
     let all = job.parts.concat();
-    // first pass: only the ids and the anchors that are linked to
-    let mut probe = Body::new(BTreeSet::new(), BTreeSet::new());
+    // first pass: the ids a bookmark can be written for and the anchors that are linked to
+    let mut probe = Body::new(BTreeSet::new(), None);
     probe.feed(&all);
-    let linked: BTreeSet<String> = probe.anchors.intersection(&probe.ids).cloned().collect();
-    let mut p = Body::new(probe.ids, linked);
+    let linked: BTreeSet<String> = probe.anchors.intersection(&probe.written).cloned().collect();
+    let mut p = Body::new(probe.written, Some(linked));
     p.feed(&all);
 
-    // one section per resource run (a Heading 1 resource title starts one); the pages before the first keep the default (empty) resource name
-    let mut starts: Vec<(usize, String)> = p.sections.clone();
-    if starts.first().is_none_or(|first| first.0 > 0) {
-        starts.insert(0, (0, String::new()));
-    }
+    let (labels, ends) = plan_sections(&p.kinds);
     let mut titles: Vec<String> = Vec::new();
-    for (_, t) in &starts {
+    for t in &labels {
         if !t.is_empty() && !titles.contains(t) {
             titles.push(t.clone());
         }
     }
     let mut xml = p.xml.clone();
-    for i in 0..starts.len() - 1 {
-        let Some(last) = starts[i + 1].0.checked_sub(1) else { return Err(DocxError::render("a section starts before the first paragraph")) };
-        let s = sect(look, false, &header_rid(&starts[i].1, &titles), "rIdF2", i > 0);
-        match xml.get_mut(last) {
+    for (i, last) in ends.iter().enumerate() {
+        let s = sect(look, false, &header_rid(&labels[i], &titles), "rIdF2", i > 0);
+        match xml.get_mut(*last) {
             Some(par) => *par = par.replacen("</w:pPr>", &format!("{s}</w:pPr>"), 1),
             None => return Err(DocxError::render("a section ends after the last paragraph")),
         }
     }
-    let final_sect = sect(look, false, &header_rid(&starts[starts.len() - 1].1, &titles), "rIdF2", starts.len() > 1);
+    let final_sect = sect(look, false, &header_rid(&labels[labels.len() - 1], &titles), "rIdF2", labels.len() > 1);
 
     let mut files = build_base(look, job.title1, job.title2, "", job.book, &titles);
     for (name, data) in files.iter_mut() {
@@ -364,7 +409,7 @@ pub fn build(job: &Job) -> Result<Built, DocxError> {
         files,
         warnings: p.warnings.clone(),
         paragraphs: p.xml.len(),
-        sections: starts.len(),
+        sections: labels.len(),
         header_parts: titles.len(),
         links_external: p.links_external,
         links_internal: p.links_internal,

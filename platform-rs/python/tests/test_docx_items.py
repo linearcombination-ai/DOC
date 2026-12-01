@@ -154,3 +154,88 @@ def test_the_pdf_links_and_the_docx_links_have_the_same_targets() -> None:
     assert got_internal == sorted(gen_docx.bookmark_name(a) for a in pdf_internal)
     got_external = sorted({doc.rels[h.get(f"{docx_check.R}id", "")][1] for h in doc.body().iter(f"{W}hyperlink") if h.get(f"{docx_check.R}id")} - LICENCE_LINKS)
     assert got_external == pdf_external
+
+
+# ---- the running header of the proposed format (full book name left, the page's resource centre, chapter right), the dead-link and empty-title rules ----
+
+def _doc_of(parts: list[dict[str, object]], tmp_path: Path, book: str = "Luke", t1: str = "One", t2: str = "Two") -> tuple[docx_check.Docx, list[str]]:
+    data, warnings = gen_docx.build(parts, book, t1, t2)
+    path = tmp_path / "d.docx"
+    path.write_bytes(data)
+    return docx_check.Docx.open(path), warnings
+
+
+def _p(html: str) -> dict[str, object]:
+    return {"content": html}
+
+
+TITLE = '<h1 class="resource-title">{}</h1><p class="line-space"></p>'
+
+
+def _body_headers(doc: docx_check.Docx) -> list[list[str]]:
+    return [doc.header_fields(s.header_rid) for s in doc.sections() if "STYLEREF" in doc.parts["word/" + doc.rels[s.header_rid][1]].decode("utf-8")]
+
+
+def test_plan_sections_merges_a_book_name_title_with_the_resource_title_after_it() -> None:
+    kinds = [("title", "Lucas"), ("space", ""), ("title", "ULB"), ("space", ""), ("content", ""), ("title", "TN"), ("content", ""), ("title", "TN"), ("content", ""), ("title", "ULB"), ("content", "")]
+    labels, ends = gen_docx.plan_sections(kinds)
+    assert labels == ["ULB", "TN", "ULB"] and ends == [4, 8]  # the book name is not a section, the second TN run joins the first
+    assert gen_docx.plan_sections([("content", ""), ("title", "A"), ("content", "")]) == (["", "A"], [0])
+    assert gen_docx.plan_sections([]) == ([""], [])
+
+
+def test_the_first_body_page_header_names_the_resource_never_the_book(tmp_path: Path) -> None:
+    parts = [_p(TITLE.format("Lucas") + TITLE.format("Unlocked Literal Bible") + '<p class="ulb-text">a</p>'),
+             _p(TITLE.format("Hechos") + TITLE.format("Unlocked Literal Bible") + '<p class="ulb-text">b</p>'),
+             _p(TITLE.format("Hechos") + TITLE.format("Translation Notes") + "<p>c</p>")]
+    doc, _ = _doc_of(parts, tmp_path)
+    assert _body_headers(doc)[0] == ["Luke", "Unlocked Literal Bible", "1"]
+    # the book-name title that follows content cuts a section (labelled with the resource title after it, so the same header as before it)
+    assert [f[1] for f in _body_headers(doc)] == ["Unlocked Literal Bible", "Unlocked Literal Bible", "Translation Notes"]
+    assert all(f[0] == "Luke" for f in _body_headers(doc))
+    assert docx_check.headers(doc) == []
+    assert doc.resource_titles() == ["Unlocked Literal Bible", "Unlocked Literal Bible", "Translation Notes"]
+
+
+def test_the_headers_check_catches_the_book_name_in_the_resource_slot(tmp_path: Path) -> None:
+    doc, _ = _doc_of([_p(TITLE.format("Lucas") + TITLE.format("ULB") + "<p>x</p>")], tmp_path)
+    assert docx_check.headers(doc) == []
+    header = doc.parts["word/header3.xml"].replace(b">ULB<", b">Lucas<")
+    doc.parts["word/header3.xml"] = header
+    assert any("is not 'ULB'" in p for p in docx_check.headers(doc))
+
+
+def test_a_header_before_any_title_names_no_resource(tmp_path: Path) -> None:
+    doc, _ = _doc_of([_p("<p>intro</p>" + TITLE.format("ULB") + "<p>x</p>")], tmp_path)
+    assert [f[1] for f in _body_headers(doc)] == ["", "ULB"]
+    assert docx_check.headers(doc) == []
+
+
+def test_a_link_to_a_target_that_is_not_in_the_document_is_plain_text(tmp_path: Path) -> None:
+    html = '<p>see <a href="#gone">gone</a> and <a href="#here">here</a></p><p id="here">target</p>'
+    doc, warnings = _doc_of([_p(html)], tmp_path)
+    assert warnings == ["internal link to #gone has no target in the document; left as text"]
+    texts = [docx_check.text_of(h) for h in doc.body().iter(f"{W}hyperlink")]
+    assert "here" in texts and "gone" not in texts
+    xml = doc.parts["word/document.xml"].decode("utf-8")
+    assert xml.count("PlainHyperlinkChar0") == 3, "the two licence links and the live link carry the link style, the dead one does not"
+    # a document with no ids at all warns too
+    _, warnings = _doc_of([_p('<p><a href="#x">x</a></p>')], tmp_path)
+    assert warnings == ["internal link to #x has no target in the document; left as text"]
+
+
+def test_a_link_to_an_id_on_an_empty_element_goes_to_a_bookmark_that_exists_and_a_repeated_id_has_one_bookmark(tmp_path: Path) -> None:
+    html = '<p id="e"></p><p><a href="#e">e</a></p><p id="dup">1</p><p id="dup">2</p><p><a href="#dup">dup</a></p><p data-id="d">x</p><p><a href="#d">d</a></p>'
+    doc, warnings = _doc_of([_p(html)], tmp_path)
+    names = [b.get(f"{W}name", "") for b in doc.body().iter(f"{W}bookmarkStart")]
+    assert len(names) == 2 and len(set(names)) == 2
+    assert docx_check.links(doc) == []
+    assert warnings == ["internal link to #d has no target in the document; left as text"]
+
+
+def test_an_empty_title_string_is_an_empty_subtitle_paragraph(tmp_path: Path) -> None:
+    doc, _ = _doc_of([_p("<p>x</p>")], tmp_path, t1="Only one", t2="")
+    first = [doc.style_of(p) for p in doc.body().findall(f"{W}p")][:4]
+    assert first == ["Title", "Subtitle", "Subtitle", "Subtitle"]
+    doc, _ = _doc_of([_p("<p>x</p>")], tmp_path, t1="", t2="")
+    assert [doc.style_of(p) for p in doc.body().findall(f"{W}p")][:3] == ["Subtitle"] * 3
