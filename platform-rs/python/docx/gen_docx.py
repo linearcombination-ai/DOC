@@ -84,6 +84,7 @@ class Body(HTMLParser):
         self.link_start = -1
         self.link_target = ""
         self.link_dead = ""  # the id of an internal link that has no bookmark to go to
+        self.dead: set[str] = set()  # the ids of the internal links left as text (reported by `dead_link_warnings`, never one line per link)
         # one entry per body paragraph written: ("title", the resource title), ("space", "") for a line space, ("content", "") for the rest
         self.kinds: list[tuple[str, str]] = []
 
@@ -151,7 +152,7 @@ class Body(HTMLParser):
         if not inner:
             return
         if dead:
-            self.warnings.append(f"internal link to #{dead} has no target in the document; left as text")
+            self.dead.add(dead)
             return
         if not target:
             return
@@ -226,6 +227,19 @@ def numbering_patch(xml: str, nums: list[int]) -> str:
     nums_xml = "".join(f'<w:num w:numId="{n}"><w:abstractNumId w:val="10"/></w:num>' for n in nums)
     first_num = xml.index("<w:num ")
     return xml[:first_num] + abstract + xml[first_num:].replace("</w:numbering>", nums_xml + "</w:numbering>")
+
+
+MAX_DEAD_LINK_WARNINGS = 3
+
+
+def dead_link_warnings(dead: set[str]) -> list[str]:
+    """One warning for each of the first few (sorted) ids that a link points at and the document does not have, then one line for the rest: a whole
+    Bible has thousands, and the report (the worker's one-line answer, the findings) must stay small."""
+    ids = sorted(dead)
+    out = [f"internal link to #{i} has no target in the document; left as text" for i in ids[:MAX_DEAD_LINK_WARNINGS]]
+    if len(ids) > MAX_DEAD_LINK_WARNINGS:
+        out.append(f"{len(ids) - MAX_DEAD_LINK_WARNINGS} more internal links have no target in the document; left as text")
+    return out
 
 
 def header_rid(title: str, titles: list[str]) -> str:
@@ -305,7 +319,7 @@ def build(parts: list[dict[str, object]], book: str, title1: str, title2: str) -
                 )
                 data = data.decode("utf-8").replace("</Relationships>", rels + "</Relationships>").encode("utf-8")
             z.writestr(info.filename, data)
-    return out.getvalue(), p.warnings
+    return out.getvalue(), p.warnings + dead_link_warnings(p.dead)
 
 
 def main(argv: list[str]) -> int:

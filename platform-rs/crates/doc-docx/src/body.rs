@@ -101,6 +101,8 @@ pub struct Body {
     link_target: String,
     /// the id of an internal link that has no bookmark to go to
     link_dead: String,
+    /// the ids of the internal links left as text (reported by `dead_link_warnings`, never one line per link)
+    dead: BTreeSet<String>,
     /// one entry per body paragraph written: a resource title (with its text), a line space, or content
     kinds: Vec<Kind>,
     links_internal: usize,
@@ -217,7 +219,7 @@ impl Body {
             return;
         }
         if !dead.is_empty() {
-            self.warnings.push(format!("internal link to #{dead} has no target in the document; left as text"));
+            self.dead.insert(dead);
             return;
         }
         if target.is_empty() {
@@ -327,6 +329,18 @@ fn header_rid(title: &str, titles: &[String]) -> String {
     }
 }
 
+const MAX_DEAD_LINK_WARNINGS: usize = 3;
+
+/// One warning for each of the first few (sorted) ids that a link points at and the document does not have, then one line for the rest: a whole Bible has
+/// thousands, and the report (the worker's answer, the findings) must stay small (python/docx/gen_docx.py `dead_link_warnings`).
+fn dead_link_warnings(dead: &BTreeSet<String>) -> Vec<String> {
+    let mut out: Vec<String> = dead.iter().take(MAX_DEAD_LINK_WARNINGS).map(|i| format!("internal link to #{i} has no target in the document; left as text")).collect();
+    if dead.len() > MAX_DEAD_LINK_WARNINGS {
+        out.push(format!("{} more internal links have no target in the document; left as text", dead.len() - MAX_DEAD_LINK_WARNINGS));
+    }
+    out
+}
+
 /// Cut the body into continuous sections at the resource titles, so the running header names the resource of the page, never a later one. Returns the
 /// header label of every section and the index of the last paragraph of every section but the last. A title that follows content starts a new section
 /// unless the section already has that label (two runs of one resource are one section); titles that follow each other with nothing but line spaces
@@ -407,7 +421,7 @@ pub fn build(job: &Job) -> Result<Built, DocxError> {
     }
     Ok(Built {
         files,
-        warnings: p.warnings.clone(),
+        warnings: p.warnings.iter().cloned().chain(dead_link_warnings(&p.dead)).collect(),
         paragraphs: p.xml.len(),
         sections: labels.len(),
         header_parts: titles.len(),

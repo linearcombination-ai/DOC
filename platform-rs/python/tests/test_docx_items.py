@@ -239,3 +239,16 @@ def test_an_empty_title_string_is_an_empty_subtitle_paragraph(tmp_path: Path) ->
     assert first == ["Title", "Subtitle", "Subtitle", "Subtitle"]
     doc, _ = _doc_of([_p("<p>x</p>")], tmp_path, t1="", t2="")
     assert [doc.style_of(p) for p in doc.body().findall(f"{W}p")][:3] == ["Subtitle"] * 3
+
+
+def test_many_dead_links_give_a_few_warnings_not_one_per_id(tmp_path: Path) -> None:
+    """A whole Bible has thousands of links to words that are not in the request: the warnings stay a handful of lines."""
+    html = "".join(f'<p><a href="#w{i:03}">w{i}</a></p>' for i in range(500))
+    doc, warnings = _doc_of([_p(html)], tmp_path)
+    assert warnings == [
+        "internal link to #w000 has no target in the document; left as text",
+        "internal link to #w001 has no target in the document; left as text",
+        "internal link to #w002 has no target in the document; left as text",
+        "497 more internal links have no target in the document; left as text",
+    ]
+    assert not [h for h in doc.body().iter(f"{W}hyperlink") if h.get(f"{W}anchor")]
