@@ -1309,7 +1309,7 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        group: [latency, concurrency, bible-docx, bible-conc, bible-types, bible-pdf, nearcap, limits, limits-heavy, content]
+        group: [latency, concurrency, bible-docx, bible-conc, bible-types, bible-pdf, nearcap, limits, limits-heavy, content, tw-ladder]
     env:
       COMPOSE_PROFILES: ""  # the default stack: no pyworker (the worker makes the docx with engine core and the PDF with Prince itself)
       ASSET_CACHING_PERIOD: "1440"
