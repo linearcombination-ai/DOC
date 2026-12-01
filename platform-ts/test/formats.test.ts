@@ -4,7 +4,7 @@
  */
 import { existsSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from "node:fs"
 import { tmpdir } from "node:os"
-import { join } from "node:path"
+import { dirname, join } from "node:path"
 import { afterEach, describe, expect, it } from "vitest"
 import { createStack, judeRequest, PROTO, type Stack } from "./support/stack.ts"
 
@@ -60,10 +60,13 @@ describe("POST /documents", () => {
     expect((await s.app.jobs?.service.health())?.waiting).toBe(0)
   }, 30_000)
 
-  it.skipIf(!haveWeasy)(
-    "generate_pdf: a PDF is produced through the Python seam with WeasyPrint, beside the html, with the state `Converting to PDF`",
-    async () => {
-      s = await createStack({ env: { PYTHON_BIN: VENV_PYTHON, STAGE_DOCX_DEADLINE_MS: "120000" } })
+  it.skipIf(!haveWeasy).each([
+    ["python", { PYTHON_BIN: VENV_PYTHON, PDF_PATH: "python" }],
+    ["direct", { PDF_PATH: "direct", PDF_ENGINE: "weasyprint", WEASYPRINT_BIN: join(dirname(VENV_PYTHON), "weasyprint") }],
+  ])(
+    "generate_pdf (PDF_PATH=%s): a PDF is produced with WeasyPrint, beside the html, with the state `Converting to PDF`",
+    async (_path, env) => {
+      s = await createStack({ env: { ...env, STAGE_DOCX_DEADLINE_MS: "120000" } })
       await s.startWorker()
       const res = await s.post(doc({ generate_pdf: true }), "/documents")
       const id = String(res.json["task_id"])
@@ -86,7 +89,7 @@ describe("POST /documents", () => {
     const before = process.env["PYTHONPATH"]
     process.env["PYTHONPATH"] = stub
     try {
-      s = await createStack({ env: { PYTHON_BIN: process.env["PYTHON_BIN"] ?? "python3", PDF_ENGINE: "weasyprint" } })
+      s = await createStack({ env: { PYTHON_BIN: process.env["PYTHON_BIN"] ?? "python3", PDF_ENGINE: "weasyprint", PDF_PATH: "python" } })
       await s.startWorker()
       const id = String((await s.post(doc({ generate_pdf: true }), "/documents")).json["task_id"])
       const done = await s.waitFor(id, ["SUCCESS", "FAILURE"], 60_000)
@@ -98,6 +101,18 @@ describe("POST /documents", () => {
       else process.env["PYTHONPATH"] = before
       rmSync(stub, { recursive: true, force: true })
     }
+  }, 60_000)
+})
+
+describe("the direct PDF path (PDF_PATH=direct: the core writes the HTML, the engine is called from the shell)", () => {
+  it("generate_pdf with no engine installed: a permanent typed failure (pdf_unavailable), not a retry loop", async () => {
+    s = await createStack({ env: { PDF_ENGINE: "weasyprint", PDF_PATH: "direct", WEASYPRINT_BIN: "/nonexistent/weasyprint" } })
+    await s.startWorker()
+    const id = String((await s.post(doc({ generate_pdf: true }), "/documents")).json["task_id"])
+    const done = await s.waitFor(id, ["SUCCESS", "FAILURE"], 60_000)
+    expect(done.last["state"]).toBe("FAILURE")
+    expect(done.last["result"]).toMatchObject({ code: "pdf_unavailable", retryable: false })
+    expect((await s.app.jobs?.service.queue.getJob(id))?.attemptsMade).toBe(1)
   }, 60_000)
 })
 

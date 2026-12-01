@@ -109,6 +109,8 @@ services:
     environment:
       <<: *doc-env
       PDF_ENGINE: ${PDF_ENGINE:-auto}
+      # direct: the core writes the HTML and Prince or WeasyPrint is called from the worker process (no Python); python: the old route through the Python seam (rollback)
+      PDF_PATH: ${PDF_PATH:-direct}
       WORKER_CONCURRENCY: ${WORKER_CONCURRENCY:-2}
       DOCX_POOL_SIZE: ${DOCX_POOL_SIZE:-2}
       SHUTDOWN_GRACE_MS: "120000"
