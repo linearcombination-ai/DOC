@@ -27,7 +27,7 @@ Optional settings (environment or a `.env` file next to `docker-compose.yml`, se
 
 ## Rust on your own machine: a fresh clone
 
-You need `rustup` (any recent one) and, for the stack, Docker. Nothing else. `rust-toolchain.toml` pins Rust **1.88.0**, the oldest version that builds this code (every `Cargo.toml` says `rust-version = "1.88"`; anything older, 1.83 included, cannot: the locked dependencies include edition-2024 crates (cargo 1.85) and crates that declare 1.88); rustup installs it the first time you run cargo in `platform-rs/`. The Docker images build with 1.100.0 and do not read that file.
+You need `rustup` (any recent one) and, for the stack, Docker. Nothing else. `rust-toolchain.toml` pins Rust **1.95.0**, the oldest version that builds the whole workspace (`rust-version = "1.95"`; scripture-kitchen v0.1.24 does not compile on 1.94 or older). `doc-e2e` alone needs only **1.88** (its own `rust-version`). 1.83 (the version of the first failing run) is below both; rustup installs it the first time you run cargo in `platform-rs/`. The Docker images build with 1.100.0 and do not read that file.
 
 **The native end-to-end suite** (`crates/doc-e2e`) talks HTTP to a running stack and is its own cargo workspace: it needs no other setup, in particular not the kitchen checkout below.
 

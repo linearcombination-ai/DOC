@@ -1161,23 +1161,32 @@ jobs:
   #   that rust-version is not understated).
   # ---------------------------------------------------------------------------------------------------------------------------------------------
   e2e-fresh:
-    name: "Fresh clone, pinned toolchain only, no kitchen: doc-e2e builds and runs"
+    name: "Fresh clone, no kitchen, ${{ matrix.which }} toolchain only: doc-e2e builds and runs"
     needs: [plan]
     if: ${{ needs.plan.outputs.e2e_fresh == 'true' }}
     runs-on: ubuntu-24.04
     timeout-minutes: 30
+    strategy:
+      fail-fast: false
+      matrix:
+        which: [pinned, crate-minimum]   # pinned: platform-rs/rust-toolchain.toml (what rustup installs for the captain); crate-minimum: rust-version of crates/doc-e2e
     defaults:
       run:
         working-directory: platform-rs
     steps:
       - uses: actions/checkout@v4
-      - name: Install only the pinned toolchain
+      - name: Install only that toolchain
         run: |
-          pin=$(sed -n 's/^channel *= *"\(.*\)"/\1/p' rust-toolchain.toml)
-          echo "pinned toolchain: $pin"
+          if [ "${{ matrix.which }}" = pinned ]; then
+            pin=$(sed -n 's/^channel *= *"\(.*\)"/\1/p' rust-toolchain.toml)
+          else
+            pin=$(sed -n 's/^rust-version *= *"\(.*\)"/\1/p' crates/doc-e2e/Cargo.toml).0
+            echo "RUSTUP_TOOLCHAIN=$pin" >> "$GITHUB_ENV"   # the crate's own minimum beats the pinned file
+          fi
+          echo "toolchain under test: $pin"
           rustup toolchain install "$pin" --profile minimal
-          rustup default "$pin"
-          [ "$(rustc --version | cut -d' ' -f2)" = "$pin" ] || { echo "active toolchain is not the pinned $pin"; exit 1; }
+          RUSTUP_TOOLCHAIN=$pin rustup default "$pin"
+          [ "$(RUSTUP_TOOLCHAIN=$pin rustc --version | cut -d' ' -f2)" = "$pin" ] || { echo "active toolchain is not $pin"; exit 1; }
           rustup toolchain list
       - name: No kitchen
         run: |
@@ -1203,29 +1212,32 @@ jobs:
         run: test ! -e _exp && echo "still no platform-rs/_exp"
 
   workspace-minimum:
-    name: "Whole workspace on ${{ matrix.rust }} (fetch-kitchen.sh, cargo check)"
+    name: Fresh clone, pinned toolchain, fetch-kitchen.sh, whole workspace checks
     needs: [plan]
     if: ${{ needs.plan.outputs.e2e_fresh == 'true' }}
     runs-on: ubuntu-24.04
     timeout-minutes: 45
-    strategy:
-      fail-fast: false
-      matrix:
-        rust: ["1.88.0", "1.89.0", "1.90.0", "1.91.0", "1.92.0", "1.93.0", "1.94.0", "1.95.0", "1.96.0", "1.97.1"]
-    env:
-      RUSTUP_TOOLCHAIN: ${{ matrix.rust }}
     defaults:
       run:
         working-directory: platform-rs
     steps:
       - uses: actions/checkout@v4
-      - name: Install the toolchain under test
+      - name: Install only the pinned toolchain
         run: |
-          rustup toolchain install "$RUSTUP_TOOLCHAIN" --profile minimal
-          rustc --version
-      - name: scripts/fetch-kitchen.sh
+          pin=$(sed -n 's/^channel *= *"\(.*\)"/\1/p' rust-toolchain.toml)
+          rustup toolchain install "$pin" --profile minimal
+          rustup default "$pin"
+          [ "$(rustc --version | cut -d' ' -f2)" = "$pin" ] || { echo "active toolchain is not the pinned $pin"; exit 1; }
+      - name: "Without the kitchen the workspace does not resolve (the failure of the first run), with scripts/fetch-kitchen.sh it does"
         run: |
+          if cargo metadata --format-version 1 --locked > /dev/null 2> "$RUNNER_TEMP/no-kitchen.err"; then echo "expected the workspace to need _exp/kitchen"; exit 1; fi
+          head -5 "$RUNNER_TEMP/no-kitchen.err"
           bash scripts/fetch-kitchen.sh
           git -C _exp/kitchen rev-parse HEAD | grep -q 0090c0beb19cfbd8e08b963a48ae2caeeb339821
-      - name: cargo check --workspace --locked
-        run: cargo check --workspace --locked
+      - name: cargo check --workspace --all-targets --locked on the pinned (minimum) toolchain
+        run: cargo check --workspace --all-targets --locked
+      - name: The same check one release older fails (so 1.95 is a minimum, not a guess)
+        run: |
+          rustup toolchain install 1.94.0 --profile minimal
+          if RUSTUP_TOOLCHAIN=1.94.0 cargo check --workspace --locked > "$RUNNER_TEMP/older.log" 2>&1; then echo "1.94.0 unexpectedly builds"; exit 1; fi
+          grep -m3 -E "^error|-->" "$RUNNER_TEMP/older.log"
