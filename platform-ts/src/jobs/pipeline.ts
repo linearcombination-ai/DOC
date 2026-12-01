@@ -465,7 +465,9 @@ function pdfRunner(jobs: JobConfig, deps: PipelineDeps): PdfRunner {
  * Python file stays the served one.
  */
 async function compareDocxEngines(deps: PipelineDeps, signal: AbortSignal, input: DocxInput, pythonFile: string, jlog: Log): Promise<void> {
+  const started = performance.now()
   const core = await deps.core.docx(input, signal)
+  const coreMs = Math.round(performance.now() - started)
   const differences = diffParts(zipParts(await readFile(pythonFile)), zipParts(core.bytes))
   if (differences.length > 0) {
     jlog.error({ differences: differences.slice(0, 5), count: differences.length }, "the core's docx differs from the Python generator's")
@@ -479,7 +481,7 @@ async function compareDocxEngines(deps: PipelineDeps, signal: AbortSignal, input
     )
   }
   jlog.info(
-    { parts: zipParts(core.bytes).length, paragraphs: core.meta.paragraphs, sections: core.meta.sections },
+    { parts: zipParts(core.bytes).length, paragraphs: core.meta.paragraphs, sections: core.meta.sections, coreMs, coreBytes: core.bytes.length },
     "docx engines identical: every part equal byte for byte",
   )
 }
