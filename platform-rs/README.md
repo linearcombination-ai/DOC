@@ -25,6 +25,37 @@ Stop: `docker compose down` (keep documents, clones and queue) or `docker compos
 
 Optional settings (environment or a `.env` file next to `docker-compose.yml`, see `.env.example`): `DATA_API_URL`, `ASSET_CACHING_PERIOD`, `SEND_EMAIL` with `SMTP_HOST`, `SMTP_PORT`, `SMTP_USER`, `SMTP_PASSWORD`, `FROM_EMAIL_ADDRESS`, `API_HOST_PORT`, `FRONTEND_HOST_PORT`, `FILESERVER_HOST_PORT`, `WORKER_MEM`, `WORKER_CONCURRENCY`, `PYWORKER_MEM`, `PYWORKER_CONCURRENCY`. Every setting and what it does: `docs/RUNBOOK.md`.
 
+## Rust on your own machine: a fresh clone
+
+You need `rustup` (any recent one) and, for the stack, Docker. Nothing else. `rust-toolchain.toml` pins Rust **1.88.0**, the oldest version that builds this code (every `Cargo.toml` says `rust-version = "1.88"`; anything older, 1.83 included, cannot: the locked dependencies include edition-2024 crates (cargo 1.85) and crates that declare 1.88); rustup installs it the first time you run cargo in `platform-rs/`. The Docker images build with 1.100.0 and do not read that file.
+
+**The native end-to-end suite** (`crates/doc-e2e`) talks HTTP to a running stack and is its own cargo workspace: it needs no other setup, in particular not the kitchen checkout below.
+
+```bash
+git fetch origin exp/platform-rs && git switch exp/platform-rs
+cd platform-rs
+docker compose up -d --wait                       # the stack; the first run builds the images (10 to 20 minutes)
+
+cargo e2e run --catalogue e2e-native/catalogue.json --concurrency 8             # all 454 tests; exit status 1 if any fails
+cargo e2e run --catalogue e2e-native/catalogue.json -k test_bjz_reg_eph_lbo_1c_chapter   # one test: -k keeps the ids that contain the text
+cargo e2e run --catalogue e2e-native/catalogue.json -k test_api.py --junit /tmp/j.xml --markdown /tmp/t.md   # one file, with reports
+cargo e2e all66 --langs ceb,en --docx             # all 66 books (slow)
+cargo e2e --help                                  # every option and default (--api, --files, --concurrency, --timeout ...)
+
+docker compose down -v                            # when you are done
+```
+
+`cargo e2e ...` is an alias (`.cargo/config.toml`) for `cargo run --release --manifest-path crates/doc-e2e/Cargo.toml -- ...`; from inside `crates/doc-e2e/` the plain `cargo run --release -p doc-e2e -- ...` works too. The tool has its own `Cargo.lock` and `target/` under `crates/doc-e2e/`. `--concurrency` is how many tests run at once (default 16; 8 suits a laptop). The stack is expected at `http://localhost:5005` (API) and `http://localhost:8089` (files); `--api` and `--files` point it elsewhere. Why it is separate: a member of the main workspace makes cargo resolve every member first, including the gitignored path dependency on `_exp/kitchen`, and fail before compiling anything on a fresh clone.
+
+**The whole workspace** (the shell, core and job runner: `cargo build`, `cargo test`, `cargo clippy --workspace`) also needs the scripture-kitchen checkout the Docker build clones. One line:
+
+```bash
+bash scripts/fetch-kitchen.sh                     # clones scripture-kitchen v0.1.24 (0090c0be) into _exp/kitchen (gitignored); re-run is safe
+cargo check --workspace --all-targets --locked    # then any cargo command of docs/RUNBOOK.md
+```
+
+CI proves both on a clean checkout with only the pinned toolchain (commit marker `[e2e-fresh]`, jobs `e2e-fresh` and `workspace-minimum`).
+
 ## What is where
 
 | Path | What |
@@ -47,8 +78,8 @@ Ten items of feedback after trying this build; what was done for each, how to ru
 
 | Item | Where | Run it |
 |---|---|---|
-| 1. all 66 books, `ceb` + `en`, every resource type | `crates/doc-e2e/src/all66.rs` | stack up, then `cargo run --release -p doc-e2e -- all66 --langs ceb,en --docx` (slow: its own CI job, marker `[all66]`) |
-| 4. native end-to-end suite | `crates/doc-e2e`, `e2e-native/catalogue.json` (DOC's `tests/e2e/doc` as data), `e2e/record_catalogue.py` (writes it) | stack up, then `cargo run --release -p doc-e2e -- run --catalogue e2e-native/catalogue.json --concurrency 8`; DOC's pytest stays runnable as the oracle (`docker-compose.e2e.yml`); CI job `e2e-native` compares the two tables |
+| 1. all 66 books, `ceb` + `en`, every resource type | `crates/doc-e2e/src/all66.rs` | stack up, then `cargo e2e all66 --langs ceb,en --docx` (slow: its own CI job, marker `[all66]`) |
+| 4. native end-to-end suite | `crates/doc-e2e`, `e2e-native/catalogue.json` (DOC's `tests/e2e/doc` as data), `e2e/record_catalogue.py` (writes it) | stack up, then `cargo e2e run --catalogue e2e-native/catalogue.json --concurrency 8` (fresh clone: see "Rust on your own machine"); DOC's pytest stays runnable as the oracle (`docker-compose.e2e.yml`); CI job `e2e-native` compares the two tables |
 | 2, 8, 9, 10. docx title page, blank page, running header, links | `python/docx/`, tests in `python/tests/`, checks in `ci/docx_check.py` | `python -m pytest python/tests`; `python ci/docx_check.py FILE.docx` on any docx; CI job `docx` runs ceb+en Luke with every resource type through the old and the new generator |
 | 3. chapter labels option removed | `../frontend/src/routes/settings/` | the API field `use_chapter_labels` is still accepted (default `false`) |
 | 6. DOC's Playwright tests, one command | `docker-compose.ui-tests.yml` | `docker compose -f docker-compose.yml -f docker-compose.ui-tests.yml --profile ui run --rm ui-tests` (Linux host networking; see the file) |

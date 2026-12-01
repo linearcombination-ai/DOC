@@ -3,6 +3,7 @@ name = "doc-acquire"
 description = "Adapter: repository acquisition with the git CLI. Cache keyed by URL, atomic swap by symlink flip, in-process single-flight, shallow clone with timeouts and bounded retry, staleness window, a result that names what could not be fetched."
 version.workspace = true
 edition.workspace = true
+rust-version.workspace = true
 publish.workspace = true
 [lints]
 workspace = true

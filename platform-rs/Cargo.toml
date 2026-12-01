@@ -11,18 +11,19 @@
 #   doc-shell      axum binary: config, routes, logging, graceful shutdown
 [workspace]
 resolver = "2"
-exclude = ["_exp", "scratch"]
+exclude = ["_exp", "scratch", "crates/doc-e2e"]
 members = [
     "crates/doc-contract", "crates/doc-model", "crates/doc-lookup", "crates/doc-ports",
     "crates/doc-flight", "crates/doc-catalog", "crates/doc-acquire", "crates/doc-kitchen",
     "crates/doc-app", "crates/doc-shell",
     "crates/doc-request", "crates/doc-interleave", "crates/doc-md", "crates/doc-canon",
-    "crates/doc-jobs", "crates/doc-jobd", "crates/doc-e2e",
+    "crates/doc-jobs", "crates/doc-jobd",
 ]
 
 [workspace.package]
 version = "0.0.4"
 edition = "2021"
+rust-version = "1.88"
 publish = false
 
 [workspace.lints.rust]

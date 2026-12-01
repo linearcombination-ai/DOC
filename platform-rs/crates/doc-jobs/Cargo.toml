@@ -3,6 +3,7 @@ name = "doc-jobs"
 description = "P5: the job runner that would replace Celery: store (Redis Streams or in-memory), runner, DOC pipeline stages, the Python docx seam, the HTTP routes."
 version.workspace = true
 edition.workspace = true
+rust-version.workspace = true
 publish.workspace = true
 [lints]
 workspace = true

@@ -3,6 +3,7 @@ name = "doc-md"
 description = "Markdown readers, link transformers, markdown engine adapter, name localizer."
 version.workspace = true
 edition.workspace = true
+rust-version.workspace = true
 publish.workspace = true
 [lints.rust]
 unsafe_code = "forbid"

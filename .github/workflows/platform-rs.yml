@@ -52,6 +52,7 @@ jobs:
       all66: ${{ steps.sel.outputs.all66 }}
       docx: ${{ steps.sel.outputs.docx }}
       pdf_look: ${{ steps.sel.outputs.pdf_look }}
+      e2e_fresh: ${{ steps.sel.outputs.e2e_fresh }}
     steps:
       - id: sel
         env:
@@ -70,6 +71,8 @@ jobs:
             case "$MSG" in *"[all66]"*) want="$want,all66";; esac
             case "$MSG" in *"[docx]"*) want="$want,docx";; esac
             case "$MSG" in *"[pdf]"*) want="$want,pdf-look";; esac
+            # a fresh-clone proof: needs no images and no stack, so it does not pull the stack job in
+            case "$MSG" in *"[e2e-fresh]"*) want="$want,e2e-fresh";; esac
           fi
           has() { case ",$want," in *,all,*|*,"$1",*) echo true;; *) echo false;; esac; }
           # the stack job (build + smoke) is also needed by every end-to-end job
@@ -77,7 +80,7 @@ jobs:
           {
             echo "static=$(has static)"; echo "rust=$(has rust)"; echo "stack=$stack"
             echo "e2e_api=$(has e2e-api)"; echo "e2e_ui=$(has e2e-ui)"; echo "ops=$(has ops)"
-            echo "e2e_native=$(has e2e-native)"; case ",$want," in *,all66,*) echo "all66=true";; *) echo "all66=false";; esac; echo "docx=$(has docx)"; echo "pdf_look=$(has pdf-look)"  # all66 is slow: only when named, not by [all]
+            echo "e2e_native=$(has e2e-native)"; case ",$want," in *,all66,*) echo "all66=true";; *) echo "all66=false";; esac; echo "docx=$(has docx)"; echo "pdf_look=$(has pdf-look)"; echo "e2e_fresh=$(has e2e-fresh)"  # all66 is slow: only when named, not by [all]
           } >> "$GITHUB_OUTPUT"
           echo "selected: $want" | tee -a "$GITHUB_STEP_SUMMARY"
 
@@ -144,6 +147,8 @@ jobs:
     if: ${{ needs.plan.outputs.rust == 'true' }}
     runs-on: ubuntu-24.04
     timeout-minutes: 60
+    env:
+      RUSTUP_TOOLCHAIN: "1.100.0"  # = RUST_VERSION (the env context is not available here); beats platform-rs/rust-toolchain.toml (the minimum, 1.88.0, proved by e2e-fresh)
     defaults:
       run:
         working-directory: platform-rs
@@ -187,6 +192,11 @@ jobs:
         run: |
           mkdir -p ../ci-out
           /usr/bin/time -v cargo test --workspace --locked -- --test-threads=2 2>&1 | tee ../ci-out/cargo-test.log | tail -80
+      - name: "doc-e2e (a standalone crate, not a workspace member): clippy and its mock-stack tests"
+        shell: bash
+        run: |
+          cargo clippy --manifest-path crates/doc-e2e/Cargo.toml --all-targets --locked 2>&1 | tee -a ../clippy.log | tail -30
+          cargo test --manifest-path crates/doc-e2e/Cargo.toml --locked 2>&1 | tee ../ci-out/cargo-test-e2e.log | tail -30
       - uses: actions/upload-artifact@v4
         if: always()
         with:
@@ -810,6 +820,7 @@ jobs:
     timeout-minutes: 45
     # the native suite can keep every worker busy; the defaults (2 jobs at once) were what limited run 1 (388 s)
     env:
+      RUSTUP_TOOLCHAIN: "1.100.0"  # = RUST_VERSION (the env context is not available here); beats platform-rs/rust-toolchain.toml (the minimum), as in the rust job
       WORKER_CONCURRENCY: "6"
       WORKER_CPUS: "4"
       WORKER_MEM: 3g
@@ -818,22 +829,21 @@ jobs:
       NATIVE_CONCURRENCY: "24"
     steps:
       - uses: actions/checkout@v4
-      - name: Toolchain and kitchen (the workspace needs its path dependency to resolve)
+      - name: "Toolchain (doc-e2e is a standalone crate: no kitchen checkout)"
         run: |
           rustup toolchain install "$RUST_VERSION" --profile minimal
           rustup default "$RUST_VERSION"
-          git clone --depth 1 --branch "$KITCHEN_REF" "$KITCHEN_REPO" platform-rs/_exp/kitchen
       - uses: actions/cache@v4
         with:
           path: |
             ~/.cargo/registry
             ~/.cargo/git
-            platform-rs/target
-          key: cargo-native-${{ runner.os }}-${{ env.RUST_VERSION }}-${{ hashFiles('platform-rs/Cargo.lock') }}
+            platform-rs/crates/doc-e2e/target
+          key: cargo-native-${{ runner.os }}-${{ env.RUST_VERSION }}-${{ hashFiles('platform-rs/crates/doc-e2e/Cargo.lock') }}
           restore-keys: cargo-native-${{ runner.os }}-${{ env.RUST_VERSION }}-
       - name: Build doc-e2e
         working-directory: platform-rs
-        run: cargo build --release -p doc-e2e --locked
+        run: cargo build --release --manifest-path crates/doc-e2e/Cargo.toml --locked
       - uses: actions/download-artifact@v4
         with:
           pattern: "image-*"
@@ -852,7 +862,7 @@ jobs:
         run: |
           start=$(date +%s)
           set +e
-          ./target/release/doc-e2e run --catalogue e2e-native/catalogue.json --api http://localhost:5005 --files http://localhost:8089 \
+          ./crates/doc-e2e/target/release/doc-e2e run --catalogue e2e-native/catalogue.json --api http://localhost:5005 --files http://localhost:8089 \
             --concurrency "${NATIVE_CONCURRENCY:-8}" --junit ../ci-out/junit.xml --markdown ../ci-out/native.md 2>&1 | tee ../ci-out/native.txt
           code=${PIPESTATUS[0]}
           echo "native_seconds=$(( $(date +%s) - start )) exit=$code" | tee ../ci-out/timing.txt "$GITHUB_STEP_SUMMARY"
@@ -918,27 +928,27 @@ jobs:
     runs-on: ubuntu-24.04
     timeout-minutes: 120
     env:
+      RUSTUP_TOOLCHAIN: "1.100.0"  # = RUST_VERSION (the env context is not available here); beats platform-rs/rust-toolchain.toml (the minimum), as in the rust job
       WORKER_MEM: 4g
       PYWORKER_MEM: 6g
       API_MEM: 1g
     steps:
       - uses: actions/checkout@v4
-      - name: Toolchain and kitchen
+      - name: "Toolchain (doc-e2e is a standalone crate: no kitchen checkout)"
         run: |
           rustup toolchain install "$RUST_VERSION" --profile minimal
           rustup default "$RUST_VERSION"
-          git clone --depth 1 --branch "$KITCHEN_REF" "$KITCHEN_REPO" platform-rs/_exp/kitchen
       - uses: actions/cache@v4
         with:
           path: |
             ~/.cargo/registry
             ~/.cargo/git
-            platform-rs/target
-          key: cargo-native-${{ runner.os }}-${{ env.RUST_VERSION }}-${{ hashFiles('platform-rs/Cargo.lock') }}
+            platform-rs/crates/doc-e2e/target
+          key: cargo-native-${{ runner.os }}-${{ env.RUST_VERSION }}-${{ hashFiles('platform-rs/crates/doc-e2e/Cargo.lock') }}
           restore-keys: cargo-native-${{ runner.os }}-${{ env.RUST_VERSION }}-
       - name: Build doc-e2e
         working-directory: platform-rs
-        run: cargo build --release -p doc-e2e --locked
+        run: cargo build --release --manifest-path crates/doc-e2e/Cargo.toml --locked
       - uses: actions/download-artifact@v4
         with:
           pattern: "image-*"
@@ -958,7 +968,7 @@ jobs:
         run: |
           start=$(date +%s)
           set +e
-          ./target/release/doc-e2e all66 --langs ceb,en --docx --timeout 6000 --api http://localhost:5005 --files http://localhost:8089 2>&1 | tee ../ci-out/all66.txt
+          ./crates/doc-e2e/target/release/doc-e2e all66 --langs ceb,en --docx --timeout 6000 --api http://localhost:5005 --files http://localhost:8089 2>&1 | tee ../ci-out/all66.txt
           code=${PIPESTATUS[0]}
           echo "all66_seconds=$(( $(date +%s) - start )) exit=$code" | tee ../ci-out/timing.txt
           { echo '### All 66 books'; echo '```'; cat ../ci-out/all66.txt ../ci-out/timing.txt; echo '```'; } >> "$GITHUB_STEP_SUMMARY"
@@ -1141,3 +1151,79 @@ jobs:
           name: ui-layout
           path: ci-out
           retention-days: 14
+
+  # ---------------------------------------------------------------------------------------------------------------------------------------------
+  # Fresh clone proofs (marker [e2e-fresh]); no images, no stack, no Docker.
+  # e2e-fresh: a clean checkout and only the toolchain that platform-rs/rust-toolchain.toml pins (the minimum, 1.88.0) build and run doc-e2e. Nothing
+  #   here creates platform-rs/_exp/kitchen and the step "No kitchen" fails the job if it exists. This is the captain's `docker compose up` +
+  #   `cargo e2e run ...` on a machine that has only rustup.
+  # workspace-minimum: the same pinned toolchain checks the WHOLE workspace after scripts/fetch-kitchen.sh (so it also proves that script and
+  #   that rust-version is not understated).
+  # ---------------------------------------------------------------------------------------------------------------------------------------------
+  e2e-fresh:
+    name: "Fresh clone, pinned toolchain only, no kitchen: doc-e2e builds and runs"
+    needs: [plan]
+    if: ${{ needs.plan.outputs.e2e_fresh == 'true' }}
+    runs-on: ubuntu-24.04
+    timeout-minutes: 30
+    defaults:
+      run:
+        working-directory: platform-rs
+    steps:
+      - uses: actions/checkout@v4
+      - name: Install only the pinned toolchain
+        run: |
+          pin=$(sed -n 's/^channel *= *"\(.*\)"/\1/p' rust-toolchain.toml)
+          echo "pinned toolchain: $pin"
+          rustup toolchain install "$pin" --profile minimal
+          rustup default "$pin"
+          [ "$(rustc --version | cut -d' ' -f2)" = "$pin" ] || { echo "active toolchain is not the pinned $pin"; exit 1; }
+          rustup toolchain list
+      - name: No kitchen
+        run: |
+          test ! -e _exp || { echo "platform-rs/_exp exists in a clean checkout"; ls -la _exp; exit 1; }
+          echo "no platform-rs/_exp (the gitignored kitchen checkout): good"
+      - name: cargo e2e --help (the alias of README.md; same as cargo run --release --manifest-path crates/doc-e2e/Cargo.toml -- --help)
+        run: |
+          cargo e2e --help
+          cargo run --release --locked --manifest-path crates/doc-e2e/Cargo.toml -- --help | head -3
+      - name: cargo run --release -p doc-e2e from the crate directory (the command of the first run)
+        working-directory: platform-rs/crates/doc-e2e
+        run: cargo run --release --locked -p doc-e2e -- --help | head -3
+      - name: The tests, which run the whole catalogue path (submit, poll, fetch, compare) against an in-process mock of the stack
+        run: cargo test --release --locked --manifest-path crates/doc-e2e/Cargo.toml
+      - name: A catalogue subset against a port with no stack (clean failure, exit 1, not a crash) and the catalogue parses
+        run: |
+          set +e
+          cargo e2e run --catalogue e2e-native/catalogue.json -k test_bjz_reg_eph_lbo_1c_chapter --api http://127.0.0.1:9 --files http://127.0.0.1:9 --timeout 5 --concurrency 2 | tee "$RUNNER_TEMP/subset.txt"
+          code=${PIPESTATUS[0]}
+          echo "exit=$code"
+          [ "$code" = 1 ] && grep -q test_bjz_reg_eph_lbo_1c_chapter "$RUNNER_TEMP/subset.txt"
+      - name: No kitchen, again (nothing above created it)
+        run: test ! -e _exp && echo "still no platform-rs/_exp"
+
+  workspace-minimum:
+    name: Fresh clone, pinned toolchain, fetch-kitchen.sh, whole workspace checks
+    needs: [plan]
+    if: ${{ needs.plan.outputs.e2e_fresh == 'true' }}
+    runs-on: ubuntu-24.04
+    timeout-minutes: 45
+    defaults:
+      run:
+        working-directory: platform-rs
+    steps:
+      - uses: actions/checkout@v4
+      - name: Install only the pinned toolchain
+        run: |
+          pin=$(sed -n 's/^channel *= *"\(.*\)"/\1/p' rust-toolchain.toml)
+          rustup toolchain install "$pin" --profile minimal
+          rustup default "$pin"
+          rustc --version
+      - name: The workspace does not resolve without the kitchen (the failure the captain saw), then scripts/fetch-kitchen.sh
+        run: |
+          if cargo metadata --format-version 1 --locked > /dev/null 2> "$RUNNER_TEMP/no-kitchen.err"; then echo "expected the workspace to need _exp/kitchen"; exit 1; fi
+          head -5 "$RUNNER_TEMP/no-kitchen.err"
+          bash scripts/fetch-kitchen.sh
+          git -C _exp/kitchen rev-parse HEAD | grep -q 0090c0beb19cfbd8e08b963a48ae2caeeb339821
+      - name: cargo check --workspace --all-targets --locked on the minimum toolchain
+        run: cargo check --workspace --all-targets --locked

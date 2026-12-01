@@ -1,0 +1,9 @@
+# The oldest Rust that builds this repository's Rust code (the `rust-version` in every Cargo.toml). rustup installs it
+# automatically the first time you run cargo here. How it was found: the highest `rust-version` in the locked dependency tree is
+# 1.88.0 (icu_* 2.4, zopfli 0.8, sha2 0.11, utoipa 6, redis 1.8), and edition-2024 crates (kitchen, rand 0.10, getrandom 0.4)
+# already need cargo 1.85. Not 1.83 (the captain's earlier install). The Docker images and the older CI jobs build with
+# 1.100.0 (RUST_VERSION in .github/workflows/platform-rs.yml; the images do not copy this file).
+[toolchain]
+channel = "1.88.0"
+profile = "minimal"
+components = ["clippy"]

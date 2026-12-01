@@ -21,9 +21,19 @@ fn options(args: &[String]) -> (HashMap<String, String>, Vec<String>) {
     (opts, flags)
 }
 
+const USAGE: &str = "doc-e2e: the native end-to-end suite (HTTP only; it needs a running stack, nothing else from this repository)
+  doc-e2e run --catalogue F [--api URL] [--files URL] [--concurrency N] [--junit F] [--markdown F] [-k TEXT]
+  doc-e2e all66 [--api URL] [--files URL] [--langs ceb,en] [--docx] [--timeout SECONDS]
+defaults: --api http://localhost:5005  --files http://localhost:8089  --concurrency 16  --timeout 1500 (seconds)  --poll-ms 250
+-k keeps the catalogue entries whose id contains TEXT (one test: -k <its id>). Exit status 1 when a test fails.";
+
 async fn real_main() -> Result<i32, String> {
     let args: Vec<String> = std::env::args().skip(1).collect();
     let cmd = args.first().cloned().unwrap_or_default();
+    if matches!(cmd.as_str(), "--help" | "-h" | "help") {
+        println!("{USAGE}");
+        return Ok(0);
+    }
     let (opts, flags) = options(&args[args.len().min(1)..]);
     let get = |k: &str, d: &str| opts.get(k).cloned().unwrap_or_else(|| d.to_string());
     let timeout = Duration::from_secs(get("--timeout", "1500").parse().map_err(|_| "--timeout must be seconds")?);
@@ -58,7 +68,7 @@ async fn real_main() -> Result<i32, String> {
             }
             Ok(i32::from(!rep.ok))
         }
-        _ => Err("usage: doc-e2e run|all66 ... (see the module comment in src/main.rs)".into()),
+        _ => Err(format!("unknown command {cmd:?}\n{USAGE}")),
     }
 }
 
