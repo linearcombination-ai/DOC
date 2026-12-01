@@ -26,8 +26,8 @@ on:
 # A newer push cancels an older plain run on the same ref; a run that carries an end-to-end marker in its commit message is never cancelled by a
 # later push (its own group), because those runs take tens of minutes.
 concurrency:
-  group: platform-rs-${{ github.ref }}-${{ contains(github.event.head_commit.message, '[e2e') && github.sha || 'plain' }}
-  cancel-in-progress: ${{ !contains(github.event.head_commit.message, '[e2e') }}
+  group: platform-rs-${{ github.ref }}-${{ (contains(github.event.head_commit.message, '[e2e') || contains(github.event.head_commit.message, '[bench]')) && github.sha || 'plain' }}
+  cancel-in-progress: ${{ !(contains(github.event.head_commit.message, '[e2e') || contains(github.event.head_commit.message, '[bench]')) }}
 
 permissions:
   contents: read
@@ -56,6 +56,7 @@ jobs:
       docx: ${{ steps.sel.outputs.docx }}
       pdf_look: ${{ steps.sel.outputs.pdf_look }}
       e2e_fresh: ${{ steps.sel.outputs.e2e_fresh }}
+      bench: ${{ steps.sel.outputs.bench }}
     steps:
       - id: sel
         env:
@@ -76,14 +77,15 @@ jobs:
             case "$MSG" in *"[pdf]"*) want="$want,pdf-look";; esac
             # a fresh-clone proof: needs no images and no stack, so it does not pull the stack job in
             case "$MSG" in *"[e2e-fresh]"*) want="$want,e2e-fresh";; esac
+            case "$MSG" in *"[bench]"*) want="$want,bench";; esac
           fi
           has() { case ",$want," in *,all,*|*,"$1",*) echo true;; *) echo false;; esac; }
           # the stack job (build + smoke) is also needed by every end-to-end job
-          stack=$(has stack); for j in e2e-api e2e-ui ops e2e-native all66 docx pdf-look; do [ "$(has $j)" = true ] && stack=true; done
+          stack=$(has stack); for j in e2e-api e2e-ui ops e2e-native all66 docx pdf-look; do [ "$(has $j)" = true ] && stack=true; done; case ",$want," in *,bench,*) stack=true;; esac
           {
             echo "static=$(has static)"; echo "rust=$(has rust)"; echo "stack=$stack"
             echo "e2e_api=$(has e2e-api)"; echo "e2e_ui=$(has e2e-ui)"; echo "ops=$(has ops)"
-            echo "e2e_native=$(has e2e-native)"; case ",$want," in *,all66,*) echo "all66=true";; *) echo "all66=false";; esac; echo "docx=$(has docx)"; echo "pdf_look=$(has pdf-look)"; echo "e2e_fresh=$(has e2e-fresh)"  # all66 is slow: only when named, not by [all]
+            echo "e2e_native=$(has e2e-native)"; case ",$want," in *,all66,*) echo "all66=true";; *) echo "all66=false";; esac; echo "docx=$(has docx)"; echo "pdf_look=$(has pdf-look)"; echo "e2e_fresh=$(has e2e-fresh)"; case ",$want," in *,bench,*) echo "bench=true";; *) echo "bench=false";; esac  # all66 is slow: only when named, not by [all]
           } >> "$GITHUB_OUTPUT"
           echo "selected: $want" | tee -a "$GITHUB_STEP_SUMMARY"
 
@@ -1292,3 +1294,53 @@ jobs:
           rustup toolchain install 1.94.0 --profile minimal
           if RUSTUP_TOOLCHAIN=1.94.0 cargo check --workspace --locked --ignore-rust-version > "$RUNNER_TEMP/older.log" 2>&1; then echo "1.94.0 unexpectedly builds"; exit 1; fi
           grep -m3 -E "^error|-->" "$RUNNER_TEMP/older.log"
+
+  # ---------------------------------------------------------------------------------------------------------------------------------------------
+  # The shell benchmark (marker [bench], never started by [all]): the same harness file on exp/platform-ts and exp/platform-rs (platform-X/bench/bench.py) drives
+  # this branch's compose stack over its public HTTP API on the same runner type, one matrix entry per group of cases (each under 30 minutes). It measures only;
+  # no shell code is touched. Results: the artifact bench-<group> (results.jsonl, env.json, series/, logs/, plans/).
+  # ---------------------------------------------------------------------------------------------------------------------------------------------
+  bench:
+    name: Bench ${{ matrix.group }}
+    needs: [plan, build]
+    if: ${{ always() && needs.build.result == 'success' && needs.plan.outputs.bench == 'true' }}
+    runs-on: ubuntu-24.04
+    timeout-minutes: 30
+    strategy:
+      fail-fast: false
+      matrix:
+        group: [latency, concurrency, bible-docx, bible-pdf, nearcap, limits]
+    env:
+      COMPOSE_PROFILES: ""  # the default stack: no pyworker (the worker makes the docx with engine core and the PDF with Prince itself)
+      ASSET_CACHING_PERIOD: "1440"
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/download-artifact@v4
+        with:
+          pattern: image-*
+          path: ${{ runner.temp }}/images
+          merge-multiple: true
+      - name: Load images
+        run: for f in "${{ runner.temp }}"/images/*.tar; do docker load -i "$f"; done
+      - name: Runner facts, and the third-party image pulled beforehand (so the pull is not in a timed start)
+        working-directory: platform-rs
+        run: |
+          mkdir -p ../ci-out
+          { echo "== lscpu"; lscpu | head -20; echo "== memory"; free -m; echo "== disk"; df -h /; echo "== docker"; docker info 2>/dev/null | grep -E 'Server Version|Cgroup|Storage Driver|CPUs|Total Memory'; } | tee ../ci-out/runner.txt
+          docker compose pull valkey
+      - name: Benchmark group ${{ matrix.group }}
+        timeout-minutes: 28
+        run: python3 platform-rs/bench/bench.py ${{ matrix.group }} --compose-dir platform-rs --worker-mem-var WORKER_MEM --raised-mem 10g --out ci-out --budget-min 25
+      - name: Summary
+        if: always()
+        run: python3 platform-rs/bench/summarize.py ci-out | tee -a "$GITHUB_STEP_SUMMARY"
+      - name: Tear down
+        if: always()
+        working-directory: platform-rs
+        run: docker compose down -v -t 2
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: bench-${{ matrix.group }}
+          path: ci-out
+          retention-days: 30
