@@ -835,8 +835,10 @@ jobs:
           merge-multiple: true
       - name: Load images
         run: for f in "${{ runner.temp }}"/images/*.tar; do docker load -i "$f"; done
-      - name: Start the stack (stage deadlines, job deadline and worker memory raised for this request)
+      - name: Start the stack (stage deadlines, job deadline and worker memory raised for this request; DOCX_ENGINE=compare, so the 594-resource document goes through both docx writers)
         working-directory: platform-ts
+        env:
+          DOCX_ENGINE: compare
         run: |
           for i in api worker gateway frontend; do docker tag "doc-ts/$i:ci" "doc-ts/$i:local"; done
           mkdir -p ../ci-out
