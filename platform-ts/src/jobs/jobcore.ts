@@ -14,6 +14,22 @@ const KeyOut = z.union([z.object({ ok: z.literal(true), key: z.string(), layout:
 const ParseOut = z.union([z.object({ ok: z.literal(true), books: Loose, findings: z.array(Loose), title1: z.string(), title2: z.string() }), Fail])
 const AssembleOut = z.union([z.object({ ok: z.literal(true), key: z.string(), layout: z.string(), parts: z.array(Loose), findings: z.array(Loose) }), Fail])
 
+const HtmlOut = z.union([z.object({ ok: z.literal(true), html: z.string() }), Fail])
+
+/** What the core needs to write the HTML document of a request (the `html` format, and the source of the PDF). */
+export interface HtmlInput {
+  /** `doc`: DOC's own header and CSS around the parts; `proposed`: the proposed look's skeleton and CSS; `pdf`: the docx's look as a PDF source. */
+  look: "doc" | "proposed" | "pdf"
+  /** DOC's `assembly_layout_kind` (the compact layouts use the compact header). */
+  layout: string
+  book: string
+  title1: string
+  title2: string
+  /** What Python's `datetime.now().ctime()` gave: the `doc` look prints it in its header ("generated on ..."). */
+  timestring: string
+  parts: { content: string; use_section_visual_separator?: unknown }[]
+}
+
 export type Finding = z.infer<typeof Loose>
 export type RequestKey = { ok: true; key: string; layout: string } | { ok: false; violations: unknown[]; message: string }
 
@@ -45,5 +61,15 @@ export class JobCore {
     if (out.kind === "violations")
       throw new JobError("invalid_request", `the request is not valid: ${JSON.stringify(out.violations ?? [])}`, { transient: false })
     throw new JobError("core_failure", `the interleaver failed (${out.kind}): ${out.error ?? ""}`, { transient: false, detail: { kind: out.kind } })
+  }
+
+  /** The HTML document of a request, made by the core (the same text the Python seam wrote). */
+  async html(input: HtmlInput, signal: AbortSignal): Promise<string> {
+    const out = HtmlOut.parse(JSON.parse(await this.#thread.call("job_html", JSON.stringify(input), signal)))
+    if (out.ok) return out.html
+    throw new JobError("core_failure", `the HTML document could not be made (${out.kind}): ${out.error ?? ""}`, {
+      transient: false,
+      detail: { kind: out.kind },
+    })
   }
 }

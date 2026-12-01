@@ -10,7 +10,7 @@
  * (`errors.ts`); nothing is swallowed (findings travel with the result). The function has no Redis in it: the queue
  * adapter (`worker.ts`) supplies `JobContext`.
  */
-import { readdir, readFile, statfs, writeFile } from "node:fs/promises"
+import { open, readdir, readFile, statfs, writeFile } from "node:fs/promises"
 import { join } from "node:path"
 import type { Redis } from "ioredis"
 import type { Acquirer } from "../acquirer/acquirer.ts"
@@ -22,6 +22,7 @@ import type { Lookup } from "../service/lookup.ts"
 import type { Log } from "../util/log.ts"
 import type { JobConfig } from "./config.ts"
 import { DocxJob, validateDocx, type DocumentFormat, type DocxRunner } from "./docx.ts"
+import { PdfRunner } from "./pdf.ts"
 import { sendEmailOnce, type EmailDeps } from "./email.ts"
 import { deadlineScale, scaled } from "./deadlines.ts"
 import { JobError } from "./errors.ts"
@@ -305,8 +306,51 @@ export async function runDocumentJob(deps: PipelineDeps, data: JobData, ctx: Job
       if (format === "docx") await ctx.setState(STAGE.docx)
       else if (format === "pdf") await ctx.setState(STAGE.pdf)
       const tmp = join(scratch, `out.${EXTENSION[format]}`)
+      const direct = jobs.PDF_PATH === "direct" && (format === "html" || format === "pdf")
       await timed(format === "pdf" ? STAGE.pdf : STAGE.docx, () =>
         stage(format === "pdf" ? STAGE.pdf : STAGE.docx, dl(jobs.STAGE_DOCX_DEADLINE_MS), ctx.signal, async (signal) => {
+          if (direct) {
+            // no Python: the core writes the HTML, and the PDF engine is called straight from this process
+            const pdfLook = format === "pdf" && pdfInDocxLook
+            const document = await deps.core.html(
+              {
+                look: pdfLook ? "pdf" : look,
+                layout: typeof data.request["assembly_layout_kind"] === "string" ? data.request["assembly_layout_kind"] : "1c",
+                book,
+                title1: parsed.title1,
+                title2: parsed.title2,
+                timestring: ctime(deps.now?.() ?? Date.now()),
+                parts: (format === "pdf" ? pdfParts : assembled.parts).map((p) => ({
+                  content: typeof p["content"] === "string" ? p["content"] : "",
+                  use_section_visual_separator: p["use_section_visual_separator"],
+                })),
+              },
+              signal,
+            )
+            if (format === "html") {
+              await writeDurably(tmp, document)
+              await validateDocx(tmp, "html")
+              jlog.info({ format, path: "direct", bytes: Buffer.byteLength(document) }, "document written")
+              return
+            }
+            const source = join(scratch, "pdf-source.html")
+            await writeDurably(source, document)
+            const report = await pdfRunner(jobs, deps).run({
+              htmlPath: source,
+              pdfPath: tmp,
+              deadlineMs: dl(jobs.STAGE_DOCX_DEADLINE_MS),
+              signal,
+              requestId: data.requestId,
+              usePrince: data.request["use_prince"] === true,
+            })
+            jlog.info(
+              { format, path: "direct", engine: report.engine, pid: report.pid, wallMs: report.wallMs, bytes: report.bytes, maxRssKb: report.maxRssKb },
+              "pdf engine finished",
+            )
+            if (report.note) findings.push({ code: "PdfEngineFallback", severity: "warn", detail: report.note })
+            await validateDocx(tmp, "pdf")
+            return
+          }
           const job: DocxJob = {
             version: 2,
             format,
@@ -373,6 +417,39 @@ export async function runDocumentJob(deps: PipelineDeps, data: JobData, ctx: Job
     await removeScratch(scratch).catch((e: unknown) =>
       jlog.warn({ err: e instanceof Error ? e.message : String(e), scratch }, "could not remove the scratch directory"),
     )
+  }
+}
+
+const DAYS = ["Sun", "Mon", "Tue", "Wed", "Thu", "Fri", "Sat"]
+const MONTHS = ["Jan", "Feb", "Mar", "Apr", "May", "Jun", "Jul", "Aug", "Sep", "Oct", "Nov", "Dec"]
+const two = (n: number): string => String(n).padStart(2, "0")
+
+/** Python's `datetime.now().ctime()` ("Tue Dec  1 14:03:22 2026", local time), which DOC's HTML header prints as "generated on ...". */
+export function ctime(epochMs: number): string {
+  const d = new Date(epochMs)
+  return `${DAYS[d.getDay()]} ${MONTHS[d.getMonth()]} ${String(d.getDate()).padStart(2, " ")} ${two(d.getHours())}:${two(d.getMinutes())}:${two(d.getSeconds())} ${d.getFullYear()}`
+}
+
+/** The engines of the direct PDF path (stateless: a runner per job is a few object allocations). */
+function pdfRunner(jobs: JobConfig, deps: PipelineDeps): PdfRunner {
+  return new PdfRunner({
+    engine: jobs.PDF_ENGINE === "prince" ? "prince" : jobs.PDF_ENGINE === "weasyprint" ? "weasyprint" : "auto",
+    princeBin: jobs.PRINCE_BIN,
+    weasyprintBin: jobs.WEASYPRINT_BIN,
+    memoryCeilingMb: jobs.PDF_MEMORY_CEILING_MB,
+    log: deps.log,
+    metrics: deps.metrics ?? noMetrics,
+  })
+}
+
+/** Write a file and flush it to disk before it is renamed into place (what the Python worker did with `fsync`). */
+async function writeDurably(path: string, text: string): Promise<void> {
+  const handle = await open(path, "w")
+  try {
+    await handle.writeFile(text, "utf8")
+    await handle.sync()
+  } finally {
+    await handle.close()
   }
 }
 

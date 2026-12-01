@@ -55,6 +55,14 @@ export const JobEnvSchema = z.object({
   OUTPUT_LOOK: z.enum(["doc", "proposed"]).default("doc"),
   /** `docx`: the PDF has the docx's look (the same style table: fonts, sizes, indents, spacing, running header and footer), made from the proposed-look markup; `doc`: the PDF is DOC's own HTML and CSS through the PDF engine, as before. The HTML file is not affected (see OUTPUT_LOOK). */
   PDF_LOOK: z.enum(["docx", "doc"]).default("docx"),
+  /**
+   * `direct` (default): the HTML of an html or pdf document is made by the core (`job_html`) and the PDF by Prince or WeasyPrint called straight from this
+   * process (src/jobs/pdf.ts), with no Python. `python`: the old route through the Python seam (docx_core.py), kept for rollback.
+   */
+  PDF_PATH: z.enum(["direct", "python"]).default("direct"),
+  /** The Prince command (a name on PATH or a path) and the WeasyPrint command, for the direct PDF path. */
+  PRINCE_BIN: z.string().default("prince"),
+  WEASYPRINT_BIN: z.string().default("weasyprint"),
   /** `/health/status` reports degraded when the oldest waiting job is older than this. */
   QUEUE_LAG_WARN_MS: Int(60_000),
   /** `/health/status` reports degraded when no catalog fetch succeeded within this many seconds (0: never). */

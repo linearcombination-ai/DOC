@@ -19,6 +19,9 @@ export type JobErrorCode =
   | "scratch_io"
   | "disk_space_low"
   | "pdf_unavailable"
+  | "pdf_engine_timeout"
+  | "pdf_engine_memory"
+  | "pdf_render_failed"
   | "job_stalled"
   | "internal"
 
