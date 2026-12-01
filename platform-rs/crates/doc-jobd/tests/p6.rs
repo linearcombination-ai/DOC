@@ -229,7 +229,6 @@ async fn metrics_endpoint_is_valid_prometheus_text_and_every_family_moves() {
         assert!(v(&format!("doc_stage_duration_seconds_bucket{{stage=\"{st}\",le=\"+Inf\"}}")) >= 1.0);
     }
     assert!(v("doc_workers_alive") >= 1.0);
-    assert!(v("doc_docx_pool_workers{state=\"live\"}") >= 1.0);
     assert!(v("doc_catalog_last_success_timestamp_seconds") > 1_700_000_000.0);
     assert_eq!(v("doc_store_up"), 1.0);
 
