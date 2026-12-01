@@ -1239,5 +1239,5 @@ jobs:
       - name: The same check one release older fails (so 1.95 is a minimum, not a guess)
         run: |
           rustup toolchain install 1.94.0 --profile minimal
-          if RUSTUP_TOOLCHAIN=1.94.0 cargo check --workspace --locked > "$RUNNER_TEMP/older.log" 2>&1; then echo "1.94.0 unexpectedly builds"; exit 1; fi
+          if RUSTUP_TOOLCHAIN=1.94.0 cargo check --workspace --locked --ignore-rust-version > "$RUNNER_TEMP/older.log" 2>&1; then echo "1.94.0 unexpectedly builds"; exit 1; fi
           grep -m3 -E "^error|-->" "$RUNNER_TEMP/older.log"
