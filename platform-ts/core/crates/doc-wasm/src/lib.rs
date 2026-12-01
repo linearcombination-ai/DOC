@@ -13,8 +13,13 @@ pub fn call(op: &str, input: &str) -> String {
         "job_parse" => doc_job::parse_json(input),
         #[cfg(feature = "jobs")]
         "job_assemble" => doc_job::assemble_json(input),
+        // the look of the documents: the style table as JSON, and a request's HTML document (the PDF's source, the html format)
+        #[cfg(feature = "jobs")]
+        "look_table" => doc_look::ops::look_json(),
+        #[cfg(feature = "jobs")]
+        "job_html" => doc_look::ops::html_json(input),
         #[cfg(not(feature = "jobs"))]
-        "job_parse" | "job_assemble" => String::from(r#"{"ok":false,"kind":"input","error":"this wasm build has no job ops (it is the light API module)"}"#),
+        "job_parse" | "job_assemble" | "look_table" | "job_html" => String::from(r#"{"ok":false,"kind":"input","error":"this wasm build has no job ops (it is the light API module)"}"#),
         #[cfg(feature = "fault-injection")]
         "debug_spin" => {
             let mut x: u64 = input.len() as u64 + 1;
