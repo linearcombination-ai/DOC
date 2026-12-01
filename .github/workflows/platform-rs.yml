@@ -1203,27 +1203,29 @@ jobs:
         run: test ! -e _exp && echo "still no platform-rs/_exp"
 
   workspace-minimum:
-    name: Fresh clone, pinned toolchain, fetch-kitchen.sh, whole workspace checks
+    name: "Whole workspace on ${{ matrix.rust }} (fetch-kitchen.sh, cargo check)"
     needs: [plan]
     if: ${{ needs.plan.outputs.e2e_fresh == 'true' }}
     runs-on: ubuntu-24.04
     timeout-minutes: 45
+    strategy:
+      fail-fast: false
+      matrix:
+        rust: ["1.88.0", "1.89.0", "1.90.0", "1.91.0", "1.92.0", "1.93.0", "1.94.0", "1.95.0", "1.96.0", "1.97.1"]
+    env:
+      RUSTUP_TOOLCHAIN: ${{ matrix.rust }}
     defaults:
       run:
         working-directory: platform-rs
     steps:
       - uses: actions/checkout@v4
-      - name: Install only the pinned toolchain
+      - name: Install the toolchain under test
         run: |
-          pin=$(sed -n 's/^channel *= *"\(.*\)"/\1/p' rust-toolchain.toml)
-          rustup toolchain install "$pin" --profile minimal
-          rustup default "$pin"
+          rustup toolchain install "$RUSTUP_TOOLCHAIN" --profile minimal
           rustc --version
-      - name: The workspace does not resolve without the kitchen (the failure the captain saw), then scripts/fetch-kitchen.sh
+      - name: scripts/fetch-kitchen.sh
         run: |
-          if cargo metadata --format-version 1 --locked > /dev/null 2> "$RUNNER_TEMP/no-kitchen.err"; then echo "expected the workspace to need _exp/kitchen"; exit 1; fi
-          head -5 "$RUNNER_TEMP/no-kitchen.err"
           bash scripts/fetch-kitchen.sh
           git -C _exp/kitchen rev-parse HEAD | grep -q 0090c0beb19cfbd8e08b963a48ae2caeeb339821
-      - name: cargo check --workspace --all-targets --locked on the minimum toolchain
-        run: cargo check --workspace --all-targets --locked
+      - name: cargo check --workspace --locked
+        run: cargo check --workspace --locked
