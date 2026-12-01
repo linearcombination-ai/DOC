@@ -204,7 +204,7 @@ jobs:
         shell: bash
         run: |
           mkdir -p ../ci-out
-          /usr/bin/time -v cargo test --workspace --locked -- --test-threads=2 2>&1 | tee ../ci-out/cargo-test.log | tail -80
+          /usr/bin/time -v cargo test --workspace --locked --no-fail-fast -- --test-threads=2 2>&1 | tee ../ci-out/cargo-test.log | tail -80
       - name: "doc-e2e (a standalone crate, not a workspace member): clippy and its mock-stack tests"
         shell: bash
         run: |
