@@ -115,6 +115,10 @@ def main() -> int:
     keys = {name: wait(task) for name, task in tasks.items()}
     print("keys", keys)
     fetch(keys["docx"], "docx", OUT / "luke.docx")
+    try:  # DOCX_ENGINE=compare keeps the core's own file beside the served one: the one to open in Word
+        fetch(keys["docx"], "core.docx", OUT / "luke-core.docx")
+    except OSError as e:
+        print("no core-made docx beside the served one:", e)
     fetch(keys["weasyprint"], "pdf", OUT / "luke-weasyprint.pdf")
     fetch(keys["prince"], "pdf", OUT / "luke-prince.pdf")
     docx = (OUT / "luke.docx").read_bytes()

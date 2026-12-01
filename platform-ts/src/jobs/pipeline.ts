@@ -303,6 +303,7 @@ export async function runDocumentJob(deps: PipelineDeps, data: JobData, ctx: Job
     // --- Converting: one seam call per output format (docx; or html and then pdf)
     const book = requests.find((r) => USFM_TYPES.has(r.resource_type))?.book_code ?? requests[0]?.book_code ?? ""
     const produced: { format: DocumentFormat; tmp: string }[] = []
+    let coreDocx: string | undefined
     for (const format of formats) {
       if (format === "docx") await ctx.setState(STAGE.docx)
       else if (format === "pdf") await ctx.setState(STAGE.pdf)
@@ -421,6 +422,7 @@ export async function runDocumentJob(deps: PipelineDeps, data: JobData, ctx: Job
     await writeFile(join(scratch, "findings.json"), JSON.stringify(findings))
     await placeAtomically(join(scratch, "findings.json"), findingsPath(jobs.DOCUMENT_OUTPUT_DIR, data.key))
     for (const p of produced) await placeAtomically(p.tmp, outputPath(jobs.DOCUMENT_OUTPUT_DIR, data.key, p.format))
+    if (coreDocx !== undefined) await placeAtomically(coreDocx, outputPath(jobs.DOCUMENT_OUTPUT_DIR, data.key, "docx").replace(/\.docx$/, ".core.docx"))
     jlog.info({ formats, findings: findings.length, timings }, "document placed")
 
     // --- Email: after the document exists, never allowed to fail it
@@ -464,7 +466,7 @@ function pdfRunner(jobs: JobConfig, deps: PipelineDeps): PdfRunner {
  * byte for byte (the differential test: CI runs it on every end-to-end request). A difference fails the job with the parts and the first differing bytes; the
  * Python file stays the served one.
  */
-async function compareDocxEngines(deps: PipelineDeps, signal: AbortSignal, input: DocxInput, pythonFile: string, jlog: Log): Promise<void> {
+async function compareDocxEngines(deps: PipelineDeps, signal: AbortSignal, input: DocxInput, pythonFile: string, jlog: Log): Promise<Uint8Array> {
   const started = performance.now()
   const core = await deps.core.docx(input, signal)
   const coreMs = Math.round(performance.now() - started)
@@ -484,6 +486,7 @@ async function compareDocxEngines(deps: PipelineDeps, signal: AbortSignal, input
     { parts: zipParts(core.bytes).length, paragraphs: core.meta.paragraphs, sections: core.meta.sections, coreMs, coreBytes: core.bytes.length },
     "docx engines identical: every part equal byte for byte",
   )
+  return core.bytes
 }
 
 /** Write a file and flush it to disk before it is renamed into place (what the Python worker did with `fsync`). */
