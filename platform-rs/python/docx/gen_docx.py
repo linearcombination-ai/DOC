@@ -88,6 +88,8 @@ class Body(HTMLParser):
         self.dead: set[str] = set()  # the ids of the internal links left as text (reported by `dead_link_warnings`, never one line per link)
         # one entry per body paragraph written: ("title", the resource title), ("space", "") for a line space, ("content", "") for the rest
         self.kinds: list[tuple[str, str]] = []
+        self.cur_book = ""  # the book name of the part being fed (the running header's left text); set by the caller before each part
+        self.books: list[str] = []  # the book name of each entry of `kinds`
 
     def _note_id(self, value: str) -> None:
         (self.cur_ids if self.cur is not None else self.pending_ids).append(value)
@@ -213,6 +215,7 @@ class Body(HTMLParser):
                 self.kinds.append(("title", "".join(self.cur_text).strip()))
             else:
                 self.kinds.append(("space" if style == "LineSpace" else "content", ""))
+            self.books.append(self.cur_book)
             self.xml.append(f"<w:p><w:pPr>{ppr}</w:pPr>{marks}{runs}</w:p>")
 
 
@@ -243,8 +246,8 @@ def dead_link_warnings(dead: set[str]) -> list[str]:
     return out
 
 
-def header_rid(title: str, titles: list[str]) -> str:
-    return f"rIdHR{titles.index(title)}" if title else "rIdH2"
+def header_rid(book: str, title: str, headers: list[tuple[str, str]]) -> str:
+    return f"rIdHR{headers.index((book, title))}" if title else "rIdH2"
 
 
 def with_section_break(paragraph: str, sect_pr: str) -> str:
@@ -252,7 +255,7 @@ def with_section_break(paragraph: str, sect_pr: str) -> str:
     return paragraph.replace("</w:pPr>", sect_pr + "</w:pPr>", 1)
 
 
-def plan_sections(kinds: list[tuple[str, str]]) -> tuple[list[str], list[int]]:
+def plan_sections(kinds: list[tuple[str, str]], books: list[str] | None = None) -> tuple[list[str], list[int]]:
     """Cut the body into continuous sections at the resource titles, so the running header names the resource of the page, never a later one.
 
     `kinds` has one entry per body paragraph: ("title", the Heading 1 text), ("space", "") for a line-space paragraph, ("content", "") for the rest.
@@ -263,42 +266,79 @@ def plan_sections(kinds: list[tuple[str, str]]) -> tuple[list[str], list[int]]:
       last of them, so a page never carries a title that has no content of its own;
     * content before the first title belongs to a first section with the label "" (the header names no resource).
     """
+    labels, _books, ends = plan_sections_by_book(kinds, books)
+    return labels, ends
+
+
+def plan_sections_by_book(kinds: list[tuple[str, str]], books: list[str] | None = None) -> tuple[list[str], list[str], list[int]]:
+    """[`plan_sections`] when the running header also names a book: `books` has the book name of every entry of `kinds` (None: one book throughout).
+    Returns (the label of every section, the book name of every section, the index of the last paragraph of every section but the last).
+    A section has one book: it is the book of its title (of its first content when it has no title yet), and content of another book after content
+    ends the section and starts one with the same label and the new book (a chapter of the next language); a title of another book than the section's
+    does the same. A section before the first title has no label and the header of the document's own book."""
     labels = [""]
+    sbooks = [books[0] if books else ""]
     ends: list[int] = []
     has_content = False
     for i, (kind, label) in enumerate(kinds):
+        b = books[i] if books else ""
         if kind == "content":
+            if not has_content:
+                if labels[-1]:
+                    sbooks[-1] = b
+            elif labels[-1] and b != sbooks[-1]:
+                ends.append(i - 1)
+                labels.append(labels[-1])
+                sbooks.append(b)
             has_content = True
         elif kind == "title":
             if not has_content:
                 labels[-1] = label
-            elif label != labels[-1]:
+                sbooks[-1] = b
+            elif label != labels[-1] or b != sbooks[-1]:
                 ends.append(i - 1)
                 labels.append(label)
+                sbooks.append(b)
                 has_content = False
-    return labels, ends
+    return labels, sbooks, ends
 
 
 def build(parts: list[dict[str, object]], book: str, title1: str, title2: str, year: int) -> tuple[bytes, list[str]]:
-    """The package and its warnings. `year` is the copyright year of the license line: the year of the generation date, given by the caller."""
-    contents = [c for c in (part.get("content") for part in parts) if isinstance(c, str)]
+    """The package and its warnings. `year` is the copyright year of the license line: the year of the generation date, given by the caller.
+
+    `book` is the book of the document as a whole (the cover's running header). A part may carry `book_name`, the book's name in the language the part is
+    made for: the running header of its page names that book (a part without one keeps the name of the part before it, the first the document's `book`)."""
+    contents: list[str] = []
+    part_books: list[str] = []
+    current = book
+    for part in parts:
+        c = part.get("content")
+        if not isinstance(c, str):
+            continue
+        named = part.get("book_name")
+        if isinstance(named, str) and named:
+            current = named
+        contents.append(c)
+        part_books.append(current)
     probe = Body(frozenset(), None)
     for c in contents:
         probe.feed(c)
     probe.close()
     p = Body(frozenset(probe.written), frozenset(probe.anchors & probe.written))
-    for c in contents:
+    for c, b in zip(contents, part_books):
+        p.cur_book = b
         p.feed(c)
     p.close()
 
-    labels, ends = plan_sections(p.kinds)
-    titles = list(dict.fromkeys(t for t in labels if t))
+    labels, label_books, ends = plan_sections_by_book(p.kinds, p.books)
+    # one header per (book, resource title): the same resource of another language's book has its own
+    headers = list(dict.fromkeys((b, t) for b, t in zip(label_books, labels) if t))
     xml = list(p.xml)
     for i, last in enumerate(ends):
-        xml[last] = with_section_break(xml[last], base_docx.sect(LOOK, False, header_rid(labels[i], titles), "rIdF2", continuous=i > 0))
-    final_sect = base_docx.sect(LOOK, False, header_rid(labels[-1], titles), "rIdF2", continuous=len(labels) > 1)
+        xml[last] = with_section_break(xml[last], base_docx.sect(LOOK, False, header_rid(label_books[i], labels[i], headers), "rIdF2", continuous=i > 0))
+    final_sect = base_docx.sect(LOOK, False, header_rid(label_books[-1], labels[-1], headers), "rIdF2", continuous=len(labels) > 1)
 
-    base = base_docx.build_base(LOOK, title1, title2, "", book, titles, year)
+    base = base_docx.build_base(LOOK, title1, title2, "", book, [t for _, t in headers], year, [b for b, _ in headers])
     zin = zipfile.ZipFile(io.BytesIO(base))
     out = io.BytesIO()
     with zipfile.ZipFile(out, "w", zipfile.ZIP_DEFLATED) as z:

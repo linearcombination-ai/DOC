@@ -29,11 +29,13 @@ fn first_difference(a: &[u8], b: &[u8]) -> usize {
 
 fn check(name: &str) {
     let job: Value = serde_json::from_slice(&read(&format!("fixtures/{name}.json"))).expect("fixture json");
-    let parts: Vec<&str> = job["parts"].as_array().expect("parts").iter().filter_map(|p| p["content"].as_str()).collect();
+    let with_content: Vec<&Value> = job["parts"].as_array().expect("parts").iter().filter(|p| p["content"].is_string()).collect();
+    let parts: Vec<&str> = with_content.iter().filter_map(|p| p["content"].as_str()).collect();
+    let books: Vec<&str> = with_content.iter().map(|p| p["book_name"].as_str().unwrap_or("")).collect();
     let text = |k: &str| job[k].as_str().unwrap_or("").to_string();
     let (book, t1, t2) = (text("book"), text("title1"), text("title2"));
     let year = i32::try_from(job["year"].as_i64().expect("fixture year")).expect("year");
-    let (zip, built) = build_docx(&Job { book: &book, title1: &t1, title2: &t2, year, parts: &parts }).expect("build");
+    let (zip, built) = build_docx(&Job { book: &book, title1: &t1, title2: &t2, year, parts: &parts, books: &books }).expect("build");
     let want = parts_of(&read(&format!("golden/{name}.docx")));
     let got = parts_of(&zip);
     assert_eq!(want.iter().map(|p| &p.0).collect::<Vec<_>>(), got.iter().map(|p| &p.0).collect::<Vec<_>>(), "{name}: the parts differ in name or order");
@@ -74,6 +76,25 @@ fn a_book_name_title_shares_the_section_of_the_resource_title_after_it() {
 }
 
 #[test]
+fn each_languages_section_names_its_own_book_in_the_header() {
+    check("languages");
+    // and what the golden is for: Cebuano's resources under "Lucas", English's under "Luke", a nameless part keeps the one before it
+    let job: Value = serde_json::from_slice(&read("fixtures/languages.json")).expect("fixture json");
+    let with_content: Vec<&Value> = job["parts"].as_array().expect("parts").iter().filter(|p| p["content"].is_string()).collect();
+    let parts: Vec<&str> = with_content.iter().filter_map(|p| p["content"].as_str()).collect();
+    let books: Vec<&str> = with_content.iter().map(|p| p["book_name"].as_str().unwrap_or("")).collect();
+    let (zip, built) = build_docx(&Job { book: "Lucas", title1: "One", title2: "Two", year: 2026, parts: &parts, books: &books }).unwrap();
+    assert_eq!(built.header_parts, 4, "ULB and TN, in each of the two books");
+    let all = parts_of(&zip);
+    let left_text = |name: &str| {
+        let xml = String::from_utf8(all.iter().find(|p| p.0 == name).unwrap().1.clone()).unwrap();
+        let start = xml.find("<w:t xml:space=\"preserve\">").unwrap() + "<w:t xml:space=\"preserve\">".len();
+        xml[start..xml[start..].find('<').unwrap() + start].to_string()
+    };
+    assert_eq!(["word/header3.xml", "word/header4.xml", "word/header5.xml", "word/header6.xml"].map(left_text), ["Lucas", "Lucas", "Luke", "Luke"]);
+}
+
+#[test]
 fn links_without_a_written_bookmark_are_text_and_repeated_ids_have_one_bookmark() {
     check("links-edge")
 }
@@ -101,7 +122,7 @@ fn character_references_are_pythons() {
 #[test]
 fn the_package_has_one_header_part_per_resource_title_and_a_cover() {
     let parts = [r#"<h1 class="resource-title">ULB</h1><p class="ulb-text">a</p>"#, r#"<h1 class="resource-title">TN</h1><p>b</p>"#, r#"<h1 class="resource-title">ULB</h1><p>c</p>"#];
-    let (zip, built) = build_docx(&Job { book: "Jude", title1: "One", title2: "", year: 2026, parts: &parts }).unwrap();
+    let (zip, built) = build_docx(&Job { book: "Jude", title1: "One", title2: "", year: 2026, parts: &parts, books: &[] }).unwrap();
     assert_eq!(built.header_parts, 2, "two distinct titles");
     assert_eq!(built.sections, 3);
     let names: Vec<String> = parts_of(&zip).into_iter().map(|p| p.0).collect();
@@ -120,7 +141,7 @@ fn bookmark_names_are_the_pythons() {
 #[test]
 fn the_copyright_year_is_the_one_given_and_the_author_is_doc() {
     for year in [2026, 2027, 2099] {
-        let (zip, _) = build_docx(&Job { book: "Jude", title1: "One", title2: "Two", year, parts: &["<p>x</p>"] }).unwrap();
+        let (zip, _) = build_docx(&Job { book: "Jude", title1: "One", title2: "Two", year, parts: &["<p>x</p>"], books: &[] }).unwrap();
         let parts = parts_of(&zip);
         let get = |name: &str| String::from_utf8(parts.iter().find(|p| p.0 == name).unwrap().1.clone()).unwrap();
         assert!(get("word/document.xml").contains(&format!("©{year} Wycliffe Associates")));

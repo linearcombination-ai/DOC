@@ -263,6 +263,12 @@ pub struct Part {
     pub is_rtl: bool,
     pub contained_in_two_column_section: bool,
     pub add_page_break: bool,
+    /// The language and (lower-case) book code the part was made for, set by the interleaver and written only when the caller asks for it
+    /// (`tag_scope`): the docx writer names the book of each language in the running header from it.
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub lang: Option<String>,
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub book: Option<String>,
 }
 
 impl Part {
@@ -272,6 +278,8 @@ impl Part {
             is_rtl,
             contained_in_two_column_section: false,
             add_page_break: false,
+            lang: None,
+            book: None,
         }
     }
     pub fn two_col(mut self, on: bool) -> Part {

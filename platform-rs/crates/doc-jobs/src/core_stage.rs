@@ -117,7 +117,7 @@ pub struct CoreResult {
 pub fn run_core_with_readers(request: &Value, infos: &[RepoInfo], unresolved: &[Value], readers: &HashMap<String, Arc<dyn RepoReader>>, structure: &str, generate_docx: bool, html_shapes: bool) -> Result<CoreResult, JobError> {
     let p = prepare(request).map_err(|v| JobError::permanent("invalid_request", v.iter().map(|x| x.message.clone()).collect::<Vec<_>>().join("; ")))?;
     let parsed = parse(&p, infos, readers, generate_docx, html_shapes)?;
-    let (parts, findings) = assemble(&p, parsed.books, structure, unresolved, parsed.findings)?;
+    let (parts, findings) = assemble(&p, parsed.books, structure, unresolved, parsed.findings, &parsed.book_names)?;
     Ok(CoreResult { parts, findings, title1: parsed.title1, title2: parsed.title2 })
 }
 

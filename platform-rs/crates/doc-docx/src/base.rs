@@ -121,7 +121,8 @@ pub fn header_part(index: usize) -> String {
 }
 
 /// The base parts in the order the Python writes them (name, bytes).
-pub fn build_base(look: &Look, title1: &str, title2: &str, title3: &str, book: &str, resource_titles: &[String], year: i32) -> Vec<(String, Vec<u8>)> {
+/// `resource_books` is the book of the running header written for each resource title (parallel to `resource_titles`; a missing entry: `book`).
+pub fn build_base(look: &Look, title1: &str, title2: &str, title3: &str, book: &str, resource_titles: &[String], resource_books: &[String], year: i32) -> Vec<(String, Vec<u8>)> {
     let page_x_of_y = para(
         "Footer",
         "",
@@ -155,7 +156,7 @@ pub fn build_base(look: &Look, title1: &str, title2: &str, title3: &str, book: &
         ("word/_rels/footer2.xml.rels".into(), x(format!(r#"{rels_head}<Relationship Id="rIdI2" Type="{REL}/image" Target="media/image2.png"/></Relationships>"#))),
     ];
     for (i, title) in resource_titles.iter().enumerate() {
-        parts.push((format!("word/{}", header_part(i)), x(hdr("hdr", &running_header(book, title)))));
+        parts.push((format!("word/{}", header_part(i)), x(hdr("hdr", &running_header(resource_books.get(i).map_or(book, String::as_str), title)))));
     }
     parts.push(("word/media/image1.png".into(), IMAGE1_PNG.to_vec()));
     parts.push(("word/media/image2.png".into(), IMAGE2_PNG.to_vec()));

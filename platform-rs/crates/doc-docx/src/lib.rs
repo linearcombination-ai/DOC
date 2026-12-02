@@ -25,6 +25,9 @@ pub struct Job<'a> {
     /// The copyright year of the license line: the year of the generation date, given by the caller.
     pub year: i32,
     pub parts: &'a [&'a str],
+    /// The book name of each part (the running header's left text for the page it lands on), parallel to `parts`; an empty string or a missing entry
+    /// keeps the name of the part before it, the first `book`. Empty slice: `book` throughout.
+    pub books: &'a [&'a str],
 }
 
 /// The finished package: its files in the order the Python writes them, and what the writer noticed.

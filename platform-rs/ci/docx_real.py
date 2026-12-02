@@ -62,6 +62,16 @@ def resource_types(api: str, lang: str, book: str) -> list[str]:
     return out
 
 
+def book_name_in_list(api: str, lang: str, book: str) -> str:
+    """The name the book list of the language (the one the wizard shows) gives the book: `/book_codes_for_lang/<lang>` answers `[[code, name], ...]`."""
+    raw = get_json(f"{api}/book_codes_for_lang/{lang}")
+    if isinstance(raw, list):
+        for item in raw:
+            if isinstance(item, list) and len(item) >= 2 and item[0] == book and isinstance(item[1], str):
+                return item[1]
+    return ""
+
+
 def request_docx(api: str, files: str, body: dict[str, JsonValue], suffixes: tuple[str, ...], out: Path, stem: str, timeout_s: int = 1500, path: str = "/documents_docx") -> str:
     answer = json.loads(http(f"{api}{path}", body))
     task = str(answer["task_id"])
@@ -174,6 +184,10 @@ def main() -> int:
     say(f"parts the writer received: {len(spec['parts'])}; <a> with an internal href: {len(re.findall(r'<a [^>]*href=.#', joined))}, with an external href: {len(re.findall(r'<a [^>]*href=.https?://', joined))}, elements with an id: {len(re.findall(r' id=.', joined))}")
     new_doc, old_doc = docx_check.Docx.open(out / "new.docx"), docx_check.Docx.open(old)
     new_res, old_res = docx_check.run_all(out / "new.docx"), docx_check.run_all(old)
+    expected_books = {n for n in (book_name_in_list(a.api, lang, a.book) for lang in a.langs.split(",")) if n}
+    shown_books = docx_check.header_books(new_doc)
+    book_problems = docx_check.header_books_problems(new_doc, expected_books)
+    say(f"running header, left: shows {shown_books}; the book lists of {a.langs} name the book {sorted(expected_books)}: {'PASS' if not book_problems else 'FAIL ' + '; '.join(book_problems)}")
     say("")
     say("| check | old generator (same parts) | new generator |")
     say("|---|---|---|")
@@ -193,7 +207,7 @@ def main() -> int:
     say("")
     say(f"Heading 1 titles in the document: {len(titles)} ({', '.join(dict.fromkeys(titles))})")
     pages_old, pages_new = render_pages(old, out), render_pages(out / "new.docx", out)
-    report: dict[str, object] = {"checks_new": new_res, "checks_old": old_res}
+    report: dict[str, object] = {"checks_new": new_res, "checks_old": old_res, "header_books": {"shown": shown_books, "expected": sorted(expected_books), "problems": book_problems}}
     if pages_old is None or pages_new is None:
         say("LibreOffice or pdftotext unavailable: no page report")
     else:
@@ -224,7 +238,7 @@ def main() -> int:
     if summary:
         with open(summary, "a", encoding="utf-8") as f:
             f.write("\n".join(lines) + "\n")
-    return 1 if any(new_res.values()) else 0
+    return 1 if any(new_res.values()) or book_problems else 0
 
 
 def docx_check_licence() -> set[str]:
