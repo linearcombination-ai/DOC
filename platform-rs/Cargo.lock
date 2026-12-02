@@ -765,8 +765,12 @@ dependencies = [
 name = "doc-usfm"
 version = "0.0.4"
 dependencies = [
+ "bttwriter",
  "doc-model",
+ "fancy-regex 0.14.0",
+ "mise",
  "serde_json",
+ "unicode-general-category",
  "usfm_onion",
 ]
 

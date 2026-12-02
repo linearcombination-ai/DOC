@@ -102,3 +102,73 @@ async fn redis_store_contract() {
     let store = RedisStore::connect(&redis.url(), "c").await.unwrap();
     contract(&store, "redis").await;
 }
+
+fn app_job(id: &str, kind: &str) -> NewJob {
+    NewJob { task_id: id.into(), dedup_key: format!("{kind}:{id}"), kind: kind.into(), payload: "{}".into(), request_id: "req-test".into() }
+}
+
+#[tokio::test(flavor = "multi_thread")]
+async fn memory_store_claims_only_its_kinds() {
+    let s = MemStore::new().with_kinds(&["docx".to_string()]);
+    s.enqueue(app_job("a1", "stet.docx"), TTL).await.unwrap();
+    s.enqueue(job("d1", "kd"), TTL).await.unwrap();
+    let c = s.next("w", 1, Duration::from_millis(200), TTL).await.unwrap().expect("the docx job");
+    assert_eq!(c.task_id, "d1");
+    assert!(s.next("w", 2, Duration::from_millis(100), TTL).await.unwrap().is_none(), "the stet job is not this worker's");
+    assert_eq!(s.status("a1").await.unwrap().unwrap().state, PENDING, "and it stays queued");
+}
+
+/// Lanes: DOC's kinds on DOC's stream, each app kind on its own; a worker restricted to some kinds reads only those streams, so a worker of
+/// the other group never sees (and so never has to hand back) a job that is not its own; retry, release, promotion, health and recovery follow the lane.
+#[tokio::test(flavor = "multi_thread")]
+async fn redis_lanes_keep_each_workers_kinds_apart() {
+    let dir = TempDir::new("lanes");
+    let redis = Redis::start(&dir.path().join("redis"), false).await;
+    let kinds = |l: &[&str]| l.iter().map(|k| (*k).to_string()).collect::<Vec<_>>();
+    let doc = RedisStore::connect(&redis.url(), "l").await.unwrap().with_kinds(&kinds(&["docx", "html"])).unwrap();
+    let apps = RedisStore::connect(&redis.url(), "l").await.unwrap().with_kinds(&kinds(&["stet.docx", "passages.docx"])).unwrap();
+    let everything = RedisStore::connect(&redis.url(), "l").await.unwrap();
+    assert!(RedisStore::connect(&redis.url(), "l").await.unwrap().with_kinds(&kinds(&["stet.doc"])).is_err(), "a typo is an error, not a worker that serves nothing");
+
+    // enqueue from a node that serves nothing in particular
+    everything.enqueue(app_job("s1", "stet.docx"), TTL).await.unwrap();
+    everything.enqueue(app_job("p1", "passages.docx"), TTL).await.unwrap();
+    everything.enqueue(job("d1", "kd"), TTL).await.unwrap();
+    assert_eq!(everything.health().await.unwrap().queued, 3, "health counts every lane");
+
+    let d = doc.next("doc", 1, Duration::from_millis(300), TTL).await.unwrap().expect("the DOC worker gets the docx job");
+    assert_eq!(d.task_id, "d1");
+    assert!(doc.next("doc", 2, Duration::from_millis(200), TTL).await.unwrap().is_none(), "and nothing of the apps");
+    let a1 = apps.next("apps", 1, Duration::from_millis(300), TTL).await.unwrap().expect("the apps worker gets an app job");
+    let a2 = apps.next("apps", 2, Duration::from_millis(300), TTL).await.unwrap().expect("and the other");
+    let mut ids = vec![a1.task_id.clone(), a2.task_id.clone()];
+    ids.sort();
+    assert_eq!(ids, ["p1", "s1"]);
+    assert!(apps.next("apps", 3, Duration::from_millis(200), TTL).await.unwrap().is_none(), "and nothing of DOC's");
+
+    // retry: parked, promoted onto the job's own lane, claimed by its own worker again
+    let last = JobFailure { code: "repo_unavailable".into(), message: "x".into(), retryable: true };
+    assert!(apps.retry_later(&a1.lease, Duration::from_millis(200), &last).await.unwrap());
+    tokio::time::sleep(Duration::from_millis(300)).await;
+    assert_eq!(apps.promote_due(10).await.unwrap(), 1);
+    assert!(doc.next("doc", 3, Duration::from_millis(200), TTL).await.unwrap().is_none(), "the promoted app job is not on DOC's lane");
+    let again = apps.next("apps", 4, Duration::from_millis(500), TTL).await.unwrap().expect("promoted onto the app lane");
+    assert_eq!((again.task_id.as_str(), again.attempt), (a1.task_id.as_str(), 2));
+
+    // release goes back to the lane; completion clears it
+    assert!(apps.release(&again.lease).await.unwrap());
+    let third = apps.next("apps", 5, Duration::from_millis(500), TTL).await.unwrap().expect("released onto the app lane");
+    assert!(apps.complete(&third.lease, "r", TTL).await.unwrap());
+    assert!(apps.complete(&a2.lease, "r", TTL).await.unwrap());
+    assert!(doc.complete(&d.lease, "r", TTL).await.unwrap());
+    let h = everything.health().await.unwrap();
+    assert_eq!((h.queued, h.running, h.delayed), (0, 0, 0), "every lane is empty");
+
+    // a worker of the apps group that died: its job is recovered onto its lane by a live worker of that group
+    everything.enqueue(app_job("s2", "stet.docx"), TTL).await.unwrap();
+    let lost = apps.next("apps", 6, Duration::from_millis(500), Duration::from_millis(200)).await.unwrap().expect("claimed");
+    tokio::time::sleep(Duration::from_millis(400)).await;
+    assert_eq!(apps.reap_stalled("apps-2", Duration::from_millis(100), 10).await.unwrap(), 1, "recovered");
+    let back = apps.next("apps-2", 7, Duration::from_millis(500), TTL).await.unwrap().expect("re-claimed on the app lane");
+    assert_eq!((back.task_id.as_str(), back.attempt), (lost.task_id.as_str(), 2));
+}

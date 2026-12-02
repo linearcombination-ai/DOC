@@ -54,12 +54,17 @@ RUN apt-get update \
 COPY --from=builder /build/platform-rs/target/release/doc-jobd /usr/local/bin/doc-jobd
 COPY --from=kitchen /kitchen.rev /app/kitchen.rev
 COPY --chown=doc:doc backend/templates/html /app/templates/html
+# the STET word lists and the Reviewer's Guide files: data, read at run time (never compiled in); they stay where they are in the repository until the last stage
+COPY --chown=doc:doc backend/stet/data /app/data/stet
+COPY --chown=doc:doc backend/passages/data /app/data/passages
 
 ENV DOC_SHELL_ADDR=0.0.0.0:8081 \
     DOC_JOBD_ROLE=all \
     DOC_SHELL_MODE=fixed \
     DOC_SHELL_LOG_FORMAT=json \
     DOC_TEMPLATES_DIR=/app/templates/html \
+    DOC_STET_DIR=/app/data/stet \
+    DOC_PASSAGES_DIR=/app/data/passages \
     DOC_JOBD_OUTPUT_DIR=/app/document_output \
     RESOURCE_ASSETS_DIR=/app/assets_download \
     DOC_HEALTH_URL=http://127.0.0.1:8081/health/status \

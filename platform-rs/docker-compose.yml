@@ -86,6 +86,8 @@ services:
     environment:
       <<: *core-env
       DOC_JOBD_ROLE: worker
+      # DOC's kinds only: the STET and Passages kinds are served by `worker-apps` (one stream per lane, see crates/doc-jobs/src/redis_store.rs)
+      DOC_JOBD_KINDS: docx,html
       DOC_JOBD_OPS_ADDR: 0.0.0.0:8082
       DOC_HEALTH_URL: http://127.0.0.1:8082/health/status
       DOC_JOBD_CONCURRENCY: ${WORKER_CONCURRENCY:-2}
@@ -111,6 +113,30 @@ services:
     pids_limit: 256
     stop_grace_period: 180s
     logging: *logging
+
+  # The second worker: the same image, serving only the STET and Passages kinds, with a memory limit of its own (their documents are small tables; DOC's
+  # PDF needs 8g and must not share a limit with them, and a runaway app job must not take DOC's worker down).
+  worker-apps:
+    extends:
+      service: worker
+    image: doc-rs/worker:${DOC_RS_TAG:-local}
+    environment:
+      <<: *core-env
+      DOC_JOBD_ROLE: worker
+      DOC_JOBD_KINDS: stet.docx,passages.docx
+      DOC_JOBD_OPS_ADDR: 0.0.0.0:8082
+      DOC_HEALTH_URL: http://127.0.0.1:8082/health/status
+      DOC_JOBD_CONCURRENCY: ${WORKER_APPS_CONCURRENCY:-2}
+      DOC_JOBD_DRAIN_DEADLINE_MS: "120000"
+      FROM_EMAIL_ADDRESS: ${FROM_EMAIL_ADDRESS:-foo@example.com}
+      SEND_EMAIL: ${SEND_EMAIL:-false}
+      SMTP_HOST: ${SMTP_HOST:-localhost}
+      SMTP_PORT: ${SMTP_PORT:-587}
+      SMTP_USER: ${SMTP_USER:-}
+      SMTP_PASSWORD: ${SMTP_PASSWORD:-}
+      SMTP_TLS: ${SMTP_TLS:-starttls}
+    mem_limit: ${WORKER_APPS_MEM:-2g}
+    cpus: ${WORKER_APPS_CPUS:-1.0}
 
   gateway:
     image: doc-rs/gateway:${DOC_RS_TAG:-local}

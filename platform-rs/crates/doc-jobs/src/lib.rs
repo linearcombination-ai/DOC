@@ -7,6 +7,7 @@
 //! * [`api`]: the HTTP routes.
 
 pub mod api;
+pub mod dispatch;
 pub mod mem_store;
 pub mod model;
 pub mod output;

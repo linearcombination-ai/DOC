@@ -50,11 +50,18 @@ struct State {
 pub struct MemStore {
     state: Mutex<State>,
     wake: Notify,
+    /// Claim only these kinds (`DOC_JOBD_KINDS`); `None`: every kind.
+    kinds: Option<Vec<String>>,
 }
 
 impl MemStore {
     pub fn new() -> MemStore {
         MemStore::default()
+    }
+    /// A store that claims only jobs of `kinds` (the others stay queued).
+    pub fn with_kinds(mut self, kinds: &[String]) -> MemStore {
+        self.kinds = Some(kinds.to_vec());
+        self
     }
     fn with<T>(&self, f: impl FnOnce(&mut State) -> T) -> Result<T, StoreError> {
         let mut g = self.state.lock().map_err(|e| StoreError::Unavailable(format!("poisoned: {e}")))?;
@@ -139,7 +146,12 @@ impl JobStore for MemStore {
         loop {
             let notified = self.wake.notified();
             let got = self.with(|s| {
-                while let Some(id) = s.queue.pop_front() {
+                let wanted = |s: &State, id: &String| match (&self.kinds, s.jobs.get(id)) {
+                    (Some(kinds), Some(rec)) => kinds.contains(&rec.kind),
+                    _ => true,
+                };
+                while let Some(at) = s.queue.iter().position(|id| wanted(s, id)) {
+                    let Some(id) = s.queue.remove(at) else { break };
                     let Some(rec) = s.jobs.get_mut(&id) else { continue };
                     if matches!(rec.st, St::Done | St::Failed) {
                         continue;
@@ -148,7 +160,7 @@ impl JobStore for MemStore {
                     rec.attempt += 1;
                     rec.st = St::Running;
                     rec.owner = owner.clone();
-                    let claim = Claim { task_id: id.clone(), kind: rec.kind.clone(), payload: rec.payload.clone(), attempt: rec.attempt, request_id: rec.request_id.clone(), lease: Lease { task_id: id.clone(), stream_id: String::new(), owner: owner.clone() } };
+                    let claim = Claim { task_id: id.clone(), kind: rec.kind.clone(), payload: rec.payload.clone(), attempt: rec.attempt, request_id: rec.request_id.clone(), lease: Lease { task_id: id.clone(), stream_id: String::new(), owner: owner.clone(), kind: rec.kind.clone() } };
                     s.leases.insert(id, (owner, Instant::now() + lease_ttl));
                     return Some(claim);
                 }

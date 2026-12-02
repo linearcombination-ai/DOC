@@ -1,6 +1,6 @@
 #!/usr/bin/env bash
 # Operations scenarios against the running compose stack (run in the directory of docker-compose.yml, after the stack is healthy):
-#   OUT=ci-out SOAK_MINUTES=8 bash ci/ops.sh [scenario ...]        scenarios: limits drain kill engine valkey api burst rollback soak   (default: all, in that order)
+#   OUT=ci-out SOAK_MINUTES=8 bash ci/ops.sh [scenario ...]        scenarios: limits apps drain kill engine valkey api burst rollback soak   (default: all, in that order)
 # One line per check: PASS/FAIL name seconds detail. Exit 1 if any FAIL. Evidence (logs, JSON) goes to $OUT/ops-*.
 # The scenarios are the P6 fault tests carried over to containers: SIGTERM drain, SIGKILL mid-job (docker kill and a crash inside the container), Valkey restart, API crash, burst, soak, rollback.
 set -uo pipefail
@@ -53,7 +53,7 @@ until_state() { # task id, state substring, timeout: wait until the job reports 
   done
   return 1
 }
-ALL=(limits drain kill engine valkey api burst rollback soak)
+ALL=(limits apps drain kill engine valkey api burst rollback soak)
 LIST=("$@"); [ "${#LIST[@]}" -eq 0 ] && LIST=("${ALL[@]}")
 want() { for w in "${LIST[@]}"; do [ "$w" = "$1" ] && return 0; done; return 1; }
 
@@ -63,13 +63,29 @@ if want limits; then
   # resource limits actually applied (docker inspect), restart policy and stop grace period per container
   {
     echo "service memory_limit_mb nano_cpus restart_policy stop_timeout"
-    for s in valkey api worker gateway frontend; do
+    for s in valkey api worker worker-apps gateway frontend; do
       id=$(cid "$s"); [ -z "$id" ] && continue
       mem=$(docker inspect -f '{{.HostConfig.Memory}}' "$id")
       echo "$s $(( mem / 1048576 )) $(docker inspect -f '{{.HostConfig.NanoCpus}} {{.HostConfig.RestartPolicy.Name}} {{index .Config "StopTimeout"}}' "$id")"
     done
   } | tee "$OUT/ops-limits.txt"
   if awk 'NR>1 && $2==0 {bad=1} END {exit bad}' "$OUT/ops-limits.txt"; then pass limits-applied "$(( $(now) - t ))" "every service has a memory limit"; else bad limits-applied "$(( $(now) - t ))" "a service runs without a memory limit"; fi
+fi
+
+# ---------------------------------------------------------------------------------------------------------------------------------------------
+# The second worker (same image, DOC_JOBD_KINDS=stet.docx,passages.docx): it is up next to the DOC worker, has a memory limit of its own, and DOC's documents
+# are made with it stopped and again with it running (each kind is on its own stream, so neither worker can take the other's jobs).
+if want apps; then
+  t=$(now)
+  ups=$(curl -fsS --max-time 10 "$API/metrics" 2>/dev/null | grep -c '^doc_worker_up{.*role="worker"} 1$')
+  mem_doc=$(docker inspect -f '{{.HostConfig.Memory}}' "$(cid worker)"); mem_apps=$(docker inspect -f '{{.HostConfig.Memory}}' "$(cid worker-apps)")
+  kinds_doc=$(docker inspect -f '{{range .Config.Env}}{{println .}}{{end}}' "$(cid worker)" | grep '^DOC_JOBD_KINDS='); kinds_apps=$(docker inspect -f '{{range .Config.Env}}{{println .}}{{end}}' "$(cid worker-apps)" | grep '^DOC_JOBD_KINDS=')
+  if [ "$ups" -ge 2 ] && [ "$mem_apps" != 0 ] && [ "$mem_apps" != "$mem_doc" ]; then pass two-workers-up "$(( $(now) - t ))" "$ups workers report alive; limits $(( mem_doc / 1048576 )) MB (DOC) and $(( mem_apps / 1048576 )) MB (apps); $kinds_doc; $kinds_apps"; else bad two-workers-up "$(( $(now) - t ))" "workers up=$ups doc=$mem_doc apps=$mem_apps"; fi
+  t=$(now); docker compose stop -t 30 worker-apps >/dev/null 2>&1
+  id=$(lg submit doc 7); with_apps_down=$(lg wait "$id" 180 | python3 -c 'import sys,json; print(json.load(sys.stdin)["state"])' 2>/dev/null)
+  docker compose start worker-apps >/dev/null 2>&1; wait_running worker-apps 120
+  id=$(lg submit doc 8); with_apps_up=$(lg wait "$id" 180 | python3 -c 'import sys,json; print(json.load(sys.stdin)["state"])' 2>/dev/null)
+  if [ "$with_apps_down" = SUCCESS ] && [ "$with_apps_up" = SUCCESS ]; then pass doc-with-apps-worker-down-and-up "$(( $(now) - t ))" "a DOC document is made with worker-apps stopped ($with_apps_down) and running ($with_apps_up)"; else bad doc-with-apps-worker-down-and-up "$(( $(now) - t ))" "stopped=$with_apps_down running=$with_apps_up"; fi
 fi
 
 # ---------------------------------------------------------------------------------------------------------------------------------------------
