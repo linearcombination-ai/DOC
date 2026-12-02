@@ -1243,6 +1243,9 @@ def g_ui_max(c: Ctx) -> None:
         reqs = c.plan("ui_max", lambda: best)
         c.warm(reqs, "ui_max")
         whole_bible_case(c, "ui_max_default", reqs, "docx", None, timeout=900, need_s=300, rung=len(reqs))
+        # the wizard also offers a PDF (Prince) of the same selection: the engine holds the whole document, so it is the larger user of memory
+        whole_bible_case(c, "ui_max_pdf_default", reqs, "pdf", None, timeout=900, need_s=400, rung=len(reqs))
+        whole_bible_case(c, "ui_max_pdf_raised", reqs, "pdf", c.a.raised_mem, timeout=1200, need_s=400, rung=len(reqs))
 
 
 GROUPS = {
