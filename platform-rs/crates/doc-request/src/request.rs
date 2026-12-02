@@ -430,7 +430,7 @@ pub fn slugify(value: &str) -> String {
     }
 }
 
-fn slug_group<'a>(values: impl Iterator<Item = &'a str>, noun: &str, max_len: usize) -> String {
+pub fn slug_group<'a>(values: impl Iterator<Item = &'a str>, noun: &str, max_len: usize) -> String {
     let mut unique: Vec<String> = Vec::new();
     for v in values {
         let s = slugify(v);

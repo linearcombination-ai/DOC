@@ -38,6 +38,14 @@ impl Clock {
         civil(self.secs()).0
     }
 
+    /// The date and time (UTC) as `(year, month, day, hour, minute, second)`: what a "generated on" line prints.
+    pub fn parts(&self) -> (i32, u32, u32, u32, u32, u32) {
+        let secs = self.secs();
+        let (y, m, d) = civil(secs);
+        let rem = secs.rem_euclid(86_400);
+        (y, m as u32, d as u32, (rem / 3600) as u32, (rem % 3600 / 60) as u32, (rem % 60) as u32)
+    }
+
     /// `datetime.now().ctime()`: "Wed Nov 25 05:12:03 2026".
     pub fn ctime(&self) -> String {
         let secs = self.secs();

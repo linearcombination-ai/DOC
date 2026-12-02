@@ -1,0 +1,159 @@
+//! The document job (the seam to the writer): everything the Passages docx writer needs, decided by the core, as pure data. **Paragraphs, not HTML**: a
+//! cell is a list of paragraphs, each a list of runs (the verse number as a superscript marker, text, the bridge note), and the keep-together plan is
+//! computed over those same paragraphs.
+
+use serde::{Deserialize, Serialize};
+
+use crate::build::{bridge_note, Built, Passage, Row};
+use crate::compat::Compat;
+use crate::model::PassagesRequest;
+use crate::planner::{column_widths, plan_row, RowPlan};
+
+pub const JOB_VERSION: u32 = 1;
+
+#[derive(Clone, Copy, Debug, PartialEq, Eq, Serialize, Deserialize)]
+pub struct NowParts {
+    pub year: i32,
+    pub month: u32,
+    pub day: u32,
+    pub hour: u32,
+    pub minute: u32,
+    pub second: u32,
+}
+
+/// One run of a cell paragraph.
+#[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(tag = "kind", content = "text", rename_all = "snake_case")]
+pub enum Run {
+    /// A verse number (superscript, character style `versemarker` as in DOC's HTML).
+    Marker(String),
+    Text(String),
+    /// The note under a verse that is a bridge's text (italic).
+    Note(String),
+}
+
+impl Run {
+    pub fn text(&self) -> &str {
+        match self {
+            Run::Marker(t) | Run::Text(t) | Run::Note(t) => t,
+        }
+    }
+}
+
+#[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize)]
+pub struct JobParagraph {
+    pub runs: Vec<Run>,
+}
+
+impl JobParagraph {
+    /// What the planner measures and Word shows: the text of all runs.
+    pub fn len(&self) -> usize {
+        self.runs.iter().map(|r| r.text().chars().count()).sum()
+    }
+    pub fn is_empty(&self) -> bool {
+        self.runs.is_empty()
+    }
+}
+
+#[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize)]
+pub struct JobCell {
+    pub reference_text: String,
+    pub is_available: bool,
+    /// The passage's paragraphs after the reference line (none when the passage is not available).
+    pub paragraphs: Vec<JobParagraph>,
+}
+
+#[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize)]
+pub struct JobRow {
+    /// One entry per column; `None` is an empty cell (a passage with no counterpart in the other language).
+    pub cells: Vec<Option<JobCell>>,
+    pub plan: RowPlan,
+}
+
+#[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize)]
+pub struct PassagesDocJob {
+    pub version: u32,
+    pub header_text: String,
+    /// `Generated on %Y-%m-%d %H:%M:%S` (English only, as built, register P19).
+    pub footer_text: String,
+    pub now: NowParts,
+    pub has_lang1: bool,
+    /// Column widths in EMU.
+    pub column_widths: Vec<i64>,
+    pub rows: Vec<JobRow>,
+    /// The flags that were on when the job was made (as the findings file says too).
+    pub compat: Vec<String>,
+}
+
+/// The paragraphs of a passage's cell, the way `html4docx` lays out DOC's concatenated verse spans: every verse starts with its marker in the paragraph
+/// the text is in, its first paragraph continues that paragraph, and each further paragraph (a poetry line, a continuation) opens a new one; the next verse
+/// carries on in the last paragraph.
+pub fn cell_paragraphs(p: &Passage) -> Vec<JobParagraph> {
+    let mut out: Vec<JobParagraph> = Vec::new();
+    let mut cur = JobParagraph { runs: Vec::new() };
+    for v in &p.verses {
+        cur.runs.push(Run::Marker(v.marker.clone()));
+        for (i, text) in v.paragraphs.iter().enumerate() {
+            if i == 0 {
+                cur.runs.push(Run::Text(text.clone()));
+            } else {
+                out.push(std::mem::replace(&mut cur, JobParagraph { runs: vec![Run::Text(text.clone())] }));
+            }
+        }
+        if let Some((a, b)) = v.bridge {
+            cur.runs.push(Run::Note(bridge_note(a, b)));
+        }
+    }
+    if !cur.is_empty() {
+        out.push(cur);
+    }
+    out
+}
+
+fn job_cell(p: &Passage) -> JobCell {
+    JobCell { reference_text: p.localized_reference.clone(), is_available: p.is_available, paragraphs: if p.is_available { cell_paragraphs(p) } else { Vec::new() } }
+}
+
+pub fn build_job(req: &PassagesRequest, built: &Built, now: &NowParts, compat: &Compat) -> PassagesDocJob {
+    let widths = column_widths(built.has_lang1);
+    let rows: Vec<JobRow> = built
+        .rows
+        .iter()
+        .enumerate()
+        .map(|(i, Row { lang0, lang1 })| {
+            let mut cells = vec![lang0.as_ref().map(job_cell)];
+            if built.has_lang1 {
+                cells.push(lang1.as_ref().map(job_cell));
+            }
+            // the lengths the planner sees: the reference line, then the passage's paragraphs
+            let lengths: Vec<(usize, Vec<usize>)> = cells
+                .iter()
+                .enumerate()
+                .filter_map(|(col, c)| {
+                    c.as_ref().map(|c| {
+                        let mut l = vec![c.reference_text.chars().count()];
+                        l.extend(c.paragraphs.iter().map(JobParagraph::len));
+                        (col, l)
+                    })
+                })
+                .collect();
+            let refs: Vec<(usize, &[usize])> = lengths.iter().map(|(c, l)| (*c, l.as_slice())).collect();
+            JobRow { plan: plan_row(&refs, &widths, i), cells }
+        })
+        .collect();
+    // DOC's add_header tests only `if lang1_name:`, independent of whether a second column exists
+    let header_text = match &req.lang1_name {
+        Some(n1) if !n1.is_empty() => format!("Passages: {}/{}", req.lang0_name, n1),
+        _ => format!("Passages: {}", req.lang0_name),
+    };
+    PassagesDocJob {
+        version: JOB_VERSION,
+        header_text,
+        footer_text: format!("Generated on {:04}-{:02}-{:02} {:02}:{:02}:{:02}", now.year, now.month, now.day, now.hour, now.minute, now.second),
+        now: *now,
+        has_lang1: built.has_lang1,
+        column_widths: widths,
+        rows,
+        compat: compat.on().into_iter().map(str::to_string).collect(),
+    }
+}

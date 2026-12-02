@@ -1,0 +1,30 @@
+[package]
+name = "doc-passages"
+description = "Passages as pure functions over data: reference parsing (Reviewer's Guide, verse list), the passage builder with pairing by identity, the keep-together planner, the document job (paragraphs, not HTML). No I/O, no clock."
+version.workspace = true
+edition.workspace = true
+rust-version.workspace = true
+publish.workspace = true
+
+[lints]
+workspace = true
+
+# Only the lower crates (`ci/check_deps.py`): no shell, no interleaver, no STET.
+[dependencies]
+doc-contract.workspace = true
+doc-model.workspace = true
+doc-lookup.workspace = true
+doc-request = { path = "../doc-request" }
+doc-verse = { path = "../doc-verse" }
+doc-wordread = { path = "../doc-wordread" }
+regex = "1"
+serde = { workspace = true }
+serde_json = { workspace = true }
+sha2 = { workspace = true }
+thiserror = { workspace = true }
+unicode-general-category = "1"
+
+[dev-dependencies]
+flate2 = "1"
+doc-usfm = { path = "../doc-usfm" }
+doc-canon = { path = "../doc-canon" }
