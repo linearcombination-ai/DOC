@@ -1,0 +1,149 @@
+//! The compatibility flags of Passages: the platform's `as_built`/`fixed` pattern (`doc_contract::Mode`), one boolean per register entry, a flag named
+//! for the **fixed** behaviour it switches on. `Compat::as_built()` reproduces DOC's Python (flags off) except for the two things the captain decided
+//! to change in both modes:
+//!
+//! * **Pairing** (register P1): the two languages' passages are paired by the identity of the reference, never by position, so lists of unequal length
+//!   or in a different order cannot drop or misalign a passage. This is not a flag: there is no mode in which Passages pairs by position.
+//! * **Bridges** (P4, [`Compat::bridge_text_under_each_member`]): a verse that a resource writes inside a bridge (`19-20`) shows the bridge's text under
+//!   every member, with a note. A named flag, **on in both presets**; switching it off (`-bridge_text_under_each_member`) restores Python's empty cell,
+//!   and the finding `bridged_verse_empty` says so.
+
+use doc_contract::Mode;
+
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub struct Compat {
+    /// P5: a cross-chapter range covers the chapters between its ends (as built they are skipped).
+    pub middle_chapters: bool,
+    /// D34: the section headings after a verse stay out of the verse (as built they are nested in it).
+    pub headings_apart: bool,
+    /// The text of a `\w` word is taken as written, with no space around it (as built the sidecar's habit: `nôtre :`). A source transform.
+    pub tight_word_markup: bool,
+    /// A note leaves no gap in the text (as built it reads `Pai .`). A source transform.
+    pub tight_notes: bool,
+    /// P12: the verse-list preset sorts verses by number (as built as strings: 19 before 2).
+    pub numeric_verse_sort: bool,
+    /// P4, captain's option (a): a bridged verse shows the bridge's text under each member with a note. On in both presets.
+    pub bridge_text_under_each_member: bool,
+}
+
+pub const FLAG_NAMES: [&str; 6] = ["middle_chapters", "headings_apart", "tight_word_markup", "tight_notes", "numeric_verse_sort", "bridge_text_under_each_member"];
+
+#[derive(Clone, Debug, PartialEq, Eq, thiserror::Error)]
+pub enum CompatError {
+    #[error("unknown compat flag `{0}` (known: middle_chapters, headings_apart, tight_word_markup, tight_notes, numeric_verse_sort, bridge_text_under_each_member)")]
+    UnknownFlag(String),
+    #[error("unknown mode `{0}` (known: as_built, fixed)")]
+    UnknownMode(String),
+}
+
+impl Compat {
+    pub const fn as_built() -> Compat {
+        Compat { middle_chapters: false, headings_apart: false, tight_word_markup: false, tight_notes: false, numeric_verse_sort: false, bridge_text_under_each_member: true }
+    }
+    pub const fn fixed() -> Compat {
+        Compat { middle_chapters: true, headings_apart: true, tight_word_markup: true, tight_notes: true, numeric_verse_sort: true, bridge_text_under_each_member: true }
+    }
+    pub const fn from_mode(mode: Mode) -> Compat {
+        match mode {
+            Mode::AsBuilt => Compat::as_built(),
+            Mode::Fixed => Compat::fixed(),
+        }
+    }
+
+    fn flags(&self) -> [bool; 6] {
+        [self.middle_chapters, self.headings_apart, self.tight_word_markup, self.tight_notes, self.numeric_verse_sort, self.bridge_text_under_each_member]
+    }
+
+    /// Switch single flags on top of this set: a comma list turns names on, a name with `-` in front turns it off (`middle_chapters,-bridge_text_under_each_member`).
+    pub fn with_overrides(mut self, list: &str) -> Result<Compat, CompatError> {
+        for raw in list.split(',').map(str::trim).filter(|s| !s.is_empty()) {
+            let (on, name) = match raw.strip_prefix('-') {
+                Some(n) => (false, n),
+                None => (true, raw),
+            };
+            match name {
+                "middle_chapters" => self.middle_chapters = on,
+                "headings_apart" => self.headings_apart = on,
+                "tight_word_markup" => self.tight_word_markup = on,
+                "tight_notes" => self.tight_notes = on,
+                "numeric_verse_sort" => self.numeric_verse_sort = on,
+                "bridge_text_under_each_member" => self.bridge_text_under_each_member = on,
+                other => return Err(CompatError::UnknownFlag(other.to_string())),
+            }
+        }
+        Ok(self)
+    }
+
+    /// `DOC_PASSAGES_MODE` (`as_built` by default, the captain's call) and `DOC_PASSAGES_COMPAT` (the individual flags on top of it).
+    pub fn from_env() -> Result<Compat, CompatError> {
+        Compat::from_values(std::env::var("DOC_PASSAGES_MODE").ok().as_deref(), std::env::var("DOC_PASSAGES_COMPAT").ok().as_deref())
+    }
+
+    /// [`Compat::from_env`] over given values (the environment is read in one place, so tests need not touch it).
+    pub fn from_values(mode: Option<&str>, flags: Option<&str>) -> Result<Compat, CompatError> {
+        let base = match mode.map(str::trim).filter(|m| !m.is_empty()) {
+            None => Compat::as_built(),
+            Some(m) if m.eq_ignore_ascii_case("as_built") => Compat::as_built(),
+            Some(m) if m.eq_ignore_ascii_case("fixed") => Compat::fixed(),
+            Some(other) => return Err(CompatError::UnknownMode(other.to_string())),
+        };
+        match flags {
+            Some(list) => base.with_overrides(list),
+            None => Ok(base),
+        }
+    }
+
+    /// The verse layer's view of this set (`doc-verse`): the bridge-aware lookup is the bridge flag.
+    pub const fn verse(&self) -> doc_verse::Compat {
+        doc_verse::Compat {
+            bridge_aware_lookup: self.bridge_text_under_each_member,
+            middle_chapters: self.middle_chapters,
+            headings_apart: self.headings_apart,
+            spaced_flat_text: false,
+            tight_word_markup: self.tight_word_markup,
+            tight_notes: self.tight_notes,
+        }
+    }
+
+    /// The flags that are on, in declaration order.
+    pub fn on(&self) -> Vec<&'static str> {
+        FLAG_NAMES.iter().zip(self.flags()).filter(|(_, on)| *on).map(|(n, _)| *n).collect()
+    }
+
+    /// How this set differs from `as_built()`: `+name` for a flag on that the preset has off, `-name` for one off that it has on. Empty for the default.
+    pub fn differences_from_as_built(&self) -> Vec<String> {
+        let base = Compat::as_built().flags();
+        FLAG_NAMES.iter().zip(self.flags()).zip(base).filter(|((_, now), b)| now != b).map(|((n, now), _)| format!("{}{n}", if now { '+' } else { '-' })).collect()
+    }
+}
+
+impl Default for Compat {
+    fn default() -> Self {
+        Compat::as_built()
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn presets_overrides_and_differences() {
+        assert_eq!(Compat::as_built().on(), vec!["bridge_text_under_each_member"], "the bridge rule is on in both presets");
+        assert_eq!(Compat::fixed().on().len(), FLAG_NAMES.len());
+        assert!(Compat::as_built().differences_from_as_built().is_empty());
+        assert_eq!(Compat::fixed().differences_from_as_built(), vec!["+middle_chapters", "+headings_apart", "+tight_word_markup", "+tight_notes", "+numeric_verse_sort"]);
+        let c = Compat::as_built().with_overrides("middle_chapters, -bridge_text_under_each_member").unwrap();
+        assert_eq!(c.differences_from_as_built(), vec!["+middle_chapters", "-bridge_text_under_each_member"]);
+        assert_eq!(Compat::as_built().with_overrides("nope"), Err(CompatError::UnknownFlag("nope".into())));
+    }
+
+    #[test]
+    fn mode_and_flags_from_values() {
+        assert_eq!(Compat::from_values(None, None), Ok(Compat::as_built()));
+        assert_eq!(Compat::from_values(Some("fixed"), None), Ok(Compat::fixed()));
+        assert_eq!(Compat::from_values(Some(" As_Built "), Some("numeric_verse_sort")).map(|c| c.numeric_verse_sort), Ok(true));
+        assert_eq!(Compat::from_values(Some("loose"), None), Err(CompatError::UnknownMode("loose".into())));
+        assert!(Compat::fixed().verse().bridge_aware_lookup && !Compat::fixed().verse().spaced_flat_text);
+    }
+}

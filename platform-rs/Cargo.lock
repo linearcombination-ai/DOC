@@ -716,6 +716,27 @@ dependencies = [
 ]
 
 [[package]]
+name = "doc-passages"
+version = "0.0.4"
+dependencies = [
+ "doc-canon",
+ "doc-contract",
+ "doc-lookup",
+ "doc-model",
+ "doc-request",
+ "doc-usfm",
+ "doc-verse",
+ "doc-wordread",
+ "flate2",
+ "regex",
+ "serde",
+ "serde_json",
+ "sha2 0.11.1",
+ "thiserror",
+ "unicode-general-category",
+]
+
+[[package]]
 name = "doc-ports"
 version = "0.0.4"
 dependencies = [

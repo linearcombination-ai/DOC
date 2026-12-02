@@ -1,0 +1,31 @@
+//! doc-passages: Passages as pure functions over data (no I/O, no clock, no `unsafe`).
+//!
+//! ```text
+//! RgParagraphs (doc-wordread)      --rg-->         BibleReference[]  (+ localisation)
+//! verse-list text                  --verse_list--> BibleReference[]
+//! request + BookVerses (doc-verse) --build-->      Passage rows, paired by identity, with findings
+//! rows                             --job-->        PassagesDocJob (paragraphs; the keep-together plan is computed over them)
+//! request + flags                  --keys-->       the cache key (DOC's in as_built)
+//! ```
+//!
+//! [`Compat`] is the compatibility switch (`DOC_PASSAGES_MODE`, `DOC_PASSAGES_COMPAT`): `as_built()` reproduces DOC's Python, `fixed()` repairs what the
+//! earlier reports registered. Two things differ from Python in **both** modes by the captain's call: the pairing of the two languages (by identity, never
+//! by position) and the bridged verses (the bridge's text under every member, with a note). Where Python is silent the core reports a [`Finding`].
+
+pub mod build;
+pub mod compat;
+pub mod job;
+pub mod keys;
+pub mod model;
+pub mod planner;
+pub mod pytext;
+pub mod refs;
+pub mod rg;
+pub mod verse_list;
+
+pub use build::{build, get_passages, pair, plan_language, reference_suffix, BuildError, Built, LangInput, LangPlan, Passage, PassageVerse, Row};
+pub use compat::{Compat, CompatError, FLAG_NAMES};
+pub use job::{build_job, cell_paragraphs, JobCell, JobParagraph, JobRow, NowParts, PassagesDocJob, Run};
+pub use keys::{passages_key, python_key};
+pub use model::{BibleReference, BibleReferenceWithAvailability, Finding, PassagesRequest, Severity};
+pub use planner::RowPlan;

@@ -111,7 +111,7 @@ impl Dirs {
         let mut n = 0;
         for e in rd.flatten() {
             let name = e.file_name().to_string_lossy().to_string();
-            let ours = name.ends_with(".docx") || name.ends_with(".html") || name.ends_with(".pdf") || name.ends_with(".findings.json") || name.ends_with(".parts.json");
+            let ours = name.ends_with(".docx") || name.ends_with(".html") || name.ends_with(".pdf") || name.ends_with(".findings.json") || name.ends_with(".parts.json") || name.ends_with(".job.json");
             if !ours || !e.file_type().is_ok_and(|t| t.is_file()) {
                 continue;
             }

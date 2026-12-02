@@ -111,7 +111,7 @@ fn is_text(path: &str) -> bool {
 
 /// DOC's `filter_usfm_files`: the first file's suffix decides how the book code is looked for: in the stem of a `.usfm` file, in the
 /// whole path (which includes the repository directory's name) of a `.txt` file.
-fn filter_usfm_files(files: &[String], book: &str) -> Vec<String> {
+pub fn filter_usfm_files(files: &[String], book: &str) -> Vec<String> {
     let code = book.to_lowercase();
     let Some(first) = files.first() else { return Vec::new() };
     if first.ends_with(".usfm") {
@@ -124,7 +124,7 @@ fn filter_usfm_files(files: &[String], book: &str) -> Vec<String> {
 }
 
 /// What a USFM resource turned out to be on disk.
-enum UsfmFound {
+pub enum UsfmFound {
     /// No USFM file names the book: DOC builds an empty book and goes on.
     None,
     /// One file holds the book.
@@ -136,7 +136,7 @@ enum UsfmFound {
 /// DOC's `usfm_asset_file` over one repository: the `.usfm` files one level below its directory, else its `.txt` files, else the `.txt`
 /// files two levels below it (`title.txt` excluded); the files of the book are those named for the book code; more than one file is a Writer
 /// repository whose files (the chunk files and `front/title.txt`) are handed to the stitcher.
-fn find_usfm(ws: &Workspace, reader: &dyn RepoReader, segment: &str, book: &str) -> Result<UsfmFound, JobError> {
+pub fn find_usfm(ws: &Workspace, reader: &dyn RepoReader, segment: &str, book: &str) -> Result<UsfmFound, JobError> {
     let found = booklist::find_usfm_files(ws, segment);
     let chosen = filter_usfm_files(&found, book);
     match chosen.len() {
