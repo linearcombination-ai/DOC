@@ -46,7 +46,7 @@ fn the_footer_has_the_page_number_on_the_centre_stop_and_the_time_on_the_right_s
     let footer = Document::parse(&footer_xml).unwrap();
     let ps: Vec<Node> = footer.descendants().filter(|n| is(*n, "p")).collect();
     assert_eq!(ps.len(), 1, "{footer_xml}");
-    let usable = 12240 - 2 * 1440;
+    let usable = 11906 - 2 * 1440;
     // exactly two stops, the centre at half of the text width and the right at all of it: before, the style's stops and the paragraph's own (python-docx's A4 positions)
     // both applied, and the time came to rest on a second centre stop, next to the number
     assert_eq!(effective_tabs(&styles, ps[0]), vec![("center".to_string(), usable / 2), ("right".to_string(), usable)], "{styles_xml}");
@@ -68,7 +68,7 @@ fn the_footer_has_the_page_number_on_the_centre_stop_and_the_time_on_the_right_s
 }
 
 #[test]
-fn the_look_is_docs_own_noto_sans_letter_one_inch_and_the_columns_fill_the_text_width() {
+fn the_look_is_docs_own_noto_sans_a4_one_inch_and_the_columns_fill_the_text_width() {
     let docx = make(&[passage("Psalm 1:1-2", poetry(2))], &[passage("Salmo 1:1-2", poetry(2))]);
     let styles = part(&docx, "word/styles.xml");
     assert!(styles.contains(r#"w:ascii="Noto Sans""#) && !styles.contains("Cambria"), "the body font is DOC's");
@@ -77,22 +77,23 @@ fn the_look_is_docs_own_noto_sans_letter_one_inch_and_the_columns_fill_the_text_
         assert!(styles.contains(&format!(r#"w:styleId="{id}""#)), "{id}");
     }
     let xml = part(&docx, "word/document.xml");
-    assert!(xml.contains(r#"<w:pgSz w:w="12240" w:h="15840"/><w:pgMar w:top="1440" w:right="1440" w:bottom="1440" w:left="1440" w:header="720" w:footer="720" w:gutter="0"/>"#), "{xml}");
+    assert!(xml.contains(r#"<w:pgSz w:w="11906" w:h="16838"/><w:pgMar w:top="1440" w:right="1440" w:bottom="1440" w:left="1440" w:header="720" w:footer="720" w:gutter="0"/>"#), "{xml}");
     let doc = Document::parse(&xml).unwrap();
     let tbl = doc.descendants().find(|n| is(*n, "tbl")).unwrap();
     let grid: Vec<i64> = kids(kids(tbl, "tblGrid")[0], "gridCol").iter().map(|c| attr(*c, "w").unwrap().parse().unwrap()).collect();
-    assert_eq!(grid, [4680, 4680]);
+    assert_eq!(grid, [4513, 4513]);
     // a row's cells have the grid's widths
     let tcw: Vec<i64> = kids(kids(tbl, "tr")[0], "tc").iter().map(|c| attr(kids(*c, "tcPr")[0], "w").map_or_else(|| attr(kids(kids(*c, "tcPr")[0], "tcW")[0], "w").unwrap().parse().unwrap(), |_| 0)).collect();
-    assert_eq!(tcw, [4680, 4680]);
+    assert_eq!(tcw, [4513, 4513]);
     // one language: the whole text width
     let one = part(&make(&[passage("Psalm 1:1-2", verse(1))], &[]), "word/document.xml");
-    assert!(one.contains(r#"<w:gridCol w:w="9360"/>"#), "{one}");
+    assert!(one.contains(r#"<w:gridCol w:w="9026"/>"#), "{one}");
     // verse numbers are DOC's character style, not direct formatting; the reference styles and the keep-together properties are as before
     assert!(xml.contains(r#"<w:rStyle w:val="VerseNumber"/>"#) && !xml.contains("<w:vertAlign"), "{xml}");
     assert!(xml.contains(r#"<w:rStyle w:val="AvailableReference"/>"#) && xml.contains("<w:keepNext/><w:keepLines/>"));
-    // header: a blank line, then the grey text, in the Header style of the look
+    // header: a blank line, then the text, in the Header style of the look; neither header nor footer sets a colour (DOC's own text colour: no grey chrome)
     let header = part(&docx, "word/header1.xml");
+    assert!(!header.contains("w:color") && !part(&docx, "word/footer1.xml").contains("w:color"), "header and footer take DOC's text colour");
     assert!(header.contains(r#"<w:pStyle w:val="Header"/>"#) && header.contains("Passages: English/French"), "{header}");
 }
 

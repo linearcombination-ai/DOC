@@ -120,7 +120,7 @@ pub static LOOK: Look = Look {
     size_pt: 12.0,
     line: ("auto", 1.0),
     after_pt: 4.0,
-    page: Page { width_in: 8.5, height_in: 11.0, top_in: 1.0, bottom_in: 1.0, left_in: 1.0, right_in: 1.0, header_in: 0.5, footer_in: 0.5 },
+    page: Page { width_in: 210.0 / 25.4, height_in: 297.0 / 25.4, top_in: 1.0, bottom_in: 1.0, left_in: 1.0, right_in: 1.0, header_in: 0.5, footer_in: 0.5 },
     styles: &[
         Style { id: "Normal", name: "Normal", based_on: None, css: Some("p"), ..D },
         Style { id: "Title", name: "Title", next: Some("BodyText"), css: Some("h1.title"), bold: Some(true), color: BLACK, size_pt: Some(16.0), align: Some("center"), before_pt: Some(15.0), after_pt: Some(8.0), keep_next: true, keep_lines: true, ..D },
@@ -134,8 +134,8 @@ pub static LOOK: Look = Look {
         Style { id: "ListBullet2", name: "List Bullet 2", list_kind: Some("bullet"), contextual_spacing: true, q_format: false, tabs: &[("clear", 720)], left_in: Some(0.0), first_line_in: Some(0.0), ..D },
         Style { id: "ListNumber", name: "List Number", list_kind: Some("number"), contextual_spacing: true, q_format: false, left_in: Some(0.5), ..D },
         Style { id: "LicenseText", name: "License Text", size_pt: Some(10.0), after_pt: Some(0.0), q_format: false, ..D },
-        Style { id: "Header", name: "header", tabs: &[("center", 4680), ("right", 9360)], after_pt: Some(0.0), q_format: false, ..D },
-        Style { id: "Footer", name: "footer", tabs: &[("center", 4680), ("right", 9360)], after_pt: Some(0.0), q_format: false, ..D },
+        Style { id: "Header", name: "header", tabs: &[("center", 4513), ("right", 9026)], after_pt: Some(0.0), q_format: false, ..D },
+        Style { id: "Footer", name: "footer", tabs: &[("center", 4513), ("right", 9026)], after_pt: Some(0.0), q_format: false, ..D },
         Style { id: "PlainHyperlink", name: "PlainHyperlink", color: BLACK, underline: Some(true), ..D },
         Style { id: "PlainHyperlinkChar0", name: "PlainHyperlinkChar", kind: "character", based_on: Some("DefaultParagraphFont"), color: BLACK, underline: Some(true), ..D },
         // Heading 1: no space before; the extra line above comes from a "Line space" paragraph (the sample's way)

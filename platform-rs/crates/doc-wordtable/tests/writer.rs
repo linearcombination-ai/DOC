@@ -170,15 +170,15 @@ fn the_doc_look_is_the_styles_table_of_doc_look_with_the_callers_character_style
     assert!(s.contains(r#"w:styleId="Gone"><w:name w:val="Gone"/><w:basedOn w:val="DefaultParagraphFont"/><w:rPr><w:i/><w:color w:val="C8C8C8"/></w:rPr>"#));
     assert_eq!(s.matches("</w:styles>").count(), 1);
     // Footer: the centre and the right tab stop DOC's look has, which are half and all of the usable width of its page
-    assert!(s.contains(r#"w:styleId="Footer"><w:name w:val="footer"/><w:basedOn w:val="Normal"/><w:pPr><w:tabs><w:tab w:val="center" w:pos="4680"/><w:tab w:val="right" w:pos="9360"/></w:tabs>"#), "{s}");
-    assert_eq!(Look::Doc.usable_width(), 9360);
+    assert!(s.contains(r#"w:styleId="Footer"><w:name w:val="footer"/><w:basedOn w:val="Normal"/><w:pPr><w:tabs><w:tab w:val="center" w:pos="4513"/><w:tab w:val="right" w:pos="9026"/></w:tabs>"#), "{s}");
+    assert_eq!(Look::Doc.usable_width(), 9026);
 }
 
 #[test]
-fn the_doc_look_page_is_letter_with_inch_margins_and_the_package_has_numbering_and_docs_settings() {
+fn the_doc_look_page_is_a4_with_inch_margins_and_the_package_has_numbering_and_docs_settings() {
     let zip = write(&doc_look_doc()).unwrap();
     let x = part(&zip, "word/document.xml");
-    assert!(x.contains(r#"<w:pgSz w:w="12240" w:h="15840"/><w:pgMar w:top="1440" w:right="1440" w:bottom="1440" w:left="1440" w:header="720" w:footer="720" w:gutter="0"/>"#), "{x}");
+    assert!(x.contains(r#"<w:pgSz w:w="11906" w:h="16838"/><w:pgMar w:top="1440" w:right="1440" w:bottom="1440" w:left="1440" w:header="720" w:footer="720" w:gutter="0"/>"#), "{x}");
     let names: Vec<String> = read_parts(&zip).unwrap().into_iter().map(|(n, _)| n).collect();
     assert!(names.contains(&"word/numbering.xml".to_string()), "{names:?}");
     assert!(part(&zip, "[Content_Types].xml").contains("/word/numbering.xml") && part(&zip, "word/_rels/document.xml.rels").contains(r#"Target="numbering.xml""#));

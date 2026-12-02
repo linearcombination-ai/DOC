@@ -130,6 +130,9 @@ def rust_like(path: Path, *, font: str | None = None, footer_ppr: str = "") -> P
     )
 
 
+GREY_FOOTER_RUNS = FOOTER_RUNS.replace("<w:r><w:t>Generated", '<w:r><w:rPr><w:color w:val="A9A9A9"/></w:rPr><w:t>Generated')
+
+
 def python_like(path: Path) -> Path:
     tabs = '<w:tabs><w:tab w:val="center" w:pos="4680"/><w:tab w:val="right" w:pos="9360"/></w:tabs>'
     own = '<w:tabs><w:tab w:val="center" w:pos="4873"/><w:tab w:val="right" w:pos="9746"/></w:tabs>'
@@ -137,7 +140,7 @@ def python_like(path: Path) -> Path:
         path,
         grid=(4873, 4873),
         page=sect(11906, 16838, 1080, 720),
-        footer=f'<w:p><w:pPr><w:pStyle w:val="Footer"/>{own}</w:pPr>{FOOTER_RUNS}</w:p>',
+        footer=f'<w:p><w:pPr><w:pStyle w:val="Footer"/>{own}</w:pPr>{GREY_FOOTER_RUNS}</w:p>',
         styles=styles_of("Cambria", 22, 200, 276, tabs, '<w:spacing w:after="0" w:line="240" w:lineRule="auto"/>'),
     )
 
@@ -160,7 +163,7 @@ def test_the_allow_list_does_not_hide_the_table_or_the_keep_together_properties(
         ("<w:p><w:r>", "<w:p><w:pPr><w:keepNext/></w:pPr><w:r>"),  # a keep property that Python does not have
         ("Text", "Other"),  # other text
         ("<w:tr>", "<w:tr><w:trPr><w:cantSplit/></w:trPr>"),  # cantSplit
-        ('<w:gridCol w:w="4680"/>', '<w:gridCol w:w="3000"/>'),  # other proportions (the first column only)
+        (f'<w:gridCol w:w="{U // 2}"/>', '<w:gridCol w:w="3000"/>'),  # other proportions (the first column only)
     )
     for old, new in changes:
         with zipfile.ZipFile(tmp_path / "c.docx", "w") as z:
@@ -184,13 +187,27 @@ def test_the_footer_defect_python_has_is_a_look_problem_on_the_rust_side(tmp_pat
     py_stops, _ = pdc.footer_layout(pdc.load_docx(python_like(tmp_path / "p.docx")))
     assert py_stops == [("center", 4680), ("center", 4873), ("right", 9360), ("right", 9746)]
     # a `clear` takes the style's stop away: the effective stops are what counts
-    clear = '<w:tabs><w:tab w:val="clear" w:pos="4680"/><w:tab w:val="clear" w:pos="9360"/><w:tab w:val="center" w:pos="4873"/><w:tab w:val="right" w:pos="9746"/></w:tabs>'
+    clear = f'<w:tabs><w:tab w:val="clear" w:pos="{U // 2}"/><w:tab w:val="clear" w:pos="{U}"/><w:tab w:val="center" w:pos="4873"/><w:tab w:val="right" w:pos="9746"/></w:tabs>'
     stops, _ = pdc.footer_layout(pdc.load_docx(rust_like(tmp_path / "r3.docx", footer_ppr=clear)))
     assert stops == [("center", 4873), ("right", 9746)]
 
 
 def test_wrong_font_page_or_widths_are_look_problems(tmp_path: Path) -> None:
     assert any("body font" in p for p in pdc.rust_look_problems(pdc.load_docx(rust_like(tmp_path / "a.docx", font="Cambria")), LOOK))
-    a4 = doc_with(tmp_path / "b.docx", grid=(4873, 4873), page=sect(11906, 16838, 1080, 720), footer=f'<w:p><w:pPr><w:pStyle w:val="Footer"/></w:pPr>{FOOTER_RUNS}</w:p>', styles=styles_of(LOOK.font, LOOK.size_half_points, LOOK.after, LOOK.line, LOOK_TABS))
+    # the old Letter page, and A4 columns of Python's 54 pt margins
+    a4 = doc_with(tmp_path / "b.docx", grid=(4873, 4873), page=sect(12240, 15840, 1440, 720), footer=f'<w:p><w:pPr><w:pStyle w:val="Footer"/></w:pPr>{FOOTER_RUNS}</w:p>', styles=styles_of(LOOK.font, LOOK.size_half_points, LOOK.after, LOOK.line, LOOK_TABS))
     found = pdc.rust_look_problems(pdc.load_docx(a4), LOOK)
     assert any(p.startswith("page size") for p in found) and any("columns are" in p for p in found), found
+
+
+def test_grey_chrome_in_the_rust_document_is_a_look_problem(tmp_path: Path) -> None:
+    # the captain's call after the second Word check: header, page number and time take DOC's text colour, no grey of their own
+    grey = tmp_path / "g.docx"
+    rust = rust_like(tmp_path / "r.docx")
+    with zipfile.ZipFile(rust) as z:
+        parts = {n: z.read(n) for n in z.namelist()}
+    with zipfile.ZipFile(grey, "w") as z:
+        for n, b in parts.items():
+            z.writestr(n, b.decode().replace("<w:r><w:t>Generated", '<w:r><w:rPr><w:color w:val="A9A9A9"/></w:rPr><w:t>Generated') if n == "word/footer1.xml" else b)
+    problems = pdc.rust_look_problems(pdc.load_docx(grey), LOOK)
+    assert len(problems) == 1 and problems[0].startswith("the footer sets a colour"), problems

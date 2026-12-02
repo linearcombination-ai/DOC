@@ -171,11 +171,12 @@ class Allowance:
 
 
 ALLOWANCES = (
-    Allowance("page-setup", "the page is DOC's (doc-look: Letter, 1 inch margins, header and footer 0.5 inch); Python's Passages page is A4 with 54 pt margins"),
-    Allowance("column-widths", "the columns share the usable width of DOC's page (Letter less 2 inches), not A4's; the proportions (50/50, or one column) are the planner's and are compared"),
+    Allowance("page-setup", "the margins are DOC's (doc-look, Proposed DOC format.docx: 1 inch all round, header and footer 0.5 inch) on an A4 page; Python's Passages page is A4 with 54 pt margins"),
+    Allowance("column-widths", "the columns share the usable width of DOC's page (A4 less 2 inches of margins), not Python's (A4 less 108 pt); the proportions (50/50, or one column) are the planner's and are compared"),
     Allowance("body-font-and-size", "the body font and size are DOC's (Noto Sans 12 pt, doc-look); Python's are python-docx's template (Cambria 11 pt)"),
     Allowance("paragraph-defaults", "the paragraph defaults are DOC's (4 pt after, single spacing); Python's are the template's (10 pt after, 1.15)"),
     Allowance("header-footer-styles", "the Header and Footer styles are DOC's look (its tab stops and spacing, 12 pt Noto Sans); Python's are the template's"),
+    Allowance("header-footer-colour", "the header text, the page number and the footer time carry no colour of their own, so they take DOC's text colour (DOC's own header and footer: no grey chrome); Python colours them grey A9A9A9"),
     Allowance("verse-number-style", "a verse number is a run of DOC's VerseNumber character style (superscript, doc-look); Python writes direct superscript formatting"),
     Allowance("footer-tab-stops", "the footer paragraph has no tab stops of its own: the Footer style's centre and right stops are the page number's and the time's (Python's paragraph "
               "adds a second pair at A4 positions, and the time lands on a centre stop next to the number: the defect fixed in stage 3b); the stops are checked on their own"),
@@ -331,6 +332,14 @@ def drop_footer_tabs(footer: El) -> None:
             ppr.kids = [k for k in ppr.kids if k.tag != "tabs"]
 
 
+def drop_chrome_colour(part: El) -> None:
+    """The colour of the runs of a header or footer (and the run properties that were only a colour)."""
+    for run in (e for e in walk(part) if e.tag == "r"):
+        for rpr in (k for k in run.kids if k.tag == "rPr"):
+            rpr.kids = [k for k in rpr.kids if k.tag != "color"]
+        run.kids = [k for k in run.kids if not (k.tag == "rPr" and not k.kids and not k.attrs)]
+
+
 def drop_page_setup(body: El) -> None:
     for sect in (e for e in walk(body) if e.tag == "sectPr"):
         sect.kids = [k for k in sect.kids if k.tag not in ("pgSz", "pgMar")]
@@ -364,6 +373,9 @@ def prepare(doc: Doc, allow: frozenset[str], rust_side: bool) -> Prepared:
             verse_style_to_superscript(part)
     if "footer-tab-stops" in allow:
         drop_footer_tabs(footer)
+    if "header-footer-colour" in allow:
+        drop_chrome_colour(header)
+        drop_chrome_colour(footer)
     styles = style_summary(doc.styles, doc.theme_minor)
     for name, keys in STYLE_KEYS_OF.items():
         if name in allow:
@@ -481,6 +493,9 @@ def rust_look_problems(doc: Doc, look: Look) -> list[str]:
         out.append(f"footer tab stops {stops}, wanted exactly {want_stops} (the page number centred, the time at the right)")
     if not (len(items) == 4 and items[0] == "tab" and items[1].startswith("field:PAGE") and items[2] == "tab" and items[3].startswith("text:Generated on")):
         out.append(f"footer content {items}, wanted tab, PAGE field, tab, the time")
+    for part_name, part in (("header", doc.header), ("footer", doc.footer)):
+        if any(e.tag == "color" for e in walk(part)):
+            out.append(f"the {part_name} sets a colour: DOC's own header and footer take the text colour (no grey chrome)")
     if any(e.tag == "vertAlign" for e in walk(doc.body)):
         out.append("a direct superscript in the body: verse numbers are DOC's VerseNumber style")
     return out

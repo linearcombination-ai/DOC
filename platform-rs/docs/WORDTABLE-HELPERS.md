@@ -15,7 +15,7 @@ It is **not** DOC's writer: DOC's HTML-parts-to-docx path (`doc-docx::body`, the
 * `Look::Doc`: DOC's look, from `doc-look`. Passages uses it (the captain's call after the stage 3 Word check: Passages mimics DOC, from "Proposed DOC format.docx").
   `styles.xml` is `doc_look::docx::styles_xml(&LOOK)`, the function DOC's own writer calls (document defaults 12 pt Noto Sans, 4 pt after, single spacing; the 27 styles
   with their fonts, sizes and colours: headings, `Header`, `Footer`, `VerseNumber`, ...), the caller's character styles appended; `numbering.xml` is
-  `doc_look::docx::numbering_xml()` (the list styles point at it); `settings.xml` is DOC's; the page is `LOOK.page` (Letter, 1 inch margins, header and footer 0.5 inch).
+  `doc_look::docx::numbering_xml()` (the list styles point at it); `settings.xml` is DOC's; the page is `LOOK.page` (A4, 1 inch margins, header and footer 0.5 inch: usable width 9026 twips).
 * `Look::PythonDocx { page, fonts, header_size_half_points }`: the look of python-docx's default template (Cambria body text, the page the caller says), which the stage 3
   Passages output had. Kept so a table document that must not take DOC's look can still be written; **STET stays as it was** (stage 6 chooses).
 
