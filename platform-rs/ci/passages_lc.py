@@ -49,9 +49,17 @@ EXPECTED_DIFFERENT = {
     ),
 }
 
-# The documents that are expected to differ from Python's, with the reason (the others must be structure-identical, the look differences aside).
-EXPECTED_DOC_DIFFERENT = {
-    "f8_unsorted_equal": "the two languages' passages are listed in different orders; Python pairs them by position (as built), the Rust job by the identity of the reference (register P1)",
+# The documents that are expected to differ from Python's: name -> (the reason, the pattern every printed difference must match, None for any).
+EXPECTED_DOC_DIFFERENT: dict[str, tuple[str, str | None]] = {
+    "f8_unsorted_equal": (
+        "the two languages' passages are listed in different orders; Python pairs them by position (as built), the Rust job by the identity of the reference (register P1)",
+        None,
+    ),
+    "f7_nt_survey": (
+        "the verse text is cut into paragraphs elsewhere than html4docx does it in some cells (the verse-corpus job measures it: the text is equal, 8 of 175 cells cut elsewhere), "
+        "and a row's keep-together flag follows its paragraphs; only a keepLines against keepNext difference is accepted here",
+        r"<keep(Lines|Next)> against <keep(Lines|Next)>$",
+    ),
 }
 
 SURVEY_ROUTES = (
@@ -151,6 +159,20 @@ def names_only(rust: JsonValue, python: JsonValue) -> bool:
     return True
 
 
+def unexpected_differences(compare_output: str) -> list[str]:
+    """The compare's lines for the documents that are expected to differ: every printed difference must match the document's pattern."""
+    out: list[str] = []
+    current: str | None = None
+    for line in compare_output.splitlines():
+        if line and not line.startswith(" "):
+            current = line.split(":")[0] if "DIFFERS" in line or "differs" in line else None
+            continue
+        pattern = EXPECTED_DOC_DIFFERENT[current][1] if current in EXPECTED_DOC_DIFFERENT else None
+        if current is not None and pattern is not None and not re.search(pattern, line.strip()):
+            out.append(f"{current}: a difference that is not the expected kind: {line.strip()}")
+    return out
+
+
 def describe_difference(rust: JsonValue, python: JsonValue, limit: int = 6) -> list[str]:
     """What differs between two answers, item by item for lists (the first few), so a failed run says what to fix."""
     if not (isinstance(rust, list) and isinstance(python, list)):
@@ -233,6 +255,7 @@ def main(argv: list[str]) -> int:
         print(compare.stdout)
         if compare.returncode != 0:
             problems.append("the documents differ (passages_docx_compare.py, above)")
+        problems.extend(unexpected_differences(compare.stdout))
 
     reads: dict[str, JsonValue] = {}
     for lang in [x for x in a.langs.split(",") if x]:
