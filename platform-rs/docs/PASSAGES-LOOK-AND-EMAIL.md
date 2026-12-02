@@ -10,8 +10,13 @@ header and footer 0.5 inch). What stays Passages' own: the borderless fixed tabl
 every cell, the reference styles (`AvailableReference`, `UnavailableReference` italic `C8C8C8`), the keep-together properties, `Normal` cell paragraphs
 (DOC's paragraph rules are not applied to the table: captain's Q7). Verse numbers are runs of DOC's `VerseNumber` style. Header text, page number and the footer's time carry no colour of their own: DOC's text colour, as in DOC's own header and footer (no grey chrome; the 10 pt size of the time stays). STET is not touched (`Look::PythonDocx` keeps the python-docx look).
 
-The planner (`doc-passages`, keep-together estimates) is unchanged: it still estimates row heights for the A4 columns the Python code had, so the `cantSplit` and `pageBreakBefore`
-decisions are Python's, identical (16 tests, 15 documents). DOC's A4 page has 1 inch margins (usable width 9026 twips, 6.27 in) where Python's had 54 pt (9746): the columns are about 7 % narrower, so a row's real height is a little more than estimated.
+The planner (`doc-passages`, keep-together estimates) plans on the page the writer really lays (stage 5, the captain's call after the Word check). Until stage 4 it estimated row heights
+for Python's A4 columns (54 pt margins, 9746 twips of text, two columns of 4873); DOC's look has 1 inch margins (9026 twips, columns of 4513), 7.4 % narrower, so a row's real height was
+about 7 % more than estimated. `planner::Page` now names the two: `Page::DOC_LOOK` (what `build_job` uses: the writer's columns and the 13958-twip text height) and `Page::PYTHON` (kept for the
+comparison with Python's own decisions, `build_job_on`). On the 89 rows of the 15 oracle requests the summed estimate grows 8.7 %; the `cantSplit` of 14 rows changes (10 by the width alone, 4
+more by the page's height), all in the NT survey, each from "kept whole" to "may split" with a page break before it. Which rows is printed by `crates/doc-passages/tests/passages.rs`
+(`doc_look_columns_move_decisions_only_towards_splitting_and_breaking`); the comparison with Python's documents allows exactly these two properties for the NT survey and nowhere else
+(`keep-together-page` in `ci/passages_docx_compare.py`).
 
 ## Footer
 

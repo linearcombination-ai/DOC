@@ -57,7 +57,8 @@ EXPECTED_DOC_DIFFERENT: dict[str, tuple[str, str | None]] = {
     ),
     "f7_nt_survey": (
         "the verse text is cut into paragraphs elsewhere than html4docx does it in some cells (the verse-corpus job measures it: the text is equal, 8 of 175 cells cut elsewhere), "
-        "and a row's keep-together flag follows its paragraphs; only a keepLines against keepNext difference is accepted here",
+        "and a row's keep-together flag follows its paragraphs; only a keepLines against keepNext difference is accepted here (and, by passages_docx_compare.py's "
+        "`keep-together-page`, the planner's own two properties, which it estimates on the real A4 columns: stage 5)",
         r"<keep(Lines|Next)> against <keep(Lines|Next)>$",
     ),
 }

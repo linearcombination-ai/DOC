@@ -14,25 +14,51 @@ const ESTIMATED_WRAP_WASTE_CHARS: i64 = 3;
 const PAGE_FILL_LIMIT: f64 = 0.9;
 const EMU_PER_TWIP: f64 = 635.0;
 
-/// A4 and margins as DOC passes them (`Mm(210)`, `Mm(297)`, `Pt(54)`), in EMU.
+/// The text area a row is estimated on: the width the table's columns share and the height of one page of text, both in EMU.
+///
+/// Two are known. [`Page::PYTHON`] is what DOC's Python plans with (`Mm(210)` by `Mm(297)` less `Pt(54)` margins: 9746 by 14677 twips); it is what the
+/// Python oracle's decisions were made on and is kept for comparing with it. [`Page::DOC_LOOK`] is what the writer really lays the table on: A4 with the DOC
+/// look's 1 inch margins, 9026 by 13958 twips (`doc-look`'s usable width; the handler's tests assert the two agree). The job uses `DOC_LOOK`: a Python row
+/// estimated on columns 7.4 % wider than Word's was estimated about 7 % short.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub struct Page {
+    pub text_width: i64,
+    pub text_height: i64,
+}
+
+impl Page {
+    pub const PYTHON: Page = Page { text_width: A4_WIDTH - 2 * MARGIN, text_height: A4_HEIGHT - 2 * MARGIN };
+    pub const DOC_LOOK: Page = Page { text_width: DOC_LOOK_TEXT_WIDTH_TWIPS * 635, text_height: DOC_LOOK_TEXT_HEIGHT_TWIPS * 635 };
+}
+
+/// A4 and margins as DOC's Python passes them (`Mm(210)`, `Mm(297)`, `Pt(54)`), in EMU.
 pub const A4_WIDTH: i64 = 7_560_000;
 pub const A4_HEIGHT: i64 = 10_692_000;
 pub const MARGIN: i64 = 685_800;
+
+/// The DOC look's A4 text area in twips: 11906 - 2 x 1440 and 16838 - 2 x 1440.
+pub const DOC_LOOK_TEXT_WIDTH_TWIPS: i64 = 9026;
+pub const DOC_LOOK_TEXT_HEIGHT_TWIPS: i64 = 13958;
 
 /// python-docx stores widths in twips: an EMU width written and read back is rounded (ties to even) to whole twips.
 pub fn twips_round_trip(emu: i64) -> i64 {
     ((emu as f64 / EMU_PER_TWIP).round_ties_even() as i64) * 635
 }
 
-/// Column widths for one or two languages, as DOC's `generate_docx` computes them, in EMU.
-pub fn column_widths(has_lang1: bool) -> Vec<i64> {
-    let printable = A4_WIDTH - 2 * MARGIN;
+/// Column widths for one or two languages on `page`, as DOC's `generate_docx` computes them (the text width, halved for two languages), in EMU.
+pub fn column_widths_on(page: Page, has_lang1: bool) -> Vec<i64> {
+    let printable = page.text_width;
     if has_lang1 {
         let w = (printable as f64 * 0.50) as i64;
         vec![w, w]
     } else {
         vec![printable]
     }
+}
+
+/// [`column_widths_on`] the DOC look's page (the columns the writer lays: 4513 + 4513 or 9026 twips).
+pub fn column_widths(has_lang1: bool) -> Vec<i64> {
+    column_widths_on(Page::DOC_LOOK, has_lang1)
 }
 
 /// `estimate_cell_height` over paragraph text lengths.
@@ -61,7 +87,12 @@ pub struct RowPlan {
 /// `keep_passage_on_one_page`'s decision for a row. `cells` holds, for each cell that has content, the character lengths of its paragraphs (the reference
 /// line first); `widths` the column widths in EMU. `row_index == 0` means no previous row, so no page break is requested.
 pub fn plan_row(cells: &[(usize, &[usize])], widths: &[i64], row_index: usize) -> RowPlan {
-    let page_content_height = (A4_HEIGHT - 2 * MARGIN) as f64;
+    plan_row_on(Page::DOC_LOOK, cells, widths, row_index)
+}
+
+/// [`plan_row`] against the text height of `page`.
+pub fn plan_row_on(page: Page, cells: &[(usize, &[usize])], widths: &[i64], row_index: usize) -> RowPlan {
+    let page_content_height = page.text_height as f64;
     let mut row_height = 0i64;
     for (col, lengths) in cells {
         let w = widths.get(*col).copied().unwrap_or(0);
@@ -77,14 +108,16 @@ pub fn plan_row(cells: &[(usize, &[usize])], widths: &[i64], row_index: usize) -
 mod tests {
     use super::*;
 
+    // DOC's own tests were written for Python's page (their lengths sit on its limits), so they run on [`Page::PYTHON`];
+    // the same shapes on the real page are asserted at the lengths that page's limits give (`on_the_real_page_...` below).
     /// One-language row: the reference line (8 chars) and `paras` passage paragraphs.
     fn one(rows: &[Vec<usize>]) -> Vec<RowPlan> {
-        let w = column_widths(false);
-        rows.iter().enumerate().map(|(i, p)| plan_row(&[(0, p.as_slice())], &w, i)).collect()
+        let w = column_widths_on(Page::PYTHON, false);
+        rows.iter().enumerate().map(|(i, p)| plan_row_on(Page::PYTHON, &[(0, p.as_slice())], &w, i)).collect()
     }
     fn two(rows: &[(Vec<usize>, Vec<usize>)]) -> Vec<RowPlan> {
-        let w = column_widths(true);
-        rows.iter().enumerate().map(|(i, (a, b))| plan_row(&[(0, a.as_slice()), (1, b.as_slice())], &w, i)).collect()
+        let w = column_widths_on(Page::PYTHON, true);
+        rows.iter().enumerate().map(|(i, (a, b))| plan_row_on(Page::PYTHON, &[(0, a.as_slice()), (1, b.as_slice())], &w, i)).collect()
     }
     /// a verse of `n` characters in one paragraph, after the reference line
     fn prose(n: usize) -> Vec<usize> {
@@ -152,5 +185,64 @@ mod tests {
         let w = column_widths(true);
         let p = plan_row(&[(1, prose(8000).as_slice())], &w, 3);
         assert!(!p.cant_split && p.page_break_before);
+    }
+
+    // ---- the page the estimate is made on (stage 5) ----
+
+    #[test]
+    fn the_job_is_planned_on_the_real_a4_look_columns() {
+        assert_eq!(column_widths(true), vec![4513 * 635, 4513 * 635]);
+        assert_eq!(column_widths(false), vec![9026 * 635]);
+        assert_eq!(twips_round_trip(column_widths(true)[0]), 4513 * 635, "twips already: nothing to round");
+        // Python's page, kept for the oracle: 9746 twips of text, two columns of 4873
+        assert_eq!(column_widths_on(Page::PYTHON, true), vec![3_094_200, 3_094_200]);
+        assert_eq!(twips_round_trip(3_094_200), 4873 * 635);
+        assert_eq!(Page::DOC_LOOK.text_height, 13958 * 635);
+    }
+
+    #[test]
+    fn narrower_columns_estimate_taller_rows_by_about_seven_percent() {
+        let lens: Vec<usize> = vec![8, 400, 400, 400];
+        let py = estimate_cell_height(twips_round_trip(column_widths_on(Page::PYTHON, true)[0]), &lens);
+        let look = estimate_cell_height(column_widths(true)[0], &lens);
+        let growth = look as f64 / py as f64 - 1.0;
+        assert!(look > py && (0.04..0.12).contains(&growth), "{py} -> {look}");
+        // one language: the whole text width
+        assert!(estimate_cell_height(column_widths(false)[0], &lens) < look);
+    }
+
+    /// A row the Python page keeps whole (cantSplit) and the real page does not: the estimate crosses 90 % of the page's text height between the two.
+    #[test]
+    fn a_borderline_row_that_python_keeps_whole_is_not_kept_whole_on_the_real_page() {
+        // find the longest single paragraph Python keeps whole, then show the real page splits it
+        let one_py = |n: usize| plan_row_on(Page::PYTHON, &[(0, &[8, n])], &column_widths_on(Page::PYTHON, false), 1);
+        let one_look = |n: usize| plan_row(&[(0, &[8, n])], &column_widths(false), 1);
+        let n = (1..20_000).rev().find(|n| one_py(*n).cant_split).expect("some length fits");
+        assert!(one_py(n).cant_split && !one_py(n + 1).cant_split);
+        let m = (1..20_000).rev().find(|n| one_look(*n).cant_split).expect("some length fits");
+        // a longer page holds more lines but the columns are narrower: both effects are in the numbers, stated here so a change of either shows up
+        println!("longest one-paragraph one-language row kept whole: {n} characters on Python's page, {m} on the real A4 page");
+        assert!(one_look(n).cant_split == (n <= m));
+        assert_ne!(n, m);
+    }
+
+    /// DOC's keep-together shapes on the real page: with `n` the longest one-paragraph row the page keeps whole, a row of `n` stays together, one of
+    /// `n + 1` may split and (not first) starts a fresh page, and a short row after it is unaffected.
+    #[test]
+    fn on_the_real_page_the_same_shapes_hold_at_that_pages_limits() {
+        let w = column_widths(false);
+        let plan = |rows: &[usize]| -> Vec<RowPlan> { rows.iter().enumerate().map(|(i, n)| plan_row(&[(0, &[8, *n])], &w, i)).collect() };
+        let n = (1..40_000).rev().find(|n| plan(&[*n])[0].cant_split).expect("a length fits");
+        let p = plan(&[n, n]);
+        assert!(p.iter().all(|r| r.cant_split && !r.page_break_before), "page-filling passages stay cant_split");
+        let p = plan(&[800, n + 1]);
+        assert!(p[0].cant_split && !p[1].cant_split && p[1].page_break_before, "just over the fill limit starts a fresh page");
+        let p = plan(&[n + 1, 20]);
+        assert!(!p[0].cant_split && !p[0].page_break_before && p[1].cant_split, "first row over a page: no break; the next is whole");
+        // two languages: either side over the limit splits the row; the narrower columns reach it at a shorter text
+        let w2 = column_widths(true);
+        let m = (1..40_000).rev().find(|n| plan_row(&[(0, &[8, *n]), (1, &[8, 20])], &w2, 1).cant_split).expect("a length fits");
+        assert!(m < n, "half-width columns hold fewer characters per page: {m} < {n}");
+        assert!(!plan_row(&[(0, &[8, 20]), (1, &[8, m + 1])], &w2, 2).cant_split);
     }
 }

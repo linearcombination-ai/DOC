@@ -8,7 +8,8 @@ mod support;
 use std::collections::HashMap;
 
 use doc_passages::build::{build, plan_language, BuildError, LangInput};
-use doc_passages::job::{build_job, cell_paragraphs, NowParts};
+use doc_passages::job::{build_job, build_job_on, cell_paragraphs, NowParts};
+use doc_passages::planner::Page;
 use doc_passages::model::{BibleReferenceWithAvailability, PassagesRequest};
 use doc_passages::refs::PyError;
 use doc_passages::{python_key, passages_key, Compat, Passage};
@@ -207,7 +208,7 @@ fn eighteen_requests_as_built() {
             }
         }
         // the plan: the oracle's rows are Python's positional rows
-        let job = build_job(&c.req, b, &now(c.rec["clock"].as_str().unwrap()), &Compat::as_built());
+        let job = build_job_on(Page::PYTHON, &c.req, b, &now(c.rec["clock"].as_str().unwrap()), &Compat::as_built());
         let want_rows = c.rec["rows"].as_array().unwrap();
         if DECIDED_DIFFERENT.contains(&c.name.as_str()) {
             deliberate += 1;
@@ -291,12 +292,68 @@ fn eighteen_requests_from_the_pinned_usfm() {
                 problems.push(format!("{}: {} text differs\n  got  {:?}\n  want {:?}", c.name, p.localized_reference, got.chars().take(90).collect::<String>(), exp.chars().take(90).collect::<String>()));
             }
         }
-        let job = build_job(&c.req, b, &now(c.rec["clock"].as_str().unwrap()), &Compat::as_built());
+        let job = build_job_on(Page::PYTHON, &c.req, b, &now(c.rec["clock"].as_str().unwrap()), &Compat::as_built());
         for (jr, wr) in job.rows.iter().zip(c.rec["rows"].as_array().unwrap()) {
             rows += 1;
             same_plan += usize::from(jr.plan.cant_split == wr["cant_split"].as_bool().unwrap() && jr.plan.page_break_before == wr["cells"][0][0]["page_break_before"].as_bool().unwrap_or(false));
         }
     }
     println!("from USFM: {passages} lang0 passages, {same_text} with Python's text (white space aside); keep-together decisions equal in {same_plan}/{rows} rows");
+    assert!(problems.is_empty(), "{}", problems.join("\n"));
+}
+
+/// The keep-together plan on the DOC look's real A4 columns (4513 twips each, not Python's 4873) against Python's plan on the same rows. Python's decisions
+/// are the oracle for the arithmetic ([`eighteen_requests_as_built`] plans on [`Page::PYTHON`] and agrees on every row); here the page is the one the writer
+/// lays, so the estimate grows and a decision may only move one way: a row that Python lets Word split may not be kept whole, never the reverse, and a
+/// row may only gain a page break. Every difference is printed.
+#[test]
+fn doc_look_columns_move_decisions_only_towards_splitting_and_breaking() {
+    let books = typed_books();
+    let (mut rows, mut taller, mut cs_changed, mut pb_changed, mut est_py, mut est_look, mut cs_width_only) = (0usize, 0usize, 0usize, 0usize, 0i64, 0i64, 0usize);
+    let mut problems = Vec::new();
+    for c in cases() {
+        if c.rec.get("error").is_some() || DECIDED_DIFFERENT.contains(&c.name.as_str()) {
+            continue;
+        }
+        let built = run(&c, &books, &Compat::as_built());
+        let Ok(b) = &built.out else { continue };
+        let clock = now(c.rec["clock"].as_str().unwrap());
+        let py = build_job_on(Page::PYTHON, &c.req, b, &clock, &Compat::as_built());
+        let look = build_job(&c.req, b, &clock, &Compat::as_built());
+        // the effect of the width alone (Python's page height kept), for the report
+        let width_only = build_job_on(Page { text_width: Page::DOC_LOOK.text_width, text_height: Page::PYTHON.text_height }, &c.req, b, &clock, &Compat::as_built());
+        for (p, w) in py.rows.iter().zip(&width_only.rows) {
+            cs_width_only += usize::from(p.plan.cant_split != w.plan.cant_split);
+        }
+        assert_eq!(look.column_widths, doc_passages::planner::column_widths(b.has_lang1));
+        for (i, (p, l)) in py.rows.iter().zip(&look.rows).enumerate() {
+            rows += 1;
+            est_py += p.plan.estimated_height;
+            est_look += l.plan.estimated_height;
+            taller += usize::from(l.plan.estimated_height > p.plan.estimated_height);
+            if l.plan.estimated_height < p.plan.estimated_height {
+                problems.push(format!("{} row {i}: a narrower column estimated shorter ({} < {})", c.name, l.plan.estimated_height, p.plan.estimated_height));
+            }
+            if l.plan.cant_split != p.plan.cant_split {
+                cs_changed += 1;
+                println!("{} row {i}: cantSplit {} -> {} (estimate {} -> {} EMU)", c.name, p.plan.cant_split, l.plan.cant_split, p.plan.estimated_height, l.plan.estimated_height);
+                if !p.plan.cant_split {
+                    problems.push(format!("{} row {i}: a row Python lets split is now kept whole", c.name));
+                }
+            }
+            if l.plan.page_break_before != p.plan.page_break_before {
+                pb_changed += 1;
+                println!("{} row {i}: pageBreakBefore {} -> {}", c.name, p.plan.page_break_before, l.plan.page_break_before);
+                if p.plan.page_break_before {
+                    problems.push(format!("{} row {i}: a page break was removed", c.name));
+                }
+            }
+        }
+    }
+    println!(
+        "{rows} rows; {taller} have a taller estimate on the real columns; summed estimate {est_py} -> {est_look} EMU ({:+.2} %); cantSplit changed in {cs_changed} (in {cs_width_only} by the narrower columns alone, the page's height kept), pageBreakBefore in {pb_changed}",
+        (est_look as f64 / est_py as f64 - 1.0) * 100.0
+    );
+    assert!(rows >= 80, "the 15 requests have 89 rows");
     assert!(problems.is_empty(), "{}", problems.join("\n"));
 }

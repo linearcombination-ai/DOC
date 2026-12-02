@@ -211,3 +211,26 @@ def test_grey_chrome_in_the_rust_document_is_a_look_problem(tmp_path: Path) -> N
             z.writestr(n, b.decode().replace("<w:r><w:t>Generated", '<w:r><w:rPr><w:color w:val="A9A9A9"/></w:rPr><w:t>Generated') if n == "word/footer1.xml" else b)
     problems = pdc.rust_look_problems(pdc.load_docx(grey), LOOK)
     assert len(problems) == 1 and problems[0].startswith("the footer sets a colour"), problems
+
+
+# --- the planner's page (stage 5) --------------------------------------------------------------------------------------------------------------
+
+
+def row(trpr: str, paragraph_props: str) -> str:
+    return f"<w:tbl><w:tblGrid><w:gridCol w:w=\"4513\"/></w:tblGrid><w:tr><w:trPr>{trpr}</w:trPr><w:tc><w:p><w:pPr>{paragraph_props}</w:pPr><w:r><w:t>x</w:t></w:r></w:p></w:tc></w:tr></w:tbl>"
+
+
+def test_keep_together_page_allowance_drops_only_cant_split_and_page_break_before(tmp_path: Path) -> None:
+    kt = frozenset({pdc.KEEP_TOGETHER_PAGE.name})
+    python = row("<w:cantSplit/>", "<w:keepNext/><w:keepLines/>")
+    rust = row("", "<w:pageBreakBefore/><w:keepNext/><w:keepLines/>")
+    a = pdc.load_docx(docx(tmp_path / "a.docx", rust))
+    b = pdc.load_docx(docx(tmp_path / "b.docx", python))
+    assert pdc.compare(a, b) != [], "without the allowance the planner's two properties are compared"
+    assert pdc.compare(a, b, kt) == []
+    # the other keep-together properties are still compared, with the allowance on
+    other = pdc.load_docx(docx(tmp_path / "c.docx", row("<w:cantSplit/>", "<w:keepLines/>")))
+    assert pdc.compare(a, other, kt) != []
+    # and the allowance is only for the documents named in PAGE_PLANNED
+    assert pdc.PAGE_PLANNED == frozenset({"f7_nt_survey"})
+    assert pdc.KEEP_TOGETHER_PAGE.name not in pdc.ALLOWANCE_NAMES
