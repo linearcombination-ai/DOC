@@ -39,6 +39,16 @@ FIXED_CLOCK = b"2000-01-01 00:00:00"
 
 JsonValue = None | bool | int | float | str | list["JsonValue"] | dict[str, "JsonValue"]
 
+# What is expected to differ, with the reason; anything else that differs fails the run.
+EXPECTED_DIFFERENT = {
+    "f8_unequal": (
+        "SUCCESS",
+        "FAILURE",
+        "one reference for language 1 against two for language 0: Python asserts equal lengths and fails (as built); the Rust job pairs the passages by the identity "
+        "of the reference (register P1, the captain's decision for both modes) and makes the document",
+    ),
+}
+
 SURVEY_ROUTES = (
     "/nt_survey_rg_passages/{lang}",
     "/ot_survey_rg1_passages/{lang}",
@@ -46,6 +56,7 @@ SURVEY_ROUTES = (
     "/ot_survey_rg3_passages/{lang}",
     "/ot_survey_rg4_passages/{lang}",
     "/passages/stet_verse_list/{lang}",
+    "/book_codes_for_lang_from_usfm_only/{lang}",
 )
 
 
@@ -108,12 +119,31 @@ def run_request(name: str, body: bytes, side: dict[str, str], out: Path, timeout
     rec["state"] = state
     if state == "SUCCESS" and result:
         fname = result.rsplit("/", 1)[-1]
+        if "." not in fname:
+            fname += ".docx"  # the task's result is the document request key; the file is <key>.docx
         fstatus, content = call("GET", f"{side['files']}/{fname}")
         rec["file_status"] = fstatus
         if fstatus == 200:
             out.mkdir(parents=True, exist_ok=True)
             (out / f"{name}.docx").write_bytes(fix_clock(content))
     return rec
+
+
+def names_only(rust: JsonValue, python: JsonValue) -> bool:
+    """True when two answers differ only in the book names: the same items in the same order, every item equal once its book name is set aside
+    (a reference's `book_name`, or the second element of a `[book_code, book_name]` pair)."""
+    if not (isinstance(rust, list) and isinstance(python, list)) or len(rust) != len(python):
+        return False
+    for r, p in zip(rust, python):
+        if isinstance(r, dict) and isinstance(p, dict):
+            if {k: v for k, v in r.items() if k != "book_name"} != {k: v for k, v in p.items() if k != "book_name"}:
+                return False
+        elif isinstance(r, list) and isinstance(p, list):
+            if r[:1] != p[:1] or len(r) != len(p):
+                return False
+        elif r != p:
+            return False
+    return True
 
 
 def describe_difference(rust: JsonValue, python: JsonValue, limit: int = 6) -> list[str]:
@@ -145,6 +175,14 @@ def main(argv: list[str]) -> int:
     ap.add_argument("--out", type=Path, required=True)
     ap.add_argument("--timeout", type=float, default=300.0)
     ap.add_argument("--langs", default="en,es-419", help="languages for the read routes")
+    ap.add_argument(
+        "--names",
+        choices=("written", "doc"),
+        default="written",
+        help="the Rust stack's DOC_BOOK_NAME_RULE: `written` (the default of the platform: names as the translators wrote them) may differ from Python's only in book names, "
+        "which are counted and reported; `doc` (DOC's normalisation) must be identical",
+    )
+    ap.add_argument("--reads-only", action="store_true", help="only the read routes (the second pass, with the names rule `doc`)")
     a = ap.parse_args(argv)
 
     oracle = json.loads(gzip.open(FIXTURE, "rt", encoding="utf-8").read())
@@ -153,14 +191,21 @@ def main(argv: list[str]) -> int:
     problems: list[str] = []
     report: dict[str, JsonValue] = {}
 
-    for item in oracle["requests"]:
+    for item in [] if a.reads_only else oracle["requests"]:
         name = item["name"]
         # `email_address` is required (null for no mail) in DOC's model, and the oracle's requests, recorded from the core, do not carry it
         body = json.dumps({"email_address": None, **item["request"]}).encode()
         r = run_request(name, body, rs, a.out / "rs", a.timeout)
         p = run_request(name, body, py, a.out / "py", a.timeout)
         verdict = "same"
-        if r.get("post_status") != p.get("post_status") or r.get("post_keys") != p.get("post_keys") or r.get("state") != p.get("state"):
+        expected = EXPECTED_DIFFERENT.get(name)
+        if expected is not None:
+            if (r.get("state"), p.get("state")) == expected[:2] and r.get("post_status") == p.get("post_status"):
+                verdict = f"expected difference: {expected[2]}"
+            else:
+                verdict = "DIFFERENT"
+                problems.append(f"{name}: expected Rust {expected[0]} and Python {expected[1]}, got Rust {r.get('state')}, Python {p.get('state')}")
+        elif r.get("post_status") != p.get("post_status") or r.get("post_keys") != p.get("post_keys") or r.get("state") != p.get("state"):
             verdict = "DIFFERENT"
             problems.append(f"{name}: Rust {r.get('post_status')}/{r.get('state')}, Python {p.get('post_status')}/{p.get('state')}")
         elif "error" in item and r.get("state") == "SUCCESS":
@@ -169,14 +214,20 @@ def main(argv: list[str]) -> int:
         report[name] = {"rust": r, "python": p, "verdict": verdict}
         print(f"{name}: POST {r.get('post_status')}/{p.get('post_status')}, state Rust {r.get('state')}, Python {p.get('state')}: {verdict}")
 
-    compare = subprocess.run(
-        [sys.executable, str(HERE / "passages_docx_compare.py"), str(a.out / "rs"), str(a.out / "py")],
-        capture_output=True,
-        text=True,
-    )
-    print(compare.stdout)
-    if compare.returncode != 0:
-        problems.append("the documents differ (passages_docx_compare.py, above)")
+    if not a.reads_only:
+        for name in EXPECTED_DIFFERENT:  # the Rust document Python has no counterpart for is kept aside, not compared
+            only_rust = a.out / "rs" / f"{name}.docx"
+            if only_rust.exists() and not (a.out / "py" / f"{name}.docx").exists():
+                (a.out / "rs-only").mkdir(parents=True, exist_ok=True)
+                only_rust.rename(a.out / "rs-only" / only_rust.name)
+        compare = subprocess.run(
+            [sys.executable, str(HERE / "passages_docx_compare.py"), str(a.out / "rs"), str(a.out / "py"), "--expect-identical", "15"],
+            capture_output=True,
+            text=True,
+        )
+        print(compare.stdout)
+        if compare.returncode != 0:
+            problems.append("the documents differ (passages_docx_compare.py, above)")
 
     reads: dict[str, JsonValue] = {}
     for lang in [x for x in a.langs.split(",") if x]:
@@ -184,15 +235,26 @@ def main(argv: list[str]) -> int:
             path = route.format(lang=lang)
             rstat, rraw = call("GET", rs["api"] + path)
             pstat, praw = call("GET", py["api"] + path)
-            same = rstat == pstat and parse(rraw) == parse(praw)
-            reads[path] = {"rust": rstat, "python": pstat, "same": same}
-            print(f"GET {path}: Rust {rstat}, Python {pstat}: {'same' if same else 'DIFFERENT'}")
+            rbody, pbody = parse(rraw), parse(praw)
+            same = rstat == pstat and rbody == pbody
+            names = not same and rstat == pstat and a.names == "written" and names_only(rbody, pbody)
+            reads[path] = {"rust": rstat, "python": pstat, "same": same, "names_only": names}
+            verdict = "same" if same else ("differs in book names only (DOC_BOOK_NAME_RULE=written: names kept as written)" if names else "DIFFERENT")
+            print(f"GET {path}: Rust {rstat}, Python {pstat}: {verdict}")
             if not same:
-                problems.append(f"GET {path} differs (Rust {rstat}, Python {pstat})")
-                for line in describe_difference(parse(rraw), parse(praw)):
+                for line in describe_difference(rbody, pbody, 3 if names else 6):
                     print("    " + line)
+                if not names:
+                    problems.append(f"GET {path} differs (Rust {rstat}, Python {pstat})")
     report["reads"] = reads
 
+    if a.reads_only:
+        print(f"read routes with DOC_BOOK_NAME_RULE={a.names}: {len(problems)} problems")
+        (a.out / "lc-reads.json").parent.mkdir(parents=True, exist_ok=True)
+        (a.out / "lc-reads.json").write_text(json.dumps(report, indent=2, sort_keys=True))
+        for pr in problems:
+            print(f"  - {pr}")
+        return 1 if problems else 0
     bad = json.dumps({"lang0_code": "en"}).encode()
     rstat, rraw = call("POST", f"{rs['api']}/passages/document_docx", bad)
     pstat, praw = call("POST", f"{py['api']}/passages/document_docx", bad)
