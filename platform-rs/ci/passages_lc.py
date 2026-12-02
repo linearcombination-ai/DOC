@@ -116,6 +116,26 @@ def run_request(name: str, body: bytes, side: dict[str, str], out: Path, timeout
     return rec
 
 
+def describe_difference(rust: JsonValue, python: JsonValue, limit: int = 6) -> list[str]:
+    """What differs between two answers, item by item for lists (the first few), so a failed run says what to fix."""
+    if not (isinstance(rust, list) and isinstance(python, list)):
+        return [f"Rust: {json.dumps(rust)[:300]}", f"Python: {json.dumps(python)[:300]}"]
+    out = [f"{len(rust)} items from Rust, {len(python)} from Python"]
+    shown = 0
+    for i in range(max(len(rust), len(python))):
+        r = rust[i] if i < len(rust) else "(none)"
+        p = python[i] if i < len(python) else "(none)"
+        if r != p:
+            out.append(f"[{i}] Rust:   {json.dumps(r, ensure_ascii=False)[:300]}")
+            out.append(f"[{i}] Python: {json.dumps(p, ensure_ascii=False)[:300]}")
+            shown += 1
+            if shown >= limit:
+                break
+    if shown == 0:
+        out.append("same items, same order: the difference is in white space or key order of the text only")
+    return out
+
+
 def main(argv: list[str]) -> int:
     ap = argparse.ArgumentParser()
     ap.add_argument("--rs-api", required=True)
@@ -169,6 +189,8 @@ def main(argv: list[str]) -> int:
             print(f"GET {path}: Rust {rstat}, Python {pstat}: {'same' if same else 'DIFFERENT'}")
             if not same:
                 problems.append(f"GET {path} differs (Rust {rstat}, Python {pstat})")
+                for line in describe_difference(parse(rraw), parse(praw)):
+                    print("    " + line)
     report["reads"] = reads
 
     bad = json.dumps({"lang0_code": "en"}).encode()
