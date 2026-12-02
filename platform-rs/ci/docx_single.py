@@ -1,7 +1,7 @@
 """One docx per single resource type, for a non-English language and one book, against a running stack: the running header's left text must be the book as
 the language writes it (the name `/book_codes_for_lang/<lang>` gives, the wizard's list), whichever type is requested alone (ulb, tn, tn-condensed, tq, bc, tw).
 
-    python ci/docx_single.py --api http://localhost:5005 --files http://localhost:8089 --out DIR [--langs ceb,fr] [--book luk]
+    python ci/docx_single.py --api http://localhost:5005 --files http://localhost:8089 --out DIR [--langs ceb,fr,pt-br,id] [--book luk]
 
 For each language and each type the catalogue offers for the book: request the docx with that one resource, read the left text of the body headers
 (`docx_check.header_books`), compare with the list's name, and print the findings of the document that say where the name came from. A type the language does
@@ -44,7 +44,7 @@ def main() -> int:
     ap.add_argument("--api", default="http://localhost:5005")
     ap.add_argument("--files", default="http://localhost:8089")
     ap.add_argument("--out", type=Path, required=True)
-    ap.add_argument("--langs", default="ceb,fr")
+    ap.add_argument("--langs", default="ceb,fr,pt-br,id")
     ap.add_argument("--book", default="luk")
     a = ap.parse_args()
     out: Path = a.out

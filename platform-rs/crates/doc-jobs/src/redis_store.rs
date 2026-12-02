@@ -2,7 +2,7 @@
 //! a lease key with a TTL says a live worker owns the job; a sorted set holds jobs waiting out a backoff.
 //! Lanes: the DOC kinds (`docx`, `html`) share the stream `<ns>:stream` (unchanged); a kind with a dot in its name (`stet.docx`,
 //! `passages.docx`) has a stream of its own, `<ns>:stream:<kind>`, so a worker that serves only some kinds simply reads only those streams
-//! (`with_kinds`); nothing is read and handed back.
+//! (`with_kinds`); nothing is read and handed back. A store that is not restricted reads DOC's stream only, as it always did.
 //! Every state change is one Lua script, so a crash between two steps cannot leave a half-moved job.
 
 use std::collections::BTreeMap;
@@ -47,7 +47,7 @@ pub struct RedisStore {
     /// The blocking read gets its own connection: a blocked command would stall a shared multiplexed one.
     reader: Mutex<Option<MultiplexedConnection>>,
     scripts: Arc<Scripts>,
-    /// The streams this store claims from: all lanes, or those of the kinds it was restricted to.
+    /// The streams this store claims from: DOC's lane, or the lanes of the kinds it was restricted to.
     read: Vec<String>,
 }
 
@@ -131,7 +131,7 @@ impl RedisStore {
             email: Script::new(include_str!("../lua/email.lua")),
         };
         let mut store = RedisStore { ns: ns.to_string(), client, conn, reader: Mutex::new(None), scripts: Arc::new(scripts), read: Vec::new() };
-        store.read = store.all_streams();
+        store.read = vec![store.k("stream")]; // unrestricted = DOC's lane only: the apps' kinds are served by naming them (`with_kinds`)
         store.ensure_group().await?;
         Ok(store)
     }

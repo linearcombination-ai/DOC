@@ -68,7 +68,7 @@ pub struct JobdConfig {
     pub ops_addr: Option<String>,
     /// Share clones between worker processes through the store's lock (default on; off is the test control).
     pub clone_lock: bool,
-    /// `DOC_JOBD_KINDS`: the job kinds this worker claims (`None`: every kind). A typo is a start-up error.
+    /// `DOC_JOBD_KINDS`: the job kinds this worker claims (`None`: DOC's kinds, `docx` and `html`; the apps' kinds are served by naming them). A typo is a start-up error.
     pub kinds: Option<Vec<String>>,
 }
 
