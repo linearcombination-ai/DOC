@@ -111,7 +111,7 @@ jobs:
           curl -fsSL -o /usr/local/bin/hadolint https://github.com/hadolint/hadolint/releases/download/v2.15.1/hadolint-linux-x86_64
           chmod +x /usr/local/bin/hadolint
           curl -fsSL https://github.com/rhysd/actionlint/releases/download/v1.7.12/actionlint_1.7.12_linux_amd64.tar.gz | tar -xz -C /usr/local/bin actionlint
-          pip install --quiet mypy==2.4.1 jsonschema pyyaml types-jsonschema types-PyYAML fastapi httpx weasyprint pytest pdfplumber pymupdf
+          pip install --quiet mypy==2.4.1 python-docx==1.2.0 jsonschema pyyaml types-jsonschema types-PyYAML fastapi httpx weasyprint pytest pdfplumber pymupdf
           # the PDF look test reads glyph fonts and positions: it needs the family the look names (Noto Sans) and Pango for WeasyPrint
           sudo apt-get update -qq && sudo apt-get install -y -qq fonts-noto-core libpango-1.0-0 libpangoft2-1.0-0
       - name: hadolint
@@ -138,7 +138,7 @@ jobs:
         working-directory: platform-rs
         run: |
           MYPYPATH=python/docx mypy --strict e2e/e2e_remote.py ci/check_compose.py ci/check_build_paths.py ci/e2e_table.py ci/loadgen.py ci/stats_summary.py \
-            ci/docx_check.py ci/docx_pages.py ci/docx_real.py ci/docx_single.py ci/docx_compare.py ci/native_parity.py ci/pdf_look_check.py ci/look_golden.py ci/docx_golden.py ci/gen_entities.py ci/check_deps.py ci/gen_verse_oracle.py ci/gen_stet_tables.py ci/check_frontend_fence.py python/pdf_look.py python/pdfcheck.py python/tests/docx_fixture.py python/tests/test_docx_items.py python/tests/test_docx_pages.py python/tests/test_docx_compare.py python/tests/test_native_parity.py python/tests/test_pdf_look.py
+            ci/docx_check.py ci/docx_pages.py ci/docx_real.py ci/docx_single.py ci/docx_compare.py ci/native_parity.py ci/pdf_look_check.py ci/look_golden.py ci/docx_golden.py ci/gen_entities.py ci/check_deps.py ci/wordread_oracle.py ci/gen_verse_oracle.py ci/gen_stet_tables.py ci/check_frontend_fence.py python/pdf_look.py python/pdfcheck.py python/tests/docx_fixture.py python/tests/test_docx_items.py python/tests/test_docx_pages.py python/tests/test_docx_compare.py python/tests/test_native_parity.py python/tests/test_pdf_look.py
           python ci/check_no_any.py python ci e2e scripts
       - name: Python tests of the docx writer (items 2, 8, 9, 10, 11), of the PDF look (item 12) and of the CI comparison scripts
         working-directory: platform-rs
@@ -213,6 +213,14 @@ jobs:
           python3 -m venv "$RUNNER_TEMP/venv"
           "$RUNNER_TEMP/venv/bin/pip" install -q weasyprint
           echo "DOC_TEST_PYTHON=$RUNNER_TEMP/venv/bin/python" >> "$GITHUB_ENV"
+      - name: "The Word reader's oracle: python-docx 1.2.0 (the version DOC pins) reads the 18 bundled STET and Reviewer's Guide files (Python only here, CI only)"
+        shell: bash
+        run: |
+          python3 -m venv "$RUNNER_TEMP/oracle-venv"
+          "$RUNNER_TEMP/oracle-venv/bin/pip" install -q python-docx==1.2.0
+          "$RUNNER_TEMP/oracle-venv/bin/python" ci/wordread_oracle.py "$RUNNER_TEMP/wordread-oracle"
+          echo "DOC_WORDREAD_ORACLE=$RUNNER_TEMP/wordread-oracle" >> "$GITHUB_ENV"
+          echo "DOC_WORDREAD_ORACLE_REQUIRED=1" >> "$GITHUB_ENV"
       - name: Clippy
         shell: bash
         run: cargo clippy --workspace --all-targets --locked 2>&1 | tee ../clippy.log | tail -30
