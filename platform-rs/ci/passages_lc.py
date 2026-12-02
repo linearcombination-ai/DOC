@@ -135,7 +135,8 @@ def main(argv: list[str]) -> int:
 
     for item in oracle["requests"]:
         name = item["name"]
-        body = json.dumps(item["request"]).encode()
+        # `email_address` is required (null for no mail) in DOC's model, and the oracle's requests, recorded from the core, do not carry it
+        body = json.dumps({"email_address": None, **item["request"]}).encode()
         r = run_request(name, body, rs, a.out / "rs", a.timeout)
         p = run_request(name, body, py, a.out / "py", a.timeout)
         verdict = "same"

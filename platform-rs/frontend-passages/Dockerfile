@@ -25,5 +25,5 @@ COPY --from=build-stage /app/frontend-passages/build ./build
 
 ENV PORT=8001 HOST=0.0.0.0 NODE_ENV=production
 EXPOSE 8001
-USER node
+USER 1000
 CMD ["node", "build/index.js"]
