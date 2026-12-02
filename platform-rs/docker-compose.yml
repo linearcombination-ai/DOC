@@ -105,7 +105,8 @@ services:
         condition: service_healthy
     restart: unless-stopped
     init: true
-    mem_limit: ${WORKER_MEM:-3g}
+    # 8g: the PDF (Prince) of the largest request the wizard can build (en + fr, 66 books, every type: 660 resources) peaks at 6.5 GB; the docx of it 2.3 GB; at 3g that PDF is killed twice and never finishes (bench ui-max, report of 2026-12-02)
+    mem_limit: ${WORKER_MEM:-8g}
     cpus: ${WORKER_CPUS:-2.0}
     pids_limit: 256
     stop_grace_period: 180s
