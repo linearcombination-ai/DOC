@@ -46,8 +46,8 @@ class Style:
 
 @dataclass(frozen=True)
 class Page:
-    width_in: float = 8.5
-    height_in: float = 11.0
+    width_in: float = 210 / 25.4  # A4 (210 x 297 mm); the margins stay Proposed DOC format.docx's 1 inch, header and footer 0.5 inch
+    height_in: float = 297 / 25.4
     top_in: float = 1.0
     bottom_in: float = 1.0
     left_in: float = 1.0

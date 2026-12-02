@@ -5,13 +5,13 @@ What changed after the captain's Word check of the stage 3 sample, and the rule 
 ## Look: DOC's
 
 `doc-passages-handler/src/docx.rs` builds the `doc_wordtable::Document` with `Look::Doc`. The writer then takes from `doc-look` (the table the converged DOC writer reads): the styles table
-(`styles_xml`: 12 pt Noto Sans, 4 pt after, single spacing, headings, `Header`, `Footer`, `VerseNumber`, ...), `numbering.xml`, DOC's `settings.xml`, and the page (Letter, 1 inch margins,
+(`styles_xml`: 12 pt Noto Sans, 4 pt after, single spacing, headings, `Header`, `Footer`, `VerseNumber`, ...), `numbering.xml`, DOC's `settings.xml`, and the page (A4, 1 inch margins,
 header and footer 0.5 inch). What stays Passages' own: the borderless fixed table (columns share the page's usable width in the planner's proportions), the empty first paragraph of
-every cell, the reference styles (`AvailableReference`, `UnavailableReference` italic `C8C8C8`), the keep-together properties, the grey header and footer text, `Normal` cell paragraphs
-(DOC's paragraph rules are not applied to the table: captain's Q7). Verse numbers are runs of DOC's `VerseNumber` style. STET is not touched (`Look::PythonDocx` keeps the python-docx look).
+every cell, the reference styles (`AvailableReference`, `UnavailableReference` italic `C8C8C8`), the keep-together properties, `Normal` cell paragraphs
+(DOC's paragraph rules are not applied to the table: captain's Q7). Verse numbers are runs of DOC's `VerseNumber` style. Header text, page number and the footer's time carry no colour of their own: DOC's text colour, as in DOC's own header and footer (no grey chrome; the 10 pt size of the time stays). STET is not touched (`Look::PythonDocx` keeps the python-docx look).
 
 The planner (`doc-passages`, keep-together estimates) is unchanged: it still estimates row heights for the A4 columns the Python code had, so the `cantSplit` and `pageBreakBefore`
-decisions are Python's, identical (16 tests, 15 documents). The Letter columns are about 4 % narrower, so a row's real height is a little more than estimated.
+decisions are Python's, identical (16 tests, 15 documents). DOC's A4 page has 1 inch margins (usable width 9026 twips, 6.27 in) where Python's had 54 pt (9746): the columns are about 7 % narrower, so a row's real height is a little more than estimated.
 
 ## Footer
 

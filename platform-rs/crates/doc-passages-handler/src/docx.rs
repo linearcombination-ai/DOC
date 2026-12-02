@@ -1,18 +1,18 @@
 //! The Passages document: a [`PassagesDocJob`] mapped to a `doc_wordtable::Document` and written. Pure: no I/O, no clock (the footer text is in the job).
 //!
 //! **Look: DOC's** (`doc_wordtable::Look::Doc`, the styles table and page of `doc-look` that DOC's own writer reads; the captain's call after the stage 3
-//! Word check): body font and size, the heading, header, footer and `VerseNumber` styles, the page (Letter, 1 inch margins) and the document defaults come from
+//! Word check): body font and size, the heading, header, footer and `VerseNumber` styles, the page (A4, 1 inch margins) and the document defaults come from
 //! it. What stays Passages' own, as before: a borderless fixed-layout table (the columns share the page's usable width in the proportions of the planner's
 //! widths), one empty paragraph at the top of every cell, then the reference line (character style `AvailableReference`, or `UnavailableReference`: italic,
 //! light grey) and the passage's paragraphs, each with `keepLines` and all but the last with `keepNext`; a row the planner says may not split gets `cantSplit`,
-//! one it says must start a page gets `pageBreakBefore` on the first paragraph of every cell; the header is a grey `Passages: lang0/lang1` line under a blank
-//! one, the footer a centred grey page number and, at the right tab stop, the "Generated on" time in grey. DOC's own paragraph rules (its styles for body
+//! one it says must start a page gets `pageBreakBefore` on the first paragraph of every cell; the header is a `Passages: lang0/lang1` line under a blank
+//! one, the footer a centred page number and, at the right tab stop, the "Generated on" time (10 pt); header and footer carry no colour of their own (DOC's text
+//! colour, as DOC's own header and footer: no grey chrome). DOC's own paragraph rules (its styles for body
 //! paragraphs, its interleaving) are not applied to the table (captain's Q7): cell paragraphs are `Normal`.
 
 use doc_passages::{JobCell, JobParagraph, JobRow, PassagesDocJob, Run};
 use doc_wordtable::{CharStyle, Cell, Document, Inline, Look, Paragraph, Row, RunProps, Table, WordTableError};
 
-const GREY: &str = "A9A9A9";
 const UNAVAILABLE_GREY: &str = "C8C8C8";
 /// DOC's verse-number character style (`doc-look`): superscript.
 const VERSE_NUMBER: &str = "VerseNumber";
@@ -48,10 +48,6 @@ fn run_props(f: impl FnOnce(&mut RunProps)) -> RunProps {
     let mut p = RunProps::default();
     f(&mut p);
     p
-}
-
-fn grey() -> RunProps {
-    run_props(|p| p.color = Some(GREY.to_string()))
 }
 
 /// The runs of one cell paragraph. A verse number is a run of DOC's `VerseNumber` character style (superscript; Python's `html4docx` wrote a direct superscript); the text before a marker ends in a space so
@@ -111,7 +107,7 @@ pub fn passages_document(job: &PassagesDocJob) -> Document {
     let widths = column_widths(&job.column_widths, look.usable_width());
     let header = vec![
         Paragraph { style: Some("Header".into()), ..Paragraph::default() },
-        Paragraph { style: Some("Header".into()), inlines: vec![Inline::Text(job.header_text.clone(), grey())], ..Paragraph::default() },
+        Paragraph { style: Some("Header".into()), inlines: vec![Inline::Text(job.header_text.clone(), RunProps::default())], ..Paragraph::default() },
     ];
     // the Footer style's centre and right tab stops are half and all of the usable width (`doc-look`); the paragraph adds none, so the page number lands on the
     // centre stop and the time on the right one (stage 3 added a second pair at python-docx's positions, and the time landed on a centre stop next to the number)
@@ -119,12 +115,9 @@ pub fn passages_document(job: &PassagesDocJob) -> Document {
         style: Some("Footer".into()),
         inlines: vec![
             Inline::Tab(RunProps::default()),
-            Inline::Field { instr: "PAGE".into(), cached: "1".into(), props: grey() },
+            Inline::Field { instr: "PAGE".into(), cached: "1".into(), props: RunProps::default() },
             Inline::Tab(RunProps::default()),
-            Inline::Text(job.footer_text.clone(), run_props(|p| {
-                p.color = Some(GREY.to_string());
-                p.size_half_points = Some(20);
-            })),
+            Inline::Text(job.footer_text.clone(), run_props(|p| p.size_half_points = Some(20))),
         ],
         ..Paragraph::default()
     }];

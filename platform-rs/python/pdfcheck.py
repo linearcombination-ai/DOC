@@ -161,7 +161,7 @@ def page_margin_pt(document_xml: bytes) -> float:
 def page_width_pt(document_xml: bytes) -> float:
     sizes = [m for m in ET.fromstring(document_xml).iter(f"{W}pgSz")]
     width = _int(sizes[-1], "w") if sizes else None
-    return (width if width is not None else 12240) / 20
+    return (width if width is not None else 11906) / 20
 
 
 def glyphs(page: Page) -> list[Glyph]:

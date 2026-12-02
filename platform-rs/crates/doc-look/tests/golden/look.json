@@ -414,11 +414,11 @@
    "tabs": [
     [
      "center",
-     4680
+     4513
     ],
     [
      "right",
-     9360
+     9026
     ]
    ],
    "q_format": false,
@@ -454,11 +454,11 @@
    "tabs": [
     [
      "center",
-     4680
+     4513
     ],
     [
      "right",
-     9360
+     9026
     ]
    ],
    "q_format": false,
@@ -885,8 +885,8 @@
   }
  ],
  "page": {
-  "width_in": 8.5,
-  "height_in": 11.0,
+  "width_in": 8.267716535433072,
+  "height_in": 11.692913385826772,
   "top_in": 1.0,
   "bottom_in": 1.0,
   "left_in": 1.0,
