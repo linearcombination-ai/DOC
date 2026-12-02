@@ -61,7 +61,7 @@ test('books retained in basket on back button to languages and then forward', as
   await page.getByPlaceholder('Search Gateway Languages').fill('Amh')
   await page.getByText('አማርኛ (Amharic)').click()
   await page.getByRole('button', { name: 'Next' }).click()
-  await page.getByText('2 ኛ ቆሮንቶስ').click({ timeout: 680000 })
+  await page.getByText('2ኛ ቆሮንቶስ').click({ timeout: 680000 })
   await page.getByRole('link', { name: 'Languages' }).click()
   await page.getByRole('button', { name: 'Heart' }).click()
   await page.getByPlaceholder('Search Heart Languages').click()
