@@ -20,6 +20,7 @@ services:
       - /app/tests/.test_durations
       - --junitxml=/results/junit.xml
       - /app/tests/e2e/doc
+      - /app/tests/e2e/passages
     volumes:
       - shared:/app/document_output
       - ${E2E_RESULTS_DIR:-./e2e-results}:/results

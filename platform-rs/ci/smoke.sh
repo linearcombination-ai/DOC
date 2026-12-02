@@ -93,6 +93,9 @@ done
 if [ "${SKIP_UI:-0}" != 1 ]; then
   t=$(now)
   if curl -fsS --max-time 30 "$UI/" -o "$OUT/ui.html" && grep -q -i '<html' "$OUT/ui.html"; then ok ui-home "$t"; else bad ui-home "no HTML from $UI/"; fi
+  # the Passages UI (its own service behind the same address) and its assets under /_passages_app
+  t=$(now)
+  if curl -fsS --max-time 30 "$UI/passages/language" -o "$OUT/ui-passages.html" && grep -q '_passages_app/' "$OUT/ui-passages.html"; then ok ui-passages "$t"; else bad ui-passages "no Passages page from $UI/passages/language"; fi
 fi
 
 [ "$fail" = 0 ] && echo "SMOKE: all checks passed" || echo "SMOKE: FAILED"

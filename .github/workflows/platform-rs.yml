@@ -760,7 +760,7 @@ jobs:
           set +e
           docker run --rm --network host --ipc host -e CI=true -e PLAYWRIGHT_SHARD="${{ matrix.shard }}/4" \
             -e PLAYWRIGHT_JUNIT_OUTPUT_NAME=/results/junit.xml -v "$PWD/e2e-results:/results" wycliffeassociates/doc-ui-tests:local \
-            sh -c 'exec npx playwright test --shard="$PLAYWRIGHT_SHARD" --reporter=list,junit doc_test passages_test' 2>&1 | tee ci-out/playwright.txt
+            sh -c 'exec npx playwright test --shard="$PLAYWRIGHT_SHARD" --reporter=list,junit doc_test' 2>&1 | tee ci-out/playwright.txt
           code=${PIPESTATUS[0]}
           echo "playwright_seconds=$(( $(date +%s) - start )) exit=$code" | tee ci-out/timing.txt "$GITHUB_STEP_SUMMARY"
           exit "$code"
@@ -779,6 +779,65 @@ jobs:
         if: always()
         with:
           name: ui-rs-${{ matrix.shard }}
+          path: ci-out
+          retention-days: 14
+
+  # The Passages UI (its own package, behind the gateway's UI edge) and DOC's Playwright Passages tests (frontend/tests/e2e/passages_test*.ts, unchanged) on the Rust stack.
+  # Two tests read book names that DOC normalises ("Song of songs", "Matius"); the platform keeps names as written (the captain's standing rule), so they run in a second
+  # pass on a stack with DOC_BOOK_NAME_RULE=doc, which proves the rule is their only cause. The skipped tests of DOC's files stay skipped (see docs/PASSAGES-SVC-AND-UI.md).
+  e2e-ui-passages:
+    name: DOC's Passages Playwright tests on the Rust stack (the new UI and service)
+    needs: [plan, build, build-ui-tests]
+    if: ${{ always() && needs.build.result == 'success' && needs.build-ui-tests.result == 'success' && needs.plan.outputs.e2e_ui == 'true' }}
+    runs-on: ubuntu-24.04
+    timeout-minutes: 40
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/download-artifact@v4
+        with:
+          pattern: "{image-*,uiimage-tests}"
+          path: ${{ runner.temp }}/images
+          merge-multiple: true
+      - name: Load images
+        run: for f in "${{ runner.temp }}"/images/*.tar; do docker load -i "$f"; done
+      - name: Start the stack (book names as written, the platform's default)
+        working-directory: platform-rs
+        run: |
+          mkdir -p -m 0777 ../ci-out ../e2e-results
+          docker compose up -d --no-build
+          bash ci/wait-healthy.sh 300 valkey api worker worker-apps gateway frontend frontend-passages
+      - name: Passages tests, all but the two that read DOC's normalised names
+        run: |
+          set +e
+          docker run --rm --network host --ipc host -e CI=true -e PLAYWRIGHT_JUNIT_OUTPUT_NAME=/results/junit-written.xml -v "$PWD/e2e-results:/results" wycliffeassociates/doc-ui-tests:local \
+            sh -c 'exec npx playwright test --reporter=list,junit --grep-invert "OT rg1, rg3, and rg4|checkboxes are only shown" passages_test' 2>&1 | tee ci-out/playwright-written.txt
+          code=${PIPESTATUS[0]}
+          echo "passages tests (names as written) exit=$code" | tee -a "$GITHUB_STEP_SUMMARY"
+          exit "$code"
+      - name: The same stack with DOC's book-name rule (DOC_BOOK_NAME_RULE=doc), the two tests that read DOC's normalised names
+        run: |
+          set +e
+          ( cd platform-rs && docker compose down && DOC_BOOK_NAME_RULE=doc docker compose up -d --no-build && bash ci/wait-healthy.sh 300 valkey api worker worker-apps gateway frontend frontend-passages )
+          docker run --rm --network host --ipc host -e CI=true -e PLAYWRIGHT_JUNIT_OUTPUT_NAME=/results/junit-doc-names.xml -v "$PWD/e2e-results:/results" wycliffeassociates/doc-ui-tests:local \
+            sh -c 'exec npx playwright test --reporter=list,junit --grep "OT rg1, rg3, and rg4|checkboxes are only shown" passages_test' 2>&1 | tee ci-out/playwright-doc-names.txt
+          code=${PIPESTATUS[0]}
+          echo "passages tests (DOC's book-name rule) exit=$code" | tee -a "$GITHUB_STEP_SUMMARY"
+          exit "$code"
+      - name: Logs and state
+        if: always()
+        working-directory: platform-rs
+        run: |
+          cp ../e2e-results/*.xml ../ci-out/ 2>/dev/null || true
+          docker compose ps -a > ../ci-out/compose-ps.txt
+          docker compose logs --no-color --timestamps > ../ci-out/compose-logs.txt 2>&1
+      - name: Tear down
+        if: always()
+        working-directory: platform-rs
+        run: docker compose down -v
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: ui-passages-rs
           path: ci-out
           retention-days: 14
 
@@ -1039,12 +1098,23 @@ jobs:
           docker compose -f docker-compose.yml -f docker-compose.api-test.yml up -d api worker fileserver
           for _ in $(seq 1 90); do curl -fsS http://localhost:15005/health/status >/dev/null 2>&1 && break; sleep 2; done
           curl -fsS http://localhost:15005/health/status
-      - name: The 18 requests on both stacks, documents and read routes compared
+      - name: "The 18 requests on both stacks, documents and read routes compared (the Rust stack with its default, book names kept as written)"
         run: |
           set +e
           python3 platform-rs/ci/passages_lc.py --rs-api http://localhost:5005 --rs-files http://localhost:8089 --py-api http://localhost:15005 --py-files http://localhost:18089 --out ci-out/lc 2>&1 | tee ci-out/lc.txt
           code=${PIPESTATUS[0]}
           { echo '### Passages: Rust stack against DOC FastAPI stack'; echo '```'; tail -n 60 ci-out/lc.txt; echo '```'; } >> "$GITHUB_STEP_SUMMARY"
+          exit "$code"
+      - name: "The read routes again with DOC's book-name rule on the Rust stack (DOC_BOOK_NAME_RULE=doc): identical to Python's, so the rule is the only cause of the name differences above"
+        working-directory: platform-rs
+        run: |
+          set +e
+          docker compose down
+          DOC_BOOK_NAME_RULE=doc API_HOST_PORT=5005 FILESERVER_HOST_PORT=8089 FRONTEND_HOST_PORT=8001 docker compose up -d --no-build valkey api worker worker-apps gateway
+          API_HOST_PORT=5005 FILESERVER_HOST_PORT=8089 bash ci/wait-healthy.sh 300 valkey api worker worker-apps gateway
+          python3 ci/passages_lc.py --reads-only --names doc --rs-api http://localhost:5005 --rs-files http://localhost:8089 --py-api http://localhost:15005 --py-files http://localhost:18089 --out ../ci-out/lc-doc-names 2>&1 | tee ../ci-out/lc-doc-names.txt
+          code=${PIPESTATUS[0]}
+          { echo '### Passages read routes with DOC_BOOK_NAME_RULE=doc'; echo '```'; tail -n 40 ../ci-out/lc-doc-names.txt; echo '```'; } >> "$GITHUB_STEP_SUMMARY"
           exit "$code"
       - name: Logs
         if: always()

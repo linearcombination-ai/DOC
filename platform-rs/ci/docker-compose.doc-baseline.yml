@@ -23,5 +23,6 @@ services:
       - -o
       - junit_family=xunit2
       - /app/tests/e2e/doc
+      - /app/tests/e2e/passages
     volumes:
       - ./e2e-results:/results

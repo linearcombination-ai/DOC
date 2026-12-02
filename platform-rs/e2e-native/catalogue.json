@@ -12787,5 +12787,16 @@
   "skip": "Skipped: unconditional skip",
   "calls": [],
   "custom": null
+ },
+ {
+  "id": "tests/e2e/passages/test_api_passages_docx.py::test_en_passages_docx",
+  "markers": [
+   "docx",
+   "passages",
+   "skip"
+  ],
+  "skip": "Skipped: unconditional skip",
+  "calls": [],
+  "custom": null
  }
 ]
