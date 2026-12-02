@@ -142,6 +142,15 @@ async fn run<S: JobStore>(store: Arc<S>, store_kind: &'static str, cfg: JobdConf
         shutdown_signal().await;
         let _ = sd_tx.send(true);
     });
+    // the Passages flag set: the worker's handler and the api's key (and verse-list sort) must agree, so both read it here
+    let passages_compat = match doc_passages::Compat::from_env() {
+        Ok(c) => c,
+        Err(e) => {
+            eprintln!("DOC_PASSAGES_MODE / DOC_PASSAGES_COMPAT: {e}");
+            std::process::exit(2);
+        }
+    };
+    info!(flags = ?passages_compat.on(), "passages flag set resolved");
     let mut tasks = tokio::task::JoinSet::new();
     let worker_id = cfg.runner.worker_id.clone();
     let mut running: Arc<dyn Fn() -> usize + Send + Sync> = Arc::new(|| 0);
@@ -153,14 +162,6 @@ async fn run<S: JobStore>(store: Arc<S>, store_kind: &'static str, cfg: JobdConf
         // the DOC pipeline serves the DOC kinds; `passages.docx` is served by the Passages handler (the Word document, with the job JSON and the findings
         // file next to it); `stet.docx` has no service yet
         // (a later stage): a job of that kind fails permanently and says so
-        let passages_compat = match doc_passages::Compat::from_env() {
-            Ok(c) => c,
-            Err(e) => {
-                eprintln!("DOC_PASSAGES_MODE / DOC_PASSAGES_COMPAT: {e}");
-                std::process::exit(2);
-            }
-        };
-        info!(flags = ?passages_compat.on(), "passages flag set resolved");
         let passages = doc_passages_handler::PassagesHandler {
             app: app.clone(),
             store: store.clone(),
@@ -218,7 +219,21 @@ async fn run<S: JobStore>(store: Arc<S>, store_kind: &'static str, cfg: JobdConf
     });
     if cfg.role.runs_api() {
         let shared = Arc::new(Shared { app: app.clone(), default_mode: config.app.default_mode });
-        let (router, _openapi) = build_with(shared, &config.cors_origins, Some(routes(api.clone())), Some(<doc_contract::jobs::JobsApiDoc as utoipa::OpenApi>::openapi()));
+        // the Passages service (doc-passages-svc): its routes join the job routes inside the same CORS, tracing and request-id layers; its OpenAPI document is its own
+        let passages_svc = Arc::new(doc_passages_svc::PassagesSvc::new(
+            app.clone(),
+            store.clone(),
+            doc_passages_svc::PassagesSvcConfig {
+                data_dir: std::path::PathBuf::from(std::env::var("DOC_PASSAGES_DIR").unwrap_or_else(|_| "backend/passages/data".to_string())),
+                compat: passages_compat,
+                mode: config.app.default_mode,
+                in_flight_ttl: cfg.runner.in_flight_ttl,
+                output_dir: cfg.pipeline.dirs.output.clone(),
+                min_free_bytes: cfg.pipeline.limits.min_free_bytes,
+            },
+        ));
+        let extra = routes(api.clone()).merge(doc_passages_svc::routes(passages_svc));
+        let (router, _openapi) = build_with(shared, &config.cors_origins, Some(extra), Some(<doc_contract::jobs::JobsApiDoc as utoipa::OpenApi>::openapi()));
         let router = router.layer(axum::middleware::from_fn(request_id_mw));
         match serve(router, &config.addr, sd_rx.clone(), "api").await {
             Ok(h) => {
@@ -290,6 +305,19 @@ fn main() -> std::process::ExitCode {
             return std::process::ExitCode::from(2);
         };
         return std::process::ExitCode::from(u8::try_from(doc_jobs::core_stage::child_main(std::path::Path::new(i), std::path::Path::new(o))).unwrap_or(3));
+    }
+    if args.get(1).map(String::as_str) == Some("print-passages-openapi") {
+        // the Passages service's own contract (no configuration needed: the document is static)
+        return match doc_passages_svc::openapi().to_pretty_json() {
+            Ok(j) => {
+                println!("{j}");
+                std::process::ExitCode::SUCCESS
+            }
+            Err(e) => {
+                eprintln!("cannot serialise the OpenAPI document: {e}");
+                std::process::ExitCode::from(1)
+            }
+        };
     }
     let vars: HashMap<String, String> = std::env::vars().collect();
     // Both layers are validated and every problem is reported together, before anything is started.

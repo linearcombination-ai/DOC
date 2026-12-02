@@ -619,6 +619,7 @@ dependencies = [
  "doc-kitchen",
  "doc-passages",
  "doc-passages-handler",
+ "doc-passages-svc",
  "doc-ports",
  "doc-shell",
  "futures",
@@ -760,6 +761,31 @@ dependencies = [
  "tempfile",
  "tokio",
  "tracing",
+]
+
+[[package]]
+name = "doc-passages-svc"
+version = "0.0.4"
+dependencies = [
+ "axum",
+ "doc-app",
+ "doc-contract",
+ "doc-jobs",
+ "doc-lookup",
+ "doc-model",
+ "doc-passages",
+ "doc-ports",
+ "doc-wordread",
+ "flate2",
+ "reqwest",
+ "serde",
+ "serde_json",
+ "tempfile",
+ "thiserror",
+ "tokio",
+ "tracing",
+ "utoipa",
+ "utoipa-axum",
 ]
 
 [[package]]
