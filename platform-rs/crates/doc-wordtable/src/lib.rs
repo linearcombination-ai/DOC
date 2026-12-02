@@ -1,8 +1,8 @@
 //! doc-wordtable: a pure writer for table documents. A [`Document`] (page, fonts, character styles, header and footer paragraphs, one table) in, a .docx out.
 //!
-//! No I/O, no clock, no panics on input: every failure is a typed [`WordTableError`]. It takes the zip container and the XML escaping from `doc-docx` and
-//! nothing else of the workspace (`docs/WORDTABLE-HELPERS.md`); it is not DOC's writer and applies none of DOC's style rules (the table is borderless, the
-//! body font is the one the Python Passages output has).
+//! No I/O, no clock, no panics on input: every failure is a typed [`WordTableError`]. It takes the zip container and the XML escaping from `doc-docx` and the
+//! look (styles table, page) from `doc-look`, nothing else of the workspace (`docs/WORDTABLE-HELPERS.md`); it is not DOC's writer and applies none of DOC's
+//! paragraph or interleaving rules (the table is borderless; fonts, sizes, colours, character styles and the page are the [`Look`]'s).
 
 mod body;
 pub mod model;

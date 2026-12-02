@@ -12,9 +12,7 @@ fn page() -> Page {
 fn doc(rows: Vec<Row>) -> Document {
     Document {
         title: "T & <U>".into(),
-        page: page(),
-        fonts: Fonts { body: "Cambria".into(), size_half_points: 22 },
-        header_size_half_points: 24,
+        look: Look::PythonDocx { page: page(), fonts: Fonts { body: "Cambria".into(), size_half_points: 22 }, header_size_half_points: 24 },
         char_styles: vec![CharStyle { id: "Ref".into(), italic: false, color: None }, CharStyle { id: "Gone".into(), italic: true, color: Some("C8C8C8".into()) }],
         header: vec![Paragraph { style: Some("Header".into()), inlines: vec![Inline::Text("Passages: A/B".into(), RunProps::default())], ..Paragraph::default() }],
         footer: vec![Paragraph {
@@ -120,6 +118,10 @@ fn styles_declare_the_defaults_header_footer_and_the_character_styles() {
     assert!(s.contains(r#"<w:spacing w:after="200" w:line="276" w:lineRule="auto"/>"#));
     assert!(s.contains(r#"w:styleId="Header"><w:name w:val="header"/>"#) && s.contains(r#"<w:rPr><w:sz w:val="24"/></w:rPr>"#));
     assert!(s.contains(r#"w:styleId="Footer"><w:name w:val="footer"/>"#));
+    // the Header and Footer styles carry the centre and the right tab stop at half and all of the usable width (A4 here: 11906 - 2 * 1080), once: a paragraph that
+    // adds its own stops at other positions would get both sets (the stage 3 footer's defect)
+    assert_eq!(s.matches(r#"<w:tab w:val="center" w:pos="4873"/><w:tab w:val="right" w:pos="9746"/>"#).count(), 2, "{s}");
+    assert!(!s.contains(r#"w:pos="4680""#) && !s.contains(r#"w:pos="9360""#), "{s}");
     assert!(s.contains(r#"<w:style w:type="character" w:customStyle="1" w:styleId="Ref"><w:name w:val="Ref"/><w:basedOn w:val="DefaultParagraphFont"/></w:style>"#));
     assert!(s.contains(r#"w:styleId="Gone"><w:name w:val="Gone"/><w:basedOn w:val="DefaultParagraphFont"/><w:rPr><w:i/><w:color w:val="C8C8C8"/></w:rPr>"#));
 }
@@ -139,4 +141,68 @@ fn what_the_model_cannot_say_is_refused_not_written() {
 fn the_output_is_deterministic() {
     let d = doc(vec![Row { cells: vec![cell(vec![text_para("a")]), cell(vec![text_para("b")])], cant_split: true }]);
     assert_eq!(write(&d).unwrap(), write(&d).unwrap());
+}
+
+// ---------------------------------------------------------------------------------------------------------------------------------------------
+// The DOC look: the styles table, the page and the settings DOC's own writer makes.
+// ---------------------------------------------------------------------------------------------------------------------------------------------
+
+fn doc_look_doc() -> Document {
+    let mut d = doc(vec![Row { cells: vec![cell(vec![text_para("a")]), cell(vec![])], cant_split: false }]);
+    d.look = Look::Doc;
+    d.footer[0].tabs.clear();
+    d
+}
+
+#[test]
+fn the_doc_look_is_the_styles_table_of_doc_look_with_the_callers_character_styles_appended() {
+    let zip = write(&doc_look_doc()).unwrap();
+    let s = part(&zip, "word/styles.xml");
+    roxmltree::Document::parse(&s).unwrap();
+    // exactly what DOC's writer calls, then the caller's character styles
+    let doc_styles = doc_look::docx::styles_xml(&doc_look::table::LOOK);
+    assert!(s.starts_with(doc_styles.trim_end_matches("</w:styles>")), "the DOC look's table comes first, unchanged");
+    assert!(s.contains(r#"<w:rFonts w:ascii="Noto Sans" w:hAnsi="Noto Sans" w:eastAsia="Noto Sans" w:cs="Noto Sans"/><w:sz w:val="24"/><w:szCs w:val="24"/>"#), "{s}");
+    assert!(s.contains(r#"<w:spacing w:after="80" w:line="240" w:lineRule="auto"/>"#));
+    for id in ["Normal", "Heading1", "Heading2", "Heading3", "VerseNumber", "Header", "Footer"] {
+        assert!(s.contains(&format!(r#"w:styleId="{id}""#)), "{id}");
+    }
+    assert!(s.contains(r#"w:styleId="Gone"><w:name w:val="Gone"/><w:basedOn w:val="DefaultParagraphFont"/><w:rPr><w:i/><w:color w:val="C8C8C8"/></w:rPr>"#));
+    assert_eq!(s.matches("</w:styles>").count(), 1);
+    // Footer: the centre and the right tab stop DOC's look has, which are half and all of the usable width of its page
+    assert!(s.contains(r#"w:styleId="Footer"><w:name w:val="footer"/><w:basedOn w:val="Normal"/><w:pPr><w:tabs><w:tab w:val="center" w:pos="4680"/><w:tab w:val="right" w:pos="9360"/></w:tabs>"#), "{s}");
+    assert_eq!(Look::Doc.usable_width(), 9360);
+}
+
+#[test]
+fn the_doc_look_page_is_letter_with_inch_margins_and_the_package_has_numbering_and_docs_settings() {
+    let zip = write(&doc_look_doc()).unwrap();
+    let x = part(&zip, "word/document.xml");
+    assert!(x.contains(r#"<w:pgSz w:w="12240" w:h="15840"/><w:pgMar w:top="1440" w:right="1440" w:bottom="1440" w:left="1440" w:header="720" w:footer="720" w:gutter="0"/>"#), "{x}");
+    let names: Vec<String> = read_parts(&zip).unwrap().into_iter().map(|(n, _)| n).collect();
+    assert!(names.contains(&"word/numbering.xml".to_string()), "{names:?}");
+    assert!(part(&zip, "[Content_Types].xml").contains("/word/numbering.xml") && part(&zip, "word/_rels/document.xml.rels").contains(r#"Target="numbering.xml""#));
+    assert_eq!(part(&zip, "word/numbering.xml"), doc_look::docx::numbering_xml());
+    assert!(part(&zip, "word/settings.xml").contains(r#"<w:defaultTabStop w:val="720"/></w:settings>"#) && !part(&zip, "word/settings.xml").contains("compat"));
+    for (n, bytes) in read_parts(&zip).unwrap() {
+        roxmltree::Document::parse(std::str::from_utf8(&bytes).unwrap()).unwrap_or_else(|e| panic!("{n}: {e}"));
+    }
+    // the python-docx look has no numbering part
+    let py: Vec<String> = read_parts(&write(&doc(vec![])).unwrap()).unwrap().into_iter().map(|(n, _)| n).collect();
+    assert!(!py.contains(&"word/numbering.xml".to_string()));
+}
+
+#[test]
+fn the_doc_look_declares_its_own_character_and_paragraph_styles_to_the_validator() {
+    let mut d = doc_look_doc();
+    let verse = Paragraph { style: Some("Heading2".into()), inlines: vec![Inline::Text("1".into(), RunProps { style: Some("VerseNumber".into()), ..RunProps::default() })], ..Paragraph::default() };
+    d.table.rows[0].cells[0].paragraphs = vec![verse];
+    let x = part(&write(&d).unwrap(), "word/document.xml");
+    assert!(x.contains(r#"<w:pStyle w:val="Heading2"/>"#) && x.contains(r#"<w:rStyle w:val="VerseNumber"/>"#), "{x}");
+    // a paragraph style is not a character style and the other way round; unknown ids are refused
+    d.table.rows[0].cells[0].paragraphs[0].style = Some("VerseNumber".into());
+    assert!(matches!(write(&d), Err(WordTableError::Invalid(m)) if m.contains("VerseNumber")));
+    d.table.rows[0].cells[0].paragraphs[0].style = None;
+    d.table.rows[0].cells[0].paragraphs[0].inlines = vec![Inline::Text("1".into(), RunProps { style: Some("Heading2".into()), ..RunProps::default() })];
+    assert!(matches!(write(&d), Err(WordTableError::Invalid(m)) if m.contains("Heading2")));
 }

@@ -39,7 +39,7 @@ pub struct TabStop {
 
 #[derive(Clone, Debug, Default, PartialEq, Eq)]
 pub struct Paragraph {
-    /// A paragraph style id: `Header` or `Footer` (the two this crate declares).
+    /// A paragraph style id the look declares (`Header` or `Footer`, or any style of DOC's look).
     pub style: Option<String>,
     pub keep_next: bool,
     pub keep_lines: bool,
@@ -90,7 +90,7 @@ pub struct Page {
     pub footer: u32,
 }
 
-/// The body font. The Word look of Passages is python-docx's default template, whose body font is the theme's minor font: Cambria.
+/// The body font and sizes of the python-docx look (see [`Look::PythonDocx`]).
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub struct Fonts {
     pub body: String,
@@ -98,16 +98,67 @@ pub struct Fonts {
     pub size_half_points: u32,
 }
 
+/// Where the fonts, sizes, paragraph and character styles and the page come from.
+#[derive(Clone, Debug, PartialEq, Eq)]
+pub enum Look {
+    /// DOC's look (`doc-look`: the table of 27 styles the converged DOC writer reads, the page of "Proposed DOC format.docx"). Passages uses it. Only the
+    /// *look* is taken: the table, the keep-together rules and the reference styles are the caller's, and none of DOC's paragraph or interleaving rules apply.
+    Doc,
+    /// python-docx's default template (Cambria body text, A4 as the caller says): the look the Python Passages output had, kept for a table document that must
+    /// not take DOC's (STET, stage 6).
+    PythonDocx { page: Page, fonts: Fonts, header_size_half_points: u32 },
+}
+
+impl Look {
+    /// The page of the look, in twips.
+    pub fn page(&self) -> Page {
+        match self {
+            Look::Doc => {
+                let p = &doc_look::table::LOOK.page;
+                let tw = |inches: f64| u32::try_from(doc_look::docx::tw(inches)).unwrap_or(0);
+                Page { width: tw(p.width_in), height: tw(p.height_in), top: tw(p.top_in), right: tw(p.right_in), bottom: tw(p.bottom_in), left: tw(p.left_in), header: tw(p.header_in), footer: tw(p.footer_in) }
+            }
+            Look::PythonDocx { page, .. } => *page,
+        }
+    }
+
+    /// The width between the margins, in twips: what the columns of a table share and where the footer's right tab stop is.
+    pub fn usable_width(&self) -> u32 {
+        let p = self.page();
+        p.width.saturating_sub(p.left).saturating_sub(p.right)
+    }
+
+    /// Whether the look declares this paragraph style (`Header` and `Footer` for every look).
+    pub fn has_paragraph_style(&self, id: &str) -> bool {
+        match self {
+            Look::Doc => doc_look::table::LOOK.style(id).is_some_and(|s| s.kind == "paragraph"),
+            Look::PythonDocx { .. } => id == "Header" || id == "Footer",
+        }
+    }
+
+    /// Whether the look itself declares this character style (the caller's own are [`Document::char_styles`]).
+    pub fn has_char_style(&self, id: &str) -> bool {
+        match self {
+            Look::Doc => doc_look::table::LOOK.style(id).is_some_and(|s| s.kind == "character"),
+            Look::PythonDocx { .. } => false,
+        }
+    }
+}
+
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub struct Document {
     /// `dc:title` of the package.
     pub title: String,
-    pub page: Page,
-    pub fonts: Fonts,
-    /// The size of the `Header` paragraph style in half-points.
-    pub header_size_half_points: u32,
+    pub look: Look,
+    /// Character styles the caller adds to the look's (Passages: the two reference styles).
     pub char_styles: Vec<CharStyle>,
     pub header: Vec<Paragraph>,
     pub footer: Vec<Paragraph>,
     pub table: Table,
+}
+
+impl Document {
+    pub fn page(&self) -> Page {
+        self.look.page()
+    }
 }

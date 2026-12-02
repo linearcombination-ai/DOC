@@ -33,7 +33,8 @@ SHELLS = ("doc-shell", "doc-app", "doc-jobd", "doc-jobs", "doc-e2e", *SVC, *HAND
 NOT_FOR_APPS = ("doc-interleave", "doc-md", "doc-canon", "doc-docx")
 # what a logic crate of an app may depend on (everything else in the workspace is refused)
 APP_ALLOWED = ("doc-model", "doc-contract", "doc-request", "doc-lookup", "doc-ports", "doc-usfm", "doc-verse", "doc-wordread", "doc-look")
-# the table-document writer (docs/WORDTABLE-HELPERS.md): the container and escaping of doc-docx (and doc-look), nothing else of the workspace. The apps do not
+# the table-document writer (docs/WORDTABLE-HELPERS.md): the container and escaping of doc-docx and the look (styles table, page) of doc-look, nothing else of the
+# workspace. The apps do not
 # depend on it either (doc-wordtable reaches doc-docx, which the apps may not): the shell crates map a job to a document and call it.
 WORDTABLE = "doc-wordtable"
 WORDTABLE_ALLOWED = ("doc-docx", "doc-look")
@@ -123,7 +124,7 @@ def self_test() -> int:
         "doc-canon": {"doc-usfm", "doc-interleave"},
         "doc-look": set(),
         "doc-docx": {"doc-look"},
-        "doc-wordtable": {"doc-docx"},
+        "doc-wordtable": {"doc-docx", "doc-look"},
         "doc-passages-handler": {"doc-passages", "doc-wordtable"},
     }
     if violations(ok):
@@ -142,6 +143,8 @@ def self_test() -> int:
         "table writer on the interleaver": {**ok, "doc-wordtable": {"doc-docx", "doc-interleave"}},
         "table writer on a shell": {**ok, "doc-wordtable": {"doc-docx", "doc-app"}},
         "table writer on an app": {**ok, "doc-wordtable": {"doc-docx", "doc-passages"}},
+        "table writer on the markdown engine": {**ok, "doc-md": set(), "doc-wordtable": {"doc-docx", "doc-look", "doc-md"}},
+        "DOC's look on the table writer": {**ok, "doc-look": {"doc-wordtable"}},
         "DOC's docx writer on the table writer": {**ok, "doc-docx": {"doc-look", "doc-wordtable"}},
     }
     bad = 0

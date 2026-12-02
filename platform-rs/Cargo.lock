@@ -851,6 +851,7 @@ name = "doc-wordtable"
 version = "0.0.4"
 dependencies = [
  "doc-docx",
+ "doc-look",
  "roxmltree",
  "thiserror",
 ]

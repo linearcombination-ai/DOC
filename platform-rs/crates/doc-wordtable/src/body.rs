@@ -135,12 +135,12 @@ pub fn validate(doc: &Document) -> Result<(), WordTableError> {
             return bad(format!("row {i} has {} cells, the grid has {} columns", r.cells.len(), doc.table.grid.len()));
         }
     }
-    let declared = |id: &str| doc.char_styles.iter().any(|s| s.id == id);
+    let declared = |id: &str| doc.char_styles.iter().any(|s| s.id == id) || doc.look.has_char_style(id);
     let paras = doc.header.iter().chain(doc.footer.iter()).chain(doc.table.rows.iter().flat_map(|r| r.cells.iter().flat_map(|c| c.paragraphs.iter())));
     for p in paras {
         if let Some(st) = &p.style {
-            if st != "Header" && st != "Footer" {
-                return bad(format!("paragraph style `{st}` is not one of Header, Footer"));
+            if !doc.look.has_paragraph_style(st) {
+                return bad(format!("paragraph style `{st}` is not declared by the look"));
             }
         }
         for i in &p.inlines {
