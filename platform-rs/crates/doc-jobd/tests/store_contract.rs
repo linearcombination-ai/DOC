@@ -109,6 +109,9 @@ fn app_job(id: &str, kind: &str) -> NewJob {
 
 #[tokio::test(flavor = "multi_thread")]
 async fn memory_store_claims_only_its_kinds() {
+    let unrestricted = MemStore::new();
+    unrestricted.enqueue(app_job("a0", "passages.docx"), TTL).await.unwrap();
+    assert!(unrestricted.next("w", 0, Duration::from_millis(100), TTL).await.unwrap().is_none(), "unrestricted means DOC's kinds only");
     let s = MemStore::new().with_kinds(&["docx".to_string()]);
     s.enqueue(app_job("a1", "stet.docx"), TTL).await.unwrap();
     s.enqueue(job("d1", "kd"), TTL).await.unwrap();

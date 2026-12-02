@@ -1116,7 +1116,7 @@ jobs:
         run: |
           set -o pipefail
           python3 ci/docx_real.py --api http://localhost:5005 --files http://localhost:8089 --out ../ci-out/docx --old-src "$RUNNER_TEMP/old/platform-rs/python/docx" 2>&1 | tee ../ci-out/docx-real.txt
-      - name: "Running header, one resource type at a time (ceb and fr, Luke)"
+      - name: "Running header, one resource type at a time (ceb, fr, pt-br and id, Luke)"
         working-directory: platform-rs
         run: |
           set -o pipefail

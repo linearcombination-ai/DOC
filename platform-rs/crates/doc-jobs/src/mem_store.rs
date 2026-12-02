@@ -50,7 +50,7 @@ struct State {
 pub struct MemStore {
     state: Mutex<State>,
     wake: Notify,
-    /// Claim only these kinds (`DOC_JOBD_KINDS`); `None`: every kind.
+    /// Claim only these kinds (`DOC_JOBD_KINDS`); `None`: DOC's kinds (those without a dot), as the Redis store.
     kinds: Option<Vec<String>>,
 }
 
@@ -148,6 +148,7 @@ impl JobStore for MemStore {
             let got = self.with(|s| {
                 let wanted = |s: &State, id: &String| match (&self.kinds, s.jobs.get(id)) {
                     (Some(kinds), Some(rec)) => kinds.contains(&rec.kind),
+                    (None, Some(rec)) => !rec.kind.contains('.'),
                     _ => true,
                 };
                 while let Some(at) = s.queue.iter().position(|id| wanted(s, id)) {

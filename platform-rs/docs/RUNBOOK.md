@@ -70,6 +70,15 @@ client -> [API] -> Redis stream -> [worker] -> catalog, git, core child, docx wr
                        ^ counters, leases, locks, email records, process registry
 ```
 
+### Two workers from one image (stage 1 of the STET and Passages conversion)
+
+`worker` serves DOC's kinds (`DOC_JOBD_KINDS=docx,html`) and `worker-apps` serves the STET and Passages kinds (`DOC_JOBD_KINDS=stet.docx,passages.docx`), each with
+its own memory limit (`WORKER_MEM` 8g, `WORKER_APPS_MEM` 2g). The queue has one stream per lane: DOC's kinds on `<ns>:stream` (unchanged), each kind with a dot
+in its name on `<ns>:stream:<kind>`; a worker reads only the streams of its kinds, so it never claims a job it must hand back. A process that sets no
+`DOC_JOBD_KINDS` serves DOC's kinds only, as before. An unknown kind name is a start-up error. No STET or Passages service exists yet, so a job of those kinds (which
+no route creates) would end at once with `kind_not_served`. The image carries the word lists and the Reviewer's Guide files at `/app/data/stet` and `/app/data/passages`
+(`DOC_STET_DIR`, `DOC_PASSAGES_DIR`): data read at run time, not compiled in.
+
 ## 2. Configuration (validated at start)
 
 Every setting is read once, at start. A wrong value makes the process print **every** problem and exit with status 2
@@ -191,6 +200,8 @@ Counters live in Redis, so any API node shows the cluster's totals. Suggested al
 | `doc_catalog_refresh_failures_total`, `doc_catalog_last_success_timestamp_seconds` | `time() - last_success > 900`: the data API has been unreachable for 15 min. |
 | `doc_email_total{outcome="failed"\|"in_doubt"}` | SMTP trouble; the documents were delivered regardless. |
 | `doc_cache_hits_total{kind}` | Informational (hit ratio). |
+| `doc_worker_memory_peak_bytes{worker}` | A worker's high-water mark (its cgroup's `memory.peak`, else its own `VmHWM`) as of its last beat: compare with its container limit (`WORKER_MEM`, `WORKER_APPS_MEM`); within 10 % of the limit means the next big request is killed. It is a high-water mark, not a current value: it only goes down when the container restarts. |
+| `doc_request_resources` (histogram by `kind`) | How heavy the requests are, in resources (language, book, resource type). A growing share above 400 means memory needs another look (`DOC_JOBD_MAX_RESOURCES` caps a request at 800). |
 
 `GET /health/status` is DOC's `[{"status":"ok"}, 200]` tuple with more in the first element: `ready` and `problems` (Redis
 unreachable, no live worker, disk nearly full), `redis`, `queue` (depth, `lag_s`), `processes` (each with `alive`, its docx pool,
