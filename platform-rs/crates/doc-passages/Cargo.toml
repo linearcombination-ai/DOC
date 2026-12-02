@@ -16,7 +16,6 @@ doc-model.workspace = true
 doc-lookup.workspace = true
 doc-request = { path = "../doc-request" }
 doc-verse = { path = "../doc-verse" }
-doc-wordread = { path = "../doc-wordread" }
 regex = "1"
 serde = { workspace = true }
 serde_json = { workspace = true }
@@ -25,6 +24,7 @@ thiserror = { workspace = true }
 unicode-general-category = "1"
 
 [dev-dependencies]
+doc-wordread = { path = "../doc-wordread" }
 flate2 = "1"
 doc-usfm = { path = "../doc-usfm" }
 doc-canon = { path = "../doc-canon" }

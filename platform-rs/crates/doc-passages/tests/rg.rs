@@ -1,3 +1,4 @@
+#![allow(clippy::unwrap_used, clippy::expect_used, clippy::panic)]
 //! The reference parsers against DOC's Python (`fixtures/stet-passages/rg_oracle.json.gz`, copied from the core experiment's oracle run): the 270 references
 //! of the five bundled Reviewer's Guides plus 20 edge strings (290 parser cases, Python exceptions included), the lists the guides yield, the endpoint output
 //! (zip, group, localise), and the exhaustive verse list (86 blocks, 9,022 lines, 12 edge strings, the two localised lists).

@@ -10,6 +10,8 @@ workspace = true
 
 [dependencies]
 doc-jobs = { path = "../doc-jobs" }
+doc-passages-handler = { path = "../doc-passages-handler" }
+doc-passages = { path = "../doc-passages" }
 doc-shell = { path = "../doc-shell" }
 doc-app.workspace = true
 doc-acquire.workspace = true

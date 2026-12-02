@@ -1,3 +1,4 @@
+#![allow(clippy::unwrap_used, clippy::expect_used, clippy::panic)]
 //! The passage builder, the pairing, the keep-together plan and the job against DOC's Python (`passages_oracle.json.gz`: the 18 requests of the core experiment,
 //! 17 crafted and the NT survey in en + es-419) over the verse maps Python left (`verse_oracle.json.gz`). The comparison is **as built** except where the captain
 //! decided otherwise (pairing by identity, bridges under every member): those requests are asserted against what the decision says, not against Python.
