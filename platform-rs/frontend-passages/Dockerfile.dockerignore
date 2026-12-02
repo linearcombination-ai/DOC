@@ -1,0 +1,8 @@
+# The build context is platform-rs/: send only what the image needs (the package, the kit, the contract the client is checked against)
+*
+!frontend-passages
+!frontend-kit
+!contract/passages-openapi.json
+frontend-passages/node_modules
+frontend-passages/.svelte-kit
+frontend-passages/build
