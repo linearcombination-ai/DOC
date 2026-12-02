@@ -3,9 +3,11 @@
 //! build the passages with the core (`doc-passages`), write the Word document (`docx`, over `doc-wordtable`) and send it by email when the request has an address.
 //!
 //! **Output**: `passages_<key>.docx` (the name DOC's Python gives it) with `<key>.job.json` (the [`PassagesDocJob`]: paragraphs, runs, keep-together plan, the
-//! resolved flag set) and `<key>.findings.json`, all in the worker's output directory. The job's result string is the key, as for DOC's documents. **Cache and
-//! email as today** (`generate_passages_docx_document`): a document younger than the caching period is served again, not rebuilt, and the email is sent when
-//! the document is made, not when it is served again. The email itself is DOC's task-idempotent step (`doc_jobs::email`): at most once per task.
+//! resolved flag set) and `<key>.findings.json`, all in the worker's output directory. The job's result string is the key, as for DOC's documents.
+//! **Cache**: a document younger than the caching period is served again, not rebuilt. **Email** (stage 3b, the captain's call; Python sent none on a cache hit):
+//! it is sent whenever the request has an address, whether the document is made or served from the cache. It is DOC's task-idempotent step
+//! (`doc_jobs::email`): at most once per *task*, so a retry or a redelivery of one job never sends twice, while another request for the same cached document
+//! (another task) sends again, which is what the person asked for. A retry after a refused send finds the document (fresh) and goes through the same step.
 
 pub mod docx;
 
@@ -129,6 +131,25 @@ impl<C: Catalog, A: Acquirer, S: JobStore> PassagesHandler<C, A, S> {
         }
     }
 
+    /// The email of a request, for a document just made and for one served from the cache alike. The document is the file on disk (the cache's own); the result
+    /// of the step is kept in the findings file under `email_*` codes, replacing an earlier run's (a cache hit after a failed send that now succeeds clears it).
+    /// An `Err` is a retry of the job (relay down on a non-final attempt, store down): the document stays, and the retry finds it fresh and comes back here.
+    async fn email_step(&self, run: &RunInfo, to: &str, key: &str) -> Result<(), JobError> {
+        let finding = self.send_email(run, to, key, &docx_path(&self.cfg.dirs, key)).await?;
+        let path = self.cfg.dirs.findings_path(key);
+        let Ok(bytes) = tokio::fs::read(&path).await else { return Ok(()) };
+        let Ok(mut findings) = serde_json::from_slice::<Vec<Value>>(&bytes) else { return Ok(()) };
+        let before = findings.len();
+        findings.retain(|f| !f["code"].as_str().is_some_and(|c| c.starts_with("email_")));
+        let changed = findings.len() != before || finding.is_some();
+        findings.extend(finding);
+        if changed {
+            let b = serde_json::to_vec_pretty(&findings).map_err(|e| JobError::permanent("job_serialize", e.to_string()))?;
+            write_atomic(&path, &b).await?;
+        }
+        Ok(())
+    }
+
     /// The whole job. `progress` publishes the legacy status strings (the runner's context, or nothing in a test).
     pub async fn make(&self, progress: impl Fn(Progress) -> std::pin::Pin<Box<dyn std::future::Future<Output = ()> + Send>>, payload: &str, run: &RunInfo) -> Result<String, JobError> {
         progress(Progress::ReceivingRequest).await;
@@ -139,6 +160,10 @@ impl<C: Catalog, A: Acquirer, S: JobStore> PassagesHandler<C, A, S> {
         let key = passages_key(&req, compat);
         if self.fresh(&key).await {
             info!(key = %key, "cache hit: a fresh document exists");
+            if let Some(to) = &email_to {
+                progress(Progress::SendingEmail).await;
+                self.email_step(run, to, &key).await?;
+            }
             return Ok(key);
         }
         tokio::fs::create_dir_all(&self.cfg.dirs.output).await.map_err(|e| JobError::transient("output_io", e.to_string()))?;
@@ -243,22 +268,10 @@ impl<C: Catalog, A: Acquirer, S: JobStore> PassagesHandler<C, A, S> {
         let path = docx_path(&self.cfg.dirs, &key);
         write_atomic(&path, &docx_bytes).await?;
         info!(key = %key, rows = job.rows.len(), findings = findings.len(), warnings, bytes = docx_bytes.len(), "passages document written");
-        if let Some(to) = email_to {
+        if let Some(to) = &email_to {
             progress(Progress::SendingEmail).await;
-            match self.send_email(run, &to, &key, &path).await {
-                Ok(Some(finding)) => {
-                    findings.push(finding);
-                    if let Ok(b) = serde_json::to_vec_pretty(&findings) {
-                        write_atomic(&self.cfg.dirs.findings_path(&key), &b).await?;
-                    }
-                }
-                Ok(None) => {}
-                Err(e) => {
-                    // the email is part of making the document: the retry must not find a fresh one and skip it
-                    let _ = tokio::fs::remove_file(&path).await;
-                    return Err(e);
-                }
-            }
+            // the findings of this run are already written; the step adds its own to the file (and takes an earlier run's email finding out)
+            self.email_step(run, to, &key).await?;
         }
         Ok(key)
     }
