@@ -1,0 +1,21 @@
+[package]
+name = "doc-verse"
+description = "The verse text model of STET and Passages: verses as lines (poetry lines as paragraphs, headings kept apart), as_built and fixed lookup, bridge handling, cross-chapter ranges. Filled from the USFM model."
+version.workspace = true
+edition.workspace = true
+rust-version.workspace = true
+publish.workspace = true
+[lints]
+workspace = true
+
+[dependencies]
+doc-contract.workspace = true
+thiserror.workspace = true
+doc-usfm = { path = "../doc-usfm" }
+
+[dev-dependencies]
+# the corpus test reads real repositories the way the job does (stitching Writer repositories, the known USFM repairs); nothing else uses these
+doc-canon = { path = "../doc-canon" }
+doc-lookup.workspace = true
+flate2 = "1"
+serde_json.workspace = true

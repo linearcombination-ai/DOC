@@ -1,0 +1,138 @@
+{
+ "abu_1co_text_reg": {
+  "commit": "b0dc0acf0acc16f81c34cad3b1e69f2c8f718be3",
+  "url": "https://content.bibletranslationtools.org/DCS-Mirror/parfait-ayanou_abu_1co_text_reg"
+ },
+ "abu_1jn_text_reg": {
+  "commit": "9b4825cd75b9c87826f568b9bd94c9a5500bdd4a",
+  "url": "https://content.bibletranslationtools.org/DCS-Mirror/parfait-ayanou_abu_1jn_text_reg"
+ },
+ "abu_1pe_text_reg": {
+  "commit": "3d06f6ea61992de125345e301966c51b798b07a9",
+  "url": "https://content.bibletranslationtools.org/DCS-Mirror/parfait-ayanou_abu_1pe_text_reg"
+ },
+ "abu_1th_text_reg": {
+  "commit": "a866094f3020aa06c0c98e334d956dace2639eee",
+  "url": "https://content.bibletranslationtools.org/DCS-Mirror/parfait-ayanou_abu_1th_text_reg"
+ },
+ "abu_1ti_text_reg": {
+  "commit": "1183448de4f3b26d83c605c9cc0ba02151d73f54",
+  "url": "https://content.bibletranslationtools.org/DCS-Mirror/parfait-ayanou_abu_1ti_text_reg"
+ },
+ "abu_2co_text_reg": {
+  "commit": "7e951f4d7988b774c1924874b0fd65ae56cc4329",
+  "url": "https://content.bibletranslationtools.org/DCS-Mirror/parfait-ayanou_abu_2co_text_reg"
+ },
+ "abu_2jn_text_reg": {
+  "commit": "b12e11133c74d82ca60ea000d650a60bd14a6e1a",
+  "url": "https://content.bibletranslationtools.org/DCS-Mirror/parfait-ayanou_abu_2jn_text_reg"
+ },
+ "abu_2pe_text_reg": {
+  "commit": "eadea65b2c5f53c9541f0e111c48bcf0ad092084",
+  "url": "https://content.bibletranslationtools.org/DCS-Mirror/parfait-ayanou_abu_2pe_text_reg"
+ },
+ "abu_2th_text_reg": {
+  "commit": "a400556e4d275eb7be3fa0a75cc48c106813af33",
+  "url": "https://content.bibletranslationtools.org/DCS-Mirror/parfait-ayanou_abu_2th_text_reg"
+ },
+ "abu_2ti_text_reg": {
+  "commit": "efac6fa66f7a302b3a4b9a854ffd073f82ab4de1",
+  "url": "https://content.bibletranslationtools.org/DCS-Mirror/parfait-ayanou_abu_2ti_text_reg"
+ },
+ "abu_3jn_text_reg": {
+  "commit": "886f6b1b9a5f2e8fa91fd1809619fa289470090f",
+  "url": "https://content.bibletranslationtools.org/DCS-Mirror/parfait-ayanou_abu_3jn_text_reg"
+ },
+ "abu_act_text_reg": {
+  "commit": "7f1d69e5bcf611bce51f3eb4a994d2dd0755f2b9",
+  "url": "https://content.bibletranslationtools.org/ebenezer-sako/abu_act_text_reg"
+ },
+ "abu_col_text_reg": {
+  "commit": "f4604dab540e03ce5d0088ebdb7d00403769a112",
+  "url": "https://content.bibletranslationtools.org/DCS-Mirror/parfait-ayanou_abu_col_text_reg"
+ },
+ "abu_eph_text_reg": {
+  "commit": "77a27ec1eb2192cd587dd641363d385540096627",
+  "url": "https://content.bibletranslationtools.org/DCS-Mirror/parfait-ayanou_abu_eph_text_reg"
+ },
+ "abu_gal_text_reg": {
+  "commit": "49bb74eecc2d6583b1dc45369c0a758477e30b22",
+  "url": "https://content.bibletranslationtools.org/DCS-Mirror/parfait-ayanou_abu_gal_text_reg"
+ },
+ "abu_heb_text_reg": {
+  "commit": "e0add4fd4ef0f14d1d56996fbde4e340aeb26127",
+  "url": "https://content.bibletranslationtools.org/DCS-Mirror/parfait-ayanou_abu_heb_text_reg"
+ },
+ "abu_jas_text_reg": {
+  "commit": "073fddfd865002f556a873239a66e6b27b1ea649",
+  "url": "https://content.bibletranslationtools.org/DCS-Mirror/parfait-ayanou_abu_jas_text_reg"
+ },
+ "abu_jhn_text_reg": {
+  "commit": "303575235bc66a548367a7d5a8cba4423dace519",
+  "url": "https://content.bibletranslationtools.org/DCS-Mirror/parfait-ayanou_abu_jhn_text_reg"
+ },
+ "abu_jud_text_reg": {
+  "commit": "9ce9e5dcac64aeb74c6c3960cbc7d8f0f5f686ad",
+  "url": "https://content.bibletranslationtools.org/DCS-Mirror/parfait-ayanou_abu_jud_text_reg"
+ },
+ "abu_luk_text_reg": {
+  "commit": "90cb0288860038a0b51f689971fcca8f0ffd5933",
+  "url": "https://content.bibletranslationtools.org/DCS-Mirror/parfait-ayanou_abu_luk_text_reg"
+ },
+ "abu_mat_text_reg": {
+  "commit": "1042bd07039e508e0924e0fda5dc912556063b22",
+  "url": "https://content.bibletranslationtools.org/DCS-Mirror/parfait-ayanou_abu_mat_text_reg"
+ },
+ "abu_mrk_text_reg": {
+  "commit": "65c772aecbba506ab006bf858aecff9b094991ac",
+  "url": "https://content.bibletranslationtools.org/DCS-Mirror/parfait-ayanou_abu_mrk_text_reg"
+ },
+ "abu_phm_text_reg": {
+  "commit": "4ed74328d53aac23fd83f0f32d425eb41ae82a7c",
+  "url": "https://content.bibletranslationtools.org/DCS-Mirror/parfait-ayanou_abu_phm_text_reg"
+ },
+ "abu_php_text_reg": {
+  "commit": "194244d7a1bc1be0e7054527dbdca624c5a4022c",
+  "url": "https://content.bibletranslationtools.org/DCS-Mirror/parfait-ayanou_abu_php_text_reg"
+ },
+ "abu_rev_text_reg": {
+  "commit": "204f16fff7e956a34ea93b032bf62fc82a18ada4",
+  "url": "https://content.bibletranslationtools.org/ATCHAMADO_BEN/abu_rev_text_reg"
+ },
+ "abu_rom_text_reg": {
+  "commit": "1b68427b08926c4f564253aef21aab6b687425ee",
+  "url": "https://content.bibletranslationtools.org/DCS-Mirror/parfait-ayanou_abu_rom_text_reg"
+ },
+ "abu_tit_text_reg": {
+  "commit": "e7bcbe31627b8ffe23f14bf33ddc0e4ba7c7035a",
+  "url": "https://content.bibletranslationtools.org/DCS-Mirror/parfait-ayanou_abu_tit_text_reg"
+ },
+ "en_ulb": {
+  "commit": "af23abeffb678d9e9454c9f537c09bc5cd7c6cfc",
+  "url": "https://content.bibletranslationtools.org/WycliffeAssociates/en_ulb"
+ },
+ "es-419_ulb": {
+  "commit": "c54e36d1cc27ae58c6b8ae85238eb884d5f1a3d1",
+  "url": "https://content.bibletranslationtools.org/WA-Catalog/es-419_ulb"
+ },
+ "fr_f10": {
+  "commit": "6836494eea5c40d2b30d77fdac1c0407317c945a",
+  "url": "https://content.bibletranslationtools.org/WA-Catalog/fr_f10"
+ },
+ "pt-br_ulb": {
+  "commit": "f63e8b13f2cba842ce5acd6cfc4398c3ad250c40",
+  "url": "https://content.bibletranslationtools.org/WA-Catalog/pt-br_ulb"
+ },
+ "sw_ulb": {
+  "commit": "8455be38df6b1f0a06cbf685c302b1dbaf696dd2",
+  "url": "https://content.bibletranslationtools.org/WA-Catalog/sw_ulb"
+ },
+ "tpi_ulb": {
+  "commit": "6764cf201fe2f54ac147eb28a92dce8b40ddefa2",
+  "url": "https://content.bibletranslationtools.org/WA-Catalog/tpi_ulb"
+ },
+ "ur_jud_text_ulb": {
+  "commit": "4dc2edc55831a0e8120b077482f2199becf66607",
+  "url": "https://content.bibletranslationtools.org/WorkInEurasia/ur_jud_text_ulb"
+ }
+}

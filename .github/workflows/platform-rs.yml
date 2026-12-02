@@ -4,7 +4,7 @@
 #
 # Which jobs run: a push runs `static`, `rust` and `stack` (build + smoke). Markers in the head commit message add more: [e2e] the API end-to-end
 # jobs on both stacks, [e2e-ui] the frontend tests on both stacks (and the New Testament tab screenshots), [ops] the operations scenarios, [e2e-native] the
-# native Rust suite compared with DOC's pytest, [all66] the all-66-books test, [docx] the docx checks on real ceb+en content, [pdf] the PDF look against the docx (ceb+en Luke, both engines; files and page images attached), [all] everything. workflow_dispatch takes the
+# native Rust suite compared with DOC's pytest, [all66] the all-66-books test, [docx] the docx checks on real ceb+en content, [pdf] the PDF look against the docx (ceb+en Luke, both engines; files and page images attached), [verse] the verse model of STET and Passages against DOC's Python on the real corpus (needs the network: clones 34 pinned repositories), [all] everything. workflow_dispatch takes the
 # `jobs` input instead (it only works for a workflow file on the default branch, so on this experiment branch the markers are the way).
 #
 # The CI scripts under platform-rs/ci (wait-healthy, smoke, ops, loadgen, e2e_table, stats) and the shape of the end-to-end jobs follow the
@@ -26,8 +26,8 @@ on:
 # A newer push cancels an older plain run on the same ref; a run that carries an end-to-end marker in its commit message is never cancelled by a
 # later push (its own group), because those runs take tens of minutes.
 concurrency:
-  group: platform-rs-${{ github.ref }}-${{ (contains(github.event.head_commit.message, '[e2e') || contains(github.event.head_commit.message, '[bench]')) && github.sha || 'plain' }}
-  cancel-in-progress: ${{ !(contains(github.event.head_commit.message, '[e2e') || contains(github.event.head_commit.message, '[bench]')) }}
+  group: platform-rs-${{ github.ref }}-${{ (contains(github.event.head_commit.message, '[e2e') || contains(github.event.head_commit.message, '[bench]') || contains(github.event.head_commit.message, '[verse]')) && github.sha || 'plain' }}
+  cancel-in-progress: ${{ !(contains(github.event.head_commit.message, '[e2e') || contains(github.event.head_commit.message, '[bench]') || contains(github.event.head_commit.message, '[verse]')) }}
 
 permissions:
   contents: read
@@ -57,6 +57,7 @@ jobs:
       pdf_look: ${{ steps.sel.outputs.pdf_look }}
       e2e_fresh: ${{ steps.sel.outputs.e2e_fresh }}
       bench: ${{ steps.sel.outputs.bench }}
+      verse: ${{ steps.sel.outputs.verse }}
     steps:
       - id: sel
         env:
@@ -78,6 +79,8 @@ jobs:
             # a fresh-clone proof: needs no images and no stack, so it does not pull the stack job in
             case "$MSG" in *"[e2e-fresh]"*) want="$want,e2e-fresh";; esac
             case "$MSG" in *"[bench]"*) want="$want,bench";; esac
+            # the verse model against DOC's Python (clones 34 pinned repositories; needs no images and no stack)
+            case "$MSG" in *"[verse]"*) want="$want,verse";; esac
           fi
           has() { case ",$want," in *,all,*|*,"$1",*) echo true;; *) echo false;; esac; }
           # the stack job (build + smoke) is also needed by every end-to-end job
@@ -85,7 +88,7 @@ jobs:
           {
             echo "static=$(has static)"; echo "rust=$(has rust)"; echo "stack=$stack"
             echo "e2e_api=$(has e2e-api)"; echo "e2e_ui=$(has e2e-ui)"; echo "ops=$(has ops)"
-            echo "e2e_native=$(has e2e-native)"; case ",$want," in *,all66,*) echo "all66=true";; *) echo "all66=false";; esac; echo "docx=$(has docx)"; echo "pdf_look=$(has pdf-look)"; echo "e2e_fresh=$(has e2e-fresh)"; case ",$want," in *,bench,*) echo "bench=true";; *) echo "bench=false";; esac  # all66 is slow: only when named, not by [all]
+            echo "e2e_native=$(has e2e-native)"; case ",$want," in *,all66,*) echo "all66=true";; *) echo "all66=false";; esac; echo "docx=$(has docx)"; echo "pdf_look=$(has pdf-look)"; echo "e2e_fresh=$(has e2e-fresh)"; case ",$want," in *,bench,*) echo "bench=true";; *) echo "bench=false";; esac; echo "verse=$(has verse)"  # all66 is slow: only when named, not by [all]
           } >> "$GITHUB_OUTPUT"
           echo "selected: $want" | tee -a "$GITHUB_STEP_SUMMARY"
 
@@ -135,7 +138,7 @@ jobs:
         working-directory: platform-rs
         run: |
           MYPYPATH=python/docx mypy --strict e2e/e2e_remote.py ci/check_compose.py ci/check_build_paths.py ci/e2e_table.py ci/loadgen.py ci/stats_summary.py \
-            ci/docx_check.py ci/docx_pages.py ci/docx_real.py ci/docx_compare.py ci/native_parity.py ci/pdf_look_check.py ci/look_golden.py ci/docx_golden.py ci/gen_entities.py ci/check_deps.py python/pdf_look.py python/pdfcheck.py python/tests/docx_fixture.py python/tests/test_docx_items.py python/tests/test_docx_pages.py python/tests/test_docx_compare.py python/tests/test_native_parity.py python/tests/test_pdf_look.py
+            ci/docx_check.py ci/docx_pages.py ci/docx_real.py ci/docx_compare.py ci/native_parity.py ci/pdf_look_check.py ci/look_golden.py ci/docx_golden.py ci/gen_entities.py ci/check_deps.py ci/gen_verse_oracle.py python/pdf_look.py python/pdfcheck.py python/tests/docx_fixture.py python/tests/test_docx_items.py python/tests/test_docx_pages.py python/tests/test_docx_compare.py python/tests/test_native_parity.py python/tests/test_pdf_look.py
           python ci/check_no_any.py python ci e2e scripts
       - name: Python tests of the docx writer (items 2, 8, 9, 10, 11), of the PDF look (item 12) and of the CI comparison scripts
         working-directory: platform-rs
@@ -223,6 +226,57 @@ jobs:
             clippy.log
             ci-out
           retention-days: 14
+
+  # ---------------------------------------------------------------------------------------------------------------------------------------------
+  # The verse model of STET and Passages against DOC's own Python, on the real corpus of the core experiment (marker [verse]): the USFM of 34 pinned
+  # repositories (194 books, 2,221 chapters, 7 languages) through the Rust model, compared with the verse maps DOC's Python left on the same books
+  # (platform-rs/fixtures/stet-passages/verse_oracle.json.gz). The test is a measurement with a ratchet; its report is an artifact.
+  # ---------------------------------------------------------------------------------------------------------------------------------------------
+  verse-corpus:
+    name: Verse model against DOC's Python (real corpus)
+    needs: [plan]
+    if: ${{ needs.plan.outputs.verse == 'true' }}
+    runs-on: ubuntu-24.04
+    timeout-minutes: 45
+    env:
+      RUSTUP_TOOLCHAIN: "1.100.0"  # = RUST_VERSION
+    defaults:
+      run:
+        working-directory: platform-rs
+    steps:
+      - uses: actions/checkout@v4
+      - name: Toolchain
+        run: |
+          rustup toolchain install "$RUST_VERSION" --profile minimal
+          rustup default "$RUST_VERSION"
+          rustc --version
+      - name: Kitchen (the read-only dependency of the core)
+        run: git clone --depth 1 --branch "$KITCHEN_REF" "$KITCHEN_REPO" _exp/kitchen && git -C _exp/kitchen rev-parse HEAD
+      - uses: actions/cache@v4
+        with:
+          path: |
+            ~/.cargo/registry
+            ~/.cargo/git
+            platform-rs/target
+          key: cargo-verse-${{ runner.os }}-${{ env.RUST_VERSION }}-${{ hashFiles('platform-rs/Cargo.lock') }}
+          restore-keys: cargo-verse-${{ runner.os }}-${{ env.RUST_VERSION }}-
+      - name: The pinned repositories (34, each at the commit the oracle was made from)
+        run: bash ci/fetch_pins.sh fixtures/stet-passages/pins.json "$RUNNER_TEMP/pins"
+      - name: The corpus test (doc-verse)
+        run: |
+          mkdir -p ../ci-out
+          DOC_VERSE_PINS="$RUNNER_TEMP/pins" DOC_VERSE_REPORT="$PWD/../ci-out/verse-report.txt" DOC_VERSE_DUMP="$PWD/../ci-out/verse-differences.jsonl" \
+            cargo test -p doc-verse --locked --test corpus -- --nocapture 2>&1 | tee ../ci-out/verse-test.log | tail -40
+      - name: Report
+        if: always()
+        run: |
+          { echo '### Verse model against DOC Python'; echo '```'; grep -E '^(typed books|verses in the oracle|join )' ../ci-out/verse-report.txt || echo "no report"; echo '```'; } >> "$GITHUB_STEP_SUMMARY"
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: verse-report
+          path: ci-out
+          retention-days: 30
 
   # ---------------------------------------------------------------------------------------------------------------------------------------------
   # Images: each built once into the runner, saved as a tarball (no registry), size and wall time recorded.

@@ -771,6 +771,19 @@ dependencies = [
 ]
 
 [[package]]
+name = "doc-verse"
+version = "0.0.4"
+dependencies = [
+ "doc-canon",
+ "doc-contract",
+ "doc-lookup",
+ "doc-usfm",
+ "flate2",
+ "serde_json",
+ "thiserror",
+]
+
+[[package]]
 name = "dunce"
 version = "1.0.5"
 source = "registry+https://github.com/rust-lang/crates.io-index"
