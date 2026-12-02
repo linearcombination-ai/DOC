@@ -23,7 +23,7 @@ volumes: output (/app/document_output, shared by api, worker and gateway), asset
 |---|---|---|---|---|---|---|
 | `valkey` | `valkey/valkey:9.2.0-alpine` | 256 MB | 1 | unless-stopped | 20 s | `valkey-cli ping` |
 | `api` | `doc-rs/core` (Rust, 187 MB; no Python at all) | 768 MB | 1 | unless-stopped | 30 s | `GET /health/status` |
-| `worker` | `doc-rs/worker` (the core image, role `worker`, plus Prince 16.1, WeasyPrint's command and the fonts: the `worker` stage of `core.Dockerfile`) | 3 GB | 2 | unless-stopped | 180 s | `GET :8082/health/status` |
+| `worker` | `doc-rs/worker` (the core image, role `worker`, plus Prince 16.1, WeasyPrint's command and the fonts: the `worker` stage of `core.Dockerfile`) | 8 GB | 2 | unless-stopped | 180 s | `GET :8082/health/status` |
 | `gateway` | `doc-rs/gateway` (nginx unprivileged) | 128 MB | 0.5 | unless-stopped | default | `/gateway/health` on both ports |
 | `frontend` | `doc-rs/frontend` (DOC's) | 384 MB | 1 | unless-stopped | default | `GET /health` |
 
@@ -103,10 +103,10 @@ redacted, status 0, or the problems, status 2). DOC's own names are kept where D
 | `DOC_JOBD_FIXED_CLOCK_UNIX` | unset | **Test hook; never set it in production.** Seconds since the epoch: the generated documents' "generated on" time and copyright year read this instead of the system clock. |
 | `DOC_PRINCE_BIN` / `DOC_WEASYPRINT_BIN` | `prince` / `weasyprint` | The commands the worker runs for the PDF. `weasyprint` is a pip package in a venv in the worker image (the only Python in any production image; not DOC code). |
 | `DOC_PDF_LOOK` | `docx` | `docx`: a PDF request runs the core a second time in the structure the docx reads (`proposed_look`) and the PDF is made in the docx's look from those parts (`crates/doc-look`; `python/pdf_look.py` is its CI oracle: the docx's style table as CSS, its front matter, running header and footer); the request's HTML (DOC's own markup, which DOC's tests parse) is unchanged. `doc`: the PDF is DOC's own HTML through the engine, as before. |
-| `DOC_BOOK_NAME_RULE` | `written` | `written` keeps the book names translators wrote (a finding says what DOC's rule would show); `doc` applies DOC's normalisation (`2ኛ ቆሮንቶስ` becomes `2 ኛ ቆሮንቶስ`), which DOC's own UI test for Amharic reads. |
+| `DOC_BOOK_NAME_RULE` | `written` | `written` keeps the book names translators wrote (a finding says what DOC's rule would show); `doc` applies DOC's normalisation (`2ኛ ቆሮንቶስ` becomes `2 ኛ ቆሮንቶስ`). DOC's own UI test for Amharic now expects the name as written. |
 | `DOC_CORE_MODE` | `child` | `child` (killable process, `DOC_JOBD_CORE_DEADLINE_MS`) or `inline` (blocking pool; not cancellable). |
 | `DOC_JOBD_MAX_BODY_BYTES` | `262144` | Larger request bodies get 413. |
-| `DOC_JOBD_MAX_RESOURCES` | `1000` (was 100; raised so a request for all 66 books in two languages with every resource type, 555 to 700 entries, is accepted) | Most resource requests per document request (422 above). Language codes are 1 to 35 letters, digits, hyphens (422 otherwise). |
+| `DOC_JOBD_MAX_RESOURCES` | `800` (the captain's decision; the wizard's largest request from the real catalogue is 660, its theoretical largest, two languages x 66 books x the six types it offers, 792) | Most resource requests per document request (a resource is one language, one book and one resource type); a request above it is refused with a typed 422 whose message names the limit and the count. Language codes are 1 to 35 letters, digits, hyphens (422 otherwise). |
 | `DOC_JOBD_MIN_FREE_MB` | `512` | Below this much free space on the output filesystem new requests get a typed 503 `disk_space_low` and running jobs fail transiently (retried). |
 | `DOC_SHELL_CLONE_LOCK_LEASE_SECS` / `..._WAIT_SECS` | 30 / 660 | The cross-process clone lock. `DOC_JOBD_CLONE_LOCK=false` turns it off (a test control). |
 | `SEND_EMAIL`, `SMTP_HOST`, `SMTP_PORT`, `SMTP_TLS` (`none`/`starttls`/`tls`), `SMTP_USER`, `SMTP_PASSWORD[_FILE]`, `FROM_EMAIL_ADDRESS`, `EMAIL_SEND_SUBJECT`, `SMTP_CA_FILE` | disabled | The email step. Credentials with `SMTP_TLS=none` are refused at start. |
