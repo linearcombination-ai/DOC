@@ -32,7 +32,11 @@ SHELLS = ("doc-shell", "doc-app", "doc-jobd", "doc-jobs", "doc-e2e", *SVC, *HAND
 # what the apps' logic crates (and the verse layer) must not reach for: DOC's interleaver, markdown engine, kitchen adapter and docx writer
 NOT_FOR_APPS = ("doc-interleave", "doc-md", "doc-canon", "doc-docx")
 # what a logic crate of an app may depend on (everything else in the workspace is refused)
-APP_ALLOWED = ("doc-model", "doc-contract", "doc-request", "doc-lookup", "doc-ports", "doc-usfm", "doc-verse", "doc-wordread", "doc-wordtable", "doc-look")
+APP_ALLOWED = ("doc-model", "doc-contract", "doc-request", "doc-lookup", "doc-ports", "doc-usfm", "doc-verse", "doc-wordread", "doc-look")
+# the table-document writer (docs/WORDTABLE-HELPERS.md): the container and escaping of doc-docx (and doc-look), nothing else of the workspace. The apps do not
+# depend on it either (doc-wordtable reaches doc-docx, which the apps may not): the shell crates map a job to a document and call it.
+WORDTABLE = "doc-wordtable"
+WORDTABLE_ALLOWED = ("doc-docx", "doc-look")
 # the lower crates of the new code: no shell, no DOC interleaver, no app
 LOWER = ("doc-usfm", "doc-verse", "doc-wordread")
 
@@ -97,6 +101,10 @@ def violations(graph: Graph) -> list[str]:
         need_none(svc, other_svc, "the two service crates must not depend on each other")
     for crate in LOWER:
         need_none(crate, (*SHELLS, *APPS, "doc-interleave", "doc-md", "doc-docx"), "the lower crates of the new code stay below the shells, the apps and DOC's interleaver")
+    if WORDTABLE in graph:
+        for d in sorted(closure(graph, WORDTABLE)):
+            if d not in WORDTABLE_ALLOWED:
+                out.append(f"{WORDTABLE} depends (transitively) on {d}, which is not in the allowed set {WORDTABLE_ALLOWED}: the writer takes the container and escaping of doc-docx and nothing of DOC's interleaver, shells or apps")
     for crate in DOC_OWN:
         need_none(crate, NEW, "DOC's own path must not depend on the new crates")
     return out
@@ -113,6 +121,10 @@ def self_test() -> int:
         "doc-app": {"doc-model"},
         "doc-interleave": {"doc-model"},
         "doc-canon": {"doc-usfm", "doc-interleave"},
+        "doc-look": set(),
+        "doc-docx": {"doc-look"},
+        "doc-wordtable": {"doc-docx"},
+        "doc-passages-handler": {"doc-passages", "doc-wordtable"},
     }
     if violations(ok):
         print("self-test: the clean graph was refused:", violations(ok))
@@ -126,6 +138,11 @@ def self_test() -> int:
         "svc on svc": {**ok, "doc-passages-svc": {"doc-stet-svc"}, "doc-stet-svc": set()},
         "doc-verse on doc-canon": {**ok, "doc-verse": {"doc-canon"}},
         "DOC's shell on a new crate": {**ok, "doc-shell": {"doc-verse"}},
+        "app on the table writer (reaches doc-docx)": {**ok, "doc-passages": {"doc-verse", "doc-wordtable"}},
+        "table writer on the interleaver": {**ok, "doc-wordtable": {"doc-docx", "doc-interleave"}},
+        "table writer on a shell": {**ok, "doc-wordtable": {"doc-docx", "doc-app"}},
+        "table writer on an app": {**ok, "doc-wordtable": {"doc-docx", "doc-passages"}},
+        "DOC's docx writer on the table writer": {**ok, "doc-docx": {"doc-look", "doc-wordtable"}},
     }
     bad = 0
     for label, graph in cases.items():
