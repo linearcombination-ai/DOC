@@ -835,6 +835,29 @@ dependencies = [
 ]
 
 [[package]]
+name = "doc-stet"
+version = "0.0.4"
+dependencies = [
+ "doc-contract",
+ "doc-lookup",
+ "doc-model",
+ "doc-request",
+ "doc-verse",
+ "doc-wordread",
+ "flate2",
+ "regex",
+ "serde",
+ "serde_json",
+ "sha2 0.11.1",
+ "thiserror",
+ "unicode-general-category",
+]
+
+[[package]]
+name = "doc-stet-handler"
+version = "0.0.4"
+
+[[package]]
 name = "doc-usfm"
 version = "0.0.4"
 dependencies = [

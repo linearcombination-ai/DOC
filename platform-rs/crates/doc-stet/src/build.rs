@@ -1,0 +1,272 @@
+//! Choosing the USFM resource type, the books to fetch, and assembling `WordEntry[]` (`stet/domain/document_generator.py:66-324`). Pure: the shell fetches the books the
+//! plan asks for and reads them into [`LoadedBook`]s.
+//!
+//! As built, and kept: the source text of a reference is the verse looked up in the source book, or, for a marked-up reference, the verse text written in the source
+//! file; the target text is the verse looked up in the target book; a reference with several verses prints only the last (register S1: the loop assigns); the badge
+//! `(i/n)` counts verses in `n` and references in `i` (S2); a verse inside a bridge prints nothing (S3). Each is a flag of [`Compat`]. Everything Python is silent
+//! about is a [`Finding`]: a verse or a book it did not find, a range that lost its first verses.
+
+use std::collections::{BTreeSet, HashMap};
+
+use doc_lookup::pytext::maybe_correct_book_name;
+use doc_lookup::tables_gen::{RESOURCE_TYPE_CODES_AND_NAMES, USFM_RESOURCE_TYPES};
+use doc_verse::BookVerses;
+
+use crate::compat::Compat;
+use crate::markdown;
+use crate::model::{Finding, PassageEntry, Severity, WordEntry, WordEntryDto};
+use crate::pytext::py_strip;
+use crate::refs::extract_chapter_and_beyond;
+
+/// `resolve_resource_type`: the language's preferred type if the language has it, else the first type with `ulb` in its code, else the first USFM type, else `""`.
+/// `types` are the codes `resource_types()` returned, in its order.
+pub fn resolve_resource_type(lang: &str, types: &[String]) -> String {
+    let usfm: Vec<&String> = types.iter().filter(|t| USFM_RESOURCE_TYPES.contains(&t.as_str())).collect();
+    if let Some(p) = doc_lookup::preferred_resource(lang) {
+        if usfm.iter().any(|t| t.as_str() == p) {
+            return p.to_string();
+        }
+    }
+    if let Some(u) = usfm.iter().find(|t| t.contains("ulb")) {
+        return (*u).clone();
+    }
+    usfm.first().map(|t| (*t).clone()).unwrap_or_default()
+}
+
+/// What the shell must fetch.
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct AcquisitionPlan {
+    pub lang0_type: String,
+    pub lang1_type: String,
+    /// The book codes to load for **each** language: the books whose names the source file's references resolved to, once each, in code order. (DOC loops over
+    /// `(code, name)` pairs, so a book that appears under two names is loaded twice; the second load is identical.)
+    pub books: Vec<String>,
+    pub findings: Vec<Finding>,
+}
+
+/// Decide the resource types and the books. As built, if either language has no USFM type no book is loaded for either (DOC then fails at its first passage:
+/// [`BuildError::NoUsfmResource`]).
+pub fn plan(lang0: &str, lang1: &str, lang0_types: &[String], lang1_types: &[String], book_pairs: &[(String, String)]) -> AcquisitionPlan {
+    let lang0_type = resolve_resource_type(lang0, lang0_types);
+    let lang1_type = resolve_resource_type(lang1, lang1_types);
+    let mut findings = Vec::new();
+    let mut books: Vec<String> = Vec::new();
+    if !lang0_type.is_empty() && !lang1_type.is_empty() {
+        let unique: BTreeSet<&String> = book_pairs.iter().map(|(c, _)| c).collect();
+        books = unique.into_iter().cloned().collect();
+    } else {
+        for (lang, t) in [(lang0, &lang0_type), (lang1, &lang1_type)] {
+            if t.is_empty() {
+                findings.push(Finding::new("no_usfm_resource", Severity::Error, format!("{lang} has no USFM resource type in the catalog for these books; DOC fails the document")).for_lang(lang));
+            }
+        }
+    }
+    AcquisitionPlan { lang0_type, lang1_type, books, findings }
+}
+
+/// One language's book, read: its verses, the name the language gives it (already corrected once, as `usfm_book_content` leaves it) and the resource type's display name.
+#[derive(Clone, Debug)]
+pub struct LoadedBook {
+    pub lang: String,
+    pub resource_type_name: String,
+    pub national_book_name: String,
+    pub verses: BookVerses,
+}
+
+pub struct BuildInput<'a> {
+    pub lang0: &'a str,
+    pub lang1: &'a str,
+    pub lang0_type: &'a str,
+    pub lang1_type: &'a str,
+    pub dtos: &'a [WordEntryDto],
+    pub source_books: &'a [LoadedBook],
+    pub target_books: &'a [LoadedBook],
+}
+
+#[derive(Debug, Clone, PartialEq, Eq, thiserror::Error)]
+pub enum BuildError {
+    /// DOC's `KeyError` on `resource_type_codes_and_names[""]`: a language with no USFM resource, in a document that has passages.
+    #[error("{lang} has no USFM resource type: DOC fails the document with a KeyError")]
+    NoUsfmResource { lang: String },
+    #[error("resource type `{0}` has no name in RESOURCE_TYPE_CODES_AND_NAMES")]
+    UnknownResourceType(String),
+}
+
+pub struct BuildOutput {
+    pub entries: Vec<WordEntry>,
+    /// The definitions as blocks, one per entry, parallel to `entries` (the job carries them).
+    pub definition_blocks: Vec<Vec<markdown::Block>>,
+    pub findings: Vec<Finding>,
+}
+
+fn type_name(code: &str) -> Result<&'static str, BuildError> {
+    if code.is_empty() {
+        return Err(BuildError::NoUsfmResource { lang: String::new() });
+    }
+    RESOURCE_TYPE_CODES_AND_NAMES.iter().find(|(c, _)| *c == code).map(|(_, n)| *n).ok_or_else(|| BuildError::UnknownResourceType(code.to_string()))
+}
+
+fn select<'a>(books: &'a [LoadedBook], lang: &str, code: &str, type_name: &str) -> Option<&'a LoadedBook> {
+    books.iter().find(|b| b.lang == lang && b.verses.book == code && b.resource_type_name == type_name)
+}
+
+/// The paragraphs of a verse as STET prints them, empty when the book has no such verse. Findings say why a text is empty.
+fn lookup(book: &LoadedBook, chapter: i64, verse: &str, compat: &Compat, side: &str, reference: &str, findings: &mut Vec<Finding>) -> Vec<String> {
+    let vc = compat.verse();
+    let ch = u32::try_from(chapter).ok().and_then(|c| book.verses.chapter(c));
+    let Some(ch) = ch else {
+        findings.push(Finding::new("chapter_missing", Severity::Warning, format!("{side}: {} has no chapter {chapter}; the text is empty", book.verses.book)).at(reference).for_lang(&book.lang));
+        return Vec::new();
+    };
+    match ch.lookup(verse, &vc) {
+        Some(v) => {
+            let paragraphs = v.paragraphs(&vc);
+            if v.label != verse && v.first != v.last {
+                findings.push(Finding::new("verse_from_bridge", Severity::Info, format!("{side}: verse {verse} is part of the bridge {}; its text is the bridge's", v.label)).at(reference).for_lang(&book.lang));
+            }
+            if paragraphs.is_empty() {
+                findings.push(Finding::new("verse_text_empty", Severity::Info, format!("{side}: {} {chapter}:{verse} is in the book but has no text", book.verses.book)).at(reference).for_lang(&book.lang));
+            }
+            paragraphs
+        }
+        None => {
+            let n: Option<u16> = verse.trim().parse().ok();
+            let bridge = n.and_then(|n| ch.verses.iter().rev().find(|v| v.first <= n && n <= v.last && v.first != v.last));
+            let (code, message) = match bridge {
+                Some(b) => ("verse_inside_bridge", format!("{side}: verse {verse} is inside the bridge {} and prints nothing (DOC's lookup is by exact label; flag bridge_aware_lookup finds it)", b.label)),
+                None => ("verse_missing", format!("{side}: {} {chapter}:{verse} is not in the book; the text is empty", book.verses.book)),
+            };
+            findings.push(Finding::new(code, Severity::Warning, message).at(reference).for_lang(&book.lang));
+            Vec::new()
+        }
+    }
+}
+
+/// Assemble `WordEntry[]`: localized references, per-verse lookup, occurrence badges.
+pub fn build_entries(input: &BuildInput, compat: &Compat) -> Result<BuildOutput, BuildError> {
+    let mut findings = Vec::new();
+    // Count the occurrences of each source reference (as built: its verses; fixed: itself).
+    let mut counter: HashMap<&str, i64> = HashMap::new();
+    for e in input.dtos {
+        for p in &e.passage_ref_dtos {
+            let add = if compat.badge_counts_references { 1 } else { i64::try_from(p.verse_refs.len()).unwrap_or(i64::MAX) };
+            *counter.entry(p.source_reference.as_str()).or_insert(0) += add;
+        }
+    }
+    let mut tracker: HashMap<&str, i64> = HashMap::new();
+    let mut entries = Vec::new();
+    let mut definition_blocks = Vec::new();
+    let mut not_loaded: BTreeSet<(String, String)> = BTreeSet::new();
+    for dto in input.dtos {
+        let blocks = match markdown::parse(&dto.definition) {
+            Ok(b) => b,
+            Err(markdown::Unsupported(why)) => {
+                findings.push(
+                    Finding::new("definition_markdown_unsupported", Severity::Warning, format!("the definition of `{}` uses markdown STET does not render ({why}); it is shown as plain text", dto.words.join(", "))).for_lang(input.lang0),
+                );
+                markdown::parse_plain(&dto.definition)
+            }
+        };
+        let mut entry = WordEntry {
+            words: dto.words.clone(),
+            strongs_numbers: dto.strongs_numbers.clone(),
+            definition: markdown::to_html(&blocks),
+            passage_entries: Vec::new(),
+            bolded_phrases: dto.bolded_phrases.clone(),
+        };
+        definition_blocks.push(blocks);
+        for p in &dto.passage_ref_dtos {
+            // DOC looks the type names up for every passage (a KeyError for a language without a USFM type)
+            let source_type = type_name(input.lang0_type).map_err(|e| match e {
+                BuildError::NoUsfmResource { .. } => BuildError::NoUsfmResource { lang: input.lang0.to_string() },
+                other => other,
+            })?;
+            let target_type = type_name(input.lang1_type).map_err(|e| match e {
+                BuildError::NoUsfmResource { .. } => BuildError::NoUsfmResource { lang: input.lang1.to_string() },
+                other => other,
+            })?;
+            let src_book = select(input.source_books, input.lang0, &p.book_code, source_type);
+            let tgt_book = select(input.target_books, input.lang1, &p.book_code, target_type);
+            if !p.book_code.is_empty() {
+                for (lang, b) in [(input.lang0, src_book), (input.lang1, tgt_book)] {
+                    if b.is_none() && not_loaded.insert((lang.to_string(), p.book_code.clone())) {
+                        findings.push(Finding::new("book_not_loaded", Severity::Warning, format!("{lang} has no {} for book `{}` among the books read; its passages are empty and its reference keeps the source's book name", if lang == input.lang0 { source_type } else { target_type }, p.book_code)).for_lang(lang));
+                    }
+                }
+            }
+            // DOC applies `maybe_correct_book_name` to the book's name again here (it already did once when it read the book)
+            let src_name = src_book.map(|b| maybe_correct_book_name(input.lang0, &b.national_book_name));
+            let tgt_name = tgt_book.map(|b| maybe_correct_book_name(input.lang1, &b.national_book_name));
+            let tail_s = extract_chapter_and_beyond(&p.source_reference, compat);
+            let tail_t = extract_chapter_and_beyond(&p.target_reference, compat);
+            let localized_source = match (&src_name, &tail_s) {
+                (Some(n), Some(t)) => format!("{n} {t}"),
+                _ => p.source_reference.clone(),
+            };
+            let localized_target = match (&tgt_name, &tail_t) {
+                (Some(n), Some(t)) => format!("{n} {t}"),
+                _ => p.target_reference.clone(),
+            };
+            if src_name.is_some() && tail_s.is_none() {
+                findings.push(Finding::new("reference_tail_not_localized", Severity::Info, format!("`{}` has a tail DOC does not recognise (only `chapter:verse` with `(*)` or `(**)` is); the source language's book name is kept (flag localize_any_tail)", p.source_reference)).at(p.source_reference.clone()).for_lang(input.lang0));
+            }
+            // the paragraphs of the text: as built each verse of the reference replaces the last (register S1); accumulating keeps them all
+            let (mut source_paragraphs, mut target_paragraphs): (Vec<String>, Vec<String>) = (Vec::new(), Vec::new());
+            let mut source_text = String::new();
+            let sep = if compat.spaced_flat_text { " " } else { "" };
+            for verse_ref in &p.verse_refs {
+                let v = py_strip(verse_ref);
+                let s_one: Vec<String> = if p.source_text_with_bolding.is_some() {
+                    Vec::new()
+                } else if let Some(b) = src_book {
+                    lookup(b, p.chapter_num, v, compat, "source", &localized_source, &mut findings)
+                } else {
+                    Vec::new()
+                };
+                let t_one = match tgt_book {
+                    Some(b) => lookup(b, p.chapter_num, v, compat, "target", &localized_target, &mut findings),
+                    None => Vec::new(),
+                };
+                if compat.accumulate_verses {
+                    source_paragraphs.extend(s_one);
+                    target_paragraphs.extend(t_one);
+                } else {
+                    source_paragraphs = s_one;
+                    target_paragraphs = t_one;
+                }
+                // a marked-up reference carries its own text: the last one read wins in every mode (DOC assigns it)
+                if let Some(b) = &p.source_text_with_bolding {
+                    source_text = b.clone();
+                }
+            }
+            if p.source_text_with_bolding.is_none() {
+                source_text = source_paragraphs.join(sep);
+            }
+            let target_text = target_paragraphs.join(sep);
+            if !compat.accumulate_verses && p.verse_refs.len() > 1 {
+                let last = p.verse_refs.last().map(|v| py_strip(v)).unwrap_or("");
+                findings.push(
+                    Finding::new("range_text_overwritten", Severity::Warning, format!("`{}` has {} verses; only the last (verse {last}) is printed, as DOC does (flag accumulate_verses prints all)", p.source_reference, p.verse_refs.len()))
+                        .at(p.source_reference.clone())
+                        .for_lang(input.lang0),
+                );
+            }
+            let total = counter.get(p.source_reference.as_str()).copied().unwrap_or(0);
+            let index = tracker.entry(p.source_reference.as_str()).or_insert(0);
+            *index += 1;
+            entry.passage_entries.push(PassageEntry {
+                source_reference: localized_source,
+                source_text,
+                target_reference: localized_target,
+                target_text,
+                source_paragraphs,
+                target_paragraphs,
+                source_text_with_bolding: p.source_text_with_bolding.clone(),
+                occurrence_index: *index,
+                occurrence_total: total,
+            });
+        }
+        entries.push(entry);
+    }
+    Ok(BuildOutput { entries, definition_blocks, findings })
+}
