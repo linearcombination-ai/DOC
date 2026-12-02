@@ -186,6 +186,8 @@ pub struct Parsed {
     pub findings: Vec<Value>,
     pub title1: String,
     pub title2: String,
+    /// `(lang_code, lower-case book code, national book name)` of the parsed USFM books: what the docx's running header names per language.
+    pub book_names: Vec<(String, String, String)>,
 }
 
 struct Provisioned {
@@ -325,15 +327,48 @@ pub fn parse(p: &Prepared, infos: &[RepoInfo], readers_by_segment: &HashMap<Stri
         })
         .collect();
     let (title1, title2) = title_page_strings(&titles, &usfm_names);
-    Ok(Parsed { books: json!({"tn": rb.tn, "tnc": rb.tnc, "tq": rb.tq, "tw": rb.tw, "bc": rb.bc, "usfm": usfm_books}), findings, title1, title2 })
+    Ok(Parsed { books: json!({"tn": rb.tn, "tnc": rb.tnc, "tq": rb.tq, "tw": rb.tw, "bc": rb.bc, "usfm": usfm_books}), findings, title1, title2, book_names: usfm_names })
 }
 
-pub fn assemble(p: &Prepared, books: Value, structure: &str, unresolved: &[Value], parse_findings: Vec<Value>) -> Result<(Value, Value), JobError> {
+/// Replaces the `lang` and `book` the interleaver tagged each part with by `book_name`, the book's name in that part's language: the name the
+/// language's own scripture gives (what the body's heading shows), else, for a language with no scripture in the request, the English name of the book.
+/// A part tagged with a language only (a Translation Words definitions section) gets the name of that language's first book; an untagged part gets none
+/// (the writer keeps the name of the part before it).
+pub fn attach_book_names(parts: &mut Value, names: &[(String, String, String)]) {
+    let Some(list) = parts.as_array_mut() else { return };
+    for part in list {
+        let Some(obj) = part.as_object_mut() else { continue };
+        let lang = obj.remove("lang").and_then(|v| v.as_str().map(str::to_string));
+        let book = obj.remove("book").and_then(|v| v.as_str().map(str::to_string));
+        let name = match (&lang, &book) {
+            (Some(l), Some(b)) => names
+                .iter()
+                .find(|(nl, nb, _)| nl == l && nb == b)
+                .map(|(_, _, n)| n.clone())
+                .or_else(|| doc_model::tables::BOOKS.iter().find(|(c, _, _)| c == b).map(|(_, n, _)| (*n).to_string())),
+            (Some(l), None) => names.iter().find(|(nl, _, _)| nl == l).map(|(_, _, n)| n.clone()),
+            _ => None,
+        };
+        if let Some(n) = name {
+            obj.insert("book_name".into(), Value::String(n));
+        }
+    }
+}
+
+/// The book the document as a whole is about: the name of the first part that has one, else the English name of the first requested book.
+pub fn document_book_name(parts: &Value, first_book_english: &str) -> String {
+    parts
+        .as_array()
+        .and_then(|l| l.iter().find_map(|p| p.get("book_name").and_then(Value::as_str)))
+        .map_or_else(|| first_book_english.to_string(), str::to_string)
+}
+
+pub fn assemble(p: &Prepared, books: Value, structure: &str, unresolved: &[Value], parse_findings: Vec<Value>, book_names: &[(String, String, String)]) -> Result<(Value, Value), JobError> {
     let mut request = p.raw.clone();
     if let Some(o) = request.as_object_mut() {
         o.entry("tw_mode").or_insert(json!("link"));
     }
-    let input = json!({"request": request, "books": books, "bug_compat": "fixed", "structure": structure, "unresolved": unresolved}).to_string();
+    let input = json!({"request": request, "books": books, "bug_compat": "fixed", "structure": structure, "unresolved": unresolved, "tag_scope": structure == "proposed_look"}).to_string();
     let out = doc_canon::run_json(&input);
     let v: Value = serde_json::from_str(&out).map_err(|e| JobError::permanent("core_output", e.to_string()))?;
     if v["ok"] != json!(true) {
@@ -343,7 +378,11 @@ pub fn assemble(p: &Prepared, books: Value, structure: &str, unresolved: &[Value
     if let Some(list) = findings.as_array_mut() {
         list.extend(parse_findings);
     }
-    Ok((v["parts"].clone(), findings))
+    let mut parts = v["parts"].clone();
+    if structure == "proposed_look" {
+        attach_book_names(&mut parts, book_names);
+    }
+    Ok((parts, findings))
 }
 
 /// Which text files of a markdown resource repository the readers may need for `book`: the files at the top level,
@@ -554,7 +593,7 @@ impl<C: Catalog, A: Acquirer, S: JobStore> DocPipeline<C, A, S> {
                 request_id: ctx.request_id.clone(),
                 request_key: key.clone(),
                 output_path: out_scratch.clone(),
-                book_name: first.book.english_name().to_string(),
+                book_name: document_book_name(&parts, first.book.english_name()),
                 title1: title1.clone(),
                 title2: title2.clone(),
                 year: self.cfg.clock.year(),
@@ -614,7 +653,8 @@ impl<C: Catalog, A: Acquirer, S: JobStore> DocPipeline<C, A, S> {
         let core_limit = self.cfg.stages.parse + self.cfg.stages.assemble;
         let out = self.stage(ctx, key, "core", core_limit, self.core(ctx, p, &located, &prov, "proposed_look", true, scratch)).await?;
         let first = &p.valid.resources[0];
-        Ok(LookData { parts: out.parts, book: first.book.english_name().to_string(), title1: out.title1, title2: out.title2 })
+        let book = document_book_name(&out.parts, first.book.english_name());
+        Ok(LookData { parts: out.parts, book, title1: out.title1, title2: out.title2 })
     }
 
     /// HTML to PDF with Prince or WeasyPrint; the PDF is placed under the request key.

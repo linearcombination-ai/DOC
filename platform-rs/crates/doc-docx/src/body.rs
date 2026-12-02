@@ -105,6 +105,9 @@ pub struct Body {
     dead: BTreeSet<String>,
     /// one entry per body paragraph written: a resource title (with its text), a line space, or content
     kinds: Vec<Kind>,
+    /// the book name of the part being fed, and of each entry of `kinds` (the running header's left text)
+    cur_book: String,
+    books: Vec<String>,
     links_internal: usize,
     links_external: usize,
 }
@@ -307,6 +310,7 @@ impl Body {
             } else {
                 Kind::Content
             });
+            self.books.push(self.cur_book.clone());
             self.xml.push(format!("<w:p><w:pPr>{ppr}</w:pPr>{marks}{runs}</w:p>"));
         }
     }
@@ -322,8 +326,8 @@ pub fn numbering_patch(xml: &str, nums: &[i64]) -> Result<String, DocxError> {
 }
 
 /// The relationship id of the header part of a resource title (`rIdH2`, the default header, when there is none).
-fn header_rid(title: &str, titles: &[String]) -> String {
-    match titles.iter().position(|t| t == title).filter(|_| !title.is_empty()) {
+fn header_rid(book: &str, title: &str, headers: &[(String, String)]) -> String {
+    match headers.iter().position(|(b, t)| b == book && t == title).filter(|_| !title.is_empty()) {
         Some(i) => format!("rIdHR{i}"),
         None => "rIdH2".to_string(),
     }
@@ -346,21 +350,39 @@ fn dead_link_warnings(dead: &BTreeSet<String>) -> Vec<String> {
 /// unless the section already has that label (two runs of one resource are one section); titles that follow each other with nothing but line spaces
 /// between (a book name, then the resource title) share one section, labelled with the last; content before the first title belongs to a first section
 /// with the label "" (python/docx/gen_docx.py `plan_sections`).
-fn plan_sections(kinds: &[Kind]) -> (Vec<String>, Vec<usize>) {
-    let mut labels = vec![String::new()];
+///
+/// `books` has the book name of every entry of `kinds` (the running header's left text). A section has one book: the book of its title (of its first
+/// content when it has no title yet); content of another book after content, or a title of another book, ends the section and starts one with the
+/// same label and the new book (a chapter of the next language) (`plan_sections_by_book`). Returns (label, book) of every section and the ends.
+fn plan_sections(kinds: &[Kind], books: &[String]) -> (Vec<(String, String)>, Vec<usize>) {
+    let book_of = |i: usize| books.get(i).cloned().unwrap_or_default();
+    let mut labels = vec![(book_of(0), String::new())]; // (book, label)
     let mut ends = Vec::new();
     let mut has_content = false;
     for (i, kind) in kinds.iter().enumerate() {
+        let b = book_of(i);
         match kind {
-            Kind::Content => has_content = true,
+            Kind::Content => {
+                let last = labels.len() - 1;
+                if !has_content {
+                    if !labels[last].1.is_empty() {
+                        labels[last].0 = b;
+                    }
+                } else if !labels[last].1.is_empty() && b != labels[last].0 {
+                    ends.push(i - 1);
+                    let label = labels[last].1.clone();
+                    labels.push((b, label));
+                }
+                has_content = true;
+            }
             Kind::Space => {}
             Kind::Title(label) => {
+                let last = labels.len() - 1;
                 if !has_content {
-                    let last = labels.len() - 1;
-                    labels[last] = label.clone();
-                } else if labels.last() != Some(label) {
+                    labels[last] = (b, label.clone());
+                } else if labels[last].1 != *label || labels[last].0 != b {
                     ends.push(i - 1);
-                    labels.push(label.clone());
+                    labels.push((b, label.clone()));
                     has_content = false;
                 }
             }
@@ -372,32 +394,48 @@ fn plan_sections(kinds: &[Kind]) -> (Vec<String>, Vec<usize>) {
 /// The whole package, in the order the Python writes it.
 pub fn build(job: &Job) -> Result<Built, DocxError> {
     let look = &LOOK;
-    let all = job.parts.concat();
+    // the book name of each part: its own, else the part before it, the first the job's
+    let mut part_books: Vec<&str> = Vec::with_capacity(job.parts.len());
+    let mut current = job.book;
+    for i in 0..job.parts.len() {
+        if let Some(b) = job.books.get(i).copied().filter(|b| !b.is_empty()) {
+            current = b;
+        }
+        part_books.push(current);
+    }
     // first pass: the ids a bookmark can be written for and the anchors that are linked to
     let mut probe = Body::new(BTreeSet::new(), None);
-    probe.feed(&all);
+    for part in job.parts {
+        probe.feed(part);
+    }
     let linked: BTreeSet<String> = probe.anchors.intersection(&probe.written).cloned().collect();
     let mut p = Body::new(probe.written, Some(linked));
-    p.feed(&all);
+    for (part, book) in job.parts.iter().zip(&part_books) {
+        p.cur_book = (*book).to_string();
+        p.feed(part);
+    }
 
-    let (labels, ends) = plan_sections(&p.kinds);
-    let mut titles: Vec<String> = Vec::new();
-    for t in &labels {
-        if !t.is_empty() && !titles.contains(t) {
-            titles.push(t.clone());
+    let (labels, ends) = plan_sections(&p.kinds, &p.books);
+    // one header per (book, resource title): the same resource of another language's book has its own
+    let mut headers: Vec<(String, String)> = Vec::new();
+    for l in &labels {
+        if !l.1.is_empty() && !headers.contains(l) {
+            headers.push(l.clone());
         }
     }
     let mut xml = p.xml.clone();
     for (i, last) in ends.iter().enumerate() {
-        let s = sect(look, false, &header_rid(&labels[i], &titles), "rIdF2", i > 0);
+        let s = sect(look, false, &header_rid(&labels[i].0, &labels[i].1, &headers), "rIdF2", i > 0);
         match xml.get_mut(*last) {
             Some(par) => *par = par.replacen("</w:pPr>", &format!("{s}</w:pPr>"), 1),
             None => return Err(DocxError::render("a section ends after the last paragraph")),
         }
     }
-    let final_sect = sect(look, false, &header_rid(&labels[labels.len() - 1], &titles), "rIdF2", labels.len() > 1);
+    let final_sect = sect(look, false, &header_rid(&labels[labels.len() - 1].0, &labels[labels.len() - 1].1, &headers), "rIdF2", labels.len() > 1);
 
-    let mut files = build_base(look, job.title1, job.title2, "", job.book, &titles, job.year);
+    let titles: Vec<String> = headers.iter().map(|(_, t)| t.clone()).collect();
+    let books: Vec<String> = headers.iter().map(|(b, _)| b.clone()).collect();
+    let mut files = build_base(look, job.title1, job.title2, "", job.book, &titles, &books, job.year);
     for (name, data) in files.iter_mut() {
         let text = |d: &Vec<u8>| String::from_utf8(d.clone()).map_err(|e| DocxError::render(format!("{name} is not UTF-8: {e}")));
         match name.as_str() {
@@ -424,7 +462,7 @@ pub fn build(job: &Job) -> Result<Built, DocxError> {
         warnings: p.warnings.iter().cloned().chain(dead_link_warnings(&p.dead)).collect(),
         paragraphs: p.xml.len(),
         sections: labels.len(),
-        header_parts: titles.len(),
+        header_parts: headers.len(),
         links_external: p.links_external,
         links_internal: p.links_internal,
     })

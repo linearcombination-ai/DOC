@@ -201,7 +201,6 @@ def headers(doc: Docx) -> list[str]:
     if not body_secs:
         return ["no body section with a running header"]
     later = {h for t in body_secs for h in t.h1s}
-    books: set[str] = set()
     for i, s in enumerate(body_secs):
         raw = doc.parts["word/" + doc.rels[s.header_rid][1]].decode("utf-8")
         if 'STYLEREF  "heading 1"' in raw:
@@ -211,7 +210,6 @@ def headers(doc: Docx) -> list[str]:
             problems.append(f"section {i}: header {fields!r} is not three fields (book, resource, chapter)")
             continue
         book, resource, _chapter = fields
-        books.add(book)
         if not book:
             problems.append(f"section {i}: the header names no book on the left")
         if resource != s.label:
@@ -222,8 +220,28 @@ def headers(doc: Docx) -> list[str]:
             problems.append(f"section {i}: header {resource!r} names {named} before their first title")
         if i > 0 and not s.continuous:
             problems.append(f"section {i} does not start continuously (it would start a new page)")
-    if len(books) > 1:
-        problems.append(f"the headers name more than one book on the left: {sorted(books)}")
+    return problems
+
+
+def header_books(doc: Docx) -> list[str]:
+    """The book names the body sections' headers show on the left, in the order of the sections, without repeats (one per language and book: each language's
+    section names the book as that language writes it)."""
+    names: list[str] = []
+    for s in doc.sections():
+        if "STYLEREF" not in doc.parts["word/" + doc.rels[s.header_rid][1]].decode("utf-8"):
+            continue
+        fields = doc.header_fields(s.header_rid)
+        if fields and fields[0] not in names:
+            names.append(fields[0])
+    return names
+
+
+def header_books_problems(doc: Docx, expected: set[str]) -> list[str]:
+    """`expected`: the localized names of the book, one for each language of the document (what the book list of each language reports). Every name a
+    header shows must be one of them, and every one of them must be shown."""
+    shown = set(header_books(doc))
+    problems = [f"a header shows {n!r}, which is no language's name for the book {sorted(expected)}" for n in sorted(shown - expected)]
+    problems += [f"no header shows {n!r}, a language's name for the book" for n in sorted(expected - shown)]
     return problems
 
 

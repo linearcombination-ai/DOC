@@ -166,7 +166,8 @@ def running_header(book: str, resource: str) -> str:
     )
 
 
-def build_base(profile: Profile, title1: str, title2: str, title3: str, book: str, resource_titles: Sequence[str], year: int) -> bytes:
+def build_base(profile: Profile, title1: str, title2: str, title3: str, book: str, resource_titles: Sequence[str], year: int, resource_books: Sequence[str] | None = None) -> bytes:
+    """`resource_books`: the book of the running header written for each resource title (None: `book` for all)."""
     running = running_header(book, "")
     page_x_of_y = para(
         "Footer", extra_ppr='<w:jc w:val="center"/>',
@@ -234,7 +235,7 @@ def build_base(profile: Profile, title1: str, title2: str, title3: str, book: st
         for name, xml in parts.items():
             z.writestr(name, xml)
         for i, title in enumerate(resource_titles):
-            z.writestr(f"word/{header_part(i)}", hdr("hdr", running_header(book, title)))
+            z.writestr(f"word/{header_part(i)}", hdr("hdr", running_header(resource_books[i] if resource_books else book, title)))
         z.write(MEDIA / "image1.png", "word/media/image1.png")
         z.write(MEDIA / "image2.png", "word/media/image2.png")
     return buf.getvalue()

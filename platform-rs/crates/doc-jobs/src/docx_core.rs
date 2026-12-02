@@ -11,14 +11,16 @@ use crate::model::JobError;
 use crate::runner::JobCtx;
 use crate::seam::{validate_docx_file, DocxJob, DocxResult, SeamReport};
 
-/// What the writer is given: the parts' `content` strings (a part without a string `content` is skipped, as the Python does).
-fn contents(job: &DocxJob) -> Result<Vec<&str>, JobError> {
+/// What the writer is given: the parts' `content` strings, each with its `book_name` ("" when it has none; a part without a string `content` is skipped,
+/// as the Python does).
+fn contents(job: &DocxJob) -> Result<Vec<(&str, &str)>, JobError> {
     let Some(list) = job.parts.as_array() else { return Err(JobError::permanent("docx_input_rejected", "parts: expected a list of objects")) };
     let mut out = Vec::with_capacity(list.len());
     for p in list {
         let Some(obj) = p.as_object() else { return Err(JobError::permanent("docx_input_rejected", "parts: expected a list of objects")) };
         if let Some(Value::String(c)) = obj.get("content") {
-            out.push(c.as_str());
+            let book = obj.get("book_name").and_then(Value::as_str).unwrap_or("");
+            out.push((c.as_str(), book));
         }
     }
     Ok(out)
@@ -40,10 +42,11 @@ async fn build(job: &DocxJob) -> Result<(Vec<u8>, Vec<String>, usize), JobError>
 async fn build_with(job: &DocxJob, writer: fn(&Job) -> Result<(Vec<u8>, doc_docx::Built), DocxError>) -> Result<(Vec<u8>, Vec<String>, usize), JobError> {
     let (book, t1, t2, year) = (job.book_name.clone(), job.title1.clone(), job.title2.clone(), job.year);
     // owned copies cross into the blocking thread; the writer itself borrows
-    let owned: Vec<String> = contents(job)?.into_iter().map(str::to_string).collect();
+    let (owned, owned_books): (Vec<String>, Vec<String>) = contents(job)?.into_iter().map(|(c, b)| (c.to_string(), b.to_string())).unzip();
     let built = tokio::task::spawn_blocking(move || {
         let parts: Vec<&str> = owned.iter().map(String::as_str).collect();
-        writer(&Job { book: &book, title1: &t1, title2: &t2, year, parts: &parts }).map(|(bytes, b)| (bytes, b.warnings, b.paragraphs))
+        let books: Vec<&str> = owned_books.iter().map(String::as_str).collect();
+        writer(&Job { book: &book, title1: &t1, title2: &t2, year, parts: &parts, books: &books }).map(|(bytes, b)| (bytes, b.warnings, b.paragraphs))
     })
     .await
     .map_err(|e| JobError::transient("docx_render_failed", format!("the docx writer panicked or was cancelled: {e}")))?;

@@ -322,14 +322,17 @@ impl<'a> Ctx<'a> {
         if show_tn {
             for b in tn.iter().chain(tnc.iter()) {
                 if !b.book_intro.is_empty() {
+                    let start = parts.len();
                     parts.push(Part::new(h(&b.resource_type_name), rtl));
                     parts.push(Part::new(demote_headings_by_one(&b.book_intro), rtl));
+                    tag_scope(&mut parts, start, &b.lang_code, b.book_code);
                 }
             }
         }
         if show_bc {
             for b in bc {
                 if !b.book_intro.is_empty() {
+                    let start = parts.len();
                     parts.push(Part::new(h(&b.resource_type_name), rtl));
                     if self.compat.blo_bc_intro_quirk {
                         // as built: not demoted, and is_rtl is dropped
@@ -337,6 +340,7 @@ impl<'a> Ctx<'a> {
                     } else {
                         parts.push(Part::new(demote_headings_by_one(&b.book_intro), rtl));
                     }
+                    tag_scope(&mut parts, start, &b.lang_code, b.book_code);
                 }
             }
         }
@@ -535,6 +539,14 @@ impl<'a> Ctx<'a> {
     }
 }
 
+/// Marks the parts from `start` on that have no scope yet as made for `lang` and `book` (the docx writer names the book in the running header from it).
+fn tag_scope(parts: &mut [Part], start: usize, lang: &str, book: BookCode) {
+    for p in parts.iter_mut().skip(start).filter(|p| p.lang.is_none()) {
+        p.lang = Some(lang.to_string());
+        p.book = Some(book.as_str().to_lowercase());
+    }
+}
+
 // ================================================================== lbo / lvo
 
 fn per_lang_book<'a>(ctx: &mut Ctx<'a>, lang: &str, book: BookCode) -> LangBook<'a> {
@@ -568,6 +580,7 @@ fn by_book(ctx: &mut Ctx, verse: bool) -> Res<Vec<Part>> {
     for lang in ctx.lang_codes_all() {
         for book in ctx.book_codes() {
             let lb = per_lang_book(ctx, &lang, book);
+            let start = parts.len();
             if let Some(usfm) = lb.usfm {
                 ctx.usfm_chapter_findings(usfm);
                 if verse {
@@ -582,6 +595,7 @@ fn by_book(ctx: &mut Ctx, verse: bool) -> Res<Vec<Part>> {
             } else if lb.tw.is_some() || lb.bc.is_some() {
                 parts.extend(tw_by_book(ctx, &lb, o.show_bc_book_intro));
             }
+            tag_scope(&mut parts, start, &lang, book);
         }
     }
     Ok(parts)
@@ -809,6 +823,7 @@ fn usfm_by_chapter<'a>(ctx: &mut Ctx<'a>, book: BookCode, sel: &BookSel<'a>) -> 
     for n in 1..=num_chapters {
         for (lang, usfm, usfm2, tw, rtl) in &picks {
             let rtl = *rtl;
+            let start = parts.len();
             if let Some(usfm) = usfm {
                 parts.push(Part::new(h2_book(&usfm.national_book_name), rtl));
                 if let Some(c) = usfm.chapters.get(n) {
@@ -844,6 +859,7 @@ fn usfm_by_chapter<'a>(ctx: &mut Ctx<'a>, book: BookCode, sel: &BookSel<'a>) -> 
                     ),
                 }
             }
+            tag_scope(&mut parts, start, lang, book);
         }
     }
     Ok(parts)
@@ -866,6 +882,7 @@ fn tn_by_chapter(ctx: &mut Ctx, book: BookCode, sel: &BookSel) -> Vec<Part> {
     let mut parts = ctx.book_intros_for_groups(&sel.tn, &sel.tnc, &sel.bc, group_rtl, o.show_tn_book_intro, o.show_bc_book_intro, h2_book_resource);
     for n in 1..=num_chapters {
         for lang in &lang_codes {
+            let start = parts.len();
             let rtl = if ctx.compat.first_book_direction { group_rtl } else { lang_rtl(ctx, sel, lang) };
             parts.extend(ctx.chapter_intros_for_groups(&sel.tn, &sel.tnc, &sel.bc, n, lang, rtl));
             for tn in sel.tn.iter().filter(|b| b.lang_code == *lang) {
@@ -877,6 +894,7 @@ fn tn_by_chapter(ctx: &mut Ctx, book: BookCode, sel: &BookSel) -> Vec<Part> {
             for tq in sel.tq.iter().filter(|b| b.lang_code == *lang) {
                 parts.extend(ctx.notes_parts(Some(tq), n, rtl, o.use_two_column_layout_for_tq_notes, false));
             }
+            tag_scope(&mut parts, start, lang, book);
         }
     }
     parts
@@ -891,6 +909,7 @@ fn tq_by_chapter(ctx: &mut Ctx, book: BookCode, sel: &BookSel) -> Vec<Part> {
     let mut parts = Vec::new();
     for n in 1..=num_chapters {
         for lang in &lang_codes {
+            let start = parts.len();
             let rtl = if ctx.compat.first_book_direction { group_rtl } else { lang_rtl(ctx, sel, lang) };
             parts.push(Part::new(format!("Chapter {n}"), rtl));
             for bc in sel.bc.iter().filter(|b| b.lang_code == *lang) {
@@ -899,6 +918,7 @@ fn tq_by_chapter(ctx: &mut Ctx, book: BookCode, sel: &BookSel) -> Vec<Part> {
             for tq in sel.tq.iter().filter(|b| b.lang_code == *lang) {
                 parts.extend(ctx.notes_parts(Some(tq), n, rtl, o.use_two_column_layout_for_tq_notes, false));
             }
+            tag_scope(&mut parts, start, lang, book);
         }
     }
     parts
@@ -909,11 +929,13 @@ fn tw_by_chapter(ctx: &mut Ctx, sel: &BookSel) -> Vec<Part> {
     let rtl = ctx.books.tw.first().map(|t| t.lang_direction.is_rtl()).unwrap_or(false);
     let mut parts = Vec::new();
     for bc in &sel.bc {
+        let start = parts.len();
         parts.extend(ctx.book_intros(None, None, Some(bc), rtl, false, o.show_bc_book_intro));
         for n in bc.chapters.numbers() {
             parts.extend(ctx.chapter_intros(None, None, n, rtl, false));
             parts.extend(ctx.non_usfm_chapter(None, None, None, Some(bc), n, rtl, false, false));
         }
+        tag_scope(&mut parts, start, &bc.lang_code, bc.book_code);
     }
     parts
 }
@@ -929,16 +951,20 @@ fn usfm_by_verse_chapter<'a>(ctx: &mut Ctx<'a>, book: BookCode, sel: &BookSel<'a
     if o.show_tn_book_intro {
         for b in sel.tn.iter().chain(sel.tnc.iter()) {
             if !b.book_intro.is_empty() {
+                let start = parts.len();
                 parts.push(Part::new(h1(&b.resource_type_name), group_rtl));
                 parts.push(Part::new(demote_headings_by_one(&b.book_intro), group_rtl));
+                tag_scope(&mut parts, start, &b.lang_code, b.book_code);
             }
         }
     }
     if o.show_bc_book_intro {
         for b in &sel.bc {
             if !b.book_intro.is_empty() {
+                let start = parts.len();
                 parts.push(Part::new(h1(&b.resource_type_name), group_rtl));
                 parts.push(Part::new(demote_headings_by_one(&b.book_intro), group_rtl));
+                tag_scope(&mut parts, start, &b.lang_code, b.book_code);
             }
         }
     }
@@ -950,8 +976,13 @@ fn usfm_by_verse_chapter<'a>(ctx: &mut Ctx<'a>, book: BookCode, sel: &BookSel<'a
         let tw = ctx.books.tw.iter().find(|t| t.lang_code == *lang);
         picks.push((lang.clone(), p, s, tw, lang_rtl(ctx, sel, lang)));
     }
+    let mut open: Option<(usize, &str)> = None; // where the language's parts of this chapter start (its body has early `continue`s)
     for n in 1..=num_chapters {
         for (lang, usfm, usfm2, tw, rtl) in &picks {
+            if let Some((start, l)) = open.take() {
+                tag_scope(&mut parts, start, l, book);
+            }
+            open = Some((parts.len(), lang.as_str()));
             let rtl = *rtl;
             let tn = sel.tn.iter().find(|b| b.lang_code == *lang).copied();
             let tnc = sel.tnc.iter().find(|b| b.lang_code == *lang).copied();
@@ -1001,6 +1032,9 @@ fn usfm_by_verse_chapter<'a>(ctx: &mut Ctx<'a>, book: BookCode, sel: &BookSel<'a
             }
         }
     }
+    if let Some((start, l)) = open.take() {
+        tag_scope(&mut parts, start, l, book);
+    }
     Ok(parts)
 }
 
@@ -1047,8 +1081,12 @@ pub fn build_with(req: &ValidRequest, books: &Books, compat: BugCompat, rule: &d
             } else {
                 tw_book.clone()
             };
+            let start = parts.len();
             parts.push(Part::new(tw::definitions_section(&section_book, &req.resources, &books.usfm), tw_book.lang_direction.is_rtl()));
             parts.push(ctx.hr_trick());
+            for p in parts.iter_mut().skip(start) {
+                p.lang = Some(tw_book.lang_code.clone());
+            }
         }
     }
     if rule.name() != "python_b" {

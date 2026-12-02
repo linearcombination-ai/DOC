@@ -36,6 +36,10 @@ struct Input {
     /// (P3b: heading levels and semantic classes of `proposed-doc-format.docx`; interleaving unchanged).
     #[serde(default)]
     structure: Option<String>,
+    /// option: write each part's `lang` and `book` (the docx writer's running header names the book of the part's language). Absent: the
+    /// parts are written as DOC's are, without them.
+    #[serde(default)]
+    tag_scope: bool,
 }
 
 #[derive(Deserialize)]
@@ -98,6 +102,12 @@ pub fn run_json_with(input: &str, rule: Option<&dyn doc_model::text::WordRule>) 
                 None | Some("as_built") => {}
                 Some("proposed_look") => look::restructure(&mut out.parts),
                 Some(other) => return json!({"ok": false, "input_error": format!("unknown structure {other}")}).to_string(),
+            }
+            if !parsed.tag_scope {
+                for p in out.parts.iter_mut() {
+                    p.lang = None;
+                    p.book = None;
+                }
             }
             if parsed.xref_links {
                 let (_live, dead) = xref::resolve(&mut out.parts);
