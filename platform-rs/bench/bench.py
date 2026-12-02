@@ -1245,7 +1245,26 @@ def g_ui_max(c: Ctx) -> None:
         whole_bible_case(c, "ui_max_default", reqs, "docx", None, timeout=900, need_s=300, rung=len(reqs))
         # the wizard also offers a PDF (Prince) of the same selection: the engine holds the whole document, so it is the larger user of memory
         whole_bible_case(c, "ui_max_pdf_default", reqs, "pdf", None, timeout=900, need_s=400, rung=len(reqs))
-        whole_bible_case(c, "ui_max_pdf_raised", reqs, "pdf", c.a.raised_mem, timeout=1200, need_s=400, rung=len(reqs))
+
+
+def ui_max_requests(c: Ctx) -> list[Req]:
+    """The largest request the wizard can build from the catalogue (two languages, the books both have, every type): en and fr, 66 books, 330 each."""
+    c.bootstrap()
+    books = c.books66()
+    reqs = [r for lang in ("en", "fr") for r in c.lang_requests(lang, books)]
+    return c.plan("ui_max", lambda: reqs)
+
+
+def g_ui_max_pdf8(c: Ctx) -> None:
+    reqs = ui_max_requests(c)
+    c.warm(reqs, "ui_max")
+    whole_bible_case(c, "ui_max_pdf_8g", reqs, "pdf", "8g", timeout=1200, need_s=400, rung=len(reqs))
+
+
+def g_ui_max_pdf10(c: Ctx) -> None:
+    reqs = ui_max_requests(c)
+    c.warm(reqs, "ui_max")
+    whole_bible_case(c, "ui_max_pdf_10g", reqs, "pdf", "10g", timeout=1200, need_s=400, rung=len(reqs))
 
 
 GROUPS = {
@@ -1261,6 +1280,8 @@ GROUPS = {
     "content": g_content,
     "tw-ladder": g_tw_ladder,
     "ui-max": g_ui_max,
+    "ui-max-pdf8": g_ui_max_pdf8,
+    "ui-max-pdf10": g_ui_max_pdf10,
 }
 
 
