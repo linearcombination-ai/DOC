@@ -70,6 +70,7 @@ impl Beat {
             "role": self.role.as_str(), "id": self.id, "pid": std::process::id(), "uptime_s": self.started.elapsed().as_secs(), "version": env!("CARGO_PKG_VERSION"),
             "catalog": {"last_ok_unix_s": c.last_ok_unix_s.load(Ordering::SeqCst), "refreshes": c.refreshes.load(Ordering::SeqCst), "failures": c.failures.load(Ordering::SeqCst)},
             "clones": (self.clones)(), "running_jobs": (self.running)(),
+            "memory": {"peak_bytes": metrics::peak_memory_bytes()},
         })
         .to_string()
     }

@@ -34,6 +34,36 @@ pub async fn observe_stage<S: JobStore>(store: &S, stage: &str, secs: f64) {
     let _ = store.metric_add(&items).await;
 }
 
+/// Upper bounds of the request-weight histogram, in resources (a resource is one language, one book and one resource type).
+pub const WEIGHT_BUCKETS: [u64; 9] = [1, 5, 10, 25, 50, 100, 200, 400, 800];
+
+/// Record the weight of one request (how many resources it names), as a histogram per job kind.
+pub async fn observe_request_weight<S: JobStore>(store: &S, kind: &str, resources: u64) {
+    let le = WEIGHT_BUCKETS.iter().find(|b| resources <= **b).map(|b| b.to_string()).unwrap_or_else(|| "+Inf".to_string());
+    let items = vec![
+        (counter("doc_request_resources_bucket", &[("kind", kind), ("le", &le)]), 1),
+        (counter("doc_request_resources_sum", &[("kind", kind)]), resources),
+        (counter("doc_request_resources_count", &[("kind", kind)]), 1),
+    ];
+    let _ = store.metric_add(&items).await;
+}
+
+/// The high-water mark of this process's memory in bytes: the cgroup's `memory.peak` (what the container limit is judged by) when the
+/// kernel gives it, else the process's own `VmHWM`. `None` where neither can be read.
+pub fn peak_memory_bytes() -> Option<u64> {
+    if let Some(v) = std::fs::read_to_string("/sys/fs/cgroup/memory.peak").ok().and_then(|t| t.trim().parse::<u64>().ok()) {
+        return Some(v);
+    }
+    std::fs::read_to_string("/proc/self/status").ok().and_then(|t| vm_hwm_bytes(&t))
+}
+
+/// `VmHWM:   123 kB` of `/proc/<pid>/status`, in bytes.
+pub fn vm_hwm_bytes(status: &str) -> Option<u64> {
+    let line = status.lines().find_map(|l| l.strip_prefix("VmHWM:"))?;
+    let kb: u64 = line.trim().trim_end_matches("kB").trim().parse().ok()?;
+    Some(kb * 1024)
+}
+
 pub async fn incr<S: JobStore>(store: &S, name: &str, labels: &[(&str, &str)]) {
     let _ = store.metric_add(&[(counter(name, labels), 1)]).await;
 }
@@ -165,6 +195,33 @@ pub fn render(snap: &Snapshot<'_>) -> String {
         let role = w.info.get("role").and_then(|v| v.as_str()).unwrap_or("");
         o.sample("doc_worker_up", &[("worker", &w.id), ("role", role)], up);
     }
+    o.family("doc_worker_memory_peak_bytes", "gauge", "High-water mark of the worker's memory (its cgroup's memory.peak, else its own VmHWM) as last reported.");
+    for w in snap.workers {
+        if let Some(peak) = w.info.pointer("/memory/peak_bytes").and_then(|v| v.as_u64()) {
+            o.sample("doc_worker_memory_peak_bytes", &[("worker", &w.id)], peak);
+        }
+    }
+    o.family("doc_request_resources", "histogram", "Weight of each request, in resources (language, book, resource type), by job kind.");
+    let mut kinds: Vec<&str> = Vec::new();
+    for field in c.keys() {
+        let (name, labels) = parse(field);
+        if name == "doc_request_resources_count" {
+            if let Some(k) = labels.get("kind") {
+                kinds.push(k);
+            }
+        }
+    }
+    for k in kinds {
+        let mut cum = 0u64;
+        for b in WEIGHT_BUCKETS.iter() {
+            cum += get("doc_request_resources_bucket", &[("kind", k), ("le", &b.to_string())]);
+            o.sample("doc_request_resources_bucket", &[("kind", k), ("le", &b.to_string())], cum);
+        }
+        cum += get("doc_request_resources_bucket", &[("kind", k), ("le", "+Inf")]);
+        o.sample("doc_request_resources_bucket", &[("kind", k), ("le", "+Inf")], cum);
+        o.sample("doc_request_resources_sum", &[("kind", k)], get("doc_request_resources_sum", &[("kind", k)]));
+        o.sample("doc_request_resources_count", &[("kind", k)], get("doc_request_resources_count", &[("kind", k)]));
+    }
     o.family("doc_workers_alive", "gauge", "Processes (workers and API nodes) alive within the liveness window.");
     o.sample("doc_workers_alive", &[], alive);
     o.family("doc_catalog_last_success_timestamp_seconds", "gauge", "Unix time of the newest successful catalog fetch among live processes (0 when none).");
@@ -227,9 +284,11 @@ mod tests {
         observe_stage(&store, "parse", 0.3).await;
         incr(&store, "doc_job_attempts_total", &[]).await;
         incr(&store, "doc_job_failures_total", &[("code", "docx_worker_timeout"), ("kind", "transient")]).await;
-        let counters = store.metrics().await.unwrap_or_default();
         let q = QueueHealth { queued: 2, running: 1, delayed: 0, stalled_recovered_total: 3, oldest_queued_age_ms: 1500 };
-        let w = vec![WorkerView { id: "w1".into(), age_ms: 100, info: serde_json::json!({"role":"worker","catalog":{"last_ok_unix_s":1700000000}}) }];
+        observe_request_weight(&store, "docx", 3).await;
+        observe_request_weight(&store, "docx", 660).await;
+        let counters = store.metrics().await.unwrap_or_default();
+        let w = vec![WorkerView { id: "w1".into(), age_ms: 100, info: serde_json::json!({"role":"worker","catalog":{"last_ok_unix_s":1700000000},"memory":{"peak_bytes":6_800_000_000u64}}) }];
         let text = render(&Snapshot { counters: &counters, queue: &q, workers: &w, alive_within_ms: 15_000, now_unix_s: 1700000100 });
         let m = validate_exposition(&text).unwrap_or_default();
         assert_eq!(m.get("doc_queue_depth{state=\"queued\"}"), Some(&2.0));
@@ -239,6 +298,18 @@ mod tests {
         assert_eq!(m.get("doc_stage_duration_seconds_bucket{stage=\"parse\",le=\"+Inf\"}"), Some(&2.0));
         assert_eq!(m.get("doc_job_failures_total{code=\"docx_worker_timeout\",kind=\"transient\"}"), Some(&1.0));
         assert_eq!(m.get("doc_workers_alive"), Some(&1.0));
+        assert_eq!(m.get("doc_worker_memory_peak_bytes{worker=\"w1\"}"), Some(&6_800_000_000.0));
+        assert_eq!(m.get("doc_request_resources_count{kind=\"docx\"}"), Some(&2.0));
+        assert_eq!(m.get("doc_request_resources_sum{kind=\"docx\"}"), Some(&663.0));
+        assert_eq!(m.get("doc_request_resources_bucket{kind=\"docx\",le=\"5\"}"), Some(&1.0));
+        assert_eq!(m.get("doc_request_resources_bucket{kind=\"docx\",le=\"800\"}"), Some(&2.0));
+        assert_eq!(m.get("doc_request_resources_bucket{kind=\"docx\",le=\"+Inf\"}"), Some(&2.0));
         assert_eq!(m.get("doc_catalog_last_success_timestamp_seconds"), Some(&1700000000.0));
+    }
+
+    #[test]
+    fn vm_hwm_is_read_in_bytes() {
+        assert_eq!(vm_hwm_bytes("Name:\tx\nVmHWM:\t   2048 kB\nVmRSS:\t 1 kB\n"), Some(2_097_152));
+        assert_eq!(vm_hwm_bytes("Name:\tx\n"), None);
     }
 }
