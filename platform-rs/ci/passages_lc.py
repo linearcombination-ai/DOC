@@ -49,6 +49,11 @@ EXPECTED_DIFFERENT = {
     ),
 }
 
+# The documents that are expected to differ from Python's, with the reason (the others must be structure-identical, the look differences aside).
+EXPECTED_DOC_DIFFERENT = {
+    "f8_unsorted_equal": "the two languages' passages are listed in different orders; Python pairs them by position (as built), the Rust job by the identity of the reference (register P1)",
+}
+
 SURVEY_ROUTES = (
     "/nt_survey_rg_passages/{lang}",
     "/ot_survey_rg1_passages/{lang}",
@@ -221,7 +226,7 @@ def main(argv: list[str]) -> int:
                 (a.out / "rs-only").mkdir(parents=True, exist_ok=True)
                 only_rust.rename(a.out / "rs-only" / only_rust.name)
         compare = subprocess.run(
-            [sys.executable, str(HERE / "passages_docx_compare.py"), str(a.out / "rs"), str(a.out / "py"), "--expect-identical", "15"],
+            [sys.executable, str(HERE / "passages_docx_compare.py"), str(a.out / "rs"), str(a.out / "py"), "--expect-identical", str(15 - len(EXPECTED_DOC_DIFFERENT)), "--allow", ",".join(EXPECTED_DOC_DIFFERENT)],
             capture_output=True,
             text=True,
         )

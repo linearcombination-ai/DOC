@@ -87,7 +87,7 @@ impl Compat {
             Some(m) if m.eq_ignore_ascii_case("fixed") => Compat::fixed(),
             Some(other) => return Err(CompatError::UnknownMode(other.to_string())),
         };
-        match flags {
+        match flags.map(str::trim).filter(|f| !f.is_empty()) {
             Some(list) => base.with_overrides(list),
             None => Ok(base),
         }
@@ -142,6 +142,7 @@ mod tests {
     fn mode_and_flags_from_values() {
         assert_eq!(Compat::from_values(None, None), Ok(Compat::as_built()));
         assert_eq!(Compat::from_values(Some("fixed"), None), Ok(Compat::fixed()));
+        assert_eq!(Compat::from_values(Some("as_built"), Some("  ")), Ok(Compat::as_built()), "an empty flag list (the compose default) is no override");
         assert_eq!(Compat::from_values(Some(" As_Built "), Some("numeric_verse_sort")).map(|c| c.numeric_verse_sort), Ok(true));
         assert_eq!(Compat::from_values(Some("loose"), None), Err(CompatError::UnknownMode("loose".into())));
         assert!(Compat::fixed().verse().bridge_aware_lookup && !Compat::fixed().verse().spaced_flat_text);
