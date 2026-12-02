@@ -353,19 +353,37 @@ impl JobStore for RedisStore {
             *guard = Some(self.client.get_multiplexed_async_connection_with_config(&cfg).await.map_err(unavailable)?);
         }
         let Some(rc) = guard.as_mut() else { return Ok(None) };
-        let reply: Result<Option<StreamReadReply>, redis::RedisError> = redis::cmd("XREADGROUP")
-            .arg("GROUP")
-            .arg(GROUP)
-            .arg(worker)
-            .arg("COUNT")
-            .arg(1)
-            .arg("BLOCK")
-            .arg(ms(block))
-            .arg("STREAMS")
-            .arg(&self.read)
-            .arg(vec![">"; self.read.len()])
-            .query_async(rc)
-            .await;
+        // One stream (a worker restricted to DOC's kinds, the production path): one blocking read. Several streams: XREADGROUP's COUNT is per stream, so a
+        // blocking read of several could hand this worker two jobs while it takes one; read one stream at a time instead, without blocking, and wait between rounds.
+        let reply: Result<Option<StreamReadReply>, redis::RedisError> = if self.read.len() == 1 {
+            redis::cmd("XREADGROUP").arg("GROUP").arg(GROUP).arg(worker).arg("COUNT").arg(1).arg("BLOCK").arg(ms(block)).arg("STREAMS").arg(&self.read).arg(">").query_async(rc).await
+        } else {
+            let deadline = std::time::Instant::now() + block;
+            let start = std::time::SystemTime::now().duration_since(std::time::UNIX_EPOCH).map_or(0, |d| d.subsec_nanos() as usize);
+            let mut found: Result<Option<StreamReadReply>, redis::RedisError> = Ok(None);
+            'wait: loop {
+                for i in 0..self.read.len() {
+                    let stream = &self.read[(start + i) % self.read.len()];
+                    let r: Result<Option<StreamReadReply>, redis::RedisError> = redis::cmd("XREADGROUP").arg("GROUP").arg(GROUP).arg(worker).arg("COUNT").arg(1).arg("STREAMS").arg(stream).arg(">").query_async(rc).await;
+                    match r {
+                        Ok(Some(reply)) if reply.keys.iter().any(|k| !k.ids.is_empty()) => {
+                            found = Ok(Some(reply));
+                            break 'wait;
+                        }
+                        Ok(_) => {}
+                        Err(e) => {
+                            found = Err(e);
+                            break 'wait;
+                        }
+                    }
+                }
+                if std::time::Instant::now() >= deadline {
+                    break;
+                }
+                tokio::time::sleep(Duration::from_millis(50)).await;
+            }
+            found
+        };
         let reply = match reply {
             Ok(r) => r,
             Err(e) => {
