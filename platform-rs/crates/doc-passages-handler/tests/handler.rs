@@ -203,8 +203,13 @@ async fn the_cache_is_the_documents_freshness_a_missing_document_is_made_again()
 
 /// A one-connection-at-a-time SMTP server that accepts everything and keeps the messages it was given.
 async fn fake_smtp() -> (u16, Arc<std::sync::Mutex<Vec<String>>>) {
+    fake_smtp_on(0).await
+}
+
+/// The same on a given port (0: any), for a relay that comes up after the first attempt of a job.
+async fn fake_smtp_on(port: u16) -> (u16, Arc<std::sync::Mutex<Vec<String>>>) {
     use tokio::io::{AsyncBufReadExt, AsyncWriteExt, BufReader};
-    let listener = tokio::net::TcpListener::bind("127.0.0.1:0").await.unwrap();
+    let listener = tokio::net::TcpListener::bind(("127.0.0.1", port)).await.unwrap();
     let port = listener.local_addr().unwrap().port();
     let got = Arc::new(std::sync::Mutex::new(Vec::new()));
     let sink = got.clone();
@@ -276,20 +281,95 @@ fn with_address(body: &str, to: &str) -> String {
 }
 
 #[tokio::test]
-async fn the_email_is_sent_when_the_document_is_made_with_the_docx_attached_and_not_again_when_it_is_served() {
+async fn the_email_is_sent_when_the_document_is_made_and_again_for_each_request_served_from_the_cache() {
     let dir = tempfile::tempdir().unwrap();
     let (port, got) = fake_smtp().await;
-    let h = handler_with(dir.path(), Compat::as_built(), FakeGit(Arc::new(AtomicUsize::new(0))), Some(email_cfg(port)));
+    let git = FakeGit(Arc::new(AtomicUsize::new(0)));
+    let h = handler_with(dir.path(), Compat::as_built(), git.clone(), Some(email_cfg(port)));
     let body = with_address(&payload(&[("en", "1"), ("es-419", "1")]), "reader@example.org");
     let key = h.make(noop, &body, &RunInfo::once("task-a")).await.unwrap();
     {
         let sent = got.lock().unwrap();
-        assert_eq!(sent.len(), 1, "one message");
+        assert_eq!(sent.len(), 1, "one message for the fresh document");
         assert!(sent[0].contains("To: reader@example.org") && sent[0].contains(&format!("passages_{key}.docx")) && sent[0].contains("wordprocessingml.document"), "{}", sent[0]);
     }
-    // as DOC's Python: a document that is served again from the cache is not mailed again (the Python sends inside the `file_needs_update` branch)
-    h.make(noop, &body, &RunInfo::once("task-b")).await.unwrap();
+    // stage 3b: the same request again is served from the cache (nothing cloned) and the person who asked for the email gets it (Python sent none here)
+    let clones = git.0.load(Ordering::SeqCst);
+    assert_eq!(h.make(noop, &body, &RunInfo::once("task-b")).await.unwrap(), key);
+    assert_eq!(git.0.load(Ordering::SeqCst), clones, "a cache hit clones nothing");
+    {
+        let sent = got.lock().unwrap();
+        assert_eq!(sent.len(), 2, "one more message for the cache hit");
+        assert!(sent[1].contains("To: reader@example.org") && sent[1].contains(&format!("passages_{key}.docx")), "{}", sent[1]);
+    }
+    // another address on a cached document: that address gets it; a cached request with no address sends nothing
+    h.make(noop, &with_address(&payload(&[("en", "1"), ("es-419", "1")]), "other@example.org"), &RunInfo::once("task-c")).await.unwrap();
+    assert!(got.lock().unwrap()[2].contains("To: other@example.org"));
+    h.make(noop, &payload(&[("en", "1"), ("es-419", "1")]), &RunInfo::once("task-d")).await.unwrap();
+    assert_eq!(got.lock().unwrap().len(), 3, "no address, no email, cached or not");
+}
+
+#[tokio::test]
+async fn one_job_sends_one_email_however_often_it_is_run_again_fresh_or_cached() {
+    let dir = tempfile::tempdir().unwrap();
+    let (port, got) = fake_smtp().await;
+    let h = handler_with(dir.path(), Compat::as_built(), FakeGit(Arc::new(AtomicUsize::new(0))), Some(email_cfg(port)));
+    let body = with_address(&payload(&[("en", "1"), ("es-419", "1")]), "reader@example.org");
+    // a redelivery of the job that sent (same task id): the document is cached now, the email step finds its record and does not send again
+    let first = RunInfo { task_id: "task-x".into(), attempt: 1, max_attempts: 3 };
+    let key = h.make(noop, &body, &first).await.unwrap();
+    for attempt in 2..=3 {
+        let again = RunInfo { task_id: "task-x".into(), attempt, max_attempts: 3 };
+        assert_eq!(h.make(noop, &body, &again).await.unwrap(), key);
+    }
+    assert_eq!(got.lock().unwrap().len(), 1, "one job, one email");
+    // the same for a job whose document was already cached when it came: its first run sends, its retries do not
+    let second = RunInfo { task_id: "task-y".into(), attempt: 1, max_attempts: 3 };
+    h.make(noop, &body, &second).await.unwrap();
+    h.make(noop, &body, &RunInfo { attempt: 2, ..second.clone() }).await.unwrap();
+    assert_eq!(got.lock().unwrap().len(), 2, "task-y sent once, on its cache hit");
+}
+
+#[tokio::test]
+async fn a_refused_send_is_a_retry_of_the_job_and_the_retry_sends_once_when_the_relay_is_back() {
+    let dir = tempfile::tempdir().unwrap();
+    // a relay nobody listens on yet: a transient refusal on a non-final attempt fails the job for a retry; the document is kept (fresh)
+    let port = { tokio::net::TcpListener::bind("127.0.0.1:0").await.unwrap().local_addr().unwrap().port() };
+    let h = handler_with(dir.path(), Compat::as_built(), FakeGit(Arc::new(AtomicUsize::new(0))), Some(email_cfg(port)));
+    let body = with_address(&payload(&[("en", "1"), ("es-419", "1")]), "reader@example.org");
+    let run = |attempt| RunInfo { task_id: "task-r".into(), attempt, max_attempts: 3 };
+    let err = h.make(noop, &body, &run(1)).await.unwrap_err();
+    assert!(format!("{err:?}").contains("email_retry"), "{err:?}");
+    // the relay comes up on the same port: the retry finds the fresh document, serves it and sends the email
+    let (_, got) = fake_smtp_on(port).await;
+    let key = h.make(noop, &body, &run(2)).await.unwrap();
+    assert!(docx_path(&Dirs::new(dir.path().to_path_buf()), &key).exists());
+    assert_eq!(got.lock().unwrap().len(), 1, "the retry sent it");
+    h.make(noop, &body, &run(3)).await.unwrap();
+    assert_eq!(got.lock().unwrap().len(), 1, "and a further retry does not send it again");
+}
+
+#[tokio::test]
+async fn a_failed_send_on_a_cache_hit_is_a_finding_and_a_later_success_clears_it() {
+    let dir = tempfile::tempdir().unwrap();
+    let body = with_address(&payload(&[("en", "1"), ("es-419", "1")]), "reader@example.org");
+    // the document is made with no email asked for
+    let (port, got) = fake_smtp().await;
+    let dead = { tokio::net::TcpListener::bind("127.0.0.1:0").await.unwrap().local_addr().unwrap().port() };
+    let git = FakeGit(Arc::new(AtomicUsize::new(0)));
+    let key = handler_with(dir.path(), Compat::as_built(), git.clone(), Some(email_cfg(port))).make(noop, &payload(&[("en", "1"), ("es-419", "1")]), &RunInfo::once("t0")).await.unwrap();
+    let findings_path = Dirs::new(dir.path().to_path_buf()).findings_path(&key);
+    let codes = || -> Vec<String> { serde_json::from_slice::<Vec<Value>>(&std::fs::read(&findings_path).unwrap()).unwrap().iter().map(|f| f["code"].as_str().unwrap().to_string()).collect() };
+    assert!(!codes().iter().any(|c| c.starts_with("email_")));
+    // a request for the email, served from the cache, with a relay that is down: the document is delivered, the findings say the mail was not sent
+    let down = handler_with(dir.path(), Compat::as_built(), git.clone(), Some(email_cfg(dead)));
+    assert_eq!(down.make(noop, &body, &RunInfo::once("t1")).await.unwrap(), key);
+    assert_eq!(codes().iter().filter(|c| *c == "email_not_sent").count(), 1, "{:?}", codes());
+    // and the next request, relay up: sent, and the stale finding is gone
+    let up = handler_with(dir.path(), Compat::as_built(), git, Some(email_cfg(port)));
+    up.make(noop, &body, &RunInfo::once("t2")).await.unwrap();
     assert_eq!(got.lock().unwrap().len(), 1);
+    assert!(!codes().iter().any(|c| c.starts_with("email_")), "{:?}", codes());
 }
 
 #[tokio::test]
