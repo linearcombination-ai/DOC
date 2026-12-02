@@ -138,7 +138,7 @@ jobs:
         working-directory: platform-rs
         run: |
           MYPYPATH=python/docx mypy --strict e2e/e2e_remote.py ci/check_compose.py ci/check_build_paths.py ci/e2e_table.py ci/loadgen.py ci/stats_summary.py \
-            ci/docx_check.py ci/docx_pages.py ci/docx_real.py ci/docx_compare.py ci/native_parity.py ci/pdf_look_check.py ci/look_golden.py ci/docx_golden.py ci/gen_entities.py ci/check_deps.py ci/gen_verse_oracle.py ci/gen_stet_tables.py python/pdf_look.py python/pdfcheck.py python/tests/docx_fixture.py python/tests/test_docx_items.py python/tests/test_docx_pages.py python/tests/test_docx_compare.py python/tests/test_native_parity.py python/tests/test_pdf_look.py
+            ci/docx_check.py ci/docx_pages.py ci/docx_real.py ci/docx_compare.py ci/native_parity.py ci/pdf_look_check.py ci/look_golden.py ci/docx_golden.py ci/gen_entities.py ci/check_deps.py ci/gen_verse_oracle.py ci/gen_stet_tables.py ci/check_frontend_fence.py python/pdf_look.py python/pdfcheck.py python/tests/docx_fixture.py python/tests/test_docx_items.py python/tests/test_docx_pages.py python/tests/test_docx_compare.py python/tests/test_native_parity.py python/tests/test_pdf_look.py
           python ci/check_no_any.py python ci e2e scripts
       - name: Python tests of the docx writer (items 2, 8, 9, 10, 11), of the PDF look (item 12) and of the CI comparison scripts
         working-directory: platform-rs
@@ -153,6 +153,11 @@ jobs:
         run: |
           python ci/check_deps.py --self-test
           python ci/check_deps.py
+      - name: frontend fence (STET and Passages frontend code may not import DOC's stores or each other; today's exceptions are a baseline that only shrinks)
+        working-directory: platform-rs
+        run: |
+          python ci/check_frontend_fence.py --self-test
+          python ci/check_frontend_fence.py
       - name: BOOK_CHAPTER_VERSES and PREFERRED_RESOURCES are what DOC's Python source says (generated, never typed)
         working-directory: platform-rs
         run: python ci/gen_stet_tables.py --check

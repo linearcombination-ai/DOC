@@ -121,3 +121,50 @@ Every difference is in the `abu` Writer repositories (a heart-language Bible sti
 * **`\x` cross references**: the corpus has too few to tell whether the sidecar cuts at them as it does at `\f`; `note_gaps` treats `\x` like `\f`, and the result is equal wherever the corpus has one.
 * **Two languages absent from the oracle's verse maps**: nothing outside the 8 language codes above, and only the books those pairs loaded (the whole NT, Genesis, Psalms for `en`).
 * **The `fixed` mode** is not compared with anything (it differs by design); its flags are unit-tested for presets and overrides only.
+
+## 5. The frontend fence (level L1) and the preparation for the packages (L2)
+
+Scope of stage 0: a fence that holds today, and the facts stage 4 (Passages) and stage 7 (STET) need. **No new frontend package was created, no Svelte or other UI file was changed** (`git diff` of `frontend/` for this task is empty); the fence is a script, not an ESLint rule, because the frontend lint is not run by this CI and a rule in DOC's `.eslintrc.cjs` would also bind DOC's own build.
+
+### 5.1 What is enforced: `ci/check_frontend_fence.py` (job `Static checks`)
+
+For `frontend/src/lib/{stet,passages}` and `frontend/src/routes/{stet,passages}` every static import, re-export and dynamic `import()` is resolved and classified:
+
+| Target | Rule |
+|---|---|
+| inside the file's own app | allowed |
+| the other app | **violation** (cross-app) |
+| `lib/stores/**` (DOC's `BooksStore`, `LanguagesStore`, `ResourceTypesStore`, `SettingsStore`, `TaskStore`, ...) | **violation** (DOC store) |
+| another file under `lib/` or `src/` | allowed only on the presentational allowlist: `BackButton`, `BookIcon`, `CheckIcon`, `CloseIcon`, `EditIcon`, `ErrorAlertIcon`, `GlobeIcon`, `LeftArrowIcon`, `Modal`, `NextButton`, `ProgressIndicator`, `RightArrowIcon`, `WizardBasketModal` (all `.svelte`), `app.pcss`. Each was checked to hold no store import, no `$env` and no `fetch` |
+| a package | only `$app/*`, `$env/*`, `svelte`, `svelte/*`, `logrocket`, `zod` |
+
+Commented-out imports are ignored (two such lines in `lib/stet/utils.ts` name DOC stores; the code does not import them). `--self-test` proves the rules fire (12 classification cases, the import scanner's forms, a new violation, a stale baseline entry); `--report` lists what each app uses, for the stages below.
+
+**Today's baseline: 9 imports outside the fence**, recorded in the script; the check fails on any new one and on any baseline entry that no longer occurs, so the list only shrinks:
+
+| Importing file | Imports | Goes away at |
+|---|---|---|
+| `routes/stet/source_languages/+page.svelte`, `routes/stet/target_languages/[lang0_code]/+page.svelte` | `lib/LanguageSearch.svelte` (DOC's language picker) | stage 7 |
+| `routes/passages/language/+page.svelte` | `lib/Languages.svelte` | stage 4 |
+| `lib/passages/PassagesBasket.svelte`, `routes/passages/settings/GenerateDocument.svelte` | `lib/bible-books` (DOC's book list) | stage 4 (generated from the contract) |
+| `routes/passages/passages/+page.svelte` | `lib/utils` | stage 4 |
+| `routes/passages/settings/GenerateDocument.svelte` | `lib/camel-to-snake-case-util` | stage 4 |
+| `routes/passages/language/DesktopLanguageDisplay.svelte`, `MobileLanguageDisplay.svelte` | **`lib/stet/utils`** | stage 4 |
+
+**Finding: Passages imports STET.** The design's census (§3.1) found no cross-app import; the fence's resolution of relative and `$lib` paths finds two (`DesktopLanguageDisplay.svelte`, `MobileLanguageDisplay.svelte` import from `$lib/stet/utils`). They are the one coupling between the apps, and stage 4 must move whatever they use into the Passages package (or the kit). Nothing imports DOC's stores any more.
+
+**Finding: neither app uses browser storage.** `grep` for `localStorage`, `sessionStorage` and `cookie` over `frontend/src` finds nothing, in the two apps or in DOC's own stores: the stores are in-memory Svelte stores. The design's concern (shared `localStorage` keys on one origin) does not arise today; the rule for the packages is to keep it that way, or to prefix every key with the app name.
+
+### 5.2 What stage 4 and stage 7 need (L2, not built)
+
+* **Packages**: `frontend-passages/` (stage 4) and `frontend-stet/` (stage 7), each a SvelteKit package with `adapter-static`, base path `/passages` and `/stet`, its own `package.json`, Playwright tests and generated API client; plus `frontend-kit/` of the presentational files above, consumed as a workspace package. DOC's own `frontend/` stays the unmodified image (P7-PLAN §2). The two apps keep the **current look**: the Tailwind/daisyUI config, `app.pcss` and the component markup are copied, not redesigned (captain's Q3: no framework change, match the DOC UI).
+* **Kit candidates** (files both apps import today, `--report`): `BackButton`, `CheckIcon`, `CloseIcon`, `EditIcon`, `ErrorAlertIcon`, `GlobeIcon`, `LeftArrowIcon`, `NextButton`, `ProgressIndicator`, `RightArrowIcon`, `WizardBasketModal`, `app.pcss`; Passages alone adds `BookIcon`; STET alone `Modal`. The language picker (`LanguageSearch`, `Languages`) is not a kit candidate until its store use is checked.
+* **Environment**: each app reads `PUBLIC_*` variables from SvelteKit's `$env/static/public` (14 files in Passages, 10 in STET) and `$env/dynamic/public`. STET uses `PUBLIC_BACKEND_API_URL`, `PUBLIC_FILE_SERVER_URL`, `PUBLIC_STET_SOURCE_LANG_CODES_NAMES_URL`, `PUBLIC_STET_TARGET_LANG_CODES_NAMES_URL`, `PUBLIC_MAX_LANGUAGES`, `PUBLIC_LANGUAGE_BOOK_ORDER`, `PUBLIC_CHUNK_SIZE_CHAPTER`, `PUBLIC_PRODUCTION_DOMAIN`, `PUBLIC_TAILWIND_SM_MIN_WIDTH`; Passages uses `PUBLIC_BACKEND_API_URL`, `PUBLIC_FILE_SERVER_URL`, `PUBLIC_BOOK_CODES_FROM_USFM_ONLY_URL`, `PUBLIC_CHAPTERS_IN_BOOKS_URL`, `PUBLIC_NT_SURVEY_RG_PASSAGES_URL`, `PUBLIC_OT_SURVEY_RG*`, `PUBLIC_STET_PASSAGES_URL`, `PUBLIC_MAX_LANGUAGES`, `PUBLIC_PRODUCTION_DOMAIN`, `PUBLIC_TAILWIND_SM_MIN_WIDTH`. Each package keeps the same names it uses (R6 of the design), with one `PUBLIC_<APP>_API_URL` base in place of per-route URL variables where the generated client knows the paths.
+* **Fetch call sites to replace by the generated client**: STET 4 (`routes/stet/settings/GenerateDocument.svelte:28,58`, `routes/stet/source_languages/+page.svelte:39`, `routes/stet/target_languages/[lang0_code]/+page.svelte:35`); Passages 10 (`routes/passages/passages/{+page.svelte:30, AddNTComponent.svelte, AddOTComponent.svelte (4), AddSTETComponent.svelte, BibleReferenceSelector.svelte}`, `routes/passages/settings/GenerateDocument.svelte` (2)). `python ci/check_frontend_fence.py --report` prints them with line numbers.
+
+### 5.3 Generated API clients: the plan (nothing generated yet, because the service crates do not exist)
+
+1. Each service crate (`doc-passages-svc`, `doc-stet-svc`, stages 4 and 7) builds its OpenAPI document from its own `OpenApiRouter` and serves it at `/<app>/openapi.json`; the checked-in copy `contract/<app>.openapi.json` is asserted equal to the served one by a contract test (the pattern `platform-rs/contract/` already has for DOC's document).
+2. Types are generated with `openapi-typescript` (the tool that makes `contract/api.d.ts`, 7.13.0 as pinned in `docs/COMPARISON.md`) into `frontend-<app>/src/lib/api/schema.d.ts`; a thin typed wrapper (`api.ts`, about 60 lines, `fetch` + the generated paths) replaces the hand-written `fetch` calls. CI regenerates and fails if the checked-in file differs (the `gen_entities.py --check` pattern).
+3. The three shared DOC routes Passages reads (`language_codes_and_names`, `book_codes_for_lang_from_usfm_only`, `chapters_in_books`) stay DOC's: the Passages client imports DOC's **generated types** (`contract/api.d.ts`), never DOC's UI code (design §3.2).
+4. The contract mismatches the DOC drop-in test found (`contract/frontend-mismatch.ts`: the UI sends a field the contract lacks) are the kind of drift the generated client removes; each app gets the equivalent drop-in test (`tsc --strict` over the app's real call shapes) before its package replaces the route.
