@@ -69,8 +69,8 @@ test('books retained in basket on back button to languages and then forward', as
   await page.getByText('Adhola adh').click()
   await page.getByRole('button', { name: 'Next' }).click()
   await page.getByPlaceholder('Search NT books').click()
-  await page.getByPlaceholder('Search NT books').fill('2 ኛ ዮሐንስ')
-  await page.getByText('2 ኛ ዮሐንስ').click({ timeout: 5800000 })
+  await page.getByPlaceholder('Search NT books').fill('2ኛ ዮሐንስ')
+  await page.getByText('2ኛ ዮሐንስ').click({ timeout: 5800000 })
   await page.getByRole('button', { name: 'Next' }).click()
   await expect(page.locator('body')).toContainText('Adhola')
   await page.getByText('Unlocked Literal Bible').click()
@@ -78,7 +78,7 @@ test('books retained in basket on back button to languages and then forward', as
   await page.getByRole('link', { name: 'Languages' }).click()
   await page.getByRole('button', { name: 'Next' }).click()
   await page.getByPlaceholder('Search NT books').click()
-  await page.getByPlaceholder('Search NT books').fill('2 ኛ ዮሐንስ')
+  await page.getByPlaceholder('Search NT books').fill('2ኛ ዮሐንስ')
 })
 
 test('transfer from biel', async ({ page }) => {
