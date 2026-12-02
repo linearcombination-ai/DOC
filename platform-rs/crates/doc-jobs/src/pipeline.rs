@@ -412,6 +412,16 @@ pub fn assemble(p: &Prepared, books: Value, structure: &str, unresolved: &[Value
     let mut parts = v["parts"].clone();
     if structure == "proposed_look" {
         attach_book_names(&mut parts, book_names);
+        // a document whose first part carries no language or book (Translation Words on their own are not book-specific) is named by the first
+        // requested resource: its book in its language, not the English name the writer would otherwise fall back to
+        if let (Some(first_part), Some(r)) = (parts.as_array_mut().and_then(|l| l.first_mut()).and_then(Value::as_object_mut), p.valid.resources.first()) {
+            if !first_part.contains_key("book_name") {
+                let code = r.book.as_str().to_lowercase();
+                if let Some((_, _, n)) = book_names.iter().find(|(l, b, _)| *l == r.lang_code && *b == code) {
+                    first_part.insert("book_name".into(), Value::String(n.clone()));
+                }
+            }
+        }
     }
     Ok((parts, findings))
 }
