@@ -1,33 +1,47 @@
 //! The Passages document: a [`PassagesDocJob`] mapped to a `doc_wordtable::Document` and written. Pure: no I/O, no clock (the footer text is in the job).
 //!
-//! The look is the one DOC's Python Passages output has today (python-docx's default template, `passages/domain/document_generator.py:generate_docx`): A4 with
-//! 54 pt margins, a borderless fixed-layout table, one empty paragraph at the top of every cell, then the reference line (character style
-//! `AvailableReference`, or `UnavailableReference`: italic, light grey) and the passage's paragraphs, each with `keepLines` and all but the last with `keepNext`;
-//! a row the planner says may not split gets `cantSplit`, one it says must start a page gets `pageBreakBefore` on the first paragraph of every cell; the header
-//! is a grey `Passages: lang0/lang1` line under a blank one, the footer a centred page number and the right-aligned "Generated on" time in grey.
+//! **Look: DOC's** (`doc_wordtable::Look::Doc`, the styles table and page of `doc-look` that DOC's own writer reads; the captain's call after the stage 3
+//! Word check): body font and size, the heading, header, footer and `VerseNumber` styles, the page (Letter, 1 inch margins) and the document defaults come from
+//! it. What stays Passages' own, as before: a borderless fixed-layout table (the columns share the page's usable width in the proportions of the planner's
+//! widths), one empty paragraph at the top of every cell, then the reference line (character style `AvailableReference`, or `UnavailableReference`: italic,
+//! light grey) and the passage's paragraphs, each with `keepLines` and all but the last with `keepNext`; a row the planner says may not split gets `cantSplit`,
+//! one it says must start a page gets `pageBreakBefore` on the first paragraph of every cell; the header is a grey `Passages: lang0/lang1` line under a blank
+//! one, the footer a centred grey page number and, at the right tab stop, the "Generated on" time in grey. DOC's own paragraph rules (its styles for body
+//! paragraphs, its interleaving) are not applied to the table (captain's Q7): cell paragraphs are `Normal`.
 
 use doc_passages::{JobCell, JobParagraph, JobRow, PassagesDocJob, Run};
-use doc_wordtable::{
-    CharStyle, Cell, Document, Fonts, Inline, Page, Paragraph, Row, RunProps, Table, TabKind, TabStop, WordTableError,
-};
+use doc_wordtable::{CharStyle, Cell, Document, Inline, Look, Paragraph, Row, RunProps, Table, WordTableError};
 
-const EMU_PER_TWIP: f64 = 635.0;
-/// `Pt(54)` margins, `Mm(210)` by `Mm(297)`: python-docx writes them in twips, rounded.
-const A4_WIDTH: i64 = 7_560_000;
-const A4_HEIGHT: i64 = 10_692_000;
-const MARGIN: i64 = 685_800;
-const HEADER_FOOTER_DISTANCE: u32 = 720;
 const GREY: &str = "A9A9A9";
 const UNAVAILABLE_GREY: &str = "C8C8C8";
-/// python-docx's default template: the theme's minor font (`minorHAnsi`) is Cambria; the 11 pt body size.
-const BODY_FONT: &str = "Cambria";
+/// DOC's verse-number character style (`doc-look`): superscript.
+const VERSE_NUMBER: &str = "VerseNumber";
 
 pub const AVAILABLE: &str = "AvailableReference";
 pub const UNAVAILABLE: &str = "UnavailableReference";
 
-/// python-docx's `Length.twips`: EMU to whole twips, rounded half to even.
-fn twips(emu: i64) -> u32 {
-    u32::try_from(((emu as f64) / EMU_PER_TWIP).round_ties_even() as i64).unwrap_or(0)
+/// The column widths in twips: the planner's proportions (50/50 for two languages, the whole width for one) over the page's usable width; the last column takes
+/// the rounding, so the grid is exactly as wide as the text area.
+fn column_widths(job_widths: &[i64], usable: u32) -> Vec<u32> {
+    let total: i64 = job_widths.iter().sum();
+    let n = job_widths.len();
+    if n == 0 {
+        return Vec::new();
+    }
+    let mut out: Vec<u32> = Vec::with_capacity(n);
+    let mut used = 0u32;
+    for (i, &w) in job_widths.iter().enumerate() {
+        let width = if i + 1 == n {
+            usable.saturating_sub(used)
+        } else if total > 0 {
+            (((w as f64) * f64::from(usable) / (total as f64)).round_ties_even() as u32).min(usable.saturating_sub(used))
+        } else {
+            usable / n as u32
+        };
+        used += width;
+        out.push(width);
+    }
+    out
 }
 
 fn run_props(f: impl FnOnce(&mut RunProps)) -> RunProps {
@@ -40,7 +54,7 @@ fn grey() -> RunProps {
     run_props(|p| p.color = Some(GREY.to_string()))
 }
 
-/// The runs of one cell paragraph. A verse number is a superscript run (as `html4docx` writes the verse marker); the text before a marker ends in a space so
+/// The runs of one cell paragraph. A verse number is a run of DOC's `VerseNumber` character style (superscript; Python's `html4docx` wrote a direct superscript); the text before a marker ends in a space so
 /// the number does not stick to the word before it, as the spaces in DOC's HTML make it; the bridge note is italic.
 fn inlines(p: &JobParagraph) -> Vec<Inline> {
     let mut out: Vec<Inline> = Vec::new();
@@ -52,7 +66,7 @@ fn inlines(p: &JobParagraph) -> Vec<Inline> {
                         prev.push(' ');
                     }
                 }
-                out.push(Inline::Text(t.clone(), run_props(|p| p.superscript = true)));
+                out.push(Inline::Text(t.clone(), run_props(|p| p.style = Some(VERSE_NUMBER.to_string()))));
             }
             Run::Text(t) => out.push(Inline::Text(t.clone(), RunProps::default())),
             Run::Note(t) => out.push(Inline::Text(t.clone(), run_props(|p| p.italic = true))),
@@ -93,17 +107,16 @@ fn row(r: &JobRow, widths: &[u32]) -> Row {
 
 /// The document of a job.
 pub fn passages_document(job: &PassagesDocJob) -> Document {
-    let page = Page { width: twips(A4_WIDTH), height: twips(A4_HEIGHT), top: twips(MARGIN), right: twips(MARGIN), bottom: twips(MARGIN), left: twips(MARGIN), header: HEADER_FOOTER_DISTANCE, footer: HEADER_FOOTER_DISTANCE };
-    let widths: Vec<u32> = job.column_widths.iter().map(|&w| twips(w)).collect();
-    // python-docx: the usable width in twips, the tab stops at half of it and at all of it
-    let usable = twips(A4_WIDTH - 2 * MARGIN);
+    let look = Look::Doc;
+    let widths = column_widths(&job.column_widths, look.usable_width());
     let header = vec![
         Paragraph { style: Some("Header".into()), ..Paragraph::default() },
         Paragraph { style: Some("Header".into()), inlines: vec![Inline::Text(job.header_text.clone(), grey())], ..Paragraph::default() },
     ];
+    // the Footer style's centre and right tab stops are half and all of the usable width (`doc-look`); the paragraph adds none, so the page number lands on the
+    // centre stop and the time on the right one (stage 3 added a second pair at python-docx's positions, and the time landed on a centre stop next to the number)
     let footer = vec![Paragraph {
         style: Some("Footer".into()),
-        tabs: vec![TabStop { kind: TabKind::Center, pos: usable / 2 }, TabStop { kind: TabKind::Right, pos: usable }],
         inlines: vec![
             Inline::Tab(RunProps::default()),
             Inline::Field { instr: "PAGE".into(), cached: "1".into(), props: grey() },
@@ -117,9 +130,7 @@ pub fn passages_document(job: &PassagesDocJob) -> Document {
     }];
     Document {
         title: "Passages".into(),
-        page,
-        fonts: Fonts { body: BODY_FONT.into(), size_half_points: 22 },
-        header_size_half_points: 24,
+        look,
         char_styles: vec![
             CharStyle { id: AVAILABLE.into(), italic: false, color: None },
             CharStyle { id: UNAVAILABLE.into(), italic: true, color: Some(UNAVAILABLE_GREY.into()) },
