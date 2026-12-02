@@ -326,8 +326,11 @@ pub fn parse(p: &Prepared, infos: &[RepoInfo], readers_by_segment: &HashMap<Stri
             TitleDto { lang_code: r.lang_code.clone(), lang_name: i.lang_name.clone(), localized_lang_name: i.localized_lang_name.clone(), resource_type_name: resource_name(&r.resource_type), book_code: r.book.as_str().to_string() }
         })
         .collect();
-    let (title1, title2) = title_page_strings(&titles, &usfm_names);
+    // The title page names its books with the same names the running header shows (the language's own scripture, else kitchen's name for the
+    // language, else English): DOC's `get_languages_title_page_strings` only ever looked at the USFM books, so a request with no scripture for a
+    // language (a Translation Notes, Questions or Words document alone) named the book in English there.
     let book_names = header_book_names(&p.valid.resources, usfm_names, &doc_canon::KitchenCanon::new(), &mut findings);
+    let (title1, title2) = title_page_strings(&titles, &book_names);
     Ok(Parsed { books: json!({"tn": rb.tn, "tnc": rb.tnc, "tq": rb.tq, "tw": rb.tw, "bc": rb.bc, "usfm": usfm_books}), findings, title1, title2, book_names })
 }
 
@@ -867,5 +870,19 @@ mod header_name_tests {
         let usfm = vec![("ceb".to_string(), "luk".to_string(), "Luke".to_string())];
         let names = header_book_names(&[req("ceb", "ulb", ResourceKind::Usfm, "luk")], usfm, &Fake, &mut findings);
         assert_eq!(names, vec![("ceb".to_string(), "luk".to_string(), "Lucas".to_string())]);
+    }
+
+    /// The title page of a request with no scripture names the book as the header does; English and an unknown language stay English.
+    #[test]
+    fn the_title_page_of_a_request_with_no_scripture_names_the_localized_book() {
+        use crate::titles::{title_page_strings, TitleDto};
+        let dto = |lang: &str, name: &str| TitleDto { lang_code: lang.into(), lang_name: name.into(), localized_lang_name: name.into(), resource_type_name: "Translation Notes".into(), book_code: "luk".into() };
+        let res = [req("ceb", "tn", ResourceKind::Tn, "luk"), req("en", "tn", ResourceKind::Tn, "luk"), req("zzz", "tn", ResourceKind::Tn, "luk")];
+        let names = header_book_names(&res, Vec::new(), &Fake, &mut Vec::new());
+        let (one, two) = title_page_strings(&[dto("ceb", "Cebuano"), dto("en", "English")], &names);
+        assert_eq!(one, "Cebuano (Cebuano): Translation Notes for Lucas");
+        assert_eq!(two, "English (English): Translation Notes for Luke");
+        let (unknown, _) = title_page_strings(&[dto("zzz", "Zzz")], &names);
+        assert_eq!(unknown, "Zzz (Zzz): Translation Notes for Luke");
     }
 }

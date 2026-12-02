@@ -188,6 +188,18 @@ def title_page(doc: Docx) -> list[str]:
     return problems
 
 
+def title_strings(doc: Docx) -> list[str]:
+    """The text of the Title-style paragraphs before the first page break (the title page's language lines)."""
+    out: list[str] = []
+    for p in doc.body().findall(f"{W}p"):
+        if p.find(f"{W}r/{W}br") is not None:
+            break
+        text = text_of(p).strip()
+        if text and doc.style_of(p) == "Title":
+            out.append(text)
+    return out
+
+
 def no_blank_page(doc: Docx) -> list[str]:
     return [f"found {t!r}" for t in ["intentionally blank"] if t in "".join(text_of(p) for p in doc.paragraphs())]
 
