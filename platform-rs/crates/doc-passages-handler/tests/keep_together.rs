@@ -214,3 +214,31 @@ fn passage_just_over_the_fill_limit_starts_fresh_page() {
     assert!(cant_split(rows[0]));
     assert!(!cant_split(rows[1]) && page_break_before(cells(rows[1])[0]));
 }
+
+/// The planner's page (stage 5): a passage Python's page keeps whole is estimated over the fill limit on the real A4 columns, so the writer leaves its row
+/// splittable and starts it on a fresh page. DOC's 16 tests above run on Python's page; this is the same document planned on the DOC look's.
+#[test]
+fn a_passage_between_the_two_pages_limits_is_whole_on_pythons_page_and_split_on_the_real_one() {
+    use doc_passages::planner::{column_widths_on, plan_row_on, Page};
+    let fits = |page: Page, n: usize| plan_row_on(page, &[(0, &[12, n])], &column_widths_on(page, false), 1).cant_split;
+    let python_limit = (1..40_000).rev().find(|n| fits(Page::PYTHON, *n)).unwrap();
+    let look_limit = (1..40_000).rev().find(|n| fits(Page::DOC_LOOK, *n)).unwrap();
+    assert_ne!(python_limit, look_limit);
+    // the middle of the gap: robust against the few characters the paragraph's text differs from the number asked for
+    let n = (python_limit + look_limit) / 2;
+    assert!(python_limit.abs_diff(look_limit) > 100, "the two pages' limits are far enough apart: {python_limit} and {look_limit}");
+    let (shorter, longer) = if python_limit > look_limit { (Page::DOC_LOOK, Page::PYTHON) } else { (Page::PYTHON, Page::DOC_LOOK) };
+    let passages = [passage("Genesis 1:1", prose(800)), passage("Genesis 2:4-25", prose(n))];
+    let xml_of = |page: Page| {
+        let docx = passages_docx(&job_on(page, &passages, &[])).unwrap();
+        part(&docx, "word/document.xml")
+    };
+    let (xml_short, xml_long) = (xml_of(shorter), xml_of(longer));
+    let (short_doc, long_doc) = (Document::parse(&xml_short).unwrap(), Document::parse(&xml_long).unwrap());
+    let (short_rows, long_rows) = (rows(&short_doc), rows(&long_doc));
+    // the narrower limit is the real page's (fewer characters fit): there the second row may split and starts a fresh page
+    assert_eq!(shorter, Page::DOC_LOOK, "the real page is the one that holds fewer characters");
+    assert!(!cant_split(short_rows[1]) && page_break_before(cells(short_rows[1])[0]));
+    assert!(cant_split(long_rows[1]) && !page_break_before(cells(long_rows[1])[0]));
+    assert!(cant_split(short_rows[0]) && cant_split(long_rows[0]));
+}

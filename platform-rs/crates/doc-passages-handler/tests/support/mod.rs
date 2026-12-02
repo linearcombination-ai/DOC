@@ -2,7 +2,7 @@
 #![allow(dead_code, clippy::unwrap_used, clippy::expect_used, clippy::panic)]
 
 use doc_docx::package::read_parts;
-use doc_passages::planner::{column_widths, plan_row};
+use doc_passages::planner::{column_widths_on, plan_row_on, Page};
 use doc_passages::{JobCell, JobParagraph, JobRow, NowParts, PassagesDocJob, Run};
 
 pub struct P {
@@ -42,10 +42,16 @@ fn cell(p: &P) -> JobCell {
     JobCell { reference_text: p.reference.clone(), is_available: p.available, paragraphs: p.paragraphs.clone() }
 }
 
-/// A job as the core would make it from these passages: the planner's decisions over the paragraphs the writer emits.
+/// A job as the core would make it from these passages, planned on **Python's page**: DOC's 16 keep-together tests were written for it (their lengths sit on
+/// its limits), so the ported tests keep it. The planner's own page is the DOC look's ([`job_on`] with [`Page::DOC_LOOK`], what `build_job` uses).
 pub fn job(lang0: &[P], lang1: &[P]) -> PassagesDocJob {
+    job_on(Page::PYTHON, lang0, lang1)
+}
+
+/// The planner's decisions over the paragraphs the writer emits, on `page`.
+pub fn job_on(page: Page, lang0: &[P], lang1: &[P]) -> PassagesDocJob {
     let has_lang1 = !lang1.is_empty();
-    let widths = column_widths(has_lang1);
+    let widths = column_widths_on(page, has_lang1);
     let rows: Vec<JobRow> = lang0
         .iter()
         .enumerate()
@@ -66,7 +72,7 @@ pub fn job(lang0: &[P], lang1: &[P]) -> PassagesDocJob {
                 })
                 .collect();
             let refs: Vec<(usize, &[usize])> = lengths.iter().map(|(c, l)| (*c, l.as_slice())).collect();
-            JobRow { plan: plan_row(&refs, &widths, i), cells }
+            JobRow { plan: plan_row_on(page, &refs, &widths, i), cells }
         })
         .collect();
     PassagesDocJob {

@@ -7,7 +7,7 @@ use serde::{Deserialize, Serialize};
 use crate::build::{bridge_note, Built, Passage, Row};
 use crate::compat::Compat;
 use crate::model::PassagesRequest;
-use crate::planner::{column_widths, plan_row, RowPlan};
+use crate::planner::{column_widths_on, plan_row_on, Page, RowPlan};
 
 pub const JOB_VERSION: u32 = 1;
 
@@ -115,7 +115,12 @@ fn job_cell(p: &Passage) -> JobCell {
 }
 
 pub fn build_job(req: &PassagesRequest, built: &Built, now: &NowParts, compat: &Compat) -> PassagesDocJob {
-    let widths = column_widths(built.has_lang1);
+    build_job_on(Page::DOC_LOOK, req, built, now, compat)
+}
+
+/// [`build_job`] planned on `page` (the Python oracle's decisions are those of [`Page::PYTHON`]).
+pub fn build_job_on(page: Page, req: &PassagesRequest, built: &Built, now: &NowParts, compat: &Compat) -> PassagesDocJob {
+    let widths = column_widths_on(page, built.has_lang1);
     let rows: Vec<JobRow> = built
         .rows
         .iter()
@@ -138,7 +143,7 @@ pub fn build_job(req: &PassagesRequest, built: &Built, now: &NowParts, compat: &
                 })
                 .collect();
             let refs: Vec<(usize, &[usize])> = lengths.iter().map(|(c, l)| (*c, l.as_slice())).collect();
-            JobRow { plan: plan_row(&refs, &widths, i), cells }
+            JobRow { plan: plan_row_on(page, &refs, &widths, i), cells }
         })
         .collect();
     // DOC's add_header tests only `if lang1_name:`, independent of whether a second column exists

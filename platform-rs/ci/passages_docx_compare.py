@@ -183,6 +183,17 @@ ALLOWANCES = (
 )
 ALLOWANCE_NAMES = frozenset(a.name for a in ALLOWANCES)
 
+# Not a look allowance but a measured difference of one document: the Rust planner estimates a row's height on the page the writer really lays (A4, DOC's
+# 1 inch margins: columns of 4513 twips) while Python plans on its own page (columns of 4873); a row the estimate puts over 90 % of the page is then not kept
+# whole (`cantSplit`) and starts a fresh page (`pageBreakBefore`) where Python's does not. Only the documents of `PAGE_PLANNED` may differ in those two
+# properties, and `crates/doc-passages/tests/passages.rs` (`doc_look_columns_move_decisions_...`) lists every row that changes: all 14 are in the NT survey.
+KEEP_TOGETHER_PAGE = Allowance(
+    "keep-together-page",
+    "the keep-together plan (`cantSplit`, `pageBreakBefore`) is estimated on DOC's real A4 columns, Python's on its own page; only the documents of PAGE_PLANNED, "
+    "and only these two properties (`keepLines` and `keepNext` stay compared)",
+)
+PAGE_PLANNED = frozenset({"f7_nt_survey"})
+
 
 @dataclass
 class Look:
@@ -340,6 +351,15 @@ def drop_chrome_colour(part: El) -> None:
         run.kids = [k for k in run.kids if not (k.tag == "rPr" and not k.kids and not k.attrs)]
 
 
+def drop_page_planned(body: El) -> None:
+    """The two properties the planner decides from an estimate: `cantSplit` of a row, `pageBreakBefore` of a paragraph."""
+    for e in walk(body):
+        if e.tag in ("trPr", "pPr"):
+            e.kids = [k for k in e.kids if k.tag not in ("cantSplit", "pageBreakBefore")]
+    for e in walk(body):
+        e.kids = [k for k in e.kids if not (k.tag in ("trPr", "pPr") and not k.kids and not k.attrs)]
+
+
 def drop_page_setup(body: El) -> None:
     for sect in (e for e in walk(body) if e.tag == "sectPr"):
         sect.kids = [k for k in sect.kids if k.tag not in ("pgSz", "pgMar")]
@@ -371,6 +391,8 @@ def prepare(doc: Doc, allow: frozenset[str], rust_side: bool) -> Prepared:
     if "verse-number-style" in allow and rust_side:
         for part in (body, header, footer):
             verse_style_to_superscript(part)
+    if KEEP_TOGETHER_PAGE.name in allow:
+        drop_page_planned(body)
     if "footer-tab-stops" in allow:
         drop_footer_tabs(footer)
     if "header-footer-colour" in allow:
@@ -399,12 +421,12 @@ def compare(rust: Doc, python: Doc, allow: frozenset[str] = frozenset()) -> list
     return diffs
 
 
-def allowances_used(rust: Doc, python: Doc) -> list[str]:
+def allowances_used(rust: Doc, python: Doc, names: frozenset[str] = ALLOWANCE_NAMES) -> list[str]:
     """The allowances that matter for this pair: the ones whose removal makes `compare` report a difference the others do not explain."""
-    full = compare(rust, python, ALLOWANCE_NAMES)
+    full = compare(rust, python, names)
     if full:
         return []
-    return [a.name for a in ALLOWANCES if compare(rust, python, ALLOWANCE_NAMES - {a.name})]
+    return [n for n in sorted(names) if compare(rust, python, names - {n})]
 
 
 # --- DOC's look on the Rust side -------------------------------------------------------------------------------------------------------------
@@ -525,13 +547,14 @@ def main(argv: list[str]) -> int:
             continue
         rust_doc = load_docx(a.rust / f"{name}.docx")
         py_doc = load_dump(py) if a.python_dumps else load_docx(py)
-        diffs = compare(rust_doc, py_doc, allow)
+        doc_allow = allow | {KEEP_TOGETHER_PAGE.name} if allow and name in PAGE_PLANNED else allow
+        diffs = compare(rust_doc, py_doc, doc_allow)
         problems = rust_look_problems(rust_doc, look) if allow else []
         if not python_tabs:
             python_tabs = footer_layout(py_doc)[0]
         if not diffs:
             identical += 1
-            for n in allowances_used(rust_doc, py_doc) if allow else []:
+            for n in allowances_used(rust_doc, py_doc, doc_allow) if allow else []:
                 used[n] = used.get(n, 0) + 1
             print(f"{name}: identical" + (" (look differences as allowed)" if allow else ""))
         else:
@@ -549,7 +572,7 @@ def main(argv: list[str]) -> int:
     if allow:
         print(f"look: {len(names) - look_failed} of {len(names)} Rust documents have DOC's look and the footer on its two stops ({look_failed} do not)")
         print("expected look differences from Python's documents (the allow-list; every other difference is a failure):")
-        for al in ALLOWANCES:
+        for al in (*ALLOWANCES, KEEP_TOGETHER_PAGE):
             print(f"  - {al.name} ({used.get(al.name, 0)} of {len(names)} documents differ here): {al.reason}")
         if python_tabs:
             print(f"Python's footer tab stops, for the record: {python_tabs} (Rust's: centre {look.usable // 2}, right {look.usable})")
