@@ -297,11 +297,11 @@ jobs:
           python -m venv "$RUNNER_TEMP/doc-venv"
           "$RUNNER_TEMP/doc-venv/bin/pip" install -q -r backend/requirements.txt
           "$RUNNER_TEMP/doc-venv/bin/python" platform-rs/ci/passages_docx_oracle.py "$RUNNER_TEMP/py-docx"
-      - name: "Passages Word documents, the Rust writer: the 16 keep-together XML assertions, the 15 documents from Python's passages and decisions, and their structure against Python's"
+      - name: "Passages Word documents, the Rust writer: the 16 keep-together XML assertions, the look and footer tests, the 15 documents from Python's passages and decisions, and their structure against Python's (the look differences as an explicit allow-list)"
         shell: bash
         run: |
           mkdir -p ../ci-out/docx/rust ../ci-out/docx/python
-          DOC_PASSAGES_DOCX_OUT="$RUNNER_TEMP/rs-docx" cargo test -p doc-passages-handler --locked --test keep_together --test docx_structure -- --nocapture 2>&1 | tee ../ci-out/passages-docx-test.log | grep -E '^(test |test result|[0-9]+ documents|error|failures)'
+          DOC_PASSAGES_DOCX_OUT="$RUNNER_TEMP/rs-docx" cargo test -p doc-passages-handler --locked --test keep_together --test docx_structure --test look -- --nocapture 2>&1 | tee ../ci-out/passages-docx-test.log | grep -E '^(test |test result|[0-9]+ documents|error|failures)'
           python ci/passages_docx_compare.py "$RUNNER_TEMP/rs-docx" "$RUNNER_TEMP/py-docx" --expect-identical 15 | tee ../ci-out/passages-docx-compare.txt
           cp "$RUNNER_TEMP"/rs-docx/*.docx ../ci-out/docx/rust/
           cp "$RUNNER_TEMP"/py-docx/*.docx ../ci-out/docx/python/
@@ -314,7 +314,7 @@ jobs:
         if: always()
         run: |
           { echo '### Verse model against DOC Python'; echo '```'; grep -E '^(typed books|verses in the oracle|join )' ../ci-out/verse-report.txt || echo "no report"; echo '```'; } >> "$GITHUB_STEP_SUMMARY"
-          { echo '### Passages Word documents: structure of the Rust writer against DOC Python'; echo '```'; tail -20 ../ci-out/passages-docx-compare.txt 2>/dev/null || echo "no comparison"; echo '```'; } >> "$GITHUB_STEP_SUMMARY"
+          { echo '### Passages Word documents: structure of the Rust writer against DOC Python'; echo '```'; tail -24 ../ci-out/passages-docx-compare.txt 2>/dev/null || echo "no comparison"; echo '```'; } >> "$GITHUB_STEP_SUMMARY"
       - uses: actions/upload-artifact@v4
         if: always()
         with:

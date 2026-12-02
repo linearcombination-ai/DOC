@@ -1,6 +1,6 @@
 """Compare the structure of Passages Word documents: the Rust writer's (`doc-passages-handler`, over `doc-wordtable`) against DOC's Python (`generate_docx`).
 
-    python ci/passages_docx_compare.py RUST_DIR PYTHON_DIR [--python-dumps] [--expect-identical N] [--allow NAME,...]
+    python ci/passages_docx_compare.py RUST_DIR PYTHON_DIR [--python-dumps] [--expect-identical N] [--allow NAME,...] [--strict]
 
 `RUST_DIR/<name>.docx` and `PYTHON_DIR/<name>.docx` (or, with `--python-dumps`, `PYTHON_DIR/<name>.json.gz`: the canonical dumps of the core experiment's
 `docx_dump.py`, the same documents made by the same Python on the same inputs). Standard library only; CI-only Python (the oracle).
@@ -10,8 +10,8 @@ properties, every run with its properties and its text, the section; and the def
 compared is what legitimately differs between two writers or two runs, and is listed so nothing is hidden:
 
 * `w:rsid*` attributes, `xml:space`, `mc:Ignorable`, relationship ids (the part a header or footer reference points to is compared by its content, not its id);
-* parts the Rust package does not have (theme, font table, web settings, numbering, thumbnail, custom XML, `stylesWithEffects`): python-docx's template carries
-  them; the styles it uses are compared (below), and the body font is resolved through the theme (Cambria);
+* parts the Rust package does not have (theme, font table, web settings, thumbnail, custom XML, `stylesWithEffects`): python-docx's template carries them; the
+  styles it uses are compared (below), and the body font is resolved through the theme (Cambria);
 * **run boundaries and edge white space**: adjacent runs with the same properties are merged, `w:br` and `w:tab` count as the characters `\\n` and `\\t`, and
   the white space at the edges of a run's text is dropped (the Rust job carries text without the spaces `html4docx` keeps at the edges of a paragraph; the
   writer puts one back before a verse number, which this comparison cannot see);
@@ -20,12 +20,21 @@ compared is what legitimately differs between two writers or two runs, and is li
 * in the style definitions: `rsid`, `uiPriority`, `semiHidden`, `unhideWhenUsed`, `qFormat`, `link`, and the order of a style's children (python-docx writes
   `basedOn` before `name`).
 
-Exit 1 when a document differs and is not in `--allow`, or when fewer than `--expect-identical` are identical. mypy --strict clean, no typing.Any.
+**The look (stage 3b).** The captain's call: Passages takes DOC's look (`doc-look`), so fonts, sizes, page, the verse-number style and the footer's tab stops
+now differ from Python's *on purpose*. Those differences are the explicit allow-list `ALLOWANCES` below, each with its reason; nothing else is allowed to differ,
+so the table, the keep-together properties (`cantSplit`, `pageBreakBefore`, `keepNext`, `keepLines`), the paragraphs, the runs and the reference styles stay
+proven identical. An allowance is not a blanket: the Rust side must have exactly what DOC's look says (read from `crates/doc-look/tests/golden/look.json`, the
+golden CI proves equal to the Rust table), and the footer must have the page number on the centre stop and the time on the right one; a Rust document that does
+not fails the comparison as a look problem. `--strict` switches the allow-list off (every difference is then reported, as in stage 3).
+
+Exit 1 when a document differs and is not in `--allow`, when a Rust document does not have DOC's look, or when fewer than `--expect-identical` are identical.
+mypy --strict clean, no typing.Any.
 """
 
 from __future__ import annotations
 
 import argparse
+import copy
 import gzip
 import json
 import sys
@@ -39,6 +48,8 @@ THEME_A = "http://schemas.openxmlformats.org/drawingml/2006/main"
 DROPPED_ATTRS = {"space", "Ignorable"}
 DROPPED_STYLE_CHILDREN = {"rsid", "uiPriority", "semiHidden", "unhideWhenUsed", "qFormat", "link"}
 FIELD = "\x00field:"
+LOOK_GOLDEN = Path(__file__).resolve().parent.parent / "crates" / "doc-look" / "tests" / "golden" / "look.json"
+TWIPS_PER_INCH = 1440
 STYLES_COMPARED = ("Normal", "DefaultParagraphFont", "TableNormal", "NoList", "Header", "Footer", "AvailableReference", "UnavailableReference")
 
 
@@ -150,6 +161,83 @@ def first_difference(a: El, b: El, path: str = "") -> str | None:
     return None
 
 
+# --- the allow-list: what differs from Python's document on purpose (the look of DOC, stage 3b) -----------------------------------------------------
+
+
+@dataclass(frozen=True)
+class Allowance:
+    name: str
+    reason: str
+
+
+ALLOWANCES = (
+    Allowance("page-setup", "the page is DOC's (doc-look: Letter, 1 inch margins, header and footer 0.5 inch); Python's Passages page is A4 with 54 pt margins"),
+    Allowance("column-widths", "the columns share the usable width of DOC's page (Letter less 2 inches), not A4's; the proportions (50/50, or one column) are the planner's and are compared"),
+    Allowance("body-font-and-size", "the body font and size are DOC's (Noto Sans 12 pt, doc-look); Python's are python-docx's template (Cambria 11 pt)"),
+    Allowance("paragraph-defaults", "the paragraph defaults are DOC's (4 pt after, single spacing); Python's are the template's (10 pt after, 1.15)"),
+    Allowance("header-footer-styles", "the Header and Footer styles are DOC's look (its tab stops and spacing, 12 pt Noto Sans); Python's are the template's"),
+    Allowance("verse-number-style", "a verse number is a run of DOC's VerseNumber character style (superscript, doc-look); Python writes direct superscript formatting"),
+    Allowance("footer-tab-stops", "the footer paragraph has no tab stops of its own: the Footer style's centre and right stops are the page number's and the time's (Python's paragraph "
+              "adds a second pair at A4 positions, and the time lands on a centre stop next to the number: the defect fixed in stage 3b); the stops are checked on their own"),
+)
+ALLOWANCE_NAMES = frozenset(a.name for a in ALLOWANCES)
+
+
+@dataclass
+class Look:
+    """DOC's look as the golden `look.json` has it: what a Rust Passages document must carry."""
+
+    font: str
+    size_half_points: int
+    after: int
+    line: int
+    width: int
+    height: int
+    top: int
+    right: int
+    bottom: int
+    left: int
+    header: int
+    footer: int
+    tabs: dict[str, list[tuple[str, int]]]
+
+    @property
+    def usable(self) -> int:
+        return self.width - self.left - self.right
+
+
+def round_half_even(x: float) -> int:
+    return round(x)  # Python's round() is half to even, which is how the Rust and DOC's Python write twips
+
+
+def load_look(path: Path = LOOK_GOLDEN) -> Look:
+    d = json.loads(path.read_text(encoding="utf-8"))
+    page = d["page"]
+
+    def tw(inches: object) -> int:
+        return round_half_even(float(str(inches)) * TWIPS_PER_INCH)
+
+    tabs: dict[str, list[tuple[str, int]]] = {}
+    for st in d["styles"]:
+        if st["id"] in ("Header", "Footer"):
+            tabs[st["id"]] = [(str(a), int(pos)) for a, pos in st["tabs"]]
+    return Look(
+        font=str(d["font"]),
+        size_half_points=round_half_even(float(d["size_pt"]) * 2),
+        after=round_half_even(float(d["after_pt"]) * 20),
+        line=round_half_even(float(d["line"][1]) * 240),
+        width=tw(page["width_in"]),
+        height=tw(page["height_in"]),
+        top=tw(page["top_in"]),
+        right=tw(page["right_in"]),
+        bottom=tw(page["bottom_in"]),
+        left=tw(page["left_in"]),
+        header=tw(page["header_in"]),
+        footer=tw(page["footer_in"]),
+        tabs=tabs,
+    )
+
+
 # --- the documents ---------------------------------------------------------------------------------------------------------------------------
 
 
@@ -180,10 +268,13 @@ def style_summary(styles: El, theme_minor: str | None) -> dict[str, str]:
 
 @dataclass
 class Doc:
+    """A document as read: the parts' element trees, not yet normalised (`compare` applies the allow-list, then `norm`)."""
+
     body: El
     header: El
     footer: El
-    styles: dict[str, str]
+    styles: El
+    theme_minor: str | None
 
 
 def load_docx(path: Path) -> Doc:
@@ -193,27 +284,206 @@ def load_docx(path: Path) -> Doc:
         theme = ET.fromstring(z.read("word/theme/theme1.xml"))
         minor = theme.find(f".//{{{THEME_A}}}minorFont/{{{THEME_A}}}latin")
         theme_minor = minor.attrib.get("typeface") if minor is not None else None
-    return Doc(norm(from_et(ET.fromstring(z.read("word/document.xml")))), norm(from_et(ET.fromstring(z.read("word/header1.xml")))), norm(from_et(ET.fromstring(z.read("word/footer1.xml")))), style_summary(from_et(ET.fromstring(z.read("word/styles.xml"))), theme_minor))
+    return Doc(from_et(ET.fromstring(z.read("word/document.xml"))), from_et(ET.fromstring(z.read("word/header1.xml"))), from_et(ET.fromstring(z.read("word/footer1.xml"))), from_et(ET.fromstring(z.read("word/styles.xml"))), theme_minor)
 
 
 def load_dump(path: Path) -> Doc:
     data = json.loads(gzip.open(path, "rt", encoding="utf-8").read())
     parts = data["parts"]
     # the dump has no theme: the body font is the theme's minor font, which python-docx's default template sets to Cambria (read from the template once, in CI)
-    return Doc(norm(from_dump(parts["word/document.xml"])), norm(from_dump(parts["word/header1.xml"])), norm(from_dump(parts["word/footer1.xml"])), style_summary(from_dump(parts["word/styles.xml"]), "Cambria"))
+    return Doc(from_dump(parts["word/document.xml"]), from_dump(parts["word/header1.xml"]), from_dump(parts["word/footer1.xml"]), from_dump(parts["word/styles.xml"]), "Cambria")
 
 
-def compare(rust: Doc, python: Doc) -> list[str]:
+# --- applying the allowances ---------------------------------------------------------------------------------------------------------------
+
+
+def walk(el: El) -> list[El]:
+    out = [el]
+    for k in el.kids:
+        out += walk(k)
+    return out
+
+
+def widths_to_proportions(body: El) -> None:
+    """`gridCol` and `tcW` widths as fractions of their grid's and their row's total (`w` becomes e.g. `0.500`)."""
+    for grid in (e for e in walk(body) if e.tag == "tblGrid"):
+        cols = [k for k in grid.kids if k.tag == "gridCol"]
+        total = sum(int(c.attrs.get("w", "0")) for c in cols)
+        for c in cols:
+            c.attrs["w"] = f"{int(c.attrs.get('w', '0')) / total:.3f}" if total else "0"
+    for tr in (e for e in walk(body) if e.tag == "tr"):
+        tcws = [w for tc in tr.kids if tc.tag == "tc" for pr in tc.kids if pr.tag == "tcPr" for w in pr.kids if w.tag == "tcW"]
+        total = sum(int(w.attrs.get("w", "0")) for w in tcws)
+        for w in tcws:
+            w.attrs["w"] = f"{int(w.attrs.get('w', '0')) / total:.3f}" if total else "0"
+
+
+def verse_style_to_superscript(root: El) -> None:
+    """A run property `rStyle VerseNumber` (doc-look: vertAlign superscript) as the direct `vertAlign superscript` Python writes."""
+    for rpr in (e for e in walk(root) if e.tag == "rPr"):
+        if any(k.tag == "rStyle" and k.attrs.get("val") == "VerseNumber" for k in rpr.kids):
+            rpr.kids = [k for k in rpr.kids if k.tag != "rStyle"] + [El("vertAlign", {"val": "superscript"})]
+
+
+def drop_footer_tabs(footer: El) -> None:
+    for p in (e for e in walk(footer) if e.tag == "p"):
+        for ppr in (k for k in p.kids if k.tag == "pPr"):
+            ppr.kids = [k for k in ppr.kids if k.tag != "tabs"]
+
+
+def drop_page_setup(body: El) -> None:
+    for sect in (e for e in walk(body) if e.tag == "sectPr"):
+        sect.kids = [k for k in sect.kids if k.tag not in ("pgSz", "pgMar")]
+
+
+STYLE_KEYS_OF = {
+    "body-font-and-size": ("defaults/body font", "defaults/sz", "defaults/szCs"),
+    "paragraph-defaults": ("defaults/pPr",),
+    "header-footer-styles": ("style Header", "style Footer"),
+}
+
+
+@dataclass
+class Prepared:
+    body: El
+    header: El
+    footer: El
+    styles: dict[str, str]
+
+
+def prepare(doc: Doc, allow: frozenset[str], rust_side: bool) -> Prepared:
+    """The document with the allowances applied (on a copy): what `compare` compares. Python's side gets the same transformations where they are about what
+    is dropped (the page, the widths as proportions, the footer's own tab stops); the verse style only exists on the Rust side."""
+    body, header, footer = copy.deepcopy(doc.body), copy.deepcopy(doc.header), copy.deepcopy(doc.footer)
+    if "page-setup" in allow:
+        drop_page_setup(body)
+    if "column-widths" in allow:
+        widths_to_proportions(body)
+    if "verse-number-style" in allow and rust_side:
+        for part in (body, header, footer):
+            verse_style_to_superscript(part)
+    if "footer-tab-stops" in allow:
+        drop_footer_tabs(footer)
+    styles = style_summary(doc.styles, doc.theme_minor)
+    for name, keys in STYLE_KEYS_OF.items():
+        if name in allow:
+            for k in keys:
+                styles.pop(k, None)
+    return Prepared(norm(body), norm(header), norm(footer), styles)
+
+
+def compare(rust: Doc, python: Doc, allow: frozenset[str] = frozenset()) -> list[str]:
+    """The structural differences, with the allowances (names of `ALLOWANCES`) applied; no allowance: every difference."""
+    r, p = prepare(rust, allow, True), prepare(python, allow, False)
     diffs: list[str] = []
     for name in ("body", "header", "footer"):
-        d = first_difference(getattr(rust, name), getattr(python, name))
+        d = first_difference(getattr(r, name), getattr(p, name))
         if d:
             diffs.append(f"{name}: {d}")
-    for key in sorted(set(rust.styles) | set(python.styles)):
-        r, p = rust.styles.get(key), python.styles.get(key)
-        if r != p:
-            diffs.append(f"styles `{key}`: Rust {r} against Python {p}")
+    for key in sorted(set(r.styles) | set(p.styles)):
+        rs, ps = r.styles.get(key), p.styles.get(key)
+        if rs != ps:
+            diffs.append(f"styles `{key}`: Rust {rs} against Python {ps}")
     return diffs
+
+
+def allowances_used(rust: Doc, python: Doc) -> list[str]:
+    """The allowances that matter for this pair: the ones whose removal makes `compare` report a difference the others do not explain."""
+    full = compare(rust, python, ALLOWANCE_NAMES)
+    if full:
+        return []
+    return [a.name for a in ALLOWANCES if compare(rust, python, ALLOWANCE_NAMES - {a.name})]
+
+
+# --- DOC's look on the Rust side -------------------------------------------------------------------------------------------------------------
+
+
+def attr_int(el: El | None, name: str) -> int | None:
+    return int(el.attrs[name]) if el is not None and name in el.attrs else None
+
+
+def effective_tabs(styles: El, p: El) -> list[tuple[str, int]]:
+    """A paragraph's tab stops in the end: its style's and its own, `clear` removing a stop, in position order."""
+
+    def stops(ppr: El | None) -> list[tuple[str, int]]:
+        tabs = ppr.find("tabs") if ppr is not None else None
+        return [(t.attrs.get("val", ""), int(t.attrs.get("pos", "0"))) for t in tabs.kids if t.tag == "tab"] if tabs is not None else []
+
+    ppr = p.find("pPr")
+    pstyle = ppr.find("pStyle") if ppr is not None else None
+    style = next((s for s in styles.kids if s.tag == "style" and pstyle is not None and s.attrs.get("styleId") == pstyle.attrs.get("val")), None)
+    out = stops(style.find("pPr") if style is not None else None)
+    for kind, pos in stops(ppr):
+        out = [t for t in out if t[1] != pos]
+        if kind != "clear":
+            out.append((kind, pos))
+    return sorted(out, key=lambda t: t[1])
+
+
+def style_tab_stops(styles: El, sid: str) -> list[tuple[str, int]]:
+    style = next((e for e in styles.kids if e.tag == "style" and e.attrs.get("styleId") == sid), None)
+    ppr = style.find("pPr") if style is not None else None
+    tabs = ppr.find("tabs") if ppr is not None else None
+    return [(t.attrs.get("val", ""), int(t.attrs.get("pos", "0"))) for t in tabs.kids] if tabs is not None else []
+
+
+def footer_layout(doc: Doc) -> tuple[list[tuple[str, int]], list[str]]:
+    """The footer paragraph's effective tab stops and its content in order (`tab`, `field:PAGE`, `text:...`)."""
+    p = next((e for e in walk(doc.footer) if e.tag == "p"), El("p"))
+    items: list[str] = []
+    for item in p.kids:
+        if item.tag == "fldSimple":
+            items.append("field:" + item.attrs.get("instr", ""))
+        elif item.tag == "r":
+            for k in item.kids:
+                if k.tag == "tab":
+                    items.append("tab")
+                elif k.tag == "fldSimple":
+                    items.append("field:" + k.attrs.get("instr", ""))
+                elif k.tag == "t" and k.text.strip():
+                    items.append("text:" + k.text.strip())
+    return effective_tabs(doc.styles, p), items
+
+
+def rust_look_problems(doc: Doc, look: Look) -> list[str]:
+    """What a Rust Passages document must have for the look: DOC's font, size and defaults, its page, Header and Footer styles, the columns filling the text
+    width, and the footer's two stops with the number between them and the time after the right one."""
+    out: list[str] = []
+    s = style_summary(doc.styles, doc.theme_minor)
+    if s.get("defaults/body font") != look.font:
+        out.append(f"body font {s.get('defaults/body font')!r}, DOC's look has {look.font!r}")
+    for k in ("defaults/sz", "defaults/szCs"):
+        if f'val="{look.size_half_points}"' not in s.get(k, ""):
+            out.append(f"{k} is {s.get(k)}, DOC's look has {look.size_half_points} half-points")
+    ppr = s.get("defaults/pPr", "")
+    if f'after="{look.after}"' not in ppr or f'line="{look.line}"' not in ppr:
+        out.append(f"paragraph defaults {ppr}, DOC's look has after={look.after} line={look.line}")
+    sect = next((e for e in walk(doc.body) if e.tag == "sectPr"), None)
+    pg_sz = sect.find("pgSz") if sect is not None else None
+    pg_mar = sect.find("pgMar") if sect is not None else None
+    want = {"w": look.width, "h": look.height}
+    if any(attr_int(pg_sz, k) != v for k, v in want.items()):
+        out.append(f"page size {pg_sz.attrs if pg_sz else None}, DOC's look has {look.width} x {look.height}")
+    want_mar = {"top": look.top, "right": look.right, "bottom": look.bottom, "left": look.left, "header": look.header, "footer": look.footer}
+    if any(attr_int(pg_mar, k) != v for k, v in want_mar.items()):
+        out.append(f"margins {pg_mar.attrs if pg_mar else None}, DOC's look has {want_mar}")
+    for grid in (e for e in walk(doc.body) if e.tag == "tblGrid"):
+        total = sum(int(c.attrs.get("w", "0")) for c in grid.kids if c.tag == "gridCol")
+        if total != look.usable:
+            out.append(f"the columns are {total} twips wide, the text width of DOC's page is {look.usable}")
+    for sid, want_tabs in look.tabs.items():
+        got = style_tab_stops(doc.styles, sid)
+        if got != want_tabs:
+            out.append(f"style {sid} tab stops {got}, DOC's look has {want_tabs}")
+    stops, items = footer_layout(doc)
+    want_stops = [("center", look.usable // 2), ("right", look.usable)]
+    if stops != want_stops:
+        out.append(f"footer tab stops {stops}, wanted exactly {want_stops} (the page number centred, the time at the right)")
+    if not (len(items) == 4 and items[0] == "tab" and items[1].startswith("field:PAGE") and items[2] == "tab" and items[3].startswith("text:Generated on")):
+        out.append(f"footer content {items}, wanted tab, PAGE field, tab, the time")
+    if any(e.tag == "vertAlign" for e in walk(doc.body)):
+        out.append("a direct superscript in the body: verse numbers are DOC's VerseNumber style")
+    return out
 
 
 def main(argv: list[str]) -> int:
@@ -222,32 +492,56 @@ def main(argv: list[str]) -> int:
     ap.add_argument("python", type=Path)
     ap.add_argument("--python-dumps", action="store_true", help="PYTHON_DIR holds <name>.json.gz structure dumps instead of docx files")
     ap.add_argument("--expect-identical", type=int, default=0)
-    ap.add_argument("--allow", default="", help="comma list of names that may differ (their differences are printed all the same)")
+    ap.add_argument("--allow", default="", help="comma list of document names that may differ (their differences are printed all the same)")
+    ap.add_argument("--strict", action="store_true", help="the look allow-list off: report every difference, as in stage 3")
     a = ap.parse_args(argv)
     allowed = {n for n in a.allow.split(",") if n}
+    allow = frozenset() if a.strict else ALLOWANCE_NAMES
+    look = load_look()
     names = sorted(p.stem for p in a.rust.glob("*.docx"))
-    identical, failed = 0, 0
+    identical, failed, look_failed = 0, 0, 0
+    used: dict[str, int] = {}
+    python_tabs: list[tuple[str, int]] = []
     for name in names:
         py = a.python / (f"{name}.json.gz" if a.python_dumps else f"{name}.docx")
         if not py.exists():
             print(f"{name}: no Python document ({py.name})")
             failed += 1
             continue
-        diffs = compare(load_docx(a.rust / f"{name}.docx"), load_dump(py) if a.python_dumps else load_docx(py))
+        rust_doc = load_docx(a.rust / f"{name}.docx")
+        py_doc = load_dump(py) if a.python_dumps else load_docx(py)
+        diffs = compare(rust_doc, py_doc, allow)
+        problems = rust_look_problems(rust_doc, look) if allow else []
+        if not python_tabs:
+            python_tabs = footer_layout(py_doc)[0]
         if not diffs:
             identical += 1
-            print(f"{name}: identical")
+            for n in allowances_used(rust_doc, py_doc) if allow else []:
+                used[n] = used.get(n, 0) + 1
+            print(f"{name}: identical" + (" (look differences as allowed)" if allow else ""))
         else:
             tag = "differs (allowed)" if name in allowed else "DIFFERS"
             print(f"{name}: {tag}")
             for d in diffs[:6]:
                 print(f"    {d}")
             failed += 0 if name in allowed else 1
+        if problems:
+            look_failed += 1
+            print(f"{name}: NOT DOC's LOOK")
+            for pr in problems:
+                print(f"    {pr}")
     print(f"{len(names)} documents: {identical} structure-identical to Python's, {len(names) - identical} different ({failed} not allowed)")
+    if allow:
+        print(f"look: {len(names) - look_failed} of {len(names)} Rust documents have DOC's look and the footer on its two stops ({look_failed} do not)")
+        print("expected look differences from Python's documents (the allow-list; every other difference is a failure):")
+        for al in ALLOWANCES:
+            print(f"  - {al.name} ({used.get(al.name, 0)} of {len(names)} documents differ here): {al.reason}")
+        if python_tabs:
+            print(f"Python's footer tab stops, for the record: {python_tabs} (Rust's: centre {look.usable // 2}, right {look.usable})")
     if identical < a.expect_identical:
         print(f"expected at least {a.expect_identical} identical")
         return 1
-    return 1 if failed else 0
+    return 1 if failed or look_failed else 0
 
 
 if __name__ == "__main__":
