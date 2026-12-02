@@ -745,6 +745,7 @@ dependencies = [
  "doc-app",
  "doc-canon",
  "doc-contract",
+ "doc-docx",
  "doc-jobs",
  "doc-lookup",
  "doc-model",
@@ -752,6 +753,9 @@ dependencies = [
  "doc-ports",
  "doc-usfm",
  "doc-verse",
+ "doc-wordtable",
+ "flate2",
+ "roxmltree",
  "serde_json",
  "tempfile",
  "tokio",
@@ -840,6 +844,15 @@ dependencies = [
  "serde_json",
  "thiserror",
  "zip",
+]
+
+[[package]]
+name = "doc-wordtable"
+version = "0.0.4"
+dependencies = [
+ "doc-docx",
+ "roxmltree",
+ "thiserror",
 ]
 
 [[package]]

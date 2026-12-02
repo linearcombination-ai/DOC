@@ -150,7 +150,8 @@ async fn run<S: JobStore>(store: Arc<S>, store_kind: &'static str, cfg: JobdConf
         // Scratch of dead attempts: older than two job ceilings cannot belong to a live attempt.
         let swept = pc.dirs.sweep_scratch(cfg.runner.job_ceiling * 2);
         info!(swept, output = %pc.dirs.output.display(), "worker starting; scratch of dead attempts removed");
-        // the DOC pipeline serves the DOC kinds; `passages.docx` is served by the Passages handler (job JSON for now); `stet.docx` has no service yet
+        // the DOC pipeline serves the DOC kinds; `passages.docx` is served by the Passages handler (the Word document, with the job JSON and the findings
+        // file next to it); `stet.docx` has no service yet
         // (a later stage): a job of that kind fails permanently and says so
         let passages_compat = match doc_passages::Compat::from_env() {
             Ok(c) => c,
@@ -162,7 +163,17 @@ async fn run<S: JobStore>(store: Arc<S>, store_kind: &'static str, cfg: JobdConf
         info!(flags = ?passages_compat.on(), "passages flag set resolved");
         let passages = doc_passages_handler::PassagesHandler {
             app: app.clone(),
-            cfg: doc_passages_handler::PassagesConfig { dirs: pc.dirs.clone(), fresh_for: pc.fresh_for, locate: pc.stages.locate, provision: pc.stages.provision, compat: passages_compat, clock: pc.clock.clone() },
+            store: store.clone(),
+            cfg: doc_passages_handler::PassagesConfig {
+                dirs: pc.dirs.clone(),
+                fresh_for: pc.fresh_for,
+                locate: pc.stages.locate,
+                provision: pc.stages.provision,
+                compat: passages_compat,
+                clock: pc.clock.clone(),
+                email: pc.email.clone(),
+                email_body_template: pc.email_body_template.clone(),
+            },
         };
         let handler = Arc::new(Dispatch {
             default: DocPipeline { app: app.clone(), cfg: pc.clone(), store: store.clone() },
