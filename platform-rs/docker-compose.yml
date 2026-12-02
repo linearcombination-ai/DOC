@@ -145,6 +145,7 @@ services:
     ports:
       - "${API_HOST_PORT:-5005}:5005"
       - "${FILESERVER_HOST_PORT:-8089}:8089"
+      - "${FRONTEND_HOST_PORT:-8001}:8001"   # the UI edge: /passages -> frontend-passages, the rest -> DOC's frontend
     volumes:
       # nocopy: a secondary mount of the still-empty volume must never copy its image's directory ownership into it (found by the other build, run 5:
       # the test runner's read-only mount did, and the worker could no longer write). The gateway image has no such directory; this keeps it that way.
@@ -173,8 +174,7 @@ services:
       PUBLIC_BACKEND_API_URL: ${PUBLIC_BACKEND_API_URL:-http://localhost:5005}
       PUBLIC_FILE_SERVER_URL: ${PUBLIC_FILE_SERVER_URL:-http://localhost:8089}
       PUBLIC_LOGROCKET_ID: ${PUBLIC_LOGROCKET_ID:-}
-    ports:
-      - "${FRONTEND_HOST_PORT:-8001}:80"
+    # no published port: the gateway's UI edge (:8001) is the address of the web pages
     depends_on:
       gateway:
         condition: service_healthy
@@ -184,6 +184,31 @@ services:
     logging: *logging
     healthcheck:
       test: ["CMD", "curl", "-f", "http://localhost/health"]
+      interval: 5s
+      timeout: 5s
+      retries: 10
+      start_period: 10s
+
+  frontend-passages:
+    # The Passages UI: its own package (frontend-passages, with the shared kit frontend-kit), same SvelteKit, Svelte and Node versions as DOC's frontend.
+    image: doc-rs/frontend-passages:${DOC_RS_TAG:-local}
+    build:
+      context: .
+      dockerfile: frontend-passages/Dockerfile
+    environment:
+      PUBLIC_BACKEND_API_URL: ${PUBLIC_BACKEND_API_URL:-http://localhost:5005}
+      PUBLIC_FILE_SERVER_URL: ${PUBLIC_FILE_SERVER_URL:-http://localhost:8089}
+      PUBLIC_DOC_VERSION: ${PUBLIC_DOC_VERSION:-rs-build}
+      PUBLIC_DOC_BUILD_TIMESTAMP: ${PUBLIC_DOC_BUILD_TIMESTAMP:-}
+    depends_on:
+      gateway:
+        condition: service_healthy
+    restart: unless-stopped
+    mem_limit: ${FRONTEND_MEM:-384m}
+    cpus: 1.0
+    logging: *logging
+    healthcheck:
+      test: ["CMD", "node", "-e", "fetch('http://127.0.0.1:8001/passages').then(r=>process.exit(r.ok?0:1),()=>process.exit(1))"]
       interval: 5s
       timeout: 5s
       retries: 10

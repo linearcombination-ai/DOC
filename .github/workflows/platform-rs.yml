@@ -117,7 +117,7 @@ jobs:
       - name: hadolint
         working-directory: platform-rs
         run: |
-          for f in containers/core.Dockerfile containers/gateway/Dockerfile; do echo "== $f"; hadolint --config .hadolint.yaml "$f"; done
+          for f in containers/core.Dockerfile containers/gateway/Dockerfile frontend-passages/Dockerfile; do echo "== $f"; hadolint --config .hadolint.yaml "$f"; done
       - name: actionlint
         run: actionlint .github/workflows/platform-rs.yml
       - name: compose files (schema and docker compose config)
@@ -158,6 +158,20 @@ jobs:
         run: |
           python ci/check_frontend_fence.py --self-test
           python ci/check_frontend_fence.py
+      - uses: actions/setup-node@v4
+        with:
+          node-version: "22"
+      - name: "frontend-passages: dependencies, the generated API client is what the contract says, the fence rule fires and holds, svelte-check"
+        working-directory: platform-rs/frontend-passages
+        run: |
+          npm ci --no-audit --no-fund
+          npm run check:api
+          npm run lint:fence
+          # the rule fires: a synthetic file that reaches into DOC's frontend and a DOC store is refused
+          printf "import a from '../../../frontend/src/lib/utils'\nimport b from '\$lib/stores/LanguagesStore'\n" > src/lib/zz-fence-probe.ts
+          if npm run lint:fence >/dev/null 2>&1; then echo "the fence rule did not fire"; exit 1; fi
+          rm src/lib/zz-fence-probe.ts
+          npm run check
       - name: BOOK_CHAPTER_VERSES and PREFERRED_RESOURCES are what DOC's Python source says (generated, never typed)
         working-directory: platform-rs
         run: python ci/gen_stet_tables.py --check
@@ -353,6 +367,11 @@ jobs:
             context: frontend
             file: frontend/Dockerfile
             tag: doc-rs/frontend:local
+          # the Passages UI: its own package and the shared kit (context platform-rs), the contract it is generated from
+          - name: frontend-passages
+            context: platform-rs
+            file: platform-rs/frontend-passages/Dockerfile
+            tag: doc-rs/frontend-passages:local
     steps:
       - uses: actions/checkout@v4
       - uses: docker/setup-buildx-action@v3
@@ -365,7 +384,7 @@ jobs:
           file: ${{ matrix.file }}
           tags: ${{ matrix.tag }}
           target: ${{ matrix.target }}
-          build-args: ${{ matrix.name == 'frontend' && 'PUBLIC_DOC_VERSION_ARG=rs-build' || '' }}
+          build-args: ${{ (matrix.name == 'frontend' || matrix.name == 'frontend-passages') && 'PUBLIC_DOC_VERSION_ARG=rs-build' || '' }}
           outputs: type=docker,dest=${{ runner.temp }}/${{ matrix.name }}.tar
           cache-from: type=gha,scope=rs-${{ matrix.name }}
           cache-to: type=gha,scope=rs-${{ matrix.name }},mode=max
@@ -416,7 +435,7 @@ jobs:
         run: |
           start=$(date +%s)
           docker compose up -d --no-build
-          bash ci/wait-healthy.sh 300 valkey api worker gateway frontend
+          bash ci/wait-healthy.sh 300 valkey api worker gateway frontend frontend-passages
           echo "up_seconds=$(( $(date +%s) - start ))" | tee -a "$GITHUB_STEP_SUMMARY"
       - name: Versions (docker, compose, runtimes inside the containers)
         working-directory: platform-rs
@@ -733,7 +752,7 @@ jobs:
         run: |
           mkdir -p -m 0777 ../ci-out ../e2e-results
           docker compose up -d --no-build
-          bash ci/wait-healthy.sh 300 valkey api worker gateway frontend
+          bash ci/wait-healthy.sh 300 valkey api worker gateway frontend frontend-passages
           bash ci/stats-sampler.sh ../ci-out/stats.csv 5 &
       - name: DOC's Playwright tests against the Rust stack
         run: |
@@ -741,7 +760,7 @@ jobs:
           set +e
           docker run --rm --network host --ipc host -e CI=true -e PLAYWRIGHT_SHARD="${{ matrix.shard }}/4" \
             -e PLAYWRIGHT_JUNIT_OUTPUT_NAME=/results/junit.xml -v "$PWD/e2e-results:/results" wycliffeassociates/doc-ui-tests:local \
-            sh -c 'exec npx playwright test --shard="$PLAYWRIGHT_SHARD" --reporter=list,junit doc_test' 2>&1 | tee ci-out/playwright.txt
+            sh -c 'exec npx playwright test --shard="$PLAYWRIGHT_SHARD" --reporter=list,junit doc_test passages_test' 2>&1 | tee ci-out/playwright.txt
           code=${PIPESTATUS[0]}
           echo "playwright_seconds=$(( $(date +%s) - start )) exit=$code" | tee ci-out/timing.txt "$GITHUB_STEP_SUMMARY"
           exit "$code"
@@ -868,7 +887,7 @@ jobs:
         run: |
           mkdir -p ../ci-out
           docker compose up -d --no-build
-          bash ci/wait-healthy.sh 300 valkey api worker worker-apps gateway frontend
+          bash ci/wait-healthy.sh 300 valkey api worker worker-apps gateway frontend frontend-passages
           docker stats --no-stream --format 'table {{.Name}}\t{{.MemUsage}}\t{{.MemPerc}}\t{{.CPUPerc}}\t{{.PIDs}}' | tee ../ci-out/ops-stats-at-rest.txt
       - name: Scenarios
         working-directory: platform-rs
@@ -1018,7 +1037,7 @@ jobs:
       - name: Start DOC's own stack (ports 15005 and 18089)
         run: |
           docker compose -f docker-compose.yml -f docker-compose.api-test.yml up -d api worker fileserver
-          for i in $(seq 1 90); do curl -fsS http://localhost:15005/health/status >/dev/null 2>&1 && break; sleep 2; done
+          for _ in $(seq 1 90); do curl -fsS http://localhost:15005/health/status >/dev/null 2>&1 && break; sleep 2; done
           curl -fsS http://localhost:15005/health/status
       - name: The 18 requests on both stacks, documents and read routes compared
         run: |
@@ -1349,7 +1368,7 @@ jobs:
         run: |
           mkdir -p -m 0777 ../ci-out ../shots
           docker compose up -d --no-build
-          bash ci/wait-healthy.sh 300 valkey api worker gateway frontend
+          bash ci/wait-healthy.sh 300 valkey api worker gateway frontend frontend-passages
       - name: Playwright, the tab test with screenshots (through the one-command compose file of the README, item 6)
         working-directory: platform-rs
         run: |

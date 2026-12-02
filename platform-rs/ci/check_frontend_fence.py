@@ -17,6 +17,15 @@ the baseline (the fence holds) and on a baseline entry that no longer occurs (th
     python ci/check_frontend_fence.py --report   what stage 4 and 7 need: the shared files each app uses, the environment variables, the fetch call sites
     python ci/check_frontend_fence.py --self-test  the rules fire on synthetic files
 
+**The packages (stage 4).** `platform-rs/frontend-passages/src` and `platform-rs/frontend-kit/src` are checked on their own, with no baseline (they start clean and stay clean):
+
+* a file of the Passages package imports only: its own files (`$lib/...`, relative paths that stay inside `src`), the kit (`$kit/<file>` that exists), SvelteKit's own
+  (`$app/*`, `$env/*`), `svelte`, `svelte/*`, `logrocket` and `zod`; never DOC's frontend, DOC's stores (`$lib/stores/*`), another app (`$lib/stet*`), nor a path outside
+  `src`; and a `$lib` or `$kit` import must name a file that exists;
+* a file of the kit is presentational: relative imports inside the kit, `$app/*`, `svelte`, `svelte/*`; no `$lib`, `$kit`, `$env`, no store and no `fetch(`.
+
+The same rules are enforced in the package by ESLint (`no-restricted-imports`, `npm run lint:fence`).
+
 No third-party packages; mypy --strict clean, no typing.Any.
 """
 
@@ -29,6 +38,8 @@ from pathlib import Path
 
 REPO = Path(__file__).resolve().parents[2]
 SRC = REPO / "frontend" / "src"
+PASSAGES_SRC = REPO / "platform-rs" / "frontend-passages" / "src"
+KIT_SRC = REPO / "platform-rs" / "frontend-kit" / "src"
 
 APPS = ("stet", "passages")
 EXTENSIONS = (".ts", ".js", ".svelte")
@@ -141,6 +152,60 @@ def scan(src: Path) -> list[tuple[str, str, str]]:
     return found
 
 
+def _exists(base: Path, target: str) -> bool:
+    return any((base / (target + ext)).is_file() for ext in ("", ".ts", ".js", ".svelte"))
+
+
+def classify_package(rel: str, spec: str, pkg: Path, kit: Path, in_kit: bool) -> str | None:
+    """The rule for a file of frontend-passages (in_kit False) or of frontend-kit (in_kit True); None when allowed."""
+    if spec.startswith("$lib"):
+        if in_kit:
+            return "the kit is presentational: it does not import $lib"
+        target = "lib/" + spec[len("$lib/") :] if spec.startswith("$lib/") else "lib"
+        if target.startswith(("lib/stores", "lib/stet")):
+            return "DOC store or another app (the Passages stores live in $lib/passages/stores)"
+        return None if _exists(pkg, target) else f"{spec} names no file of the package"
+    if spec.startswith("$kit/"):
+        if in_kit:
+            return "the kit imports its own files relatively"
+        return None if _exists(kit, spec[len("$kit/") :]) else f"{spec} names no file of the kit"
+    if spec.startswith("$env/") and in_kit:
+        return "the kit is presentational: no $env"
+    if spec.startswith("."):
+        base = kit if in_kit else pkg
+        target = posixpath.normpath(posixpath.join(posixpath.dirname(rel), spec))
+        if target.startswith(".."):
+            return "reaches outside " + ("the kit" if in_kit else "the package's src")
+        if "/stores/" in "/" + target and in_kit:
+            return "the kit is presentational: no store"
+        return None if _exists(base, target) or target.endswith("$types") else f"{spec} names no file"
+    if spec.startswith("$app/") or spec in ("svelte",) or spec.startswith("svelte/") or spec.startswith("$env/"):
+        return None
+    if not in_kit and spec in ("logrocket", "zod"):
+        return None
+    return f"package `{spec}` is not on the allowlist"
+
+
+def scan_package(pkg: Path, kit: Path) -> list[str]:
+    out: list[str] = []
+    for root, in_kit in ((pkg, False), (kit, True)):
+        if not root.is_dir():
+            continue
+        for path in sorted(root.rglob("*")):
+            if not path.is_file() or path.suffix not in EXTENSIONS or path.name.endswith(".d.ts"):
+                continue
+            rel = path.relative_to(root).as_posix()
+            text = path.read_text(encoding="utf-8")
+            where = ("frontend-kit/" if in_kit else "frontend-passages/") + rel
+            for spec in specifiers(text):
+                reason = classify_package(rel, spec, pkg, kit, in_kit)
+                if reason is not None:
+                    out.append(f"{where}: imports {spec}: {reason}")
+            if in_kit and re.search(r"\bfetch\(", COMMENT_RE.sub("", text)):
+                out.append(f"{where}: the kit does not fetch")
+    return out
+
+
 def _bare(target: str) -> str:
     for ext in (".ts", ".js"):
         if target.endswith(ext):
@@ -226,6 +291,34 @@ def self_test() -> int:
     if check([], frozenset({("a", "b")})) == []:
         print("self-test: a stale baseline entry was not reported")
         bad = 1
+    # the packages (stage 4): synthetic trees
+    import tempfile
+
+    with tempfile.TemporaryDirectory() as td:
+        pkg, kit = Path(td) / "p", Path(td) / "k"
+        (pkg / "lib").mkdir(parents=True)
+        kit.mkdir()
+        (pkg / "lib" / "a.ts").write_text("export const a = 1\n")
+        (kit / "Icon.svelte").write_text("<svg />\n")
+        for rel, spec, want in (
+            ("routes/x/+page.svelte", "$lib/a", False),
+            ("routes/x/+page.svelte", "$lib/missing", True),
+            ("routes/x/+page.svelte", "$lib/stores/LanguagesStore", True),
+            ("routes/x/+page.svelte", "$lib/stet/utils", True),
+            ("routes/x/+page.svelte", "$kit/Icon.svelte", False),
+            ("routes/x/+page.svelte", "$kit/Nope.svelte", True),
+            ("routes/x/+page.svelte", "../../../../frontend/src/lib/utils", True),
+            ("routes/x/+page.svelte", "$env/dynamic/public", False),
+            ("routes/x/+page.svelte", "lodash", True),
+            ("routes/x/+page.svelte", "zod", False),
+        ):
+            if (classify_package(rel, spec, pkg, kit, False) is not None) != want:
+                print(f"self-test: package file {rel} imports {spec}: expected {'a violation' if want else 'allowed'}")
+                bad = 1
+        for spec, want in (("./Icon.svelte", False), ("$lib/a", True), ("$env/dynamic/public", True), ("../p/lib/a", True), ("$app/navigation", False)):
+            if (classify_package("Other.svelte", spec, pkg, kit, True) is not None) != want:
+                print(f"self-test: kit file imports {spec}: expected {'a violation' if want else 'allowed'}")
+                bad = 1
     if not bad:
         print("self-test: the rules fire")
     return bad
@@ -238,10 +331,11 @@ def main(argv: list[str]) -> int:
         return report(SRC)
     found = scan(SRC)
     problems = check(found, BASELINE)
-    for p in problems:
+    package_problems = scan_package(PASSAGES_SRC, KIT_SRC)
+    for p in problems + package_problems:
         print(p)
-    print(f"frontend fence: {len(found)} import(s) outside the fence, {len(BASELINE)} in the baseline, {len(problems)} problem(s)")
-    return 1 if problems else 0
+    print(f"frontend fence: {len(found)} import(s) outside the fence, {len(BASELINE)} in the baseline, {len(problems)} problem(s); packages frontend-passages and frontend-kit: {len(package_problems)} problem(s)")
+    return 1 if problems or package_problems else 0
 
 
 if __name__ == "__main__":
