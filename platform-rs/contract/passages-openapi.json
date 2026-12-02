@@ -1,0 +1,690 @@
+{
+  "openapi": "3.1.0",
+  "info": {
+    "title": "DOC Passages",
+    "description": "The Passages service: the document request and its status, the Reviewer's Guide passages and the exhaustive verse list. The language list, the books of a language and the chapter counts are DOC's own routes (openapi.json of the DOC service).",
+    "license": {
+      "name": ""
+    },
+    "version": "0.0.4"
+  },
+  "paths": {
+    "/nt_survey_rg_passages/{lang_code}": {
+      "get": {
+        "tags": [
+          "passages"
+        ],
+        "summary": "The passages of the New Testament Survey Reviewer's Guide, with the language's book names.",
+        "operationId": "nt_survey_rg_passages",
+        "parameters": [
+          {
+            "name": "lang_code",
+            "in": "path",
+            "description": "language code",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "the passages of the New Testament Survey Reviewer's Guide, with the language's book names",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "array",
+                  "items": {
+                    "$ref": "#/components/schemas/BibleReferenceBody"
+                  }
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "invalid language code (fixed mode)",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ValidationBody"
+                }
+              }
+            }
+          },
+          "503": {
+            "description": "data API unavailable (fixed mode)",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/UnavailableBody"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/ot_survey_rg1_passages/{lang_code}": {
+      "get": {
+        "tags": [
+          "passages"
+        ],
+        "summary": "The passages of the OT Survey Reviewer's Guide 1 (Genesis to Deuteronomy).",
+        "operationId": "ot_survey_rg1_passages",
+        "parameters": [
+          {
+            "name": "lang_code",
+            "in": "path",
+            "description": "language code",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "the passages of the OT Survey Reviewer's Guide 1 (Genesis to Deuteronomy)",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "array",
+                  "items": {
+                    "$ref": "#/components/schemas/BibleReferenceBody"
+                  }
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "invalid language code (fixed mode)",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ValidationBody"
+                }
+              }
+            }
+          },
+          "503": {
+            "description": "data API unavailable (fixed mode)",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/UnavailableBody"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/ot_survey_rg2_passages/{lang_code}": {
+      "get": {
+        "tags": [
+          "passages"
+        ],
+        "summary": "The passages of the OT Survey Reviewer's Guide 2 (Joshua to Esther).",
+        "operationId": "ot_survey_rg2_passages",
+        "parameters": [
+          {
+            "name": "lang_code",
+            "in": "path",
+            "description": "language code",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "the passages of the OT Survey Reviewer's Guide 2 (Joshua to Esther)",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "array",
+                  "items": {
+                    "$ref": "#/components/schemas/BibleReferenceBody"
+                  }
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "invalid language code (fixed mode)",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ValidationBody"
+                }
+              }
+            }
+          },
+          "503": {
+            "description": "data API unavailable (fixed mode)",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/UnavailableBody"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/ot_survey_rg3_passages/{lang_code}": {
+      "get": {
+        "tags": [
+          "passages"
+        ],
+        "summary": "The passages of the OT Survey Reviewer's Guide 3 (Job to Song of Songs).",
+        "operationId": "ot_survey_rg3_passages",
+        "parameters": [
+          {
+            "name": "lang_code",
+            "in": "path",
+            "description": "language code",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "the passages of the OT Survey Reviewer's Guide 3 (Job to Song of Songs)",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "array",
+                  "items": {
+                    "$ref": "#/components/schemas/BibleReferenceBody"
+                  }
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "invalid language code (fixed mode)",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ValidationBody"
+                }
+              }
+            }
+          },
+          "503": {
+            "description": "data API unavailable (fixed mode)",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/UnavailableBody"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/ot_survey_rg4_passages/{lang_code}": {
+      "get": {
+        "tags": [
+          "passages"
+        ],
+        "summary": "The passages of the OT Survey Reviewer's Guide 4 (Isaiah to Malachi).",
+        "operationId": "ot_survey_rg4_passages",
+        "parameters": [
+          {
+            "name": "lang_code",
+            "in": "path",
+            "description": "language code",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "the passages of the OT Survey Reviewer's Guide 4 (Isaiah to Malachi)",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "array",
+                  "items": {
+                    "$ref": "#/components/schemas/BibleReferenceBody"
+                  }
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "invalid language code (fixed mode)",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ValidationBody"
+                }
+              }
+            }
+          },
+          "503": {
+            "description": "data API unavailable (fixed mode)",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/UnavailableBody"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/passages/document_docx": {
+      "post": {
+        "tags": [
+          "passages"
+        ],
+        "summary": "Queue the Passages Word document.",
+        "operationId": "document_docx",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/PassagesDocumentRequestBody"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "description": "the job was queued (or joined a job already running for the same request: header `X-Doc-Coalesced: true`); poll `/passages/task_status/{task_id}`",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/TaskCreated"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "the body is not a Passages document request",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ValidationBody"
+                }
+              }
+            }
+          },
+          "503": {
+            "description": "the queue is down or the disk is full (retryable)",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiProblem"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/passages/stet_verse_list/{lang_code}": {
+      "get": {
+        "tags": [
+          "passages"
+        ],
+        "summary": "The exhaustive verse list (the STET passages), with the language's book names.",
+        "operationId": "stet_verse_list",
+        "parameters": [
+          {
+            "name": "lang_code",
+            "in": "path",
+            "description": "language code",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "the unique passages of the list, sorted by book, chapter and verse, with the language's book names",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "array",
+                  "items": {
+                    "$ref": "#/components/schemas/BibleReferenceBody"
+                  }
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "invalid language code (fixed mode)",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ValidationBody"
+                }
+              }
+            }
+          },
+          "503": {
+            "description": "data API unavailable (fixed mode)",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/UnavailableBody"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/passages/task_status/{task_id}": {
+      "get": {
+        "tags": [
+          "passages"
+        ],
+        "summary": "The state of a Passages document job.",
+        "operationId": "task_status",
+        "parameters": [
+          {
+            "name": "task_id",
+            "in": "path",
+            "description": "the id `POST /passages/document_docx` answered",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "`PENDING` (also for an id nobody knows), then the progress strings, then `SUCCESS` with the document key as `result` (the file is `passages_<key>.docx`) or `FAILURE`",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/TaskStatusBody"
+                }
+              }
+            }
+          },
+          "503": {
+            "description": "the queue is down; keep polling",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiProblem"
+                }
+              }
+            }
+          }
+        }
+      }
+    }
+  },
+  "components": {
+    "schemas": {
+      "ApiProblem": {
+        "type": "object",
+        "description": "A typed, retryable (or not) refusal: 501 (a feature not built), 503 (queue down, disk full).",
+        "required": [
+          "detail",
+          "code",
+          "retryable"
+        ],
+        "properties": {
+          "detail": {
+            "type": "string"
+          },
+          "code": {
+            "type": "string"
+          },
+          "retryable": {
+            "type": "boolean"
+          }
+        }
+      },
+      "BibleReferenceBody": {
+        "type": "object",
+        "description": "A passage: a book, a chapter and verses, optionally ending in another chapter.",
+        "required": [
+          "lang_code",
+          "book_code",
+          "book_name",
+          "start_chapter",
+          "start_chapter_verse_ref",
+          "end_chapter",
+          "end_chapter_verse_ref"
+        ],
+        "properties": {
+          "lang_code": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "book_code": {
+            "type": "string"
+          },
+          "book_name": {
+            "type": "string"
+          },
+          "start_chapter": {
+            "type": "integer",
+            "format": "int64"
+          },
+          "start_chapter_verse_ref": {
+            "type": "string"
+          },
+          "end_chapter": {
+            "type": [
+              "integer",
+              "null"
+            ],
+            "format": "int64"
+          },
+          "end_chapter_verse_ref": {
+            "type": [
+              "string",
+              "null"
+            ]
+          }
+        }
+      },
+      "BibleReferenceWithAvailabilityBody": {
+        "type": "object",
+        "required": [
+          "reference",
+          "is_available"
+        ],
+        "properties": {
+          "reference": {
+            "$ref": "#/components/schemas/BibleReferenceBody"
+          },
+          "is_available": {
+            "type": "boolean"
+          }
+        }
+      },
+      "ErrorKind": {
+        "type": "string",
+        "enum": [
+          "catalog_unavailable",
+          "catalog_malformed",
+          "deadline_exceeded"
+        ]
+      },
+      "JobFailureBody": {
+        "type": "object",
+        "description": "The failure result added to `FAILURE` (the legacy answer has no `result` there).",
+        "required": [
+          "code",
+          "message",
+          "retryable"
+        ],
+        "properties": {
+          "code": {
+            "type": "string"
+          },
+          "message": {
+            "type": "string"
+          },
+          "retryable": {
+            "type": "boolean"
+          }
+        }
+      },
+      "PassagesDocumentRequestBody": {
+        "type": "object",
+        "description": "The body of `POST /passages/document_docx`.",
+        "required": [
+          "lang0_code",
+          "lang0_name",
+          "lang1_code",
+          "lang1_name",
+          "bible_references",
+          "email_address"
+        ],
+        "properties": {
+          "lang0_code": {
+            "type": "string"
+          },
+          "lang0_name": {
+            "type": "string"
+          },
+          "lang1_code": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "lang1_name": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "bible_references": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/BibleReferenceWithAvailabilityBody"
+            }
+          },
+          "email_address": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "description": "Where to mail the document; `null` for no email."
+          }
+        }
+      },
+      "TaskCreated": {
+        "type": "object",
+        "description": "`{\"task_id\": \"...\"}`; the header `X-Doc-Coalesced: true` marks a request that joined one already running.",
+        "required": [
+          "task_id"
+        ],
+        "properties": {
+          "task_id": {
+            "type": "string"
+          }
+        }
+      },
+      "TaskResult": {
+        "oneOf": [
+          {
+            "type": "string",
+            "description": "On `SUCCESS`: the document request key (the file name stem)."
+          },
+          {
+            "$ref": "#/components/schemas/JobFailureBody",
+            "description": "On `FAILURE`: why."
+          }
+        ]
+      },
+      "TaskStatusBody": {
+        "type": "object",
+        "description": "`{\"state\": ...}`: `PENDING`, then the progress strings the UI matches literally (`Receiving request`,\n`Locating assets`, `Provisioning asset files`, `Parsing asset files`, `Assembling content`,\n`Converting to Docx`, `Sending email`), then `SUCCESS` (with `result`) or `FAILURE` (with `result`).",
+        "required": [
+          "state"
+        ],
+        "properties": {
+          "state": {
+            "type": "string"
+          },
+          "result": {
+            "oneOf": [
+              {
+                "$ref": "#/components/schemas/TaskResult"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          }
+        }
+      },
+      "UnavailableBody": {
+        "type": "object",
+        "required": [
+          "kind",
+          "message",
+          "retryable"
+        ],
+        "properties": {
+          "kind": {
+            "$ref": "#/components/schemas/ErrorKind"
+          },
+          "message": {
+            "type": "string"
+          },
+          "retryable": {
+            "type": "boolean"
+          }
+        }
+      },
+      "ValidationBody": {
+        "type": "object",
+        "description": "DOC's 422 envelope. `status_code` is the application code 10422, not the HTTP status.",
+        "required": [
+          "status_code",
+          "message"
+        ],
+        "properties": {
+          "status_code": {
+            "type": "integer",
+            "format": "int32",
+            "minimum": 0
+          },
+          "message": {
+            "type": "string"
+          },
+          "data": {
+            "type": [
+              "string",
+              "null"
+            ]
+          }
+        }
+      }
+    }
+  },
+  "tags": [
+    {
+      "name": "passages",
+      "description": "Passages"
+    }
+  ]
+}
