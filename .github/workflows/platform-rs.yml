@@ -1372,7 +1372,7 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        group: [latency, concurrency, bible-docx, bible-conc, bible-types, bible-pdf, nearcap, limits, limits-heavy, content, tw-ladder, ui-max]
+        group: [latency, concurrency, bible-docx, bible-conc, bible-types, bible-pdf, nearcap, limits, limits-heavy, content, tw-ladder, ui-max, ui-max-pdf8, ui-max-pdf10]
     env:
       ASSET_CACHING_PERIOD: "1440"
     steps:
