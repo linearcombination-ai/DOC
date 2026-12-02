@@ -283,7 +283,7 @@ jobs:
           mkdir -p ../ci-out
           DOC_VERSE_PINS="$RUNNER_TEMP/pins" DOC_VERSE_REPORT="$PWD/../ci-out/verse-report.txt" DOC_VERSE_DUMP="$PWD/../ci-out/verse-differences.jsonl" \
             cargo test -p doc-verse --locked --test corpus -- --nocapture 2>&1 | tee ../ci-out/verse-test.log | tail -40
-      - name: Passages against DOC's Python (doc-passages: 18 requests from the oracle and from the pinned USFM, 290 parser cases, 93 planner rows, keys, pairing)
+      - name: Passages against DOC's Python (18 requests from the oracle and from the pinned USFM, 290 parser cases, 93 planner rows, keys, pairing)
         run: |
           mkdir -p ../ci-out
           DOC_VERSE_PINS="$RUNNER_TEMP/pins" cargo test -p doc-passages --locked -- --nocapture 2>&1 | tee ../ci-out/passages-test.log | grep -E '^(test |test result|18 requests|cells|rows of|keep-together|from USFM|error|failures)' 
