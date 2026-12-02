@@ -30,8 +30,8 @@ the rules below. A crate that does not exist yet is not an error: its rules appl
 |---|---|---|
 | `doc-usfm`, `doc-verse`, `doc-wordread` (lower) | `doc-model`, `doc-contract`, `doc-usfm`, `doc-verse` (as listed below), external crates | any shell crate, any app crate, `doc-interleave`, `doc-md`, `doc-docx` |
 | `doc-verse` | `doc-contract` (`Mode`), `doc-usfm`, `thiserror`; **dev:** `doc-canon`, `doc-lookup`, `flate2`, `serde_json` | as the lower crates |
-| `doc-wordtable` (stage 3) | `doc-model`, `doc-look`, the small public helpers of `doc-docx` (design Q2) | shells, apps |
-| `doc-passages`, `doc-stet` (stages 2, 5) | `doc-model`, `doc-contract`, `doc-request`, `doc-lookup`, `doc-ports`, `doc-usfm`, `doc-verse`, `doc-wordread`, `doc-wordtable`, `doc-look` | **each other**, any shell crate (`doc-shell`, `doc-app`, `doc-jobd`, `doc-jobs`, `doc-e2e`, the `-svc` crates), `doc-interleave`, `doc-md`, `doc-canon`, `doc-docx` |
+| `doc-wordtable` (stage 3) | `doc-docx` (container and escaping only), `doc-look`; see docs/WORDTABLE-HELPERS.md | everything else: shells, apps, interleaver, `doc-canon`, `doc-app` |
+| `doc-passages`, `doc-stet` (stages 2, 5) | `doc-model`, `doc-contract`, `doc-request`, `doc-lookup`, `doc-ports`, `doc-usfm`, `doc-verse`, `doc-wordread`, `doc-look` (not `doc-wordtable`: it reaches `doc-docx`; the shell crates call the writer, WORDTABLE-HELPERS.md section 3) | **each other**, any shell crate (`doc-shell`, `doc-app`, `doc-jobd`, `doc-jobs`, `doc-e2e`, the `-svc` crates), `doc-interleave`, `doc-md`, `doc-canon`, `doc-docx` |
 | `doc-passages-svc`, `doc-stet-svc` | the app crate, the lower crates, `doc-ports`, `doc-jobs`, `doc-canon` (D6) | **each other** |
 | `doc-jobd` | both `-svc` crates (the only crate that names both) | n/a |
 | DOC's own path (`doc-app`, `doc-shell`, `doc-interleave`, `doc-md`, `doc-request`, `doc-lookup`, `doc-ports`, `doc-model`, `doc-contract`, `doc-canon`, `doc-docx`, `doc-look`) | unchanged | **any new crate** (`doc-verse`, `doc-wordread`, `doc-wordtable`, `doc-passages`, `doc-stet`, `-svc`) |
