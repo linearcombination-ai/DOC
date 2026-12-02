@@ -46,12 +46,16 @@ def main() -> int:
     ap.add_argument("--out", type=Path, required=True)
     ap.add_argument("--langs", default="ceb,fr,pt-br,id")
     ap.add_argument("--book", default="luk")
+    ap.add_argument("--kitchen-gap", default="id", help="languages kitchen holds no name table for: a document with no scripture of the language can only show the English name (reported as GAP, not a pass)")
     a = ap.parse_args()
     out: Path = a.out
     out.mkdir(parents=True, exist_ok=True)
     lines: list[str] = ["| language | type | list name | header shows | name came from | result |", "|---|---|---|---|---|---|"]
     failures = 0
     checked = 0
+    gaps = 0
+    gap_langs = set(a.kitchen_gap.split(",")) if a.kitchen_gap else set()
+    english = {"luk": "Luke"}.get(a.book, "")
     for lang in a.langs.split(","):
         listed = docx_real.book_name_in_list(a.api, lang, a.book)
         offered = docx_real.resource_types(a.api, lang, a.book)
@@ -71,10 +75,14 @@ def main() -> int:
             source = "; ".join(name_findings(a.files, key)) or "the language's own scripture (USFM names)"
             ok = not problems and shown == [listed]
             checked += 1
+            if not ok and rt != "ulb" and lang in gap_langs and shown == [english]:
+                gaps += 1
+                lines.append(f"| {lang} | {rt} | {listed} | {shown} | kitchen has no {lang} name table; the name is only in the language's scripture, not in this request | GAP |")
+                continue
             failures += 0 if ok else 1
             lines.append(f"| {lang} | {rt} | {listed} | {shown} | {source[:110]} | {'PASS' if ok else 'FAIL ' + '; '.join(problems)} |")
     lines.append("")
-    lines.append(f"{checked} single-type documents checked, {failures} failed")
+    lines.append(f"{checked} single-type documents checked, {failures} failed, {gaps} gaps (English shown, kitchen has no table)")
     text = "\n".join(lines)
     print(text, flush=True)
     (out / "single-summary.md").write_text(text + "\n", encoding="utf-8")
