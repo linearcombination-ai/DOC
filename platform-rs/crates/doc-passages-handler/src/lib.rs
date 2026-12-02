@@ -1,10 +1,13 @@
 //! The handler of the job kind `passages.docx`. The flow is DOC's `generate_docx_document` for Passages, as stages with the legacy progress strings:
-//! parse the request, answer from the cache when the job file is fresh, locate the USFM repositories in the catalog, clone them, read and repair the USFM,
-//! build the passages with the core (`doc-passages`), write the job JSON and the findings file.
+//! parse the request, answer from the cache when the document is fresh, locate the USFM repositories in the catalog, clone them, read and repair the USFM,
+//! build the passages with the core (`doc-passages`), write the Word document (`docx`, over `doc-wordtable`) and send it by email when the request has an address.
 //!
-//! **Output at this stage**: `<key>.job.json` (the [`PassagesDocJob`]: paragraphs, runs, keep-together plan, the resolved flag set) and
-//! `<key>.findings.json`, both in the worker's output directory. The job's result string is the key, as for DOC's documents. There is no docx yet and no
-//! email (the email step belongs to the document, so it arrives with the writer).
+//! **Output**: `passages_<key>.docx` (the name DOC's Python gives it) with `<key>.job.json` (the [`PassagesDocJob`]: paragraphs, runs, keep-together plan, the
+//! resolved flag set) and `<key>.findings.json`, all in the worker's output directory. The job's result string is the key, as for DOC's documents. **Cache and
+//! email as today** (`generate_passages_docx_document`): a document younger than the caching period is served again, not rebuilt, and the email is sent when
+//! the document is made, not when it is served again. The email itself is DOC's task-idempotent step (`doc_jobs::email`): at most once per task.
+
+pub mod docx;
 
 use std::collections::HashMap;
 use std::path::PathBuf;
@@ -14,10 +17,13 @@ use std::time::Duration;
 use doc_app::App;
 use doc_contract::Mode;
 use doc_jobs::clock::Clock;
+use doc_jobs::email::{self, Delivery, EmailConfig, Mail};
 use doc_jobs::model::{JobError, Progress};
 use doc_jobs::output::{write_atomic, Dirs};
 use doc_jobs::pipeline::{find_usfm, UsfmFound};
 use doc_jobs::runner::{Handler, JobCtx};
+use doc_jobs::seam::validate_docx_file;
+use doc_jobs::store::JobStore;
 use doc_lookup::locator::{self, RepoRef};
 use doc_lookup::reader::{RepoReader, Workspace};
 use doc_passages::model::BibleReferenceWithAvailability;
@@ -28,6 +34,7 @@ use serde_json::{json, Value};
 use tracing::info;
 
 pub const KIND_PASSAGES: &str = "passages.docx";
+const DOCX_MIME: &str = "application/vnd.openxmlformats-officedocument.wordprocessingml.document";
 
 #[derive(Clone, Debug)]
 pub struct PassagesConfig {
@@ -39,16 +46,41 @@ pub struct PassagesConfig {
     /// The resolved flag set (`DOC_PASSAGES_MODE`, `DOC_PASSAGES_COMPAT`); `as_built` unless the operator says otherwise.
     pub compat: Compat,
     pub clock: Clock,
+    /// DOC's `SEND_EMAIL` and SMTP settings; `None` sends nothing.
+    pub email: Option<EmailConfig>,
+    pub email_body_template: Option<PathBuf>,
 }
 
-pub struct PassagesHandler<C: Catalog, A: Acquirer> {
+pub struct PassagesHandler<C: Catalog, A: Acquirer, S: JobStore> {
     pub app: Arc<App<C, A>>,
+    /// The job store: the email step claims its once-per-task record there.
+    pub store: Arc<S>,
     pub cfg: PassagesConfig,
+}
+
+/// What of the running job the email step needs (the task's identity makes the email once per task).
+#[derive(Clone, Debug)]
+pub struct RunInfo {
+    pub task_id: String,
+    pub attempt: u32,
+    pub max_attempts: u32,
+}
+
+impl RunInfo {
+    /// A job that is run once, outside a worker (tests, tools).
+    pub fn once(task_id: &str) -> RunInfo {
+        RunInfo { task_id: task_id.to_string(), attempt: 1, max_attempts: 1 }
+    }
 }
 
 /// Where the job JSON of a request lives.
 pub fn job_path(dirs: &Dirs, key: &str) -> PathBuf {
     dirs.output.join(format!("{key}.job.json"))
+}
+
+/// Where the document of a request lives: `passages_<key>.docx`, the name DOC's Python gives it (`docx_filepath(key, "passages_")`).
+pub fn docx_path(dirs: &Dirs, key: &str) -> PathBuf {
+    dirs.output.join(format!("passages_{key}.docx"))
 }
 
 fn books_of(refs: &[BibleReferenceWithAvailability]) -> Vec<String> {
@@ -75,20 +107,38 @@ struct Language {
     books: Vec<BookVerses>,
 }
 
-impl<C: Catalog, A: Acquirer> PassagesHandler<C, A> {
+impl<C: Catalog, A: Acquirer, S: JobStore> PassagesHandler<C, A, S> {
+    /// DOC's `file_needs_update`, tightened as the DOC pipeline's: the document must exist, be younger than the caching period and be a whole zip.
     async fn fresh(&self, key: &str) -> bool {
-        let Ok(meta) = tokio::fs::metadata(job_path(&self.cfg.dirs, key)).await else { return false };
-        meta.modified().ok().and_then(|m| m.elapsed().ok()).is_some_and(|age| age < self.cfg.fresh_for)
+        let path = docx_path(&self.cfg.dirs, key);
+        let Ok(meta) = tokio::fs::metadata(&path).await else { return false };
+        meta.modified().ok().and_then(|m| m.elapsed().ok()).is_some_and(|age| age < self.cfg.fresh_for) && validate_docx_file(&path).await.is_ok()
+    }
+
+    /// The email step, as DOC's pipeline has it: once per task, a failure is a finding (the document is still delivered), a store that is down is a retry.
+    async fn send_email(&self, run: &RunInfo, to: &str, key: &str, path: &std::path::Path) -> Result<Option<Value>, JobError> {
+        let Some(cfg) = self.cfg.email.as_ref().filter(|c| c.enabled) else { return Ok(None) };
+        let body = email::email_body(self.cfg.email_body_template.as_deref(), key);
+        let mail = Mail { to, message_id: format!("{}.{key}", run.task_id), body, attachment: Some((path, DOCX_MIME)) };
+        let owner = format!("{}#a{}", run.task_id, run.attempt);
+        match email::deliver(&*self.store, cfg, &run.task_id, &owner, &mail, run.attempt >= run.max_attempts).await {
+            Delivery::RetryLater(m) => Err(JobError::transient("email_retry", m)),
+            Delivery::InDoubt => Ok(Some(json!({"code": "email_in_doubt", "severity": "warning", "message": "an earlier attempt may have sent the email; it was not sent again"}))),
+            Delivery::Failed(m) => Ok(Some(json!({"code": "email_not_sent", "severity": "warning", "message": m}))),
+            Delivery::Sent | Delivery::AlreadySent | Delivery::Skipped => Ok(None),
+        }
     }
 
     /// The whole job. `progress` publishes the legacy status strings (the runner's context, or nothing in a test).
-    pub async fn make(&self, progress: impl Fn(Progress) -> std::pin::Pin<Box<dyn std::future::Future<Output = ()> + Send>>, payload: &str) -> Result<String, JobError> {
+    pub async fn make(&self, progress: impl Fn(Progress) -> std::pin::Pin<Box<dyn std::future::Future<Output = ()> + Send>>, payload: &str, run: &RunInfo) -> Result<String, JobError> {
         progress(Progress::ReceivingRequest).await;
         let req: PassagesRequest = serde_json::from_str(payload).map_err(|e| JobError::permanent("invalid_request", e.to_string()))?;
+        // the address is not part of the request model or of the cache key (DOC's `email_address` is a separate argument of the task)
+        let email_to: Option<String> = serde_json::from_str::<Value>(payload).ok().and_then(|v| v.get("email_address").and_then(Value::as_str).map(str::to_string)).filter(|a| !a.is_empty());
         let compat = &self.cfg.compat;
         let key = passages_key(&req, compat);
         if self.fresh(&key).await {
-            info!(key = %key, "cache hit: a fresh job file exists");
+            info!(key = %key, "cache hit: a fresh document exists");
             return Ok(key);
         }
         tokio::fs::create_dir_all(&self.cfg.dirs.output).await.map_err(|e| JobError::transient("output_io", e.to_string()))?;
@@ -182,23 +232,45 @@ impl<C: Catalog, A: Acquirer> PassagesHandler<C, A> {
         let (year, month, day, hour, minute, second) = self.cfg.clock.parts();
         let job = build_job(&req, &built, &NowParts { year, month, day, hour, minute, second }, compat);
 
+        progress(Progress::ConvertingToDocx).await;
+        let docx_bytes = docx::passages_docx(&job).map_err(|e| JobError::permanent("docx_render", e.to_string()))?;
         let job_bytes = serde_json::to_vec_pretty(&job).map_err(|e| JobError::permanent("job_serialize", e.to_string()))?;
         let findings_bytes = serde_json::to_vec_pretty(&findings).map_err(|e| JobError::permanent("job_serialize", e.to_string()))?;
-        // the findings first: the job file's freshness is the cache's answer, so it is written last
-        write_atomic(&self.cfg.dirs.findings_path(&key), &findings_bytes).await?;
-        write_atomic(&job_path(&self.cfg.dirs, &key), &job_bytes).await?;
         let warnings = built.findings.iter().filter(|f| f.severity == Severity::Warning).count();
-        info!(key = %key, rows = job.rows.len(), findings = findings.len(), warnings, "passages job written");
+        // the findings and the job first: the document's freshness is the cache's answer, so it is written last
+        write_atomic(&job_path(&self.cfg.dirs, &key), &job_bytes).await?;
+        write_atomic(&self.cfg.dirs.findings_path(&key), &findings_bytes).await?;
+        let path = docx_path(&self.cfg.dirs, &key);
+        write_atomic(&path, &docx_bytes).await?;
+        info!(key = %key, rows = job.rows.len(), findings = findings.len(), warnings, bytes = docx_bytes.len(), "passages document written");
+        if let Some(to) = email_to {
+            progress(Progress::SendingEmail).await;
+            match self.send_email(run, &to, &key, &path).await {
+                Ok(Some(finding)) => {
+                    findings.push(finding);
+                    if let Ok(b) = serde_json::to_vec_pretty(&findings) {
+                        write_atomic(&self.cfg.dirs.findings_path(&key), &b).await?;
+                    }
+                }
+                Ok(None) => {}
+                Err(e) => {
+                    // the email is part of making the document: the retry must not find a fresh one and skip it
+                    let _ = tokio::fs::remove_file(&path).await;
+                    return Err(e);
+                }
+            }
+        }
         Ok(key)
     }
 }
 
-impl<C: Catalog, A: Acquirer> Handler for PassagesHandler<C, A> {
+impl<C: Catalog, A: Acquirer, S: JobStore> Handler for PassagesHandler<C, A, S> {
     async fn run(&self, ctx: JobCtx) -> Result<String, JobError> {
         let progress = |p: Progress| -> std::pin::Pin<Box<dyn std::future::Future<Output = ()> + Send>> {
             let ctx = ctx.clone();
             Box::pin(async move { ctx.progress(p).await })
         };
-        self.make(progress, &ctx.payload).await
+        let run = RunInfo { task_id: ctx.task_id.clone(), attempt: ctx.attempt, max_attempts: ctx.max_attempts };
+        self.make(progress, &ctx.payload, &run).await
     }
 }

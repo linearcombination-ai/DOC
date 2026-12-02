@@ -1,6 +1,6 @@
 [package]
 name = "doc-passages-handler"
-description = "The Passages job handler (kind passages.docx): catalog, clone, USFM, the doc-passages core; its output for now is the job JSON (PassagesDocJob) and the findings file. A shell crate: the only place Passages touches I/O."
+description = "The Passages job handler (kind passages.docx): catalog, clone, USFM, the doc-passages core, the Word document (doc-wordtable), the email. Leaves the job JSON (PassagesDocJob) and the findings file next to the docx. A shell crate: the only place Passages touches I/O."
 version.workspace = true
 edition.workspace = true
 rust-version.workspace = true
@@ -13,6 +13,7 @@ workspace = true
 doc-jobs = { path = "../doc-jobs" }
 doc-app.workspace = true
 doc-passages = { path = "../doc-passages" }
+doc-wordtable = { path = "../doc-wordtable" }
 doc-verse = { path = "../doc-verse" }
 doc-usfm = { path = "../doc-usfm" }
 doc-canon = { path = "../doc-canon" }
@@ -25,5 +26,8 @@ tokio.workspace = true
 tracing.workspace = true
 
 [dev-dependencies]
+doc-docx = { path = "../doc-docx" }
+flate2 = "1"
+roxmltree = "0.20"
 tempfile = "3"
 tokio = { workspace = true, features = ["macros", "rt"] }

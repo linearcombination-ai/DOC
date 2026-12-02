@@ -1,0 +1,142 @@
+#![allow(clippy::unwrap_used, clippy::expect_used, clippy::panic)]
+//! The writer over hand-made documents: every part is well-formed XML, the package is a zip whose parts are the ones the content types name, properties come
+//! in schema order, a cell without paragraphs and a table without rows are still valid, and what the model cannot say is refused.
+
+use doc_docx::package::read_parts;
+use doc_wordtable::*;
+
+fn page() -> Page {
+    Page { width: 11906, height: 16838, top: 1080, right: 1080, bottom: 1080, left: 1080, header: 720, footer: 720 }
+}
+
+fn doc(rows: Vec<Row>) -> Document {
+    Document {
+        title: "T & <U>".into(),
+        page: page(),
+        fonts: Fonts { body: "Cambria".into(), size_half_points: 22 },
+        header_size_half_points: 24,
+        char_styles: vec![CharStyle { id: "Ref".into(), italic: false, color: None }, CharStyle { id: "Gone".into(), italic: true, color: Some("C8C8C8".into()) }],
+        header: vec![Paragraph { style: Some("Header".into()), inlines: vec![Inline::Text("Passages: A/B".into(), RunProps::default())], ..Paragraph::default() }],
+        footer: vec![Paragraph {
+            style: Some("Footer".into()),
+            tabs: vec![TabStop { kind: TabKind::Center, pos: 4873 }, TabStop { kind: TabKind::Right, pos: 9746 }],
+            inlines: vec![Inline::Tab(RunProps::default()), Inline::Field { instr: "PAGE".into(), cached: "1".into(), props: RunProps::default() }],
+            ..Paragraph::default()
+        }],
+        table: Table { grid: vec![4873, 4873], rows },
+    }
+}
+
+fn cell(paras: Vec<Paragraph>) -> Cell {
+    Cell { width: 4873, paragraphs: paras }
+}
+
+fn text_para(t: &str) -> Paragraph {
+    Paragraph { inlines: vec![Inline::Text(t.into(), RunProps::default())], ..Paragraph::default() }
+}
+
+fn part(zip: &[u8], name: &str) -> String {
+    let parts = read_parts(zip).unwrap();
+    String::from_utf8(parts.into_iter().find(|(n, _)| n == name).unwrap_or_else(|| panic!("no part {name}")).1).unwrap()
+}
+
+#[test]
+fn every_part_is_well_formed_and_the_content_types_name_the_parts() {
+    let d = doc(vec![Row { cells: vec![cell(vec![text_para("a")]), cell(vec![])], cant_split: true }]);
+    let zip = write(&d).unwrap();
+    let parts = read_parts(&zip).unwrap();
+    let names: Vec<&str> = parts.iter().map(|(n, _)| n.as_str()).collect();
+    assert_eq!(names, ["[Content_Types].xml", "_rels/.rels", "docProps/core.xml", "word/document.xml", "word/_rels/document.xml.rels", "word/styles.xml", "word/settings.xml", "word/header1.xml", "word/footer1.xml"]);
+    for (n, bytes) in &parts {
+        roxmltree::Document::parse(std::str::from_utf8(bytes).unwrap()).unwrap_or_else(|e| panic!("{n}: {e}"));
+    }
+    let ct = part(&zip, "[Content_Types].xml");
+    for n in ["document", "styles", "settings", "header1", "footer1"] {
+        assert!(ct.contains(&format!("/word/{n}.xml")), "{n}");
+    }
+    // the title is escaped
+    assert!(part(&zip, "docProps/core.xml").contains("T &amp; &lt;U&gt;"));
+    // the relationships the section refers to exist
+    let rels = part(&zip, "word/_rels/document.xml.rels");
+    let docxml = part(&zip, "word/document.xml");
+    for id in ["rIdH1", "rIdF1"] {
+        assert!(rels.contains(&format!(r#"Id="{id}""#)) && docxml.contains(&format!(r#"r:id="{id}""#)), "{id}");
+    }
+}
+
+#[test]
+fn a_row_is_cant_split_and_page_break_and_keep_properties_come_in_schema_order() {
+    let p = Paragraph { style: Some("Header".into()), keep_next: true, keep_lines: true, page_break_before: true, tabs: vec![TabStop { kind: TabKind::Left, pos: 1 }], inlines: vec![], };
+    let d = doc(vec![Row { cells: vec![cell(vec![p, text_para("x")]), cell(vec![])], cant_split: true }, Row { cells: vec![cell(vec![]), cell(vec![])], cant_split: false }]);
+    let x = part(&write(&d).unwrap(), "word/document.xml");
+    assert!(x.contains(r#"<w:tr><w:trPr><w:cantSplit/></w:trPr><w:tc>"#), "{x}");
+    assert!(x.contains(r#"<w:pPr><w:pStyle w:val="Header"/><w:keepNext/><w:keepLines/><w:pageBreakBefore/><w:tabs><w:tab w:val="left" w:pos="1"/></w:tabs></w:pPr>"#), "{x}");
+    // the second row has no trPr and its empty cells hold one empty paragraph each
+    assert!(x.contains(r#"<w:tr><w:tc><w:tcPr><w:tcW w:w="4873" w:type="dxa"/></w:tcPr><w:p/></w:tc><w:tc><w:tcPr><w:tcW w:w="4873" w:type="dxa"/></w:tcPr><w:p/></w:tc></w:tr>"#), "{x}");
+}
+
+#[test]
+fn run_properties_come_in_schema_order_and_text_is_escaped_and_cleaned() {
+    let props = RunProps { style: Some("Ref".into()), italic: true, color: Some("A9A9A9".into()), size_half_points: Some(20), superscript: true };
+    let p = Paragraph { inlines: vec![Inline::Text("a & <b>\u{1}\u{8}c\nd".into(), props.clone()), Inline::Tab(props)], ..Paragraph::default() };
+    let d = doc(vec![Row { cells: vec![cell(vec![p]), cell(vec![])], cant_split: false }]);
+    let x = part(&write(&d).unwrap(), "word/document.xml");
+    let rpr = r#"<w:rPr><w:rStyle w:val="Ref"/><w:i/><w:color w:val="A9A9A9"/><w:sz w:val="20"/><w:vertAlign w:val="superscript"/></w:rPr>"#;
+    assert!(x.contains(&format!(r#"<w:r>{rpr}<w:t xml:space="preserve">a &amp; &lt;b&gt;c</w:t></w:r><w:r>{rpr}<w:br/></w:r><w:r>{rpr}<w:t xml:space="preserve">d</w:t></w:r><w:r>{rpr}<w:tab/></w:r>"#)), "{x}");
+}
+
+#[test]
+fn the_table_is_borderless_fixed_layout_with_the_grid_and_the_section_is_the_page() {
+    let x = part(&write(&doc(vec![Row { cells: vec![cell(vec![]), cell(vec![])], cant_split: false }])).unwrap(), "word/document.xml");
+    assert!(x.contains(r#"<w:tblPr><w:tblW w:w="0" w:type="auto"/><w:tblLayout w:type="fixed"/><w:tblLook w:val="04A0""#), "{x}");
+    assert!(!x.contains("tblBorders") && !x.contains("tblStyle"));
+    assert!(x.contains(r#"<w:tblGrid><w:gridCol w:w="4873"/><w:gridCol w:w="4873"/></w:tblGrid>"#));
+    assert!(x.contains(r#"<w:pgSz w:w="11906" w:h="16838"/><w:pgMar w:top="1080" w:right="1080" w:bottom="1080" w:left="1080" w:header="720" w:footer="720" w:gutter="0"/>"#));
+    // the body ends with the section, after the table
+    assert!(x.contains("</w:tbl><w:sectPr>"));
+}
+
+#[test]
+fn header_and_footer_parts_carry_the_paragraphs_tabs_and_a_field() {
+    let zip = write(&doc(vec![])).unwrap();
+    assert!(part(&zip, "word/header1.xml").contains(r#"<w:p><w:pPr><w:pStyle w:val="Header"/></w:pPr><w:r><w:t xml:space="preserve">Passages: A/B</w:t></w:r></w:p>"#));
+    let f = part(&zip, "word/footer1.xml");
+    assert!(f.contains(r#"<w:tabs><w:tab w:val="center" w:pos="4873"/><w:tab w:val="right" w:pos="9746"/></w:tabs>"#), "{f}");
+    assert!(f.contains(r#"<w:fldSimple w:instr="PAGE"><w:r><w:t>1</w:t></w:r></w:fldSimple>"#), "{f}");
+}
+
+#[test]
+fn a_document_with_no_rows_is_valid_the_table_is_one_empty_paragraph() {
+    let x = part(&write(&doc(vec![])).unwrap(), "word/document.xml");
+    assert!(x.contains("<w:body><w:p/><w:sectPr>") && !x.contains("<w:tbl>"), "{x}");
+    roxmltree::Document::parse(&x).unwrap();
+}
+
+#[test]
+fn styles_declare_the_defaults_header_footer_and_the_character_styles() {
+    let s = part(&write(&doc(vec![])).unwrap(), "word/styles.xml");
+    roxmltree::Document::parse(&s).unwrap();
+    assert!(s.contains(r#"<w:rFonts w:ascii="Cambria" w:hAnsi="Cambria"/><w:sz w:val="22"/>"#), "{s}");
+    assert!(s.contains(r#"<w:spacing w:after="200" w:line="276" w:lineRule="auto"/>"#));
+    assert!(s.contains(r#"w:styleId="Header"><w:name w:val="header"/>"#) && s.contains(r#"<w:rPr><w:sz w:val="24"/></w:rPr>"#));
+    assert!(s.contains(r#"w:styleId="Footer"><w:name w:val="footer"/>"#));
+    assert!(s.contains(r#"<w:style w:type="character" w:customStyle="1" w:styleId="Ref"><w:name w:val="Ref"/><w:basedOn w:val="DefaultParagraphFont"/></w:style>"#));
+    assert!(s.contains(r#"w:styleId="Gone"><w:name w:val="Gone"/><w:basedOn w:val="DefaultParagraphFont"/><w:rPr><w:i/><w:color w:val="C8C8C8"/></w:rPr>"#));
+}
+
+#[test]
+fn what_the_model_cannot_say_is_refused_not_written() {
+    let short = doc(vec![Row { cells: vec![cell(vec![])], cant_split: false }]);
+    assert!(matches!(write(&short), Err(WordTableError::Invalid(m)) if m.contains("row 0 has 1 cells")));
+    let mut undeclared = doc(vec![Row { cells: vec![cell(vec![Paragraph { inlines: vec![Inline::Text("x".into(), RunProps { style: Some("Nope".into()), ..RunProps::default() })], ..Paragraph::default() }]), cell(vec![])], cant_split: false }]);
+    assert!(matches!(write(&undeclared), Err(WordTableError::Invalid(m)) if m.contains("`Nope`")));
+    undeclared.table.rows[0].cells[0].paragraphs[0].style = Some("Heading1".into());
+    undeclared.table.rows[0].cells[0].paragraphs[0].inlines.clear();
+    assert!(matches!(write(&undeclared), Err(WordTableError::Invalid(m)) if m.contains("Heading1")));
+}
+
+#[test]
+fn the_output_is_deterministic() {
+    let d = doc(vec![Row { cells: vec![cell(vec![text_para("a")]), cell(vec![text_para("b")])], cant_split: true }]);
+    assert_eq!(write(&d).unwrap(), write(&d).unwrap());
+}
