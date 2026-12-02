@@ -10,6 +10,8 @@
 //!   headings that follow it, kept apart (captain: headings and verses are separate objects). The as-built path glues the
 //!   headings into the verse (defect D34); [`VerseText::paragraphs`] does that or not by [`Compat::headings_apart`].
 //! * [`BookVerses::lookup`]: DOC's `lookup_verse_text` (exact label, last duplicate wins) or, in `fixed`, bridge-aware.
+//! * [`range`]: Passages' cross-chapter reference (`verse_text_html`): the English verse counts are generated from DOC's
+//!   `BOOK_CHAPTER_VERSES` (`ci/gen_stet_tables.py`).
 //! * [`oracle`]: the Python side's reading of a verse's HTML, used by tests to compare with what DOC's Python left.
 //!
 //! [`Compat`] is the compatibility switch (the platform's `as_built`/`fixed` pattern): `as_built()` all off, `fixed()` all on,
@@ -20,9 +22,13 @@ pub mod build;
 pub mod compat;
 pub mod model;
 pub mod oracle;
+pub mod range;
 pub mod source;
+#[allow(clippy::unreadable_literal)]
+mod book_chapter_verses_gen;
 
 pub use build::chapter_from_usfm;
 pub use compat::{Compat, CompatError};
 pub use doc_contract::Mode;
 pub use model::{BookVerses, ChapterVerses, Join, Line, LineKind, VerseText};
+pub use range::{cross_chapter_keys, english_verse_count, parse_ref_list, RangeError, RefPart};
