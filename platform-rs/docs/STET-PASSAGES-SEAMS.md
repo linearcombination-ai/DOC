@@ -8,7 +8,7 @@ This note records what was decided, so that stages 1 to 8 build against it, and 
 
 | # | Question | Decision |
 |---|---|---|
-| D1 | Where is the verse boundary? | `doc-verse`: **one pure crate** that turns the USFM model into verse *lines* and answers lookups. In: `doc_usfm::usfm::UsfmModel` (and a USFM source string through `source::for_compat`). Out: `BookVerses` / `ChapterVerses` / `VerseText` (lines, headings kept apart), `Compat`, the cross-chapter range. No I/O, no clock, no HTML, no kitchen type in its API. |
+| D1 | Where is the verse boundary? | `doc-verse`: **one pure crate** that turns the USFM model into verse *lines* and answers lookups. In: `doc_usfm::usfm::UsfmModel` (and a USFM source string through `source::for_compat`). Out: `BookVerses` / `ChapterVerses` / `VerseText` (lines, headings kept apart), `Compat`, and (step 3 of stage 0) the cross-chapter range over the generated English verse counts. No I/O, no clock, no HTML, no kitchen type in its API. |
 | D2 | Is a `doc-usfm` crate cut out of `doc-canon`? | **Yes, done.** `usfm.rs` (the onion model) and `kitchen_gaps.rs` (its workarounds) moved to `crates/doc-usfm` (depends on `doc-model`, `serde_json`, onion). `doc-canon` re-exports both under the old paths (`doc_canon::usfm`, `doc_canon::kitchen_gaps`): no caller changed. Reason: `doc-canon` depends on `doc-interleave` and `bttwriter`; the two apps and `doc-verse` need verses and nothing of the interleaver (core experiment §9.1). A Cargo feature would have kept the file in place, but a feature that removes a dependency is invisible to a dependency check; a crate is not. |
 | D3 | What may each later crate depend on? | See section 2 (table), enforced by `ci/check_deps.py`. |
 | D4 | How are `as_built` and `fixed` switched? | Per app: `DOC_STET_MODE` and `DOC_PASSAGES_MODE` (`as_built` default, captain's Q1), single flags by `DOC_STET_COMPAT` / `DOC_PASSAGES_COMPAT` (comma list, `-name` turns one off). The verse layer's flags are part of each app's compat set: `doc_verse::Compat::from_env(mode, var)`. `doc_contract::Mode` is reused; the DOC shell's own `DOC_SHELL_MODE` does not govern the apps. A flag is **named for the fixed behaviour** it switches on: `as_built()` is all off, `fixed()` all on. |
@@ -62,3 +62,49 @@ Flags of the verse layer (register ids in `data/doc-stet-passages-requirements/r
 | `tight_notes` | a note cuts the verse text and leaves a space: `Pai .` | measured (stage 0) |
 
 `doc-verse` itself lands in the next commit; this note is written first so that the check and the crate cut exist before anything depends on them.
+
+## 4. The measurement: does onion's model reproduce what the Python apps see?
+
+This was the design's one unproven risk (design §2.2, R1). Method: `crates/doc-verse/tests/corpus.rs`, run by the CI job `verse-corpus` (marker `[verse]`).
+
+* **Oracle**: the verse maps DOC's own Python left on the typed books of the core experiment (`data/doc-rust-core-stet-passages`): 194 typed books of 34 pinned repositories (7 languages: en, es-419, fr, pt-br, sw, tpi, abu, and ur for one book), **2,221 distinct chapters, 63,294 verses** (the experiment counted 4,160 chapter maps because each of its 7 language pairs loads two books). Copied by `ci/gen_verse_oracle.py` to `fixtures/stet-passages/verse_oracle.json.gz` (2.8 MB, deterministic) with `pins.json`. Nothing in it is computed: it is what `clean_chapter_html` + `split_into_verses` returned, defects included.
+* **Subject**: the USFM of the same 34 repositories at the same commits (`ci/fetch_pins.sh`), read like the job reads it (a single `.usfm` file, or a Writer repository stitched by kitchen's `bttwriter`; chapter labels removed; the known repairs), then `doc_usfm::usfm::parse_book`, then `doc_verse::BookVerses::from_usfm`, in `Compat::as_built()`.
+* **Compared**: not HTML but what the two apps consume, the **paragraphs** of each verse. The Python side is `oracle::verse_paragraphs(html)` (the `html4docx` model the core experiment measured: `div`/`p` start a paragraph, `br` is a line break, whitespace collapses, empty paragraphs vanish; each paragraph stripped, which is what STET does). The model side is `VerseText::paragraphs`. STET's flat text is those paragraphs run together, so flat-text equality is reported too (it is equal whenever the lists are).
+* **Join policies** tried as measurements: `every_line` (each source paragraph piece is a paragraph) and `merge_prose` (consecutive prose pieces run together). `every_line` is the as-built join (`model::AS_BUILT_JOIN`).
+
+### Result (as built, 2026-12-01)
+
+| | |
+|---|---|
+| typed books found in the pinned repositories | **194 / 194** |
+| chapters of the oracle present in the model | **2,221 / 2,221** |
+| verses compared (label present on both sides) | 63,293 of 63,294 |
+| paragraph lists exactly equal (`every_line`) | **63,291 / 63,293 = 99.997 %** |
+| STET flat text exactly equal | 63,291 / 63,293 |
+| `merge_prose` for comparison | 63,180 (99.821 %): 111 verses split differently, so prose pieces are separate paragraphs |
+| chapters whose verse-label list differs | 19 of 2,221 (all in `abu`, section 5) |
+
+How the first run (87.5 %) became 99.997 % is the finding that matters for the design: the verse text is **not** onion's plain text, it is onion's text plus four habits of the sidecar path, each now a named piece of the model:
+
+1. **Lines come from the paragraph markers, cut in the token stream** (`VerseModel.segments`), not from onion's USJ runs. USJ drops the whitespace between adjacent character-styled words, so joining its runs glued words (`Christpar`, 7,841 verses); the mask's text keeps the spaces. Poetry lines (`\q`, `\q2`) and `\qs` (Selah, which the sidecar puts in a `div` of its own) are line starts; `\b` is not (the sidecar writes `<br/><br/>` and the text stays in its paragraph).
+2. **`\qa` is not part of the verse** (Psalm 119 `ALEPH`, `BETH`: kitchen's mask keeps it, the sidecar keeps it out; KITCHEN-GAP G2 again). 21 verses.
+3. **`\w` words are set in spaces by the sidecar** (`<span class="word-entry"> word </span>`); `_normalize_verse_interior` removes the space before `, ; .`, around hyphens and after an apostrophe, but not before `:` or `!`: French `nôtre :`, `qu 'il`. Reproduced by a source pre-pass (`source::spaced_words`) because onion's mask is where the text is read. Flag `tight_word_markup`. 3,455 verses at that step (the language mix was not tallied; French is the language whose source has Strong's-numbered `\w` words).
+4. **A note cuts the verse text**: DOC's cleaning splits the verse at every footnote caller, normalises each piece alone and joins them with a line break, so `Pai\f ...\f*.` reads `Pai .`. Reproduced by `source::note_gaps` and a per-piece normalisation in `build`. Flag `tight_notes`. 10 verses (all pt-br). `\b` (1 verse, `en` Rev 7:15) is the same kind of habit.
+
+### Residual differences (every one; none hidden)
+
+| # | What | Where | Count | Cause (evidence) | Flag that would model it |
+|---|---|---|---|---|---|
+| F1 | Python's chapter has **no verses**; the model has them | `abu` Writer repositories: 1jn 5, 1th 1, 1ti 6, 2co 7, 2jn 1, 3jn 1, luk 7, 11, 12, mrk 7, 16, rom 7 | 12 chapters (327 verses in the model) | The oracle's map is empty for the chapter. In `abu_1jn_text_reg/05/01.txt` the chunk file begins with its own `\c 5 \v 1 ...` on one line; Python's stitch (`combine_usfm_files`) or the sidecar loses such a chapter; kitchen's `bttwriter::stitch` keeps it. Not isolated beyond that (the Python stitch was not run). | none: this is a Python loss, the model is the fixed behaviour. A flag `lose_chunk_chapters` would have to reproduce a defect in a different layer. |
+| F2 | A `\v` with no readable number | `abu` 1co 7 (`\v.` in `07/10.txt`), act 24, 25, 26 | 4 chapters; 1 oracle verse (`1co 7:11`) has no verse of that label in the model | The sidecar numbers the verse (11); onion reports an empty designator, the model labels it `""`. | `numbered_by_position` (as built: the sidecar's counting) |
+| F3 | Verse order differs | `abu` 2ti 4, phm 1, tit 3 | 3 chapters (same set of labels) | The oracle's dict order is the stitched file order (`19..22` first in 2ti 4); the model's is the stitch of `bttwriter`. Cause in the chunk ordering not isolated. | `python_chunk_order` |
+| F4 | Oracle verse is empty, the model has text | `abu` jhn 12:17 and 12:25 | 2 verses | The sidecar's HTML for the verse is empty (`<span class="verse">\n\n</span>`); the USFM has text. Same class as F1/F2 (malformed Writer markup). | none |
+
+Every difference is in the `abu` Writer repositories (a heart-language Bible stitched from chunk files: 19 chapters, 3 verses compared unequal or unmatched, 327 verses of F1 chapters not compared at all); **every verse of the other languages, including Psalms in `en` (poetry, Selah, acrostic headings) and the New Testament in `fr` (Strong's-numbered `\w` words), is equal.** The residue is the Python stitch and the sidecar misreading malformed Writer chunks, not the verse model. The test keeps it as a ratchet (`>= 63,291` exact, `<= 19` label-list differences, `<= 1` verse without counterpart): a change that makes it worse fails CI.
+
+### What this does not prove
+
+* **Equality of paragraphs, not of bytes.** The strictest level the corpus supports without a docx writer. The spaces at a paragraph's edges are stripped on both sides, so they are **not compared**: the Python converter keeps one at some edges, which only the planner's length estimate sees (the core experiment found 13 of 183 cells one character off for that reason). The model carries no edge space; a flag `paragraph_edge_spaces` would add it if stage 2's planner needs it, and the test would then compare unstripped lists.
+* **`\x` cross references**: the corpus has too few to tell whether the sidecar cuts at them as it does at `\f`; `note_gaps` treats `\x` like `\f`, and the result is equal wherever the corpus has one.
+* **Two languages absent from the oracle's verse maps**: nothing outside the 8 language codes above, and only the books those pairs loaded (the whole NT, Genesis, Psalms for `en`).
+* **The `fixed` mode** is not compared with anything (it differs by design); its flags are unit-tested for presets and overrides only.

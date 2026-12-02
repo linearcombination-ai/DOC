@@ -44,6 +44,26 @@ pub struct VerseModel {
     /// part of `text` or `text_doc`. DOC's as-built path puts them inside the verse (defect D34);
     /// [`VerseModel::as_built_text`] reproduces that for the oracle comparison.
     pub headings_after: Vec<String>,
+    /// The verse text cut where a paragraph starts inside the verse (`\q`, `\q2`, `\m`, `\p`, ...) or a `\qs` (Selah) begins: one
+    /// entry per piece, its paragraph marker (the one in force at the start of the verse for the first piece) and its text as the
+    /// mask reads it (whitespace collapsed, notes and markers removed), empty pieces dropped. `text` is these texts run together
+    /// with a space between. For `doc-verse`.
+    pub segments: Vec<Segment>,
+}
+
+/// One piece of a verse: see [`VerseModel::segments`].
+#[derive(Clone, Debug, PartialEq, Eq)]
+pub struct Segment {
+    pub marker: String,
+    pub text: String,
+}
+
+/// Markers that start a paragraph of the verse text: the prose, poetry and list paragraph markers (USFM 3), and `qs` (Selah),
+/// which the sidecar sets in a `div` of its own. Not `b` (a blank line): the sidecar writes two `<br/>` and the text that follows
+/// stays in the paragraph it was in.
+fn starts_line(name: &str) -> bool {
+    let base = name.trim_end_matches(|c: char| c.is_ascii_digit());
+    matches!(base, "p" | "m" | "po" | "pr" | "cls" | "pmo" | "pm" | "pmc" | "pmr" | "pi" | "mi" | "nb" | "pc" | "ph" | "q" | "qr" | "qc" | "qa" | "qm" | "qd" | "lh" | "li" | "lf" | "lim" | "qs")
 }
 
 impl VerseModel {
@@ -298,6 +318,16 @@ pub fn parse_book_with(source: &str, gaps: &Gaps) -> UsfmModel {
     }
 
     let slice = |from: u32, to: u32| -> String { kitchen_gaps::verse_text(&masked, &masked_text, from, to) };
+    // every line-starting marker in the book, in source order, with its name
+    let line_markers: Vec<(u32, String)> = tokens
+        .iter()
+        .filter(|t| matches!(t.kind(), usfm_onion::TokenKind::Marker { .. }))
+        .filter_map(|t| {
+            let raw = source.get(t.start as usize..t.start as usize + usize::from(t.len))?;
+            let name = raw.trim().trim_start_matches('\\').trim_start_matches('+').to_string();
+            starts_line(&name).then_some((t.start, name))
+        })
+        .collect();
 
     for (ci, row) in table.chapters.iter().enumerate().skip(1) {
         let verses_here: Vec<_> = table.verses.iter().filter(|v| usize::from(v.chapter) == usize::from(row.number) && v.at >= row.start && v.at < row.end).collect();
@@ -308,7 +338,21 @@ pub fn parse_book_with(source: &str, gaps: &Gaps) -> UsfmModel {
             let text = slice(v.at, end);
             let (label_doc, rest) = split_designator(&label);
             let text_doc = if rest.is_empty() { text.clone() } else if text.is_empty() { rest.to_string() } else { format!("{rest} {text}") };
-            verses.push(VerseModel { glued: !rest.is_empty(), label_doc, label, first: v.first, last: v.last, text, text_doc, headings_after: Vec::new() });
+            // the pieces: cut at each line-starting marker inside the verse; the first piece takes the paragraph in force at the verse
+            let first_marker = line_markers.iter().rev().find(|(at, _)| *at < v.at).map(|(_, n)| n.clone()).unwrap_or_default();
+            let mut segments: Vec<Segment> = Vec::new();
+            let mut from = v.at;
+            let mut marker = first_marker;
+            let inside: Vec<&(u32, String)> = line_markers.iter().filter(|(at, _)| *at > v.at && *at < end).collect();
+            for (at, name) in inside.iter().map(|m| (m.0, m.1.as_str())).chain(std::iter::once((end, ""))) {
+                let piece = slice(from, at);
+                if !piece.is_empty() {
+                    segments.push(Segment { marker: marker.clone(), text: piece });
+                }
+                from = at;
+                marker = name.to_string();
+            }
+            verses.push(VerseModel { glued: !rest.is_empty(), label_doc, label, first: v.first, last: v.last, text, text_doc, headings_after: Vec::new(), segments });
         }
         let title = table.titles.iter().find(|t| t.at >= row.start && t.at < row.end).map(|t| collapse(&source[t.at as usize..t.end as usize]));
         let label = source[row.label_start as usize..row.label_end as usize].trim().to_string();
