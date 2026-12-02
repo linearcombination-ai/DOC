@@ -203,12 +203,13 @@ def key_of(text: str) -> str:
 MARKER = re.compile(r"^(\d+\.|\u2022)")
 
 
-def pdf_lines(pdf: Pdf) -> list[list[Glyph]]:
-    """Every line of the PDF in reading order (pages in order, top to bottom), spaces dropped."""
+def pdf_lines(pdf: Pdf, body_top: float = 0.0) -> list[list[Glyph]]:
+    """Every line of the PDF in reading order (pages in order, top to bottom), spaces dropped. Lines above `body_top` (pt from the top of the page) are the
+    running header, not paragraphs: the header names the book, which a book-name title of the same words would otherwise be matched with."""
     out: list[list[Glyph]] = []
     for page in pdf.pages:
         for line in lines_of(glyphs(page)):
-            kept = [g for g in line if g.text.strip()]
+            kept = [g for g in line if g.text.strip() and g.top >= body_top]
             if kept:
                 out.append(kept)
     return out
@@ -267,7 +268,7 @@ def check(docx_bytes: bytes, pdf_path: Path, family: str = "Noto Sans") -> Repor
     pdf = plumber.open(pdf_path)
     try:
         paragraphs = [(st, t) for st, t in docx_paragraphs(document)]
-        matches = match_paragraphs(paragraphs, pdf_lines(pdf))
+        matches = match_paragraphs(paragraphs, pdf_lines(pdf, margin - 4))
         by_style: dict[str, list[int]] = {}
         for i, (style, text) in enumerate(paragraphs):
             if len(key_of(text)) >= 4:

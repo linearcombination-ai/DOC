@@ -18,6 +18,8 @@ Groups (each is one CI job of at most 30 minutes; a group stops starting new cas
     limits-heavy  1000 resources (the cap) chosen as the heaviest mix (notes, words, commentary first), at the compose limit and raised
     content       small requests by resource type and size: what each build puts in the document (paragraphs, size, findings)
     tw-ladder     the words (tw) alone, 264 / 528 / 792 / 1000 resources with the raised limit, then the 1000 at the compose limit
+    ui-max        the catalogue's resource count per language (all 66 books, every type the language has), the largest request the wizard can build with two
+                  languages and the largest three-language API request, then the two-language one run at the compose memory limit (docx)
 
 Every case starts from a freshly created stack (containers recreated, output and queue volumes removed, git clones of the content kept), so each
 cgroup's own memory.peak is that case's peak and an out-of-memory kill is visible (memory.events oom_kill, docker State.OOMKilled and RestartCount,
@@ -1197,6 +1199,52 @@ def g_tw_ladder(c: Ctx) -> None:
     whole_bible_case(c, "tw1000_default", reqs, "docx", None, timeout=360, need_s=240, rung=len(tw[:1000]))
 
 
+CATALOGUE_CANDIDATES = ("en", "ceb", "fr", "es-419", "sw", "pt-br", "id", "hi", "ru", "ar", "tpi", "ne", "ta", "te", "bn", "am", "ha", "yo", "zu", "tl")
+
+
+def g_ui_max(c: Ctx) -> None:
+    """What the wizard can build at most, from the real catalogue: the pairs (book, resource type) each language offers over the 66 books; the wizard takes at most two
+    languages and lists the books both have, so its largest request is the best pair of languages over their shared books; an API request can name more languages (the
+    sum of the top three is an upper bound for three). The largest two-language request is then built as the wizard builds it and run at the compose memory limit."""
+    c.bootstrap()
+    books = c.books66()
+    by_lang: dict[str, list[Req]] = {}
+    for lang in CATALOGUE_CANDIDATES:
+        try:
+            reqs = c.lang_requests(lang, books)
+        except RuntimeError:
+            reqs = []
+        if reqs:
+            by_lang[lang] = reqs
+    ranked = sorted(by_lang, key=lambda l: -len(by_lang[l]))
+    types_of = {l: sorted({r["resource_type"] for r in by_lang[l]}) for l in ranked}
+    books_of = {l: {r["book_code"] for r in by_lang[l]} for l in ranked}
+    for l in ranked:
+        log(f"catalogue {l}: {len(by_lang[l])} resources, {len(books_of[l])} books, types {types_of[l]}")
+    best: list[Req] = []
+    best_pair: tuple[str, str] = ("", "")
+    for a, b in itertools.combinations(ranked[:8], 2):
+        shared = books_of[a] & books_of[b]
+        reqs = [r for l in (a, b) for r in by_lang[l] if r["book_code"] in shared]
+        if len(reqs) > len(best):
+            best, best_pair = reqs, (a, b)
+    top3 = sum(len(by_lang[l]) for l in ranked[:3])
+    summary: Json = {
+        "per_language": {l: {"resources": len(by_lang[l]), "books": len(books_of[l]), "types": types_of[l]} for l in ranked},
+        "ui_max_two_languages": {"languages": list(best_pair), "resources": len(best)},
+        "two_largest_unshared_sum": sum(len(by_lang[l]) for l in ranked[:2]),
+        "api_three_languages_upper_bound": top3,
+        "wizard_types": 6,
+    }
+    with open(os.path.join(c.out, "ui_max.json"), "w", encoding="utf-8") as f:
+        json.dump(summary, f, indent=1)
+    log(f"ui-max: {json.dumps(summary)}")
+    if best:
+        reqs = c.plan("ui_max", lambda: best)
+        c.warm(reqs, "ui_max")
+        whole_bible_case(c, "ui_max_default", reqs, "docx", None, timeout=900, need_s=300, rung=len(reqs))
+
+
 GROUPS = {
     "latency": g_latency,
     "concurrency": g_concurrency,
@@ -1209,6 +1257,7 @@ GROUPS = {
     "limits-heavy": g_limits_heavy,
     "content": g_content,
     "tw-ladder": g_tw_ladder,
+    "ui-max": g_ui_max,
 }
 
 
