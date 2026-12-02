@@ -1,5 +1,8 @@
 //! Redis Streams + Lua. One stream (`<ns>:stream`) with one consumer group; the job record is a hash;
 //! a lease key with a TTL says a live worker owns the job; a sorted set holds jobs waiting out a backoff.
+//! Lanes: the DOC kinds (`docx`, `html`) share the stream `<ns>:stream` (unchanged); a kind with a dot in its name (`stet.docx`,
+//! `passages.docx`) has a stream of its own, `<ns>:stream:<kind>`, so a worker that serves only some kinds simply reads only those streams
+//! (`with_kinds`); nothing is read and handed back.
 //! Every state change is one Lua script, so a crash between two steps cannot leave a half-moved job.
 
 use std::collections::BTreeMap;
@@ -15,6 +18,15 @@ use crate::model::{JobFailure, JobView, FAILURE, PENDING, SUCCESS};
 use crate::store::{Claim, EmailClaim, Enqueued, JobStore, Lease, NewJob, QueueHealth, StoreError};
 
 const GROUP: &str = "workers";
+
+/// The job kinds a worker can be told to serve (`DOC_JOBD_KINDS`): DOC's own two, and the two apps' kinds that have a lane of their own.
+pub const DOC_KINDS: [&str; 2] = ["docx", "html"];
+pub const APP_KINDS: [&str; 2] = ["stet.docx", "passages.docx"];
+
+/// The lane (stream) of a kind: `None` is DOC's shared stream.
+pub fn lane_of(kind: &str) -> Option<&str> {
+    kind.contains('.').then_some(kind)
+}
 
 struct Scripts {
     enqueue: Script,
@@ -35,6 +47,8 @@ pub struct RedisStore {
     /// The blocking read gets its own connection: a blocked command would stall a shared multiplexed one.
     reader: Mutex<Option<MultiplexedConnection>>,
     scripts: Arc<Scripts>,
+    /// The streams this store claims from: all lanes, or those of the kinds it was restricted to.
+    read: Vec<String>,
 }
 
 fn unavailable(e: impl std::fmt::Display) -> StoreError {
@@ -116,9 +130,42 @@ impl RedisStore {
             reap: Script::new(include_str!("../lua/reap.lua")),
             email: Script::new(include_str!("../lua/email.lua")),
         };
-        let store = RedisStore { ns: ns.to_string(), client, conn, reader: Mutex::new(None), scripts: Arc::new(scripts) };
+        let mut store = RedisStore { ns: ns.to_string(), client, conn, reader: Mutex::new(None), scripts: Arc::new(scripts), read: Vec::new() };
+        store.read = store.all_streams();
         store.ensure_group().await?;
         Ok(store)
+    }
+
+    /// Restrict what this store claims to `kinds` (`DOC_JOBD_KINDS`): an unknown kind is an error (a typo would leave jobs unserved). DOC's two kinds
+    /// share one lane, so naming either serves both.
+    pub fn with_kinds(mut self, kinds: &[String]) -> Result<RedisStore, StoreError> {
+        let mut read = Vec::new();
+        for kind in kinds {
+            if !DOC_KINDS.contains(&kind.as_str()) && !APP_KINDS.contains(&kind.as_str()) {
+                return Err(StoreError::Unavailable(format!("unknown job kind {kind:?} (known: {})", DOC_KINDS.iter().chain(APP_KINDS.iter()).copied().collect::<Vec<_>>().join(", "))));
+            }
+            let stream = self.stream_for(kind);
+            if !read.contains(&stream) {
+                read.push(stream);
+            }
+        }
+        if read.is_empty() {
+            return Err(StoreError::Unavailable("the list of job kinds is empty".into()));
+        }
+        self.read = read;
+        Ok(self)
+    }
+
+    /// The stream a kind is queued on.
+    fn stream_for(&self, kind: &str) -> String {
+        match lane_of(kind) {
+            Some(lane) => format!("{}:stream:{lane}", self.ns),
+            None => self.k("stream"),
+        }
+    }
+
+    fn all_streams(&self) -> Vec<String> {
+        std::iter::once(self.k("stream")).chain(APP_KINDS.iter().map(|k| self.stream_for(k))).collect()
     }
 
     /// A handle for the pieces that share this Redis (the clone lock).
@@ -145,13 +192,15 @@ impl RedisStore {
     /// Redis restarted without its data (no persistence) or the stream was lost: make the group again.
     async fn ensure_group(&self) -> Result<(), StoreError> {
         let mut c = self.conn.clone();
-        let r: Result<String, redis::RedisError> =
-            redis::cmd("XGROUP").arg("CREATE").arg(self.k("stream")).arg(GROUP).arg("$").arg("MKSTREAM").query_async(&mut c).await;
-        match r {
-            Ok(_) => Ok(()),
-            Err(e) if e.code() == Some("BUSYGROUP") => Ok(()),
-            Err(e) => Err(unavailable(e)),
+        for stream in self.all_streams() {
+            let r: Result<String, redis::RedisError> = redis::cmd("XGROUP").arg("CREATE").arg(&stream).arg(GROUP).arg("$").arg("MKSTREAM").query_async(&mut c).await;
+            match r {
+                Ok(_) => {}
+                Err(e) if e.code() == Some("BUSYGROUP") => {}
+                Err(e) => return Err(unavailable(e)),
+            }
         }
+        Ok(())
     }
 
     async fn job_dedup(&self, id: &str) -> Result<Option<String>, StoreError> {
@@ -169,7 +218,7 @@ impl RedisStore {
             .key(self.job_key(&lease.task_id))
             .key(self.lease_key(&lease.task_id))
             .key(self.inflight_key(&dedup))
-            .key(self.k("stream"))
+            .key(self.stream_for(&lease.kind))
             .arg(&lease.owner)
             .arg(mode)
             .arg(payload)
@@ -192,7 +241,7 @@ impl RedisStore {
             .key(self.job_key(&lease.task_id))
             .key(self.lease_key(&lease.task_id))
             .key(self.inflight_key(&dedup))
-            .key(self.k("stream"))
+            .key(self.stream_for(&lease.kind))
             .key(self.k("delayed"))
             .arg(&lease.owner)
             .arg(mode)
@@ -282,7 +331,7 @@ impl JobStore for RedisStore {
             .enqueue
             .key(self.inflight_key(&job.dedup_key))
             .key(self.job_key(&job.task_id))
-            .key(self.k("stream"))
+            .key(self.stream_for(&job.kind))
             .arg(&job.task_id)
             .arg(&job.kind)
             .arg(&job.payload)
@@ -313,8 +362,8 @@ impl JobStore for RedisStore {
             .arg("BLOCK")
             .arg(ms(block))
             .arg("STREAMS")
-            .arg(self.k("stream"))
-            .arg(">")
+            .arg(&self.read)
+            .arg(vec![">"; self.read.len()])
             .query_async(rc)
             .await;
         let reply = match reply {
@@ -330,11 +379,11 @@ impl JobStore for RedisStore {
         };
         drop(guard);
         let Some(reply) = reply else { return Ok(None) };
-        let Some(entry) = reply.keys.into_iter().next().and_then(|k| k.ids.into_iter().next()) else { return Ok(None) };
+        let Some((stream, entry)) = reply.keys.into_iter().find_map(|k| k.ids.into_iter().next().map(|e| (k.key, e))) else { return Ok(None) };
         let Some(task_id) = entry.get::<String>("id") else {
             // A message without an id cannot be matched to a job: drop it so it cannot loop.
             let mut c = self.conn.clone();
-            let _: Result<i64, _> = redis::cmd("XACK").arg(self.k("stream")).arg(GROUP).arg(&entry.id).query_async(&mut c).await;
+            let _: Result<i64, _> = redis::cmd("XACK").arg(&stream).arg(GROUP).arg(&entry.id).query_async(&mut c).await;
             return Ok(None);
         };
         let owner = format!("{worker}#{worker_tag}");
@@ -344,7 +393,7 @@ impl JobStore for RedisStore {
             .claim
             .key(self.job_key(&task_id))
             .key(self.lease_key(&task_id))
-            .key(self.k("stream"))
+            .key(&stream)
             .arg(&task_id)
             .arg(&entry.id)
             .arg(&owner)
@@ -355,11 +404,11 @@ impl JobStore for RedisStore {
             .map_err(unavailable)?;
         Ok(claimed.map(|(kind, payload, attempt, request_id)| Claim {
             task_id: task_id.clone(),
-            kind,
             payload,
             attempt: u32::try_from(attempt).unwrap_or(u32::MAX),
             request_id,
-            lease: Lease { task_id, stream_id: entry.id, owner },
+            lease: Lease { task_id, stream_id: entry.id, owner, kind: kind.clone() },
+            kind,
         }))
     }
 
@@ -414,27 +463,31 @@ impl JobStore for RedisStore {
 
     async fn promote_due(&self, max: usize) -> Result<u32, StoreError> {
         let mut c = self.conn.clone();
-        let n: i64 = self.scripts.promote.key(self.k("delayed")).key(self.k("stream")).arg(max).arg(format!("{}:job:", self.ns)).invoke_async(&mut c).await.map_err(unavailable)?;
+        let n: i64 = self.scripts.promote.key(self.k("delayed")).key(self.k("stream")).arg(max).arg(format!("{}:job:", self.ns)).arg(self.k("stream")).invoke_async(&mut c).await.map_err(unavailable)?;
         Ok(u32::try_from(n).unwrap_or(0))
     }
 
     async fn reap_stalled(&self, worker: &str, min_idle: Duration, max: usize) -> Result<u32, StoreError> {
         let mut c = self.conn.clone();
-        let n: i64 = self
-            .scripts
-            .reap
-            .key(self.k("stream"))
-            .key(self.k("stats"))
-            .arg(GROUP)
-            .arg(format!("{}:job:", self.ns))
-            .arg(format!("{}:lease:", self.ns))
-            .arg(ms(min_idle))
-            .arg(max)
-            .arg(worker)
-            .invoke_async(&mut c)
-            .await
-            .map_err(unavailable)?;
-        Ok(u32::try_from(n).unwrap_or(0))
+        let mut total = 0u32;
+        for stream in &self.read {
+            let n: i64 = self
+                .scripts
+                .reap
+                .key(stream)
+                .key(self.k("stats"))
+                .arg(GROUP)
+                .arg(format!("{}:job:", self.ns))
+                .arg(format!("{}:lease:", self.ns))
+                .arg(ms(min_idle))
+                .arg(max)
+                .arg(worker)
+                .invoke_async(&mut c)
+                .await
+                .map_err(unavailable)?;
+            total = total.saturating_add(u32::try_from(n).unwrap_or(0));
+        }
+        Ok(total)
     }
 
     async fn status(&self, task_id: &str) -> Result<Option<JobView>, StoreError> {
@@ -466,14 +519,20 @@ impl JobStore for RedisStore {
 
     async fn health(&self) -> Result<QueueHealth, StoreError> {
         let mut c = self.conn.clone();
-        let len: u64 = redis::cmd("XLEN").arg(self.k("stream")).query_async(&mut c).await.map_err(unavailable)?;
-        let pending: (u64, Option<String>, Option<String>, Option<Vec<(String, String)>>) =
-            redis::cmd("XPENDING").arg(self.k("stream")).arg(GROUP).query_async(&mut c).await.map_err(unavailable)?;
+        let now_ms = std::time::SystemTime::now().duration_since(std::time::UNIX_EPOCH).map(ms).unwrap_or(0);
+        let (mut queued, mut running, mut oldest_age) = (0u64, 0u64, 0u64);
+        for stream in self.all_streams() {
+            let len: u64 = redis::cmd("XLEN").arg(&stream).query_async(&mut c).await.map_err(unavailable)?;
+            let pending: (u64, Option<String>, Option<String>, Option<Vec<(String, String)>>) =
+                redis::cmd("XPENDING").arg(&stream).arg(GROUP).query_async(&mut c).await.map_err(unavailable)?;
+            let oldest: Vec<(String, Vec<String>)> = redis::cmd("XRANGE").arg(&stream).arg("-").arg("+").arg("COUNT").arg(1).query_async(&mut c).await.map_err(unavailable)?;
+            queued += len.saturating_sub(pending.0);
+            running += pending.0;
+            let age = oldest.first().and_then(|(id, _)| id.split('-').next().and_then(|m| m.parse::<u64>().ok())).map_or(0, |t| now_ms.saturating_sub(t));
+            oldest_age = oldest_age.max(age);
+        }
         let delayed: u64 = redis::cmd("ZCARD").arg(self.k("delayed")).query_async(&mut c).await.map_err(unavailable)?;
         let stalled: Option<u64> = redis::cmd("HGET").arg(self.k("stats")).arg("stalled_recovered").query_async(&mut c).await.map_err(unavailable)?;
-        let oldest: Vec<(String, Vec<String>)> = redis::cmd("XRANGE").arg(self.k("stream")).arg("-").arg("+").arg("COUNT").arg(1).query_async(&mut c).await.map_err(unavailable)?;
-        let now_ms = std::time::SystemTime::now().duration_since(std::time::UNIX_EPOCH).map(|d| ms(d)).unwrap_or(0);
-        let oldest_age = oldest.first().and_then(|(id, _)| id.split('-').next().and_then(|m| m.parse::<u64>().ok())).map(|t| now_ms.saturating_sub(t)).unwrap_or(0);
-        Ok(QueueHealth { queued: len.saturating_sub(pending.0), running: pending.0, delayed, stalled_recovered_total: stalled.unwrap_or(0), oldest_queued_age_ms: oldest_age })
+        Ok(QueueHealth { queued, running, delayed, stalled_recovered_total: stalled.unwrap_or(0), oldest_queued_age_ms: oldest_age })
     }
 }

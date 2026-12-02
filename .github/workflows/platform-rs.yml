@@ -832,7 +832,7 @@ jobs:
         run: |
           mkdir -p ../ci-out
           docker compose up -d --no-build
-          bash ci/wait-healthy.sh 300 valkey api worker gateway frontend
+          bash ci/wait-healthy.sh 300 valkey api worker worker-apps gateway frontend
           docker stats --no-stream --format 'table {{.Name}}\t{{.MemUsage}}\t{{.MemPerc}}\t{{.CPUPerc}}\t{{.PIDs}}' | tee ../ci-out/ops-stats-at-rest.txt
       - name: Scenarios
         working-directory: platform-rs

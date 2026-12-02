@@ -68,6 +68,8 @@ pub struct JobdConfig {
     pub ops_addr: Option<String>,
     /// Share clones between worker processes through the store's lock (default on; off is the test control).
     pub clone_lock: bool,
+    /// `DOC_JOBD_KINDS`: the job kinds this worker claims (`None`: every kind). A typo is a start-up error.
+    pub kinds: Option<Vec<String>>,
 }
 
 #[derive(Debug, thiserror::Error)]
@@ -106,6 +108,18 @@ impl Env<'_> {
     fn ms(&mut self, name: &str, default: Duration, lo_ms: u64, hi_ms: u64) -> Duration {
         let d = u64::try_from(default.as_millis()).unwrap_or(u64::MAX);
         Duration::from_millis(self.num(name, d, lo_ms, hi_ms))
+    }
+    /// A comma list of job kinds, each one that a worker can serve.
+    fn kinds(&mut self, name: &str) -> Option<Vec<String>> {
+        let raw = self.get(name)?.to_string();
+        let list = parse_kinds(&raw);
+        match list {
+            Ok(l) => Some(l),
+            Err(why) => {
+                self.bad(name, &raw, &why);
+                None
+            }
+        }
     }
     fn flag(&mut self, name: &str, default: bool) -> bool {
         match self.get(name).map(str::to_string) {
@@ -315,8 +329,9 @@ impl JobdConfig {
         let janitor_every = e.ms("DOC_JOBD_JANITOR_EVERY_MS", Duration::from_secs(300), 100, 86_400_000);
         let ops_addr = e.get("DOC_JOBD_OPS_ADDR").map(str::to_string);
         let clone_lock = e.flag("DOC_JOBD_CLONE_LOCK", true);
+        let kinds = e.kinds("DOC_JOBD_KINDS");
         if e.problems.is_empty() {
-            Ok(JobdConfig { role, store, redis, namespace, runner: r, pipeline, beat_every, output_grace, janitor_every, ops_addr, clone_lock })
+            Ok(JobdConfig { role, store, redis, namespace, runner: r, pipeline, beat_every, output_grace, janitor_every, ops_addr, clone_lock, kinds })
         } else {
             Err(JobdConfigError(e.problems))
         }
@@ -348,5 +363,33 @@ mod worker_id_tests {
         let (a, b) = (fresh_worker_id(), fresh_worker_id());
         assert_ne!(a, b);
         assert!(a.starts_with(&format!("w{}-", std::process::id())));
+    }
+}
+
+/// `docx,html` or `stet.docx, passages.docx`: the kinds named, without repeats; an unknown or empty name is an error that lists the known ones.
+pub fn parse_kinds(raw: &str) -> Result<Vec<String>, String> {
+    let known: Vec<&str> = crate::redis_store::DOC_KINDS.iter().chain(crate::redis_store::APP_KINDS.iter()).copied().collect();
+    let mut out: Vec<String> = Vec::new();
+    for part in raw.split(',').map(str::trim) {
+        if !known.contains(&part) {
+            return Err(format!("{part:?} is not a job kind a worker serves (known: {})", known.join(", ")));
+        }
+        if !out.iter().any(|k| k == part) {
+            out.push(part.to_string());
+        }
+    }
+    Ok(out)
+}
+
+#[cfg(test)]
+mod kinds_tests {
+    use super::parse_kinds;
+
+    #[test]
+    fn kinds_are_a_comma_list_of_known_names() {
+        assert_eq!(parse_kinds("docx, html,docx"), Ok(vec!["docx".to_string(), "html".to_string()]));
+        assert_eq!(parse_kinds("stet.docx,passages.docx"), Ok(vec!["stet.docx".to_string(), "passages.docx".to_string()]));
+        assert!(parse_kinds("stet.doc").is_err_and(|e| e.contains("known: docx, html, stet.docx, passages.docx")));
+        assert!(parse_kinds("docx,").is_err(), "an empty name is a typo");
     }
 }

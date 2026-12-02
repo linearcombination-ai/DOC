@@ -12,4 +12,8 @@ unsafe_code = "forbid"
 [dependencies]
 doc-model = { path = "../doc-model" }
 serde_json = "1"
+fancy-regex = "0.14"
+unicode-general-category = "1"
 usfm_onion = { path = "../../_exp/kitchen/onion" }
+bttwriter = { path = "../../_exp/kitchen/bttwriter" }
+mise = { path = "../../_exp/kitchen/mise" }

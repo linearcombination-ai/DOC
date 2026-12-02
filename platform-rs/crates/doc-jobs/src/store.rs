@@ -52,6 +52,8 @@ pub struct Lease {
     pub task_id: String,
     pub stream_id: String,
     pub owner: String,
+    /// The job's kind: it says which stream (lane) the delivery is on.
+    pub kind: String,
 }
 
 #[derive(Clone, Debug, Default, PartialEq, Eq)]

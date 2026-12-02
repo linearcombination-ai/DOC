@@ -13,6 +13,7 @@ use std::time::{Duration, Instant};
 use doc_acquire::GitAcquirer;
 use doc_app::App;
 use doc_catalog::{CatalogStats, HttpCatalog};
+use doc_jobs::dispatch::{Dispatch, NotServed};
 use doc_jobs::api::{ops_routes, request_id_mw, routes, JobsApi};
 use doc_jobs::config::{JobdConfig, Role, StoreKind};
 use doc_jobs::lock::{MemLock, RedisLock};
@@ -149,7 +150,12 @@ async fn run<S: JobStore>(store: Arc<S>, store_kind: &'static str, cfg: JobdConf
         // Scratch of dead attempts: older than two job ceilings cannot belong to a live attempt.
         let swept = pc.dirs.sweep_scratch(cfg.runner.job_ceiling * 2);
         info!(swept, output = %pc.dirs.output.display(), "worker starting; scratch of dead attempts removed");
-        let handler = Arc::new(DocPipeline { app: app.clone(), cfg: pc.clone(), store: store.clone() });
+        // the DOC pipeline serves the DOC kinds; the two apps' kinds have no service yet (later stages): a job of one fails permanently and says so
+        let handler = Arc::new(Dispatch {
+            default: DocPipeline { app: app.clone(), cfg: pc.clone(), store: store.clone() },
+            other: NotServed,
+            other_kinds: doc_jobs::redis_store::APP_KINDS.iter().map(|k| (*k).to_string()).collect(),
+        });
         let runner = Runner::new(store.clone(), handler, cfg.runner.clone());
         let r2 = runner.clone();
         running = Arc::new(move || r2.running_jobs());
@@ -216,7 +222,8 @@ async fn run<S: JobStore>(store: Arc<S>, store_kind: &'static str, cfg: JobdConf
 
 fn summary(cfg: &JobdConfig, config: &Config) -> String {
     format!(
-        "role={} store={:?} redis={} namespace={} addr={} output={} core_mode={:?} concurrency={} lease_ms={} max_attempts={} drain_ms={} fresh_for_s={} max_body={} min_free_mb={} email_enabled={}",
+        "kinds={} role={} store={:?} redis={} namespace={} addr={} output={} core_mode={:?} concurrency={} lease_ms={} max_attempts={} drain_ms={} fresh_for_s={} max_body={} min_free_mb={} email_enabled={}",
+        cfg.kinds.as_ref().map_or_else(|| "all".to_string(), |k| k.join(",")),
         cfg.role.as_str(),
         cfg.store,
         redact(&cfg.redis.url),
@@ -325,13 +332,22 @@ fn main() -> std::process::ExitCode {
             }
         }
         match cfg.store {
-            StoreKind::Memory => run(Arc::new(MemStore::new()), "memory", cfg.clone(), config, Some(MemLock::new(Duration::from_secs(30)) as Arc<dyn RepoLock>)).await,
+            StoreKind::Memory => run(Arc::new(match &cfg.kinds { Some(k) => MemStore::new().with_kinds(k), None => MemStore::new() }), "memory", cfg.clone(), config, Some(MemLock::new(Duration::from_secs(30)) as Arc<dyn RepoLock>)).await,
             StoreKind::Redis => {
                 // Redis may be down when the process starts (a deploy order, a restart): wait, do not die.
                 let mut n = 0u32;
                 let store = loop {
                     match RedisStore::connect_with(&cfg.redis, &cfg.namespace).await {
-                        Ok(s) => break s,
+                        Ok(s) => match &cfg.kinds {
+                            Some(kinds) => match s.with_kinds(kinds) {
+                                Ok(s) => break s,
+                                Err(err) => {
+                                    error!(error = %err, "DOC_JOBD_KINDS is not usable");
+                                    return std::process::ExitCode::from(2);
+                                }
+                            },
+                            None => break s,
+                        },
                         Err(err) => {
                             n += 1;
                             error!(error = %err, attempt = n, redis = %redact(&cfg.redis.url), "cannot reach Redis; retrying");
