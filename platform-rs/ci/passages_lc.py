@@ -120,7 +120,7 @@ def run_request(name: str, body: bytes, side: dict[str, str], out: Path, timeout
     if state == "SUCCESS" and result:
         fname = result.rsplit("/", 1)[-1]
         if "." not in fname:
-            fname += ".docx"  # the task's result is the document request key; the file is <key>.docx
+            fname = f"passages_{fname}.docx"  # the task's result is the document request key; the file is passages_<key>.docx
         fstatus, content = call("GET", f"{side['files']}/{fname}")
         rec["file_status"] = fstatus
         if fstatus == 200:
