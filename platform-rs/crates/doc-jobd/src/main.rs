@@ -150,10 +150,23 @@ async fn run<S: JobStore>(store: Arc<S>, store_kind: &'static str, cfg: JobdConf
         // Scratch of dead attempts: older than two job ceilings cannot belong to a live attempt.
         let swept = pc.dirs.sweep_scratch(cfg.runner.job_ceiling * 2);
         info!(swept, output = %pc.dirs.output.display(), "worker starting; scratch of dead attempts removed");
-        // the DOC pipeline serves the DOC kinds; the two apps' kinds have no service yet (later stages): a job of one fails permanently and says so
+        // the DOC pipeline serves the DOC kinds; `passages.docx` is served by the Passages handler (job JSON for now); `stet.docx` has no service yet
+        // (a later stage): a job of that kind fails permanently and says so
+        let passages_compat = match doc_passages::Compat::from_env() {
+            Ok(c) => c,
+            Err(e) => {
+                eprintln!("DOC_PASSAGES_MODE / DOC_PASSAGES_COMPAT: {e}");
+                std::process::exit(2);
+            }
+        };
+        info!(flags = ?passages_compat.on(), "passages flag set resolved");
+        let passages = doc_passages_handler::PassagesHandler {
+            app: app.clone(),
+            cfg: doc_passages_handler::PassagesConfig { dirs: pc.dirs.clone(), fresh_for: pc.fresh_for, locate: pc.stages.locate, provision: pc.stages.provision, compat: passages_compat, clock: pc.clock.clone() },
+        };
         let handler = Arc::new(Dispatch {
             default: DocPipeline { app: app.clone(), cfg: pc.clone(), store: store.clone() },
-            other: NotServed,
+            other: Dispatch { default: NotServed, other: passages, other_kinds: vec![doc_passages_handler::KIND_PASSAGES.to_string()] },
             other_kinds: doc_jobs::redis_store::APP_KINDS.iter().map(|k| (*k).to_string()).collect(),
         });
         let runner = Runner::new(store.clone(), handler, cfg.runner.clone());

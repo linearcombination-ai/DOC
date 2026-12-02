@@ -21,12 +21,14 @@ CRATES = Path(__file__).resolve().parents[1] / "crates"
 # the two apps' logic crates and their service crates
 APPS = ("doc-passages", "doc-stet")
 SVC = ("doc-passages-svc", "doc-stet-svc")
+# the Passages job handler (stage 2): a shell crate (worker I/O) that is not the HTTP service of stage 4
+HANDLERS = ("doc-passages-handler",)
 # crates that only the new code may use; DOC's own path must never depend on them
-NEW = ("doc-verse", "doc-wordread", "doc-wordtable", "doc-passages", "doc-stet", "doc-passages-svc", "doc-stet-svc")
+NEW = ("doc-verse", "doc-wordread", "doc-wordtable", "doc-passages", "doc-stet", "doc-passages-svc", "doc-stet-svc", "doc-passages-handler")
 # DOC's own path
 DOC_OWN = ("doc-app", "doc-shell", "doc-interleave", "doc-md", "doc-request", "doc-lookup", "doc-ports", "doc-model", "doc-contract", "doc-canon", "doc-docx", "doc-look")
 # shells: processes, routes, workers
-SHELLS = ("doc-shell", "doc-app", "doc-jobd", "doc-jobs", "doc-e2e", *SVC)
+SHELLS = ("doc-shell", "doc-app", "doc-jobd", "doc-jobs", "doc-e2e", *SVC, *HANDLERS)
 # what the apps' logic crates (and the verse layer) must not reach for: DOC's interleaver, markdown engine, kitchen adapter and docx writer
 NOT_FOR_APPS = ("doc-interleave", "doc-md", "doc-canon", "doc-docx")
 # what a logic crate of an app may depend on (everything else in the workspace is refused)

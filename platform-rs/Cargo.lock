@@ -617,6 +617,8 @@ dependencies = [
  "doc-docx",
  "doc-jobs",
  "doc-kitchen",
+ "doc-passages",
+ "doc-passages-handler",
  "doc-ports",
  "doc-shell",
  "futures",
@@ -734,6 +736,26 @@ dependencies = [
  "sha2 0.11.1",
  "thiserror",
  "unicode-general-category",
+]
+
+[[package]]
+name = "doc-passages-handler"
+version = "0.0.4"
+dependencies = [
+ "doc-app",
+ "doc-canon",
+ "doc-contract",
+ "doc-jobs",
+ "doc-lookup",
+ "doc-model",
+ "doc-passages",
+ "doc-ports",
+ "doc-usfm",
+ "doc-verse",
+ "serde_json",
+ "tempfile",
+ "tokio",
+ "tracing",
 ]
 
 [[package]]

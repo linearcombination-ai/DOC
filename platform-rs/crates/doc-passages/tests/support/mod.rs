@@ -1,5 +1,5 @@
 //! Shared test helpers: the committed fixtures (`fixtures/stet-passages/*.json.gz`) and the Python-side reading of a verse's HTML.
-#![allow(dead_code)]
+#![allow(dead_code, clippy::unwrap_used, clippy::expect_used, clippy::panic)]
 
 use std::io::Read;
 use std::path::PathBuf;
