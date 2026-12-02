@@ -386,6 +386,13 @@ pub fn attach_book_names(parts: &mut Value, names: &[(String, String, String)]) 
     }
 }
 
+/// The name of the first requested resource's book in its language, for a document none of whose parts names a book (Translation Words in link mode
+/// leave the body empty): kitchen's name for the language, else the English one.
+fn first_book_fallback(first: &doc_request::request::ResourceRequest) -> String {
+    let names = header_book_names(std::slice::from_ref(first), Vec::new(), &doc_canon::KitchenCanon::new(), &mut Vec::new());
+    names.into_iter().next().map_or_else(|| first.book.english_name().to_string(), |(_, _, n)| n)
+}
+
 /// The book the document as a whole is about: the name of the first part that has one, else the English name of the first requested book.
 pub fn document_book_name(parts: &Value, first_book_english: &str) -> String {
     parts
@@ -634,7 +641,7 @@ impl<C: Catalog, A: Acquirer, S: JobStore> DocPipeline<C, A, S> {
                 request_id: ctx.request_id.clone(),
                 request_key: key.clone(),
                 output_path: out_scratch.clone(),
-                book_name: document_book_name(&parts, first.book.english_name()),
+                book_name: document_book_name(&parts, &first_book_fallback(first)),
                 title1: title1.clone(),
                 title2: title2.clone(),
                 year: self.cfg.clock.year(),
@@ -694,7 +701,7 @@ impl<C: Catalog, A: Acquirer, S: JobStore> DocPipeline<C, A, S> {
         let core_limit = self.cfg.stages.parse + self.cfg.stages.assemble;
         let out = self.stage(ctx, key, "core", core_limit, self.core(ctx, p, &located, &prov, "proposed_look", true, scratch)).await?;
         let first = &p.valid.resources[0];
-        let book = document_book_name(&out.parts, first.book.english_name());
+        let book = document_book_name(&out.parts, &first_book_fallback(first));
         Ok(LookData { parts: out.parts, book, title1: out.title1, title2: out.title2 })
     }
 
