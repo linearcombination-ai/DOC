@@ -106,8 +106,9 @@ if want appkill; then
   wait_app() { lg wait "$1" "$2" "$3" | appstate; } # task id, timeout, stet|passages
   for how in kill crash; do
     t=$(now)
-    sid=$(lg submit stet $([ "$how" = kill ] && echo 0 || echo 4) 2>/dev/null) || sid=$(lg submit stet 0)
-    pid=$(lg submit passages $([ "$how" = kill ] && echo 0 || echo 1))
+    if [ "$how" = kill ]; then spick=0; ppick=0; else spick=4; ppick=1; fi
+    sid=$(lg submit stet "$spick" 2>/dev/null) || sid=$(lg submit stet 0)
+    pid=$(lg submit passages "$ppick")
     sst=$(until_app "$sid" stet 90); pst=$(until_app "$pid" passages 90)
     echo "appkill($how): stet $sid in '$sst', passages $pid in '$pst' when worker-apps is killed"
     if [ "$how" = kill ]; then docker kill -s KILL "$(cid worker-apps)" >/dev/null 2>&1; before=0
@@ -121,7 +122,7 @@ if want appkill; then
     fi
     wait_running worker-apps 120
     # a DOC document on the other worker, made while the apps worker was down and coming back
-    did=$(lg submit doc $(( 30 + $([ "$how" = kill ] && echo 0 || echo 1) ))); dstate=$(lg wait "$did" 240 | appstate)
+    did=$(lg submit doc $(( 30 + ppick ))); dstate=$(lg wait "$did" 240 | appstate)
     sres=$(wait_app "$sid" 600 stet); pres=$(wait_app "$pid" 600 passages)
     docker compose logs --no-color --timestamps worker-apps > "$OUT/ops-appkill-$how-worker-apps.log" 2>&1
     if [ "$sres" = SUCCESS ] && [ "$pres" = SUCCESS ] && [ "$dstate" = SUCCESS ]; then
@@ -129,7 +130,7 @@ if want appkill; then
     else bad "appkill-$how-midjob-recovery" "$(( $(now) - t ))" "stet=$sres passages=$pres doc=$dstate"; fi
     # the same request again is the cached document: same key, and no new work
     t=$(now)
-    sid2=$(lg submit stet $([ "$how" = kill ] && echo 0 || echo 4)); sres2=$(wait_app "$sid2" 120 stet)
+    sid2=$(lg submit stet "$spick"); sres2=$(wait_app "$sid2" 120 stet)
     k1=$(curl -fsS "$API/stet/task_status/$sid" | python3 -c 'import sys,json; print(json.load(sys.stdin).get("result"))' 2>/dev/null)
     k2=$(curl -fsS "$API/stet/task_status/$sid2" | python3 -c 'import sys,json; print(json.load(sys.stdin).get("result"))' 2>/dev/null)
     if [ "$sres2" = SUCCESS ] && [ -n "$k1" ] && [ "$k1" = "$k2" ]; then pass "appkill-$how-cache-hit" "$(( $(now) - t ))" "the repeated STET request returned the same document key ($k1)"; else bad "appkill-$how-cache-hit" "$(( $(now) - t ))" "keys '$k1' and '$k2', state $sres2"; fi
