@@ -1,0 +1,8 @@
+# The build context is platform-rs/: send only what the image needs (the package, the kit, the contract the client is checked against)
+*
+!frontend-stet
+!frontend-kit
+!contract/stet-openapi.json
+frontend-stet/node_modules
+frontend-stet/.svelte-kit
+frontend-stet/build

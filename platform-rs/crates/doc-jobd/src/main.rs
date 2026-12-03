@@ -260,7 +260,20 @@ async fn run<S: JobStore>(store: Arc<S>, store_kind: &'static str, cfg: JobdConf
                 min_free_bytes: cfg.pipeline.limits.min_free_bytes,
             },
         ));
-        let extra = routes(api.clone()).merge(doc_passages_svc::routes(passages_svc));
+        // the STET service (doc-stet-svc): same pattern, its own OpenAPI document; the flag set is the worker's (the key of a request depends on it)
+        let stet_svc = Arc::new(doc_stet_svc::StetSvc::new(
+            app.clone(),
+            store.clone(),
+            doc_stet_svc::StetSvcConfig {
+                stet_dir: std::path::PathBuf::from(std::env::var("DOC_STET_DIR").unwrap_or_else(|_| "backend/stet/data".to_string())),
+                compat: stet_compat,
+                mode: config.app.default_mode,
+                in_flight_ttl: cfg.runner.in_flight_ttl,
+                output_dir: cfg.pipeline.dirs.output.clone(),
+                min_free_bytes: cfg.pipeline.limits.min_free_bytes,
+            },
+        ));
+        let extra = routes(api.clone()).merge(doc_passages_svc::routes(passages_svc)).merge(doc_stet_svc::routes(stet_svc));
         let (router, _openapi) = build_with(shared, &config.cors_origins, Some(extra), Some(<doc_contract::jobs::JobsApiDoc as utoipa::OpenApi>::openapi()));
         let router = router.layer(axum::middleware::from_fn(request_id_mw));
         match serve(router, &config.addr, sd_rx.clone(), "api").await {
@@ -337,6 +350,19 @@ fn main() -> std::process::ExitCode {
     if args.get(1).map(String::as_str) == Some("print-passages-openapi") {
         // the Passages service's own contract (no configuration needed: the document is static)
         return match doc_passages_svc::openapi().to_pretty_json() {
+            Ok(j) => {
+                println!("{j}");
+                std::process::ExitCode::SUCCESS
+            }
+            Err(e) => {
+                eprintln!("cannot serialise the OpenAPI document: {e}");
+                std::process::ExitCode::from(1)
+            }
+        };
+    }
+    if args.get(1).map(String::as_str) == Some("print-stet-openapi") {
+        // the STET service's own contract (static, like the Passages one)
+        return match doc_stet_svc::openapi().to_pretty_json() {
             Ok(j) => {
                 println!("{j}");
                 std::process::ExitCode::SUCCESS

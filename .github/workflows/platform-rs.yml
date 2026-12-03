@@ -117,7 +117,7 @@ jobs:
       - name: hadolint
         working-directory: platform-rs
         run: |
-          for f in containers/core.Dockerfile containers/gateway/Dockerfile frontend-passages/Dockerfile; do echo "== $f"; hadolint --config .hadolint.yaml "$f"; done
+          for f in containers/core.Dockerfile containers/gateway/Dockerfile frontend-passages/Dockerfile frontend-stet/Dockerfile; do echo "== $f"; hadolint --config .hadolint.yaml "$f"; done
       - name: actionlint
         run: actionlint .github/workflows/platform-rs.yml
       - name: compose files (schema and docker compose config)
@@ -169,6 +169,17 @@ jobs:
           npm run lint:fence
           # the rule fires: a synthetic file that reaches into DOC's frontend and a DOC store is refused
           printf "import a from '../../../frontend/src/lib/utils'\nimport b from '\$lib/stores/LanguagesStore'\n" > src/lib/zz-fence-probe.ts
+          if npm run lint:fence >/dev/null 2>&1; then echo "the fence rule did not fire"; exit 1; fi
+          rm src/lib/zz-fence-probe.ts
+          npm run check
+      - name: "frontend-stet: dependencies, the generated API client is what the contract says, the fence rule fires and holds, svelte-check"
+        working-directory: platform-rs/frontend-stet
+        run: |
+          npm ci --no-audit --no-fund
+          npm run check:api
+          npm run lint:fence
+          # the rule fires: a synthetic file that reaches into DOC's frontend is refused
+          printf "import a from '../../../frontend/src/lib/utils'\n" > src/lib/zz-fence-probe.ts
           if npm run lint:fence >/dev/null 2>&1; then echo "the fence rule did not fire"; exit 1; fi
           rm src/lib/zz-fence-probe.ts
           npm run check
@@ -398,6 +409,11 @@ jobs:
             context: platform-rs
             file: platform-rs/frontend-passages/Dockerfile
             tag: doc-rs/frontend-passages:local
+          # the STET UI: same pattern (context platform-rs; the contract it is generated from)
+          - name: frontend-stet
+            context: platform-rs
+            file: platform-rs/frontend-stet/Dockerfile
+            tag: doc-rs/frontend-stet:local
     steps:
       - uses: actions/checkout@v4
       - uses: docker/setup-buildx-action@v3
@@ -410,7 +426,7 @@ jobs:
           file: ${{ matrix.file }}
           tags: ${{ matrix.tag }}
           target: ${{ matrix.target }}
-          build-args: ${{ (matrix.name == 'frontend' || matrix.name == 'frontend-passages') && 'PUBLIC_DOC_VERSION_ARG=rs-build' || '' }}
+          build-args: ${{ (matrix.name == 'frontend' || matrix.name == 'frontend-passages' || matrix.name == 'frontend-stet') && 'PUBLIC_DOC_VERSION_ARG=rs-build' || '' }}
           outputs: type=docker,dest=${{ runner.temp }}/${{ matrix.name }}.tar
           cache-from: type=gha,scope=rs-${{ matrix.name }}
           cache-to: type=gha,scope=rs-${{ matrix.name }},mode=max
@@ -461,7 +477,7 @@ jobs:
         run: |
           start=$(date +%s)
           docker compose up -d --no-build
-          bash ci/wait-healthy.sh 300 valkey api worker gateway frontend frontend-passages
+          bash ci/wait-healthy.sh 300 valkey api worker gateway frontend frontend-passages frontend-stet
           echo "up_seconds=$(( $(date +%s) - start ))" | tee -a "$GITHUB_STEP_SUMMARY"
       - name: Versions (docker, compose, runtimes inside the containers)
         working-directory: platform-rs
@@ -778,7 +794,7 @@ jobs:
         run: |
           mkdir -p -m 0777 ../ci-out ../e2e-results
           docker compose up -d --no-build
-          bash ci/wait-healthy.sh 300 valkey api worker gateway frontend frontend-passages
+          bash ci/wait-healthy.sh 300 valkey api worker gateway frontend frontend-passages frontend-stet
           bash ci/stats-sampler.sh ../ci-out/stats.csv 5 &
       - name: DOC's Playwright tests against the Rust stack
         run: |
@@ -831,7 +847,7 @@ jobs:
         run: |
           mkdir -p -m 0777 ../ci-out ../e2e-results
           docker compose up -d --no-build
-          bash ci/wait-healthy.sh 300 valkey api worker worker-apps gateway frontend frontend-passages
+          bash ci/wait-healthy.sh 300 valkey api worker worker-apps gateway frontend frontend-passages frontend-stet
       - name: Passages tests, all but the two that read DOC's normalised names
         run: |
           set +e
@@ -843,7 +859,7 @@ jobs:
       - name: The same stack with DOC's book-name rule (DOC_BOOK_NAME_RULE=doc), the two tests that read DOC's normalised names
         run: |
           set +e
-          ( cd platform-rs && docker compose down && DOC_BOOK_NAME_RULE=doc docker compose up -d --no-build && bash ci/wait-healthy.sh 300 valkey api worker worker-apps gateway frontend frontend-passages )
+          ( cd platform-rs && docker compose down && DOC_BOOK_NAME_RULE=doc docker compose up -d --no-build && bash ci/wait-healthy.sh 300 valkey api worker worker-apps gateway frontend frontend-passages frontend-stet )
           docker run --rm --network host --ipc host -e CI=true -e PLAYWRIGHT_JUNIT_OUTPUT_NAME=/results/junit-doc-names.xml -v "$PWD/e2e-results:/results" wycliffeassociates/doc-ui-tests:local \
             sh -c 'exec npx playwright test --reporter=list,junit --grep "OT rg1, rg3, and rg4|checkboxes are only shown" passages_test' 2>&1 | tee ci-out/playwright-doc-names.txt
           code=${PIPESTATUS[0]}
@@ -972,7 +988,7 @@ jobs:
         run: |
           mkdir -p ../ci-out
           docker compose up -d --no-build
-          bash ci/wait-healthy.sh 300 valkey api worker worker-apps gateway frontend frontend-passages
+          bash ci/wait-healthy.sh 300 valkey api worker worker-apps gateway frontend frontend-passages frontend-stet
           docker stats --no-stream --format 'table {{.Name}}\t{{.MemUsage}}\t{{.MemPerc}}\t{{.CPUPerc}}\t{{.PIDs}}' | tee ../ci-out/ops-stats-at-rest.txt
       - name: Scenarios
         working-directory: platform-rs
@@ -1466,7 +1482,7 @@ jobs:
         run: |
           mkdir -p -m 0777 ../ci-out ../shots
           docker compose up -d --no-build
-          bash ci/wait-healthy.sh 300 valkey api worker gateway frontend frontend-passages
+          bash ci/wait-healthy.sh 300 valkey api worker gateway frontend frontend-passages frontend-stet
       - name: Playwright, the tab test with screenshots (through the one-command compose file of the README, item 6)
         working-directory: platform-rs
         run: |

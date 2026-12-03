@@ -13,6 +13,7 @@ doc-jobs = { path = "../doc-jobs" }
 doc-passages-handler = { path = "../doc-passages-handler" }
 doc-passages = { path = "../doc-passages" }
 doc-passages-svc = { path = "../doc-passages-svc" }
+doc-stet-svc = { path = "../doc-stet-svc" }
 doc-stet = { path = "../doc-stet" }
 doc-stet-handler = { path = "../doc-stet-handler" }
 doc-shell = { path = "../doc-shell" }
