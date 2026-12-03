@@ -1,5 +1,6 @@
 [package]
 name = "doc-stet-handler"
+description = "The STET job handler (kind stet.docx), stage 5: the source file, the catalog, clone, USFM, the doc-stet core. Leaves the job JSON (StetDocJob) and the findings file; the Word document is stage 6. A shell crate: the only place STET touches I/O."
 version.workspace = true
 edition.workspace = true
 rust-version.workspace = true
@@ -7,3 +8,24 @@ publish.workspace = true
 
 [lints]
 workspace = true
+
+[dependencies]
+doc-jobs = { path = "../doc-jobs" }
+doc-app.workspace = true
+doc-stet = { path = "../doc-stet" }
+doc-wordread = { path = "../doc-wordread" }
+doc-verse = { path = "../doc-verse" }
+doc-usfm = { path = "../doc-usfm" }
+doc-canon = { path = "../doc-canon" }
+doc-lookup.workspace = true
+doc-model.workspace = true
+doc-ports.workspace = true
+doc-contract.workspace = true
+serde_json.workspace = true
+tokio.workspace = true
+tracing.workspace = true
+
+[dev-dependencies]
+flate2 = "1"
+tempfile = "3"
+tokio = { workspace = true, features = ["macros", "rt"] }

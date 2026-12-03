@@ -151,6 +151,15 @@ async fn run<S: JobStore>(store: Arc<S>, store_kind: &'static str, cfg: JobdConf
         }
     };
     info!(flags = ?passages_compat.on(), "passages flag set resolved");
+    // the STET flag set, resolved once as well (DOC_STET_MODE: as_built by default, the captain's call; DOC_STET_COMPAT: single flags on top, e.g. bullet_styles)
+    let stet_compat = match doc_stet::Compat::from_env() {
+        Ok(c) => c,
+        Err(e) => {
+            eprintln!("DOC_STET_MODE / DOC_STET_COMPAT: {e}");
+            std::process::exit(2);
+        }
+    };
+    info!(flags = ?stet_compat.on(), "stet flag set resolved");
     let mut tasks = tokio::task::JoinSet::new();
     let worker_id = cfg.runner.worker_id.clone();
     let mut running: Arc<dyn Fn() -> usize + Send + Sync> = Arc::new(|| 0);
@@ -160,8 +169,8 @@ async fn run<S: JobStore>(store: Arc<S>, store_kind: &'static str, cfg: JobdConf
         let swept = pc.dirs.sweep_scratch(cfg.runner.job_ceiling * 2);
         info!(swept, output = %pc.dirs.output.display(), "worker starting; scratch of dead attempts removed");
         // the DOC pipeline serves the DOC kinds; `passages.docx` is served by the Passages handler (the Word document, with the job JSON and the findings
-        // file next to it); `stet.docx` has no service yet
-        // (a later stage): a job of that kind fails permanently and says so
+        // file next to it); `stet.docx` is served by the STET handler (stage 5: the job JSON and the findings file; the Word document is stage 6). A kind that
+        // is an app kind but has no handler fails permanently and says so
         let passages = doc_passages_handler::PassagesHandler {
             app: app.clone(),
             store: store.clone(),
@@ -176,9 +185,25 @@ async fn run<S: JobStore>(store: Arc<S>, store_kind: &'static str, cfg: JobdConf
                 email_body_template: pc.email_body_template.clone(),
             },
         };
+        let stet = doc_stet_handler::StetHandler {
+            app: app.clone(),
+            cfg: doc_stet_handler::StetConfig {
+                dirs: pc.dirs.clone(),
+                stet_dir: std::path::PathBuf::from(std::env::var("DOC_STET_DIR").unwrap_or_else(|_| "backend/stet/data".to_string())),
+                fresh_for: pc.fresh_for,
+                locate: pc.stages.locate,
+                provision: pc.stages.provision,
+                compat: stet_compat,
+                clock: pc.clock.clone(),
+            },
+        };
         let handler = Arc::new(Dispatch {
             default: DocPipeline { app: app.clone(), cfg: pc.clone(), store: store.clone() },
-            other: Dispatch { default: NotServed, other: passages, other_kinds: vec![doc_passages_handler::KIND_PASSAGES.to_string()] },
+            other: Dispatch {
+                default: Dispatch { default: NotServed, other: stet, other_kinds: vec![doc_stet_handler::KIND_STET.to_string()] },
+                other: passages,
+                other_kinds: vec![doc_passages_handler::KIND_PASSAGES.to_string()],
+            },
             other_kinds: doc_jobs::redis_store::APP_KINDS.iter().map(|k| (*k).to_string()).collect(),
         });
         let runner = Runner::new(store.clone(), handler, cfg.runner.clone());
