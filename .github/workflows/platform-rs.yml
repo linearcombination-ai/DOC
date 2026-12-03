@@ -304,7 +304,7 @@ jobs:
       - name: STET against DOC's Python (1,324 entries of the 13 bundled files, 204 reference cases, 7 pairs of WordEntry[] = 9,728 passages, 11 keys, both fourth-column shapes of tpi, each bullet-style flag value)
         run: |
           mkdir -p ../ci-out
-          cargo test -p doc-stet --locked -- --nocapture 2>&1 | tee ../ci-out/stet-test.log | grep -E '^(test |test result|F1|F2|F3|tpi|gu|id|error|failures)'
+          DOC_STET_SAMPLE_OUT="$PWD/../ci-out/stet-sample" cargo test -p doc-stet --locked -- --nocapture 2>&1 | tee ../ci-out/stet-test.log | grep -E '^(test |test result|F1|F2|F3|tpi|gu|id|error|failures)'
       - uses: actions/setup-python@v5
         with:
           python-version: "3.13"
