@@ -95,37 +95,149 @@ pub fn font_diagnostic() -> StetDocument {
     }
 }
 
-/// Round 12: in the font diagnostic's column C every Odia cell showed an empty box for one character of "ଈଶ୍ୱର" (the 3rd glyph: ଈ, ଶ୍, then ୱ). The suspect is U+0B71 ORIYA LETTER
-/// WA, a late, rarely drawn letter that "ଈଶ୍ୱର" (God) needs after the virama; a face without it gives the box. Nothing here can prove it without Word, so this small sample
-/// lists the candidates and probes the character on its own, in the cluster, in the word, and the word spelt with U+0B35 (ଵ) instead.
-pub const ODIA_FACES: &[&str] = &["Nirmala UI", "Kalinga", "Noto Sans Oriya", "Noto Serif Oriya", "Oriya Sangam MN", "Arial Unicode MS"];
-
-/// `(column title, text)`: what each column shows.
-pub const ODIA_PROBES: &[(&str, &str)] = &[
-    ("the word: ଈଶ୍ୱର", "ଈଶ୍ୱର"),
-    ("the cluster ଶ୍ୱ (U+0B36 U+0B4D U+0B71)", "ଶ୍ୱ"),
-    ("ୱ alone (U+0B71)", "ୱ"),
-    ("the word with ଵ (U+0B35): ଈଶ୍ଵର", "ଈଶ୍ଵର"),
-    ("without the wa: ଈଶ୍ର", "ଈଶ୍ର"),
+/// Round 14: the captain's Windows Word showed empty boxes in every face row for every probe of round 12 except the word without the wa, so the cause is not one letter in one face.
+/// This sample asks per code point: one row for every assigned code point of the Odia block (U+0B01 to U+0B77), one column per candidate face (all in the markup of the real
+/// documents: four slots, hint, `w:cs`, bidi or-IN), the Noto Sans control, one column with no face named at all (Word's own choice), and one in the document's own markup
+/// (`script.rs`, what a real document writes today). A dependent sign (a vowel sign, the virama, the candrabindu) cannot stand alone, so its cell is KA ( କ) followed by the sign.
+pub const ODIA_BLOCK: &[(u32, &str, bool)] = &[
+    (0x0B01, "SIGN CANDRABINDU", true),
+    (0x0B02, "SIGN ANUSVARA", true),
+    (0x0B03, "SIGN VISARGA", true),
+    (0x0B05, "LETTER A", false),
+    (0x0B06, "LETTER AA", false),
+    (0x0B07, "LETTER I", false),
+    (0x0B08, "LETTER II", false),
+    (0x0B09, "LETTER U", false),
+    (0x0B0A, "LETTER UU", false),
+    (0x0B0B, "LETTER VOCALIC R", false),
+    (0x0B0C, "LETTER VOCALIC L", false),
+    (0x0B0F, "LETTER E", false),
+    (0x0B10, "LETTER AI", false),
+    (0x0B13, "LETTER O", false),
+    (0x0B14, "LETTER AU", false),
+    (0x0B15, "LETTER KA", false),
+    (0x0B16, "LETTER KHA", false),
+    (0x0B17, "LETTER GA", false),
+    (0x0B18, "LETTER GHA", false),
+    (0x0B19, "LETTER NGA", false),
+    (0x0B1A, "LETTER CA", false),
+    (0x0B1B, "LETTER CHA", false),
+    (0x0B1C, "LETTER JA", false),
+    (0x0B1D, "LETTER JHA", false),
+    (0x0B1E, "LETTER NYA", false),
+    (0x0B1F, "LETTER TTA", false),
+    (0x0B20, "LETTER TTHA", false),
+    (0x0B21, "LETTER DDA", false),
+    (0x0B22, "LETTER DDHA", false),
+    (0x0B23, "LETTER NNA", false),
+    (0x0B24, "LETTER TA", false),
+    (0x0B25, "LETTER THA", false),
+    (0x0B26, "LETTER DA", false),
+    (0x0B27, "LETTER DHA", false),
+    (0x0B28, "LETTER NA", false),
+    (0x0B2A, "LETTER PA", false),
+    (0x0B2B, "LETTER PHA", false),
+    (0x0B2C, "LETTER BA", false),
+    (0x0B2D, "LETTER BHA", false),
+    (0x0B2E, "LETTER MA", false),
+    (0x0B2F, "LETTER YA", false),
+    (0x0B30, "LETTER RA", false),
+    (0x0B32, "LETTER LA", false),
+    (0x0B33, "LETTER LLA", false),
+    (0x0B35, "LETTER VA", false),
+    (0x0B36, "LETTER SHA", false),
+    (0x0B37, "LETTER SSA", false),
+    (0x0B38, "LETTER SA", false),
+    (0x0B39, "LETTER HA", false),
+    (0x0B3C, "SIGN NUKTA", true),
+    (0x0B3D, "SIGN AVAGRAHA", false),
+    (0x0B3E, "VOWEL SIGN AA", true),
+    (0x0B3F, "VOWEL SIGN I", true),
+    (0x0B40, "VOWEL SIGN II", true),
+    (0x0B41, "VOWEL SIGN U", true),
+    (0x0B42, "VOWEL SIGN UU", true),
+    (0x0B43, "VOWEL SIGN VOCALIC R", true),
+    (0x0B44, "VOWEL SIGN VOCALIC RR", true),
+    (0x0B47, "VOWEL SIGN E", true),
+    (0x0B48, "VOWEL SIGN AI", true),
+    (0x0B4B, "VOWEL SIGN O", true),
+    (0x0B4C, "VOWEL SIGN AU", true),
+    (0x0B4D, "SIGN VIRAMA", true),
+    (0x0B55, "SIGN OVERLINE", true),
+    (0x0B56, "AI LENGTH MARK", true),
+    (0x0B57, "AU LENGTH MARK", true),
+    (0x0B5C, "LETTER RRA", false),
+    (0x0B5D, "LETTER RHA", false),
+    (0x0B5F, "LETTER YYA", false),
+    (0x0B60, "LETTER VOCALIC RR", false),
+    (0x0B61, "LETTER VOCALIC LL", false),
+    (0x0B62, "VOWEL SIGN VOCALIC L", true),
+    (0x0B63, "VOWEL SIGN VOCALIC LL", true),
+    (0x0B66, "DIGIT ZERO", false),
+    (0x0B67, "DIGIT ONE", false),
+    (0x0B68, "DIGIT TWO", false),
+    (0x0B69, "DIGIT THREE", false),
+    (0x0B6A, "DIGIT FOUR", false),
+    (0x0B6B, "DIGIT FIVE", false),
+    (0x0B6C, "DIGIT SIX", false),
+    (0x0B6D, "DIGIT SEVEN", false),
+    (0x0B6E, "DIGIT EIGHT", false),
+    (0x0B6F, "DIGIT NINE", false),
+    (0x0B70, "ISSHAR", false),
+    (0x0B71, "LETTER WA", false),
+    (0x0B72, "FRACTION ONE QUARTER", false),
+    (0x0B73, "FRACTION ONE HALF", false),
+    (0x0B74, "FRACTION THREE QUARTERS", false),
+    (0x0B75, "FRACTION ONE SIXTEENTH", false),
+    (0x0B76, "FRACTION ONE EIGHTH", false),
+    (0x0B77, "FRACTION THREE SIXTEENTHS", false),
 ];
 
-/// The Odia diagnostic: one table, a row per face, every cell in the default markup (all four slots and the complex-script flag).
+/// The faces of the columns, left to right (after the control).
+pub const ODIA_FACES: &[&str] = &["Nirmala UI", "Kalinga", "Noto Sans Oriya", "Noto Serif Oriya", "Oriya Sangam MN", "Arial Unicode MS"];
+
+/// What a cell shows for one code point: the character, after KA when it is a dependent sign.
+pub fn odia_cell_text(cp: u32, dependent: bool) -> String {
+    let c = char::from_u32(cp).unwrap_or('\u{FFFD}');
+    if dependent {
+        format!("\u{0B15}{c}")
+    } else {
+        c.to_string()
+    }
+}
+
+fn small(text: &str, bold: bool) -> Inline {
+    Inline::Text(text.to_string(), RunProps { bold: Some(bold), size_half_points: Some(16), ..RunProps::default() })
+}
+
+/// The Odia diagnostic: one table, a row per assigned code point of the block, a column per face.
 pub fn odia_diagnostic() -> StetDocument {
     let page = Look::Doc.page();
-    let grid: [u32; 6] = [1742, 1500, 1500, 1500, 1500, 1500];
-    let mut rows = vec![Row { cells: std::iter::once("Font (the name Word was told)").chain(ODIA_PROBES.iter().map(|c| c.0)).zip(grid).map(|(t, w)| cell(w, vec![bold(t)])).collect(), header: true, cant_split: false }];
-    for face in std::iter::once(&CONTROL_FACE).chain(ODIA_FACES.iter()) {
-        let mut cells = vec![cell(grid[0], vec![bold(face)])];
-        for ((_, text), w) in ODIA_PROBES.iter().zip(&grid[1..]) {
-            cells.push(cell(*w, vec![sample(text, face, FontMarkup::AllSlotsAndFlag)]));
+    // code point and name, the control, the faces, no face named, the document's own markup
+    let grid: Vec<u32> = std::iter::once(1500).chain(std::iter::repeat_n(858, 2 + ODIA_FACES.len() + 1)).collect();
+    let mut head = vec![cell(grid[0], vec![small("Code point and name", true)])];
+    for (name, w) in std::iter::once(&CONTROL_FACE).chain(ODIA_FACES.iter()).chain(["no face named", "document's own"].iter()).zip(&grid[1..]) {
+        head.push(cell(*w, vec![small(name, true)]));
+    }
+    let mut rows = vec![Row { cells: head, header: true, cant_split: false }];
+    for (cp, name, dependent) in ODIA_BLOCK {
+        let text = odia_cell_text(*cp, *dependent);
+        let mut cells = vec![cell(grid[0], vec![small(&format!("U+{cp:04X} {name}{}", if *dependent { " (on KA)" } else { "" }), false)])];
+        let mut at = 1;
+        for face in std::iter::once(&CONTROL_FACE).chain(ODIA_FACES.iter()) {
+            cells.push(cell(grid[at], vec![sample(&text, face, FontMarkup::AllSlotsAndFlag)]));
+            at += 1;
         }
+        let nameless = Inline::Text(text.clone(), RunProps { forced_font: Some(ForcedFont { face: String::new(), markup: FontMarkup::NoFace }), ..RunProps::default() });
+        cells.push(cell(grid[at], vec![nameless]));
+        cells.push(cell(grid[at + 1], vec![Inline::Text(text, RunProps::default())]));
         rows.push(Row { cells, header: false, cant_split: true });
     }
     let body = vec![
-        Block::Paragraph(para("Odia diagnostic: the box in \"ଈଶ୍ୱର\"", Some("Heading2"))),
-        Block::Paragraph(para("In the last diagnostic every Odia cell showed one empty box (the third glyph). The suspect is the letter ୱ (U+0B71), which the word needs after the virama. Each row is a face, in the current default markup. Please tell, per row, which columns show a box, and which row shows all columns without one.", None)),
-        Block::Paragraph(para("The first row is the control (Noto Sans, no Odia). A row that looks like the control or like another row is a face this machine does not have. If the ୱ column is a box in a row and the ଵ column is not, that face lacks U+0B71.", None)),
-        Block::Table(Table { indent: -108, grid: grid.to_vec(), rows }),
+        Block::Paragraph(para("Odia diagnostic: one code point per row", Some("Heading2"))),
+        Block::Paragraph(para("Each row is one character of the Odia block (U+0B01 to U+0B77). A sign that cannot stand alone is shown after KA (the first letter of the alphabet). Each column is one font, named to Word in the same way our documents name it; the first column is the control (Noto Sans, which has no Odia), then the candidates, then a column where no font is named, then a column written exactly as a real document is written today.", None)),
+        Block::Paragraph(para("Please report back, row by row: which characters show an empty box, and in which columns. The quickest way is the code points that are boxes in each column (for example: Nirmala UI: U+0B35, U+0B71). If every column looks alike, that font is not installed on this machine (Word replaced it); say so, and say which Word and Windows this is.", None)),
+        Block::Table(Table { indent: -108, grid, rows }),
         Block::Paragraph(Paragraph { section: Some(Section { page, header_footer: true }), ..Paragraph::default() }),
     ];
     StetDocument {
@@ -142,13 +254,27 @@ mod tests {
     use super::*;
 
     #[test]
-    fn the_odia_sample_has_a_row_per_face_and_the_probe_u0b71_alone() {
+    fn the_odia_sample_has_a_row_per_assigned_code_point_and_a_column_per_face() {
         let doc = odia_diagnostic();
         let t = doc.body.iter().find_map(|b| if let Block::Table(t) = b { Some(t) } else { None }).unwrap();
-        assert_eq!(t.rows.len(), 2 + ODIA_FACES.len());
-        assert!(t.rows.iter().all(|r| r.cells.len() == 1 + ODIA_PROBES.len()));
-        assert_eq!(t.grid.iter().sum::<u32>(), 9242);
-        assert!(ODIA_PROBES.iter().any(|p| p.1 == "\u{0B71}"));
+        assert_eq!(t.rows.len(), 1 + ODIA_BLOCK.len());
+        assert!(t.rows.iter().all(|r| r.cells.len() == 1 + 1 + ODIA_FACES.len() + 2));
+        assert_eq!(t.grid.iter().sum::<u32>(), 9222);
+        assert!(ODIA_BLOCK.iter().all(|(cp, _, _)| (0x0B01..=0x0B77).contains(cp)));
+        for cp in [0x0B35, 0x0B71, 0x0B4D, 0x0B08] {
+            assert!(ODIA_BLOCK.iter().any(|b| b.0 == cp), "U+{cp:04X}");
+        }
+        assert_eq!(odia_cell_text(0x0B4D, true), "\u{0B15}\u{0B4D}");
+        assert_eq!(odia_cell_text(0x0B71, false), "\u{0B71}");
+    }
+
+    #[test]
+    fn the_odia_columns_differ_only_in_the_font_slots() {
+        let xml = String::from_utf8(doc_docx::package::read_parts(&stet::write(&odia_diagnostic()).unwrap()).unwrap().into_iter().find(|(n, _)| n == "word/document.xml").unwrap().1).unwrap();
+        let real = r#"<w:rFonts w:ascii="Nirmala UI" w:hAnsi="Nirmala UI" w:eastAsia="Nirmala UI" w:cs="Nirmala UI" w:hint="cs"/><w:cs/><w:lang w:bidi="or-IN"/>"#;
+        assert!(xml.contains(real));
+        // no face named: the flag and the language, no w:rFonts
+        assert!(xml.contains(r#"<w:rPr><w:cs/><w:lang w:bidi="or-IN"/></w:rPr><w:t xml:space="preserve">"#));
     }
 
     #[test]

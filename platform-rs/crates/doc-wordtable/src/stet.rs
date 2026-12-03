@@ -42,6 +42,8 @@ pub enum FontMarkup {
     AllSlots,
     /// All four slots, the hint and the `w:cs` flag (complex scripts): the markup of round 10.
     AllSlotsAndFlag,
+    /// No face named: no `w:rFonts`, the flag and the language (Word picks its own face).
+    NoFace,
 }
 
 #[derive(Clone, Debug, PartialEq, Eq)]
@@ -59,6 +61,7 @@ impl ForcedFont {
             Slot::HAnsi => "",
         };
         match (self.markup, s.slot) {
+            (FontMarkup::NoFace, _) => String::new(),
             (FontMarkup::OwnSlotOnly, Slot::ComplexScript) => format!(r#"<w:rFonts w:cs="{f}"/>"#),
             (FontMarkup::OwnSlotOnly, Slot::EastAsian) => format!(r#"<w:rFonts w:eastAsia="{f}" w:hint="eastAsia"/>"#),
             _ => format!(r#"<w:rFonts w:ascii="{f}" w:hAnsi="{f}" w:eastAsia="{f}" w:cs="{f}"{hint}/>"#),
@@ -66,7 +69,7 @@ impl ForcedFont {
     }
 
     fn tail(&self, s: &ScriptInfo) -> String {
-        let cs = self.markup == FontMarkup::AllSlotsAndFlag && s.slot == Slot::ComplexScript;
+        let cs = matches!(self.markup, FontMarkup::AllSlotsAndFlag | FontMarkup::NoFace) && s.slot == Slot::ComplexScript;
         format!("{}{}{}", if script::is_rtl(s) { "<w:rtl/>" } else { "" }, if cs { "<w:cs/>" } else { "" }, script::lang(s))
     }
 }

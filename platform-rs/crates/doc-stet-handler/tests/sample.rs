@@ -233,7 +233,7 @@ fn the_g2_samples_are_written() {
     std::fs::write(dir.join("fonts-diagnostic.docx"), &diagnostic).unwrap();
     let odia = doc_wordtable::stet::write(&doc_wordtable::diagnostic::odia_diagnostic()).unwrap();
     std::fs::write(dir.join("odia-diagnostic.docx"), &odia).unwrap();
-    summary.insert("odia-diagnostic".to_string(), json!({"bytes": odia.len(), "notes": "round 12: the Odia box; each face against the word, the cluster, U+0B71 alone, the word with U+0B35, the word without the wa"}));
+    summary.insert("odia-diagnostic".to_string(), json!({"bytes": odia.len(), "notes": "round 14: one row per assigned code point of U+0B01..U+0B77, one column per face (same markup as real documents), a no-face column and a document-own column"}));
     summary.insert("fonts-diagnostic".to_string(), json!({"bytes": diagnostic.len(), "scripts": doc_wordtable::diagnostic::CANDIDATES.len(), "notes": "each script: the Noto Sans control and the candidate faces, in markup A (own slot only), B (all four slots), C (all slots and the complex-script flag)"}));
 
     std::fs::write(dir.join("samples.json"), serde_json::to_string_pretty(&summary).unwrap()).unwrap();

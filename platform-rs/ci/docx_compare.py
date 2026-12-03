@@ -4,7 +4,7 @@
 
 The worker, started with DOC_JOBD_DUMP_PARTS=1, writes beside every served `<key>.docx` a `<key>.docx-job.json` holding exactly the writer's inputs:
 {"book_name", "title1", "title2", "year", "parts"}. This script reads every `*.docx-job.json` in OUTPUT_DIR, runs `python/docx/gen_docx.build(parts, book_name,
-title1, title2, year)` and compares the Python package with `<key>.docx` PART BY PART: the same part names in the same order, every part byte-equal. A served package with a font table (text of a script the Latin face lacks, stage 8) is also compared with its script markup removed (`without_script_fonts`) and with the flush-left note titles and questions of round 12 normalised (`without_flush_headings`); the zip
+title1, title2, year)` and compares the Python package with `<key>.docx` PART BY PART: the same part names in the same order, every part byte-equal. A served package with a font table (text of a script the Latin face lacks, stage 8) is also compared with its script markup removed (`without_script_fonts`); the zip
 containers are never compared (they differ). One line per key, then a summary. Exit 1 on any difference, on a missing or unreadable `<key>.docx`, or when fewer
 than --min jobs were found. Standard library only (the generator is imported from python/docx). mypy --strict clean, no typing.Any.
 """
@@ -88,22 +88,6 @@ def without_script_fonts(parts: list[tuple[str, bytes]]) -> tuple[list[tuple[str
     return out, found
 
 
-FLUSH_HEADING = b'<w:pStyle w:val="Heading4"/><w:ind w:left="0"/>'
-
-
-def without_flush_headings(parts: list[tuple[str, bytes]]) -> tuple[list[tuple[str, bytes]], int]:
-    """The named allowance `flush-left-headings` (round 12): the title of a translation note and a Bible Commentary question carry a direct `w:ind w:left="0"`, so they
-    start at the left margin in line with the verse reference; the Python generator leaves them at the style's 0.2 inch. The package without it, and how many were removed."""
-    count = 0
-    out: list[tuple[str, bytes]] = []
-    for name, data in parts:
-        if name == "word/document.xml":
-            count += data.count(FLUSH_HEADING)
-            data = data.replace(FLUSH_HEADING, b'<w:pStyle w:val="Heading4"/>')
-        out.append((name, data))
-    return out, count
-
-
 def load_job(path: Path) -> tuple[list[dict[str, object]], str, str, str, int]:
     raw: JsonValue = json.loads(path.read_text(encoding="utf-8"))
     if not isinstance(raw, dict):
@@ -141,19 +125,13 @@ def compare_dir(out_dir: Path) -> list[tuple[str, str | None]]:
             python_pkg, _warnings = gen_docx.build(parts, book, title1, title2, year)
             py_parts, rs_parts = package_parts(python_pkg), package_parts(served.read_bytes())
             problem = first_difference(py_parts, rs_parts)
-            if problem is not None:
-                plain, flushed = without_flush_headings(rs_parts)
-                print(f"  flush-left headings in {key}: {flushed}")
-                py_cmp = py_parts
-                if any(n == "word/fontTable.xml" for n, _ in plain):
-                    plain, found = without_script_fonts(plain)
-                    py_cmp = [(n, _merge_runs(d.decode("utf-8")).encode("utf-8") if n == "word/document.xml" else d) for n, d in py_parts]
-                    for line in found[:12]:
-                        print(f"  script run in {key}: {line}")
-                    print(f"  script runs in {key}: {len(found)}")
-                again = first_difference(py_cmp, plain)
-                print(f"  {key} with the allowances applied: {'identical' if again is None else again}")
-                problem = None if again is None else f"{problem}; and with the allowances applied: {again}"
+            if problem is not None and any(n == "word/fontTable.xml" for n, _ in rs_parts):
+                plain, found = without_script_fonts(rs_parts)
+                again = first_difference([(n, _merge_runs(d.decode("utf-8")).encode("utf-8") if n == "word/document.xml" else d) for n, d in py_parts], plain)
+                for line in found[:12]:
+                    print(f"  script run in {key}: {line}")
+                print(f"  script runs in {key}: {len(found)}; without the script fonts: {'identical' if again is None else again}")
+                problem = None if again is None else f"{problem}; and without the script fonts: {again}"
         except (ValueError, OSError, zipfile.BadZipFile, KeyError) as e:
             problem = f"cannot compare: {e}"
         results.append((key, problem))

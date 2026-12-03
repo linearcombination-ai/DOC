@@ -304,11 +304,6 @@ impl Body {
             }
         };
         let mut ppr = format!(r#"<w:pStyle w:val="{style}"/>"#);
-        // round 12: a note's title and a Bible Commentary question start at the left margin, in line with the verse reference above them (Heading 4 is indented 0.2 inch);
-        // a direct indent on these two kinds only, so the style (and every other Heading 4) is as before
-        if style == "Heading4" && (cls == "tn-note" || cls == "bc-question") {
-            ppr += r#"<w:ind w:left="0"/>"#;
-        }
         if style == "UlbChapterNumber" {
             ppr += &format!("<w:keepNext/>{FRAME}");
         }
