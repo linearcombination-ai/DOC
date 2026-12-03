@@ -324,3 +324,22 @@ Nothing at runtime calls them.
   `python -m pytest python/tests` (the PDF look tests need `weasyprint` importable), `python3 -I ci/docx_golden.py --check`, `python3 -I ci/look_golden.py --check`.
 * **WeasyPrint** is the one Python thing in production: a pip package in a venv (`/opt/weasyprint`) in the worker image, called as the command `weasyprint` for the PDF fallback.
 * **Rollback** is the previous image tag (section 0); there is no engine variable to flip.
+
+## Measured: STET and Passages, Rust against Python (stage 8, CI run 47180050823, `bench/bench_apps.py`)
+
+Both stacks on the same CI runner, same requests; Python is DOC's FastAPI stack. Seconds, median where noted.
+
+| app | phase | Rust | Python | Python / Rust |
+|---|---|---|---|---|
+| STET | first request of a pair (clones the languages) | 33.3 | 83.6 | 2.5x |
+| STET | first request of a second pair | 0.82 | 49.0 | 59.7x |
+| STET | median of 3 new documents | 1.02 | 51.1 | 50.1x |
+| STET | median of 3 repeats (cached) | 0.10 | 0.11 | 1.1x |
+| STET | 3 at once, wall time | 2.6 | 87.0 | 33.9x |
+| Passages | first request of a pair | 0.21 | 2.37 | 11.3x |
+| Passages | first request of the second pair | 5.3 | 5.86 | 1.1x |
+| Passages | median of 3 new documents | 0.21 | 0.21 | 1.0x |
+| Passages | median of 3 repeats (cached) | 0.10 | 0.11 | 1.1x |
+| Passages | 4 at once, wall time | 0.62 | 1.25 | 2.0x |
+
+Worker memory after the run: Rust `worker-apps` 377 MiB (limit 2 GiB); Python worker 1.22 GiB (limit 15.6 GiB). One CI runner, one run: the shape (STET about 50 times faster per new document, Passages about equal on small documents) is the finding, not the decimals.
