@@ -1283,6 +1283,12 @@ jobs:
           for f in $($PY exec -T worker find / -name 'abu_*_1th_1.*' -not -path '/proc/*' 2>/dev/null | tr -d '\r'); do
             echo "python worker file: $f"; $PY exec -T worker cat "$f" > "ci-out/abu/py-$(basename "$f")"
           done
+          # the sidecar's HTML for the chapter, made again from the same USFM (DOC keeps no HTML file): the same request DOC's worker makes
+          U=$($PY exec -T worker find / -name 'abu_*_1th_1.usfm' -not -path '/proc/*' 2>/dev/null | tr -d '\r' | head -n 1)
+          if [ -n "$U" ]; then
+            $PY exec -T worker python3 -c "import requests,sys; r=requests.post('http://usfmparserapi:80/api/converter/convert', json={'InputFile': sys.argv[1], 'OutputFile': sys.argv[1]+'.diag.html'}); print('sidecar', r.status_code, r.text[:80])" "$U"
+            $PY exec -T worker cat "$U.diag.html" > ci-out/abu/py-abu_reg_1th_1.html
+          fi
           ( cd platform-rs
             for f in $(docker compose exec -T worker-apps find / \( -ipath '*abu*' -a -iname '*1th*.usfm' \) -not -path '/proc/*' 2>/dev/null | tr -d '\r'); do
               echo "rust worker file: $f"; docker compose exec -T worker-apps cat "$f" > "../ci-out/abu/rs-$(echo "$f" | tr / _)"

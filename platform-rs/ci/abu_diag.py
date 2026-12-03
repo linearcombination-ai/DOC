@@ -32,6 +32,9 @@ def show_usfm(name: str, text: str) -> None:
 
 def show_html(name: str, text: str) -> None:
     print(f"=== {name}: {len(text)} characters")
+    print("  verse markers (sup.versemarker):", re.findall(r'<sup[^>]*class="versemarker"[^>]*>([^<]*)</sup>', text))
+    print("  the last 700 characters:")
+    print("    " + text[-700:].replace("\n", "\n    "))
     for m in re.finditer(r'<span[^>]*class="verse"[^>]*>\s*10\s*</span>|<span[^>]*class="verse"[^>]*>[^<]*\b10\b[^<]*</span>', text):
         start = max(0, m.start() - 200)
         print(f"  verse 10 marker at {m.start()}:")
