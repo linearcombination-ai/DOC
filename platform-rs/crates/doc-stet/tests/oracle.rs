@@ -315,3 +315,108 @@ fn what_the_13_bundled_files_make_visible_that_python_leaves_silent() {
     }
     eprintln!("FINDINGS all 13: {total:?}");
 }
+
+/// The word entries of one oracle document under a flag set (the same inputs as F3/F4: Python's parsed entries, Python's book lists and resource types, the verse
+/// maps Python left).
+fn entries_of(oracle: &Value, doc: &Value, books: &std::collections::HashMap<(String, String, String), doc_verse::BookVerses>, compat: &Compat) -> Vec<doc_stet::WordEntry> {
+    let req: StetRequest = serde_json::from_value(doc["request"].clone()).unwrap();
+    let dtos_value = match doc["dtos_in_f1"].as_str() {
+        Some(l) => &oracle["f1"][l]["dtos"],
+        None => &doc["dtos"],
+    };
+    let dtos: Vec<WordEntryDto> = serde_json::from_value(dtos_value.clone()).unwrap();
+    let types = |l: &str| -> Vec<String> { doc["resource_types"][l]["types"].as_array().unwrap().iter().map(|t| t[0].as_str().unwrap().to_string()).collect() };
+    let p = plan(&req.lang0_code, &req.lang1_code, &types(&req.lang0_code), &types(&req.lang1_code), &pairs(&doc["lang0_book_codes_and_names"]));
+    build_entries(&BuildInput { lang0: &req.lang0_code, lang1: &req.lang1_code, lang0_type: &p.lang0_type, lang1_type: &p.lang1_type, dtos: &dtos, source_books: &loaded(doc, "lang0", books), target_books: &loaded(doc, "lang1", books) }, compat).unwrap().entries
+}
+
+/// How many passages of the 11 documents the captain's default (round 8: the text of a bridge under every member verse, `bridge_aware_lookup`) changes against
+/// Python's, as pinned by this test; the list is in `stet_bridge_changes.json` (`DOC_STET_SAMPLE_OUT`), which CI keeps.
+const BRIDGE_PASSAGES_CHANGED: usize = 0;
+
+/// The golden re-pinned for exactly one difference. The default set (`Compat::standard()`) builds the same entries as Python's everywhere except a verse inside a
+/// bridge (`3` of `3-4`): Python prints nothing for it, the default prints the bridge's text. Every changed passage is such a case: its text was empty on the
+/// changed side, is not now, and nothing else in the passage (reference, badge, marked-up text, the other side) differs. With the flag off the default set is
+/// Python again (`-bridge_aware_lookup`; `f3_f4_...` above runs on `as_built()`).
+#[test]
+fn the_default_set_differs_from_python_only_where_a_bridge_member_verse_had_no_text() {
+    let oracle = fixture("stet_oracle.json.gz");
+    let books = typed_books();
+    let default = Compat::default();
+    assert_eq!(default.differences_from_as_built(), vec!["+bridge_aware_lookup"]);
+    assert_eq!(Compat::default().with_overrides("-bridge_aware_lookup").unwrap(), Compat::as_built(), "the flag off is the as-Python comparison");
+    let (mut compared, mut changes): (usize, Vec<Value>) = (0, Vec::new());
+    let mut empty_as_built = 0;
+    let mut per_doc: std::collections::BTreeMap<String, usize> = std::collections::BTreeMap::new();
+    for (name, doc) in oracle["docs"].as_object().unwrap() {
+        let py = entries_of(&oracle, doc, &books, &Compat::as_built());
+        let ours = entries_of(&oracle, doc, &books, &default);
+        assert_eq!(py.len(), ours.len(), "{name}");
+        for (a, b) in py.iter().zip(&ours) {
+            assert!(a.words == b.words && a.strongs_numbers == b.strongs_numbers && a.definition == b.definition && a.bolded_phrases == b.bolded_phrases, "{name}: {:?}", a.words);
+            assert_eq!(a.passage_entries.len(), b.passage_entries.len(), "{name}: {:?}", a.words);
+            for (p, q) in a.passage_entries.iter().zip(&b.passage_entries) {
+                compared += 1;
+                empty_as_built += usize::from(p.source_text_with_bolding.is_none() && p.source_text.is_empty() || p.target_text.is_empty());
+                assert!(
+                    p.source_reference == q.source_reference
+                        && p.target_reference == q.target_reference
+                        && p.occurrence_index == q.occurrence_index
+                        && p.occurrence_total == q.occurrence_total
+                        && p.source_text_with_bolding == q.source_text_with_bolding,
+                    "{name}: {:?}: the reference, the badge or the marked-up text changed",
+                    a.words
+                );
+                let mut sides = Vec::new();
+                for (side, was, now, was_p, now_p) in [("source", &p.source_text, &q.source_text, &p.source_paragraphs, &q.source_paragraphs), ("target", &p.target_text, &q.target_text, &p.target_paragraphs, &q.target_paragraphs)] {
+                    if was != now || was_p != now_p {
+                        assert!(was.is_empty() && !now.is_empty(), "{name}: {:?} {} {side}: only an empty text may change (was {was:?}, now {now:?})", a.words, p.source_reference);
+                        sides.push(side);
+                    }
+                }
+                if !sides.is_empty() {
+                    *per_doc.entry(name.clone()).or_default() += 1;
+                    changes.push(serde_json::json!({"document": name, "words": a.words, "source_reference": p.source_reference, "target_reference": p.target_reference, "sides_that_gain_text": sides, "source_text_now": q.source_text, "target_text_now": q.target_text}));
+                }
+            }
+        }
+    }
+    eprintln!("BRIDGE: {} of {compared} passages change under the default set (verse inside a bridge now prints the bridge's text): {per_doc:?}", changes.len());
+    eprintln!("BRIDGE: {empty_as_built} passages have an empty source or target text as built (a verse the book lacks, a book not loaded, a range...); none of them is a verse inside a bridge");
+    if let Ok(out) = std::env::var("DOC_STET_SAMPLE_OUT") {
+        std::fs::create_dir_all(&out).unwrap();
+        std::fs::write(std::path::Path::new(&out).join("stet_bridge_changes.json"), serde_json::to_string_pretty(&serde_json::json!({"compared": compared, "changed": changes.len(), "per_document": per_doc, "passages": changes})).unwrap()).unwrap();
+    }
+    assert_eq!(changes.len(), BRIDGE_PASSAGES_CHANGED, "the passages the bridge default changes, pinned");
+}
+
+/// The mechanism on a bridge of our own, since the 11 documents' references never land inside one: verse 3 of a book whose only text for it is the bridge `3-4`.
+/// As built (Python) the passage is empty on both sides; the default set prints the bridge's text under verse 3, and the finding says so.
+#[test]
+fn a_verse_inside_a_bridge_prints_the_bridge_s_text_by_default_and_nothing_as_python_does() {
+    use doc_stet::{LoadedBook, PassageRefDto};
+    let name = doc_lookup::tables_gen::RESOURCE_TYPE_CODES_AND_NAMES.iter().find(|(c, _)| *c == "ulb").map(|(_, n)| (*n).to_string()).unwrap();
+    let chapters = serde_json::json!({"1": [["1", "<span class=\"verse\">\nOne.\n</span>"], ["3-4", "<span class=\"verse\">\nThree and four.\n</span>"]]});
+    let book = |lang: &str| LoadedBook { lang: lang.into(), resource_type_name: name.clone(), national_book_name: "Juan".into(), verses: support::book_from_oracle("jhn", &chapters) };
+    let dto = WordEntryDto {
+        words: vec!["w".into()],
+        passage_ref_dtos: vec![PassageRefDto { lang0_code: "en".into(), lang1_code: "es".into(), book_code: "jhn".into(), book_name: "John".into(), chapter_num: 1, source_reference: "John 1:3".into(), target_reference: "John 1:3".into(), verse_refs: vec!["3".into()], source_text_with_bolding: None }],
+        ..WordEntryDto::default()
+    };
+    let (src, tgt) = (vec![book("en")], vec![book("es")]);
+    let input = BuildInput { lang0: "en", lang1: "es", lang0_type: "ulb", lang1_type: "ulb", dtos: std::slice::from_ref(&dto), source_books: &src, target_books: &tgt };
+    let py = build_entries(&input, &Compat::as_built()).unwrap();
+    assert_eq!((py.entries[0].passage_entries[0].source_text.as_str(), py.entries[0].passage_entries[0].target_text.as_str()), ("", ""), "Python prints nothing for a verse inside a bridge");
+    assert!(py.findings.iter().any(|f| f.code == "verse_inside_bridge"), "{:?}", py.findings.iter().map(|f| &f.code).collect::<Vec<_>>());
+    let ours = build_entries(&input, &Compat::default()).unwrap();
+    let p = &ours.entries[0].passage_entries[0];
+    assert_eq!((p.source_text.as_str(), p.target_text.as_str()), ("Three and four.", "Three and four."), "the default prints the bridge's text under verse 3");
+    assert_eq!(p.source_paragraphs, vec!["Three and four.".to_string()]);
+    assert!(ours.findings.iter().any(|f| f.code == "verse_from_bridge"));
+    // verse 1 is not in a bridge: the same in both
+    let mut one = dto.clone();
+    one.passage_ref_dtos[0].verse_refs = vec!["1".into()];
+    one.passage_ref_dtos[0].source_reference = "John 1:1".into();
+    let input = BuildInput { dtos: std::slice::from_ref(&one), ..input };
+    assert_eq!(build_entries(&input, &Compat::as_built()).unwrap().entries[0].passage_entries[0].source_text, build_entries(&input, &Compat::default()).unwrap().entries[0].passage_entries[0].source_text);
+}

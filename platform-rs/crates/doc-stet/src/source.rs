@@ -22,18 +22,32 @@ pub fn is_bullet_style(style: &str, compat: &Compat) -> bool {
     style == "List Paragraph" || (compat.bullet_styles && style.to_lowercase().contains("bullet"))
 }
 
+/// The bullet glyphs an author types at the start of a list line (not hyphens or dashes: those are text as often as markers).
+const TYPED_BULLETS: [char; 10] = ['\u{2022}', '\u{00B7}', '\u{25CF}', '\u{25CB}', '\u{25E6}', '\u{25AA}', '\u{25A0}', '\u{2023}', '\u{2219}', '\u{2043}'];
+
+/// A list item's text without the bullets typed at its start (any number, with the white space around them), stripped as Python strips.
+pub fn strip_typed_bullet(text: &str) -> &str {
+    let mut rest = py_strip(text);
+    while let Some(after) = rest.strip_prefix(TYPED_BULLETS) {
+        rest = py_strip(after);
+    }
+    rest
+}
+
 /// The definition builder of column 2 (markdown source): `definition += ...` over the cell's paragraphs.
 pub fn build_definition(row: &Row, compat: &Compat) -> String {
     let mut definition = String::new();
     let mut previous = String::new();
     for p in &row.definition {
         let style = p.style.clone().unwrap_or_default();
-        let text = py_strip(&p.text);
+        let bullet = is_bullet_style(&style, compat);
+        // with `bullet_styles` on the paragraph is a list item, so a bullet its author typed at the start (the Gujarati file's "•") is dropped: one marker, not two
+        let text = if bullet && compat.bullet_styles { strip_typed_bullet(&p.text) } else { py_strip(&p.text) };
         if previous != style && !previous.is_empty() {
             definition.push('\n');
         }
         if !text.is_empty() {
-            if is_bullet_style(&style, compat) {
+            if bullet {
                 definition.push_str(&format!("- {text}\n"));
             } else {
                 definition.push_str(&format!("{text}\n"));
@@ -189,4 +203,20 @@ pub fn style_findings(table: &SourceTable, compat: &Compat, lang: &str) -> Vec<F
         }
     }
     out
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn a_typed_leading_bullet_is_stripped_whatever_it_is_followed_by() {
+        assert_eq!(strip_typed_bullet("• ઈસુએ ઈશ્વર"), "ઈસુએ ઈશ્વર");
+        assert_eq!(strip_typed_bullet("  •\u{a0}text "), "text");
+        assert_eq!(strip_typed_bullet("• • twice"), "twice");
+        assert_eq!(strip_typed_bullet("plain"), "plain");
+        assert_eq!(strip_typed_bullet("text • inside stays"), "text • inside stays");
+        assert_eq!(strip_typed_bullet("- a hyphen is text"), "- a hyphen is text");
+        assert_eq!(strip_typed_bullet("•"), "");
+    }
 }
