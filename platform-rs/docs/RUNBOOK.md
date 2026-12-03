@@ -70,14 +70,55 @@ client -> [API] -> Redis stream -> [worker] -> catalog, git, core child, docx wr
                        ^ counters, leases, locks, email records, process registry
 ```
 
-### Two workers from one image (stage 1 of the STET and Passages conversion)
+### The two app kinds: Passages and STET (stages 1 to 8 of the conversion)
 
-`worker` serves DOC's kinds (`DOC_JOBD_KINDS=docx,html`) and `worker-apps` serves the STET and Passages kinds (`DOC_JOBD_KINDS=stet.docx,passages.docx`), each with
-its own memory limit (`WORKER_MEM` 8g, `WORKER_APPS_MEM` 2g). The queue has one stream per lane: DOC's kinds on `<ns>:stream` (unchanged), each kind with a dot
-in its name on `<ns>:stream:<kind>`; a worker reads only the streams of its kinds, so it never claims a job it must hand back. A process that sets no
-`DOC_JOBD_KINDS` serves DOC's kinds only, as before. An unknown kind name is a start-up error. No STET or Passages service exists yet, so a job of those kinds (which
-no route creates) would end at once with `kind_not_served`. The image carries the word lists and the Reviewer's Guide files at `/app/data/stet` and `/app/data/passages`
-(`DOC_STET_DIR`, `DOC_PASSAGES_DIR`): data read at run time, not compiled in.
+**What they are.** Two small applications of DOC, each a document request that ends in a Word table document: *Passages* (the Reviewer's Guide survey: pairs of verse passages of two
+languages side by side) and *STET* (the Spiritual Terms Evaluation Tool: a word list of a source language with each reference's verse text in the source and the target
+language, a column to tick). On this stack both are served by Rust, from the same image as DOC's own service, and **by default**: nothing has to be switched on.
+
+| | Passages | STET |
+|---|---|---|
+| API routes (the gateway, port 5005) | `POST /passages/document_docx`, `GET /passages/task_status/{id}`, the Reviewer's Guide survey routes, `GET /passages/stet_verse_list/{lang}` | `GET /stet/source_languages` (header `x-is-production`), `GET /stet/target_languages/{lang0}`, `POST /stet/documents_docx`, `GET /stet/task_status/{id}` |
+| job kind | `passages.docx` | `stet.docx` |
+| UI (the gateway, port 8001) | `frontend-passages`: `/passages`, assets `/_passages_app/` | `frontend-stet`: `/stet`, assets `/_stet_app/` |
+| service crate / package | `doc-passages-svc`, `frontend-passages` | `doc-stet-svc`, `frontend-stet` |
+| output | `passages_<key>.docx` (the task's result is the document request key) | `<key>.docx` (the key already holds `_stet_`) |
+| data read at run time | the Reviewer's Guide files, `DOC_PASSAGES_DIR` (`/app/data/passages`) | the 13 word-list files, `DOC_STET_DIR` (`/app/data/stet`; `stet_<lang>.docx`) |
+
+**The lane.** `api` accepts and enqueues (`/passages/...`, `/stet/...` are mounted by the same `doc-jobd` process as DOC's routes). `worker` serves DOC's kinds
+(`DOC_JOBD_KINDS=docx,html`; a process that sets nothing serves these only) and `worker-apps` serves `stet.docx,passages.docx`, each with its own memory limit and CPU share
+(`WORKER_MEM` 8g and 2.0 CPUs; `WORKER_APPS_MEM` 2g and 1.0 CPU, `WORKER_APPS_CONCURRENCY` 2). The queue has one stream per lane: DOC's kinds on `<ns>:stream`, each kind with a
+dot in its name on `<ns>:stream:<kind>`; a worker reads only the streams of its kinds, so it never claims a job it must hand back, a runaway app job cannot take DOC's worker
+down, and DOC's PDF (8 GB) never shares a limit with a table of a few hundred kilobytes. An unknown kind name is a start-up error. If `worker-apps` is stopped, DOC's documents are
+unaffected (the `ops` scenario `apps`), and app jobs wait in their stream until it is back (the `ops` scenario `appkill` kills it mid-job, twice, and both documents arrive).
+
+**Switches (as_built / fixed), one pair per app, read once at start; the api and the worker must agree** (the api derives the document key from the flags; the compose file gives
+both the same environment).
+
+| Variable | Default | Meaning |
+|---|---|---|
+| `DOC_PASSAGES_MODE` | `as_built` | `as_built`: DOC's Python (with the two decisions of the captain that hold in both modes: the passages of the two languages are paired by the identity of the reference, never by position; a verse inside a bridge shows the bridge's text under every member with the note "Text of the bridge 19-20."); `fixed`: every repair on. |
+| `DOC_PASSAGES_COMPAT` | empty | Comma list of single flags on top of the mode, `-name` turns one off: `middle_chapters`, `headings_apart`, `tight_word_markup`, `tight_notes`, `numeric_verse_sort`, `bridge_text_under_each_member`. |
+| `DOC_STET_MODE` | unset | Unset: **the default set**, DOC's Python plus `bridge_aware_lookup` and `bullet_styles` (the captain's calls, rounds 8 to 10); `as_built`: Python exactly; `fixed`: every repair on. |
+| `DOC_STET_COMPAT` | empty | Comma list: `accumulate_verses`, `badge_counts_references`, `bridge_aware_lookup`, `lenient_verse_grammar`, `localize_any_tail`, `bullet_styles`, `skip_suspect_rows`, `heading_separator`, `headings_apart`, `spaced_flat_text`, `tight_word_markup`, `tight_notes` (`-name` turns one off). |
+
+A document's key (and so its file name and its cache entry) carries a suffix of the flags that differ from `as_built`, so documents made under different flag sets never replace
+each other. A wrong value prints every problem and exits with status 2 (`doc-jobd check-config`), like every other setting. The 13 STET word lists and the language strings are
+in the image; adding a language means adding its file and its strings (`crates/doc-stet/src/strings.rs`, generated from DOC's table by `ci/gen_stet_tables.py`).
+
+**Memory and metrics.** `worker-apps` has its own `doc_worker_up{worker=...}` and `doc_worker_memory_peak_bytes{worker=...}` series (compare with `WORKER_APPS_MEM`: a STET document
+of the full word list is a few hundred kilobytes of XML; the peak is the clones of two languages' repositories and the USFM parse, measured by `bench/bench_apps.py`).
+`doc_request_resources{kind="stet.docx"|"passages.docx"}` says how heavy the requests are, `doc_cache_hits_total{kind="document"}` the repeats served from the stored document
+(a repeated request returns the same key), and the failure counters of section 6 count app jobs too (`doc_job_failures_total` by `code`; a job whose language has no STET
+strings or no USFM resource fails permanently with a message that names the language). `GET /health/status` lists `worker-apps` among `processes`.
+
+**Running it.** `docker compose up -d` in `platform-rs` starts `valkey api worker worker-apps gateway frontend frontend-passages frontend-stet`; open `http://localhost:8001/passages`
+and `/stet` (the gateway edge), the API answers on port 5005. DOC's own frontend image is unchanged and still contains its Passages and STET pages, but the gateway never routes to
+them: `/passages`, `/stet`, `/_passages_app/` and `/_stet_app/` go to the new packages and everything else to DOC's frontend. To turn an app's repairs off for a comparison with
+Python: `DOC_STET_MODE=as_built DOC_PASSAGES_MODE=as_built docker compose up -d api worker-apps`.
+
+**Fonts of non-Latin text** (STET target languages, Passages): a run of Gujarati, Devanagari, Arabic, ... names a face Word has for the script in every font slot (`doc-docx`
+`script.rs`; `docs/STET-LOOK-AND-SCRIPTS.md`). The same mechanism is in DOC's own documents since stage 8.
 
 ## 2. Configuration (validated at start)
 
@@ -259,7 +300,7 @@ The service runs beside DOC's FastAPI and replaces nothing. The frontend calls t
 
 ```
 location ~ ^/(documents_docx|documents|task_status|health/status|chapters_in_books|language_codes_and_names|book_codes_for_lang|book_codes_for_lang_from_usfm_only|shared_book_codes|resource_types|findings)(/|$) { proxy_pass http://doc-jobd:8081; }
-location / { proxy_pass http://api:5005; }   # everything else (and STET/Passages) stays on FastAPI
+location / { proxy_pass http://api:5005; }   # everything else stays on FastAPI (this design predates the Rust STET and Passages; behind the compose gateway `/passages` and `/stet` are the Rust apps)
 ```
 Rollback is one gateway line. Share the output volume (`shared`) with the file server, keep `<key>.<ext>` naming, and use a
 Redis (or Valkey) database or `DOC_JOBD_NAMESPACE` that Celery does not use (Celery uses `redis://redis:6379/0`; this service's keys all

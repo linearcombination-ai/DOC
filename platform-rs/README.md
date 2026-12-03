@@ -109,13 +109,13 @@ Runs: API tests https://github.com/linearcombination-ai/DOC/actions/runs/4574024
 
 ## What it does not do yet
 
-STET and Passages routes and tests are out of this phase (listed as excluded in the comparison). Word was not opened on any output: your visual check of the docx in Word is the open item. Prince runs in its non-commercial mode (as DOC's image does).
+STET and Passages (stages 0 to 8 of `docs/STET-PASSAGES-SEAMS.md`) are served by this stack by default (`docs/RUNBOOK.md`, "The two app kinds"); the tables above are DOC's own tests (`tests/e2e/doc`), the apps' own comparisons are in the stage reports. Word was not opened on any output: your visual check of the docx in Word is the open item. Prince runs in its non-commercial mode (as DOC's image does).
 
 ## Docx and PDF: no Python service, no engine switch; rollback is the image tag
 
 The docx is made by the Rust writer **in-process** in the worker (`crates/doc-docx`; there is no variable to choose another engine), the PDF by Prince or by the
 `weasyprint` command, run by the worker itself from the HTML that `crates/doc-look` writes (the docx's style table as CSS). `docker compose up` starts exactly
-`valkey`, `api`, `worker`, `gateway` and `frontend`; no Python process of DOC runs anywhere.
+`valkey`, `api`, `worker`, `worker-apps`, `gateway`, `frontend`, `frontend-passages` and `frontend-stet`; no Python process of DOC runs anywhere.
 
 **WeasyPrint is the only Python in any production image, and it is not DOC code**: a pip package in a venv (`/opt/weasyprint`) in the worker image, called as the command
 `weasyprint` (the PDF fallback when Prince is missing or fails), plus the `python3` it needs. The API image has no Python at all. No file of DOC's Python (`python/`) is copied
