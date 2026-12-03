@@ -33,8 +33,6 @@ const CELL_MARGIN: u32 = 108;
 /// The word's heading: DOC's `Heading 2` (left aligned, bold, black; `Heading 1` is DOC's centred resource title) with the space above a new word needs.
 const HEADING_STYLE: &str = "Heading2";
 const HEADING_BEFORE: u32 = 360;
-/// The bridge note's size: 9 pt (the body is 12 pt, the footer 10 pt).
-const BRIDGE_NOTE_HALF_POINTS: u32 = 18;
 /// The closing page: 24 pt lines.
 const LINE_TWIPS: u32 = 480;
 
@@ -294,14 +292,14 @@ fn reference_cell(reference: &str, badge: Option<String>, width: u32) -> w::Cell
     w::Cell { width, centered: false, paragraphs: vec![para(inlines)] }
 }
 
-/// The note a cell carries when its text is a bridge's: "Text of the bridge 19-20." in the source language's words, small (9 pt) and italic, on a paragraph of its
+/// The note a cell carries when its text is a bridge's: "Text of the bridge 19-20." in the source language's words, quiet (9 pt, grey, upright, not bold: round 12), on a paragraph of its
 /// own under the text (round 10). Several bridges (a reference of several verses) are named together, separated by commas.
 fn bridge_note_paragraph(template: &str, labels: &[String]) -> Option<w::Paragraph> {
     if labels.is_empty() {
         return None;
     }
     let note = template.replace("{}", &labels.join(", "));
-    Some(para(vec![run(&note, w::RunProps { italic: true, size_half_points: Some(BRIDGE_NOTE_HALF_POINTS), ..w::RunProps::default() })]))
+    Some(para(vec![run(&note, w::RunProps { bold: Some(false), color: Some(doc_wordtable::BRIDGE_NOTE_COLOR.to_string()), size_half_points: Some(doc_wordtable::BRIDGE_NOTE_HALF_POINTS), ..w::RunProps::default() })]))
 }
 
 fn text_cell(inlines: Vec<w::Inline>, note: Option<w::Paragraph>, width: u32, double: bool) -> w::Cell {

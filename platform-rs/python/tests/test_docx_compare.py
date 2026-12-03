@@ -78,3 +78,21 @@ def test_a_missing_part_a_missing_docx_and_too_few_jobs_fail(tmp_path: Path) -> 
     write_package(tmp_path / "k1.docx", parts)
     assert docx_compare.main([str(tmp_path), "--min", "1"]) == 0
     assert docx_compare.main([str(tmp_path), "--min", "2"]) == 1  # one job found, two wanted
+
+
+def test_a_note_title_flush_left_is_the_named_allowance_and_only_that(tmp_path: Path) -> None:
+    """Round 12 `flush-left-headings`: the Rust writer adds a direct left indent of 0 to the title of a note; Python's has none. Any other indent still fails."""
+    job = [docx_fixture.part('<h1 class="resource-title">Translation Notes</h1>\n<h2 class="tn-verse-ref">Luke 1:1</h2>\n<h4 class="tn-note">Note</h4>\n<p class="indented">Text.</p>')]
+    parts = write_job(tmp_path, "k1", job)
+    i = next(n for n, (name, _) in enumerate(parts) if name == "word/document.xml")
+    marked = b'<w:pStyle w:val="Heading4"/>'
+    assert marked in parts[i][1]
+    flush = list(parts)
+    flush[i] = (parts[i][0], parts[i][1].replace(marked, marked + b'<w:ind w:left="0"/>'))
+    write_package(tmp_path / "k1.docx", flush)
+    assert docx_compare.compare_dir(tmp_path) == [("k1", None)]
+    other = list(parts)
+    other[i] = (parts[i][0], parts[i][1].replace(marked, marked + b'<w:ind w:left="100"/>'))
+    write_package(tmp_path / "k1.docx", other)
+    [(_, problem)] = docx_compare.compare_dir(tmp_path)
+    assert problem is not None

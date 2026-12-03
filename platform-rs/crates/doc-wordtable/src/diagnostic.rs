@@ -95,9 +95,61 @@ pub fn font_diagnostic() -> StetDocument {
     }
 }
 
+/// Round 12: in the font diagnostic's column C every Odia cell showed an empty box for one character of "ଈଶ୍ୱର" (the 3rd glyph: ଈ, ଶ୍, then ୱ). The suspect is U+0B71 ORIYA LETTER
+/// WA, a late, rarely drawn letter that "ଈଶ୍ୱର" (God) needs after the virama; a face without it gives the box. Nothing here can prove it without Word, so this small sample
+/// lists the candidates and probes the character on its own, in the cluster, in the word, and the word spelt with U+0B35 (ଵ) instead.
+pub const ODIA_FACES: &[&str] = &["Nirmala UI", "Kalinga", "Noto Sans Oriya", "Noto Serif Oriya", "Oriya Sangam MN", "Arial Unicode MS"];
+
+/// `(column title, text)`: what each column shows.
+pub const ODIA_PROBES: &[(&str, &str)] = &[
+    ("the word: ଈଶ୍ୱର", "ଈଶ୍ୱର"),
+    ("the cluster ଶ୍ୱ (U+0B36 U+0B4D U+0B71)", "ଶ୍ୱ"),
+    ("ୱ alone (U+0B71)", "ୱ"),
+    ("the word with ଵ (U+0B35): ଈଶ୍ଵର", "ଈଶ୍ଵର"),
+    ("without the wa: ଈଶ୍ର", "ଈଶ୍ର"),
+];
+
+/// The Odia diagnostic: one table, a row per face, every cell in the default markup (all four slots and the complex-script flag).
+pub fn odia_diagnostic() -> StetDocument {
+    let page = Look::Doc.page();
+    let grid: [u32; 6] = [1742, 1500, 1500, 1500, 1500, 1500];
+    let mut rows = vec![Row { cells: std::iter::once("Font (the name Word was told)").chain(ODIA_PROBES.iter().map(|c| c.0)).zip(grid).map(|(t, w)| cell(w, vec![bold(t)])).collect(), header: true, cant_split: false }];
+    for face in std::iter::once(&CONTROL_FACE).chain(ODIA_FACES.iter()) {
+        let mut cells = vec![cell(grid[0], vec![bold(face)])];
+        for ((_, text), w) in ODIA_PROBES.iter().zip(&grid[1..]) {
+            cells.push(cell(*w, vec![sample(text, face, FontMarkup::AllSlotsAndFlag)]));
+        }
+        rows.push(Row { cells, header: false, cant_split: true });
+    }
+    let body = vec![
+        Block::Paragraph(para("Odia diagnostic: the box in \"ଈଶ୍ୱର\"", Some("Heading2"))),
+        Block::Paragraph(para("In the last diagnostic every Odia cell showed one empty box (the third glyph). The suspect is the letter ୱ (U+0B71), which the word needs after the virama. Each row is a face, in the current default markup. Please tell, per row, which columns show a box, and which row shows all columns without one.", None)),
+        Block::Paragraph(para("The first row is the control (Noto Sans, no Odia). A row that looks like the control or like another row is a face this machine does not have. If the ୱ column is a box in a row and the ଵ column is not, that face lacks U+0B71.", None)),
+        Block::Table(Table { indent: -108, grid: grid.to_vec(), rows }),
+        Block::Paragraph(Paragraph { section: Some(Section { page, header_footer: true }), ..Paragraph::default() }),
+    ];
+    StetDocument {
+        title: "Odia diagnostic".into(),
+        header: vec![para("Odia diagnostic", Some("Header"))],
+        footer: vec![Paragraph { style: Some("Footer".into()), inlines: vec![Inline::Tab, Inline::Field { instr: "PAGE".into(), cached: "1".into(), props: RunProps::default() }], ..Paragraph::default() }],
+        body,
+        page,
+    }
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn the_odia_sample_has_a_row_per_face_and_the_probe_u0b71_alone() {
+        let doc = odia_diagnostic();
+        let t = doc.body.iter().find_map(|b| if let Block::Table(t) = b { Some(t) } else { None }).unwrap();
+        assert_eq!(t.rows.len(), 2 + ODIA_FACES.len());
+        assert!(t.rows.iter().all(|r| r.cells.len() == 1 + ODIA_PROBES.len()));
+        assert_eq!(t.grid.iter().sum::<u32>(), 9242);
+        assert!(ODIA_PROBES.iter().any(|p| p.1 == "\u{0B71}"));
+    }
 
     #[test]
     fn every_script_lists_the_control_and_each_candidate_in_three_markups() {

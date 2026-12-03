@@ -202,10 +202,10 @@ fn the_g2_samples_are_written() {
     assert!(first_text(&document_xml(&docx), "<w:tbl>"));
     let empty_target_cells = |j: &StetDocJob| j.entries.iter().map(|e| e.entry.passage_entries.iter().filter(|p| p.target_text.is_empty()).count()).collect::<Vec<_>>();
     assert!(empty_target_cells(&demo).chunks(2).all(|c| c == [2, 0]), "OFF: both cells empty; ON: the bridge's text in both: {:?}", empty_target_cells(&demo));
-    // the visible note (round 10): a bridged cell says so, small and italic, on a paragraph under the text; the OFF half has no bridged text and so no note
+    // the visible note (round 10): a bridged cell says so, quiet (grey, 9 pt, not bold, upright), on a paragraph under the text; the OFF half has no bridged text and so no note
     let bridge_xml = document_xml(&docx);
     let notes = bridge_xml.matches("Text of the bridge ").count();
-    assert!(notes >= 4 && bridge_xml.contains(r#"<w:i/><w:sz w:val="18"/>"#), "the ON half carries the note: {notes}");
+    assert!(notes >= 4 && bridge_xml.contains(r#"<w:b w:val="0"/><w:color w:val="767676"/><w:sz w:val="18"/>"#) && !bridge_xml.contains(r#"<w:i/><w:sz w:val="18"/>"#), "the ON half carries the note: {notes}");
 
     // 5: a Gujarati document to see the script display, and one word per script
     let gu_table = read_stet(&support::bundled("gu")).expect("reads").value;
@@ -231,6 +231,9 @@ fn the_g2_samples_are_written() {
     // the font diagnostic: each script's line with each candidate face in three markups, labelled (the captain still sees empty boxes; this asks his machine which face and markup work)
     let diagnostic = doc_wordtable::stet::write(&doc_wordtable::diagnostic::font_diagnostic()).unwrap();
     std::fs::write(dir.join("fonts-diagnostic.docx"), &diagnostic).unwrap();
+    let odia = doc_wordtable::stet::write(&doc_wordtable::diagnostic::odia_diagnostic()).unwrap();
+    std::fs::write(dir.join("odia-diagnostic.docx"), &odia).unwrap();
+    summary.insert("odia-diagnostic".to_string(), json!({"bytes": odia.len(), "notes": "round 12: the Odia box; each face against the word, the cluster, U+0B71 alone, the word with U+0B35, the word without the wa"}));
     summary.insert("fonts-diagnostic".to_string(), json!({"bytes": diagnostic.len(), "scripts": doc_wordtable::diagnostic::CANDIDATES.len(), "notes": "each script: the Noto Sans control and the candidate faces, in markup A (own slot only), B (all four slots), C (all slots and the complex-script flag)"}));
 
     std::fs::write(dir.join("samples.json"), serde_json::to_string_pretty(&summary).unwrap()).unwrap();

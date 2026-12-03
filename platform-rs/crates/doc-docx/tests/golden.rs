@@ -99,6 +99,25 @@ fn without_script_fonts(parts: Vec<(String, Vec<u8>)>) -> (Vec<(String, Vec<u8>)
     (out, count)
 }
 
+/// The named allowance `flush-left-headings` (round 12): the title of a translation note and a Bible Commentary question carry a direct `w:ind w:left="0"` (flush
+/// with the verse reference; the Python generator leaves them at the style's 0.2 inch). Returns the package as the Python generator would write it and the number removed.
+fn without_flush_headings(parts: Vec<(String, Vec<u8>)>) -> (Vec<(String, Vec<u8>)>, usize) {
+    let marked = r#"<w:pStyle w:val="Heading4"/><w:ind w:left="0"/>"#;
+    let mut count = 0;
+    let out = parts
+        .into_iter()
+        .map(|(n, d)| {
+            if n != "word/document.xml" {
+                return (n, d);
+            }
+            let s = String::from_utf8(d).expect("utf-8 part");
+            count += s.matches(marked).count();
+            (n, s.replace(marked, r#"<w:pStyle w:val="Heading4"/>"#).into_bytes())
+        })
+        .collect();
+    (out, count)
+}
+
 fn check(name: &str) {
     let job: Value = serde_json::from_slice(&read(&format!("fixtures/{name}.json"))).expect("fixture json");
     let with_content: Vec<&Value> = job["parts"].as_array().expect("parts").iter().filter(|p| p["content"].is_string()).collect();
@@ -109,7 +128,11 @@ fn check(name: &str) {
     let year = i32::try_from(job["year"].as_i64().expect("fixture year")).expect("year");
     let (zip, built) = build_docx(&Job { book: &book, title1: &t1, title2: &t2, year, parts: &parts, books: &books }).expect("build");
     let want = parts_of(&read(&format!("golden/{name}.docx")));
-    let (got, script_markup) = without_script_fonts(parts_of(&zip));
+    let (got, flush) = without_flush_headings(parts_of(&zip));
+    let (got, script_markup) = without_script_fonts(got);
+    // exactly the fixtures with a note title or a question have the indent, one per such heading
+    let flush_headings: usize = parts.iter().map(|p| p.matches(r#"<h4 class="tn-note""#).count() + p.matches(r#"<h4 class="bc-question""#).count()).sum();
+    assert_eq!(flush, flush_headings, "{name}: one direct left indent of 0 per note title and per question");
     // both sides with adjacent plain runs joined (the writer splits a run at a script boundary: Latin letters beside Gujarati keep the default font)
     let join = |parts: Vec<(String, Vec<u8>)>| -> Vec<(String, Vec<u8>)> {
         parts.into_iter().map(|(n, d)| if n == "word/document.xml" || n.starts_with("word/header") { (n, merge_plain_runs(&String::from_utf8(d).expect("utf-8")).into_bytes()) } else { (n, d) }).collect()
@@ -255,4 +278,18 @@ fn text_of_a_script_the_latin_face_lacks_names_a_face_for_it() {
     let (zip, _) = build_docx(&Job { book: "Luke", title1: "One", title2: "", year: 2026, parts: &[r#"<p class="ulb-text">Привет, Ελληνικά, café</p>"#], books: &[] }).unwrap();
     let names: Vec<String> = parts_of(&zip).into_iter().map(|p| p.0).collect();
     assert!(!names.contains(&"word/fontTable.xml".to_string()));
+}
+
+/// Round 12 (the captain's Word check of `luke-core.docx`): the title of a translation note and a Bible Commentary question start at the left margin, in line with the
+/// verse reference; every other Heading 4, and the style itself, keep the style's indent.
+#[test]
+fn note_titles_and_questions_are_flush_left_and_nothing_else_is() {
+    let parts = [r#"<h1 class="resource-title">TN</h1><h2 class="tn-verse-ref">Luke 1:1</h2><h4 class="tn-note">Note</h4><p class="indented">t</p><h4 class="bc-question">Q? [1:1]</h4><h4>Plain</h4>"#];
+    let (zip, _) = build_docx(&Job { book: "Luke", title1: "One", title2: "", year: 2026, parts: &parts, books: &[] }).unwrap();
+    let all = parts_of(&zip);
+    let get = |n: &str| String::from_utf8(all.iter().find(|p| p.0 == n).unwrap().1.clone()).unwrap();
+    let body = get("word/document.xml");
+    assert_eq!(body.matches(r#"<w:pStyle w:val="Heading4"/><w:ind w:left="0"/>"#).count(), 2, "{body}");
+    assert_eq!(body.matches(r#"<w:pStyle w:val="Heading4"/></w:pPr>"#).count(), 1, "the plain h4 keeps the style's indent");
+    assert!(get("word/styles.xml").contains(r#"<w:ind w:left="288"/>"#), "the Heading 4 style itself is unchanged");
 }

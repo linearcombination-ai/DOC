@@ -13,6 +13,12 @@ pub mod stet;
 
 pub use model::*;
 
+/// The visible bridge note of STET and Passages ("Text of the bridge 19-20.") is quiet (round 12: bold and italic 9 pt was too heavy in a cell): upright, not bold, a
+/// mid grey that still reads on white (`767676`, contrast 4.5:1; DOC's `UnavailableReference` grey `C8C8C8` is too light for text that must be read) and 9 pt (body 12 pt).
+pub const BRIDGE_NOTE_COLOR: &str = "767676";
+/// The bridge note's size in half-points: 9 pt.
+pub const BRIDGE_NOTE_HALF_POINTS: u32 = 18;
+
 use doc_docx::package::zip_files;
 use doc_docx::DocxError;
 

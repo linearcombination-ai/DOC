@@ -51,7 +51,7 @@ fn run_props(f: impl FnOnce(&mut RunProps)) -> RunProps {
 }
 
 /// The runs of one cell paragraph. A verse number is a run of DOC's `VerseNumber` character style (superscript; Python's `html4docx` wrote a direct superscript); the text before a marker ends in a space so
-/// the number does not stick to the word before it, as the spaces in DOC's HTML make it; the bridge note is italic.
+/// the number does not stick to the word before it, as the spaces in DOC's HTML make it; the bridge note is quiet (grey, 9 pt, upright).
 fn inlines(p: &JobParagraph) -> Vec<Inline> {
     let mut out: Vec<Inline> = Vec::new();
     for r in &p.runs {
@@ -65,7 +65,10 @@ fn inlines(p: &JobParagraph) -> Vec<Inline> {
                 out.push(Inline::Text(t.clone(), run_props(|p| p.style = Some(VERSE_NUMBER.to_string()))));
             }
             Run::Text(t) => out.push(Inline::Text(t.clone(), RunProps::default())),
-            Run::Note(t) => out.push(Inline::Text(t.clone(), run_props(|p| p.italic = true))),
+            Run::Note(t) => out.push(Inline::Text(t.clone(), run_props(|p| {
+                p.color = Some(doc_wordtable::BRIDGE_NOTE_COLOR.to_string());
+                p.size_half_points = Some(doc_wordtable::BRIDGE_NOTE_HALF_POINTS);
+            }))),
         }
     }
     out
