@@ -233,8 +233,10 @@ def compare(rust: Doc, python: Doc, allow: frozenset[str] = frozenset()) -> tupl
     strict = compare_parts(rust, python, allow)
     if not strict or "source-white-space" not in allow:
         return strict, 0
-    if compare_parts(rust, python, allow, relaxed=True):
-        return strict, 0
+    relaxed = compare_parts(rust, python, allow, relaxed=True)
+    if relaxed:
+        # not only white space: say what differs once white space is set aside
+        return [*strict[:1], *("beyond white space: " + d for d in relaxed)], 0
     return [], cells_with_white_space_differences(rust, python, allow)
 
 

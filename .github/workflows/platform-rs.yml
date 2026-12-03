@@ -1272,6 +1272,7 @@ jobs:
           { echo '### STET real pairs: Rust stack against DOC FastAPI stack'; echo '```'; tail -n 60 ci-out/lc-real.txt; echo '```'; } >> "$GITHUB_STEP_SUMMARY"
           exit "$code"
       - name: Both stacks again with the 4 crafted sources' two files as their STET directory
+        if: always()
         working-directory: platform-rs
         run: |
           docker compose down
@@ -1281,6 +1282,7 @@ jobs:
           docker compose -f docker-compose.yml -f docker-compose.api-test.yml -f platform-rs/ci/docker-compose.stet-crafted-py.yml up -d api worker fileserver
           for _ in $(seq 1 90); do curl -fsS http://localhost:15005/health/status >/dev/null 2>&1 && break; sleep 2; done
       - name: "The 4 crafted sources on both stacks, documents compared"
+        if: always()
         run: |
           set +e
           python3 platform-rs/ci/stet_lc.py --phase crafted --rs-api http://localhost:5005 --rs-files http://localhost:8089 --py-api http://localhost:15005 --py-files http://localhost:18089 --out ci-out/lc-crafted 2>&1 | tee ci-out/lc-crafted.txt
