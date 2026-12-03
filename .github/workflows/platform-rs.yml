@@ -615,8 +615,8 @@ jobs:
         working-directory: platform-rs
         run: |
           mkdir -p -m 0777 e2e-results ../ci-out
-          docker compose up -d --no-build valkey api worker gateway
-          bash ci/wait-healthy.sh 300 valkey api worker gateway
+          docker compose up -d --no-build valkey api worker worker-apps gateway
+          bash ci/wait-healthy.sh 300 valkey api worker worker-apps gateway
           bash ci/stats-sampler.sh ../ci-out/stats.csv 5 &
       - name: DOC's tests/e2e/doc against the Rust stack
         working-directory: platform-rs
@@ -1110,8 +1110,8 @@ jobs:
         working-directory: platform-rs
         run: |
           mkdir -p ../ci-out
-          docker compose up -d --no-build valkey api worker gateway
-          bash ci/wait-healthy.sh 300 valkey api worker gateway
+          docker compose up -d --no-build valkey api worker worker-apps gateway
+          bash ci/wait-healthy.sh 300 valkey api worker worker-apps gateway
       - name: The native suite
         working-directory: platform-rs
         run: |
