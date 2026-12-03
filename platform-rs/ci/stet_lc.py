@@ -35,8 +35,8 @@ FIXTURE = HERE.parent / "fixtures" / "stet-passages" / "stet_oracle.json.gz"
 # is allowed everywhere), so a new kind of difference still fails the run.
 KNOWN_DIFFERENT: dict[str, tuple[str, tuple[str, ...]]] = {
     "f3_en__abu": (
-        "1 Thessalonians 1:10 in the live abu USFM: the Rust reader finds the verse's text, DOC's (the dotnet USFM parser's) answer leaves the target cell empty, with the bridge and bullet "
-        "defaults off. The verse corpus job proves the two readers equal on 34 pinned books; this live book is not among them. Not yet diagnosed (docs: STET-LOOK-AND-SCRIPTS.md, open items)",
+        "1 Thessalonians 1:10 in the live abu USFM, a DELIBERATE difference (stage 8 diagnosis, docs: STET-LOOK-AND-SCRIPTS.md): the chapter's text begins right after `\\c 1` with no paragraph marker; DOC's dotnet "
+        "USFM sidecar answers 500 for such a chapter (the same chapter with a `\\p` first, or without its first lines, converts), so DOC's chapter is empty and so is the cell; the Rust reader reads the text",
         (r"^beyond white space: body: .*/tc\[1\]/p: 1 children against 0 \(first extra: <atom rpr=\"\">Nin vasasa y",),
     ),
 }

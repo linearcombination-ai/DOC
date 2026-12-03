@@ -68,11 +68,18 @@ its face in **all four slots** (`ascii`, `hAnsi`, `eastAsia`, `cs`) with the hin
 beside it keep the default font). `fonts-diagnostic.docx` lists each script's line in several candidate faces and in the three markups (A: the stage 7 markup, B: all slots, C: all
 slots and the flag) for the captain to say which render. This is the likely cause; it is unverified until the captain's Word check.
 
-## Open items (stage 7)
+## abu, 1 Thessalonians 1:10: diagnosed, a deliberate difference (stage 8)
+
+In the L-C comparison with DOC's FastAPI stack the real en to abu document differs in one cell: the Rust reader finds the verse's text, Python's cell is empty. Diagnosis, from CI runs against the live abu USFM (`ci/abu_diag.py`, `ci/abu_sidecar.py`):
+
+* The USFM DOC's worker split for the chapter (`abu_reg_1th_1.usfm`) holds verse 10 in full, as the last verse of the chapter.
+* The chapter's text starts straight after `\c 1`, with no paragraph marker (`\p`), and verse 1 has no `\v 1`.
+* DOC's dotnet USFM sidecar, given that file, answers **HTTP 500 "An error occurred during processing"** and writes no HTML. Controls through the same sidecar and volume: a trivial chapter converts (200); the same chapter with a `\p` added before its text converts (200, 2104 bytes); the chapter without its first lines converts (200).
+* So in DOC's Python app the whole chapter 1 of that book is empty, whatever verse is asked; in the document the other chapter-1 cell, 1:1, is empty on both sides (the verse has no `\\v 1` marker, the Rust job reports `verse_missing`), so 1:10 is the only chapter-1 cell where the two differ. (DOC's code ignores the failed conversion and reads no verses.)
+* The Rust reader is lenient: it reads that text and verse 10. This is the correct content, so **the Rust side is not changed**; the difference is deliberate and named in `KNOWN_DIFFERENT` (`ci/stet_lc.py`), which still fails on any other difference. Not touched: DOC's sidecar (production).
+
+## Open items
 
 * **Right-to-left paragraph direction** (`w:bidi`) and Han variants (Traditional Chinese and Japanese Han use the Simplified-Chinese face): not done.
 * **Word rendering** of every sample is unseen: LibreOffice crashes on the build host, so the XML was checked and the captain's Word check is the first look.
-* **abu, 1 Thessalonians 1:10 (live data):** in the L-C comparison with DOC's FastAPI stack the real en to abu document differs in exactly one cell: the Rust reader finds the verse's text, Python's
-  (the dotnet USFM parser's) answer is an empty cell, with `-bridge_aware_lookup,-bullet_styles`. The comparison names it (`KNOWN_DIFFERENT` in `ci/stet_lc.py`) and fails on any other difference. The
-  verse corpus job proves the readers equal on 34 pinned books; this live book is not among them. Not diagnosed.
 * **DOC's own e2e test `test_send_email_with_es_419_ulb_jud_pdf`** failed once on DOC's own stack ("No verses found in HTML"): a content fetch of that run, not STET.
