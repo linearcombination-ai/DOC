@@ -1253,11 +1253,14 @@ jobs:
           merge-multiple: true
       - name: Load images
         run: for f in "${{ runner.temp }}"/images/*.tar; do docker load -i "$f"; done
+      # The Rust stack runs as Python (DOC_STET_COMPAT=-bridge_aware_lookup,-bullet_styles): its default set differs from Python on purpose in two things, a verse inside a
+      # bridge (the default shows the bridge's text, Python leaves the cell empty) and a source paragraph styled List Bullet (a list item, Python a plain paragraph);
+      # with those two off what remains must be identical.
       - name: Start the Rust stack (ports 5005 and 8089), the bundled source files
         working-directory: platform-rs
         run: |
           mkdir -p ../ci-out
-          API_HOST_PORT=5005 FILESERVER_HOST_PORT=8089 FRONTEND_HOST_PORT=8001 docker compose up -d --no-build valkey api worker worker-apps gateway
+          DOC_STET_COMPAT=-bridge_aware_lookup,-bullet_styles API_HOST_PORT=5005 FILESERVER_HOST_PORT=8089 FRONTEND_HOST_PORT=8001 docker compose up -d --no-build valkey api worker worker-apps gateway
           API_HOST_PORT=5005 FILESERVER_HOST_PORT=8089 bash ci/wait-healthy.sh 300 valkey api worker worker-apps gateway
       - name: Start DOC's own stack (ports 15005 and 18089)
         run: |
@@ -1275,10 +1278,12 @@ jobs:
         if: always()
         working-directory: platform-rs
         run: |
-          docker compose down
-          API_HOST_PORT=5005 FILESERVER_HOST_PORT=8089 FRONTEND_HOST_PORT=8001 docker compose -f docker-compose.yml -f ci/docker-compose.stet-crafted-rs.yml up -d --no-build valkey api worker worker-apps gateway
+          # (down -v: both stacks cache a finished document by its key, and a crafted request has the key of the real one; the output volume is emptied)
+          docker compose down -v
+          DOC_STET_COMPAT=-bridge_aware_lookup,-bullet_styles API_HOST_PORT=5005 FILESERVER_HOST_PORT=8089 FRONTEND_HOST_PORT=8001 docker compose -f docker-compose.yml -f ci/docker-compose.stet-crafted-rs.yml up -d --no-build valkey api worker worker-apps gateway
           API_HOST_PORT=5005 FILESERVER_HOST_PORT=8089 bash ci/wait-healthy.sh 300 valkey api worker worker-apps gateway
           cd ..
+          docker compose -f docker-compose.yml -f docker-compose.api-test.yml down -v
           docker compose -f docker-compose.yml -f docker-compose.api-test.yml -f platform-rs/ci/docker-compose.stet-crafted-py.yml up -d api worker fileserver
           for _ in $(seq 1 90); do curl -fsS http://localhost:15005/health/status >/dev/null 2>&1 && break; sleep 2; done
       - name: "The 4 crafted sources on both stacks, documents compared"
