@@ -115,7 +115,7 @@ async fn the_job_json_and_the_findings_are_written_and_the_second_request_is_a_c
     assert_eq!(rows.len(), 3, "{rows:?}");
     let text = |cell: &Value| cell["paragraphs"].as_array().unwrap().iter().flat_map(|p| p["runs"].as_array().unwrap()).filter(|r| r["kind"] != "marker").map(|r| r["text"].as_str().unwrap().to_string()).collect::<Vec<_>>().join("");
     assert!(text(&rows[0]["cells"][0]).contains("en one") && text(&rows[0]["cells"][1]).contains("es one"));
-    assert!(text(&rows[1]["cells"][0]).contains("en three and four") && text(&rows[1]["cells"][0]).contains("this text covers verses 3-4"));
+    assert!(text(&rows[1]["cells"][0]).contains("en three and four") && text(&rows[1]["cells"][0]).contains("Text of the bridge 3-4."));
     assert!(rows[1]["cells"][1].is_null());
     assert!(rows[2]["cells"][0].is_null() && text(&rows[2]["cells"][1]).contains("es three and four"));
     // the findings file: the flag set, the bridge notes, the unpaired passages

@@ -27,6 +27,78 @@ fn first_difference(a: &[u8], b: &[u8]) -> usize {
     a.iter().zip(b).position(|(x, y)| x != y).unwrap_or(a.len().min(b.len()))
 }
 
+/// Removes `<w:tag .../>` elements (self-closing) from `xml`, counting them.
+fn strip_empty_elements(xml: &str, tag: &str, count: &mut usize) -> String {
+    let open = format!("<w:{tag}");
+    let mut out = String::with_capacity(xml.len());
+    let mut rest = xml;
+    while let Some(at) = rest.find(&open) {
+        let after = &rest[at + open.len()..];
+        // `<w:rtl/>` or `<w:rtl ...`: make sure the tag name ends here (not `<w:rtlX`)
+        if !(after.starts_with('/') || after.starts_with(' ')) {
+            out += &rest[..at + open.len()];
+            rest = after;
+            continue;
+        }
+        out += &rest[..at];
+        let end = after.find("/>").expect("a self-closing element") + 2;
+        *count += 1;
+        rest = &after[end..];
+    }
+    out + rest
+}
+
+/// Adjacent runs of plain text with the same (empty) properties as one run: the writer splits a run where a script begins or ends, so that the Latin letters beside
+/// Gujarati keep the default font; the Python generator makes one run of it.
+fn merge_plain_runs(xml: &str) -> String {
+    xml.replace(r#"</w:t></w:r><w:r><w:t xml:space="preserve">"#, "")
+}
+
+/// What the script-font mechanism adds to a package (round 10: text of a script the Latin face lacks names a face Word has for it): the `w:rFonts`, `w:rtl`, `w:cs` and
+/// `w:lang` inside the run properties of the body and the headers, the runs split at script boundaries, and the font table part with its content type and
+/// relationship. The Python generator, the source of the goldens, has none of it. Returns the package as the Python generator would write it and the number of things
+/// removed (0 for a document with no such text, which must then be byte-identical without any removal).
+fn without_script_fonts(parts: Vec<(String, Vec<u8>)>) -> (Vec<(String, Vec<u8>)>, usize) {
+    let mut count = 0;
+    count += parts.iter().filter(|(n, _)| n == "word/fontTable.xml").count();
+    let out = parts
+        .into_iter()
+        .filter(|(n, _)| n != "word/fontTable.xml")
+        .map(|(n, data)| {
+            let run_part = n == "word/document.xml" || (n.starts_with("word/header") && n.ends_with(".xml"));
+            if !run_part && n != "[Content_Types].xml" && n != "word/_rels/document.xml.rels" {
+                return (n, data);
+            }
+            let mut s = String::from_utf8(data).expect("utf-8 part");
+            if run_part {
+                // only inside `w:rPr`: the styles' own `w:rFonts` and `w:lang` are not touched (and styles.xml is not a run part)
+                let mut out = String::with_capacity(s.len());
+                let mut rest = s.as_str();
+                while let Some(at) = rest.find("<w:rPr>") {
+                    let end = rest[at..].find("</w:rPr>").expect("a closed rPr") + at;
+                    out += &rest[..at];
+                    let mut inner = rest[at + "<w:rPr>".len()..end].to_string();
+                    for tag in ["rFonts", "rtl", "cs", "lang"] {
+                        inner = strip_empty_elements(&inner, tag, &mut count);
+                    }
+                    if !inner.is_empty() {
+                        out += &format!("<w:rPr>{inner}</w:rPr>");
+                    }
+                    rest = &rest[end + "</w:rPr>".len()..];
+                }
+                s = out + rest;
+            }
+            for font_part in [r#"<Override PartName="/word/fontTable.xml" ContentType="application/vnd.openxmlformats-officedocument.wordprocessingml.fontTable+xml"/>"#, r#"<Relationship Id="rIdFT" Type="http://schemas.openxmlformats.org/officeDocument/2006/relationships/fontTable" Target="fontTable.xml"/>"#] {
+                let before = s.len();
+                s = s.replace(font_part, "");
+                count += usize::from(s.len() != before);
+            }
+            (n, s.into_bytes())
+        })
+        .collect();
+    (out, count)
+}
+
 fn check(name: &str) {
     let job: Value = serde_json::from_slice(&read(&format!("fixtures/{name}.json"))).expect("fixture json");
     let with_content: Vec<&Value> = job["parts"].as_array().expect("parts").iter().filter(|p| p["content"].is_string()).collect();
@@ -37,7 +109,14 @@ fn check(name: &str) {
     let year = i32::try_from(job["year"].as_i64().expect("fixture year")).expect("year");
     let (zip, built) = build_docx(&Job { book: &book, title1: &t1, title2: &t2, year, parts: &parts, books: &books }).expect("build");
     let want = parts_of(&read(&format!("golden/{name}.docx")));
-    let got = parts_of(&zip);
+    let (got, script_markup) = without_script_fonts(parts_of(&zip));
+    // both sides with adjacent plain runs joined (the writer splits a run at a script boundary: Latin letters beside Gujarati keep the default font)
+    let join = |parts: Vec<(String, Vec<u8>)>| -> Vec<(String, Vec<u8>)> {
+        parts.into_iter().map(|(n, d)| if n == "word/document.xml" || n.starts_with("word/header") { (n, merge_plain_runs(&String::from_utf8(d).expect("utf-8")).into_bytes()) } else { (n, d) }).collect()
+    };
+    let (want, got) = (join(want), join(got));
+    // only a document with text of such a script differs from Python's in this way: the fixtures with none are byte-identical without the removal
+    assert_eq!(script_markup > 0, name == "edge", "{name}: {script_markup} script-font elements (only the edge fixture has Japanese text)");
     assert_eq!(want.iter().map(|p| &p.0).collect::<Vec<_>>(), got.iter().map(|p| &p.0).collect::<Vec<_>>(), "{name}: the parts differ in name or order");
     for ((n, w), (_, g)) in want.iter().zip(&got) {
         assert!(w == g, "{name}: {n} differs (python {} bytes, core {} bytes, first difference at byte {}):\n python …{}…\n core   …{}…", w.len(), g.len(), first_difference(w, g), {
@@ -149,4 +228,31 @@ fn the_copyright_year_is_the_one_given_and_the_author_is_doc() {
         let core = get("docProps/core.xml");
         assert!(core.contains("<dc:creator>DOC</dc:creator>") && core.contains("<cp:lastModifiedBy>DOC</cp:lastModifiedBy>"), "{core}");
     }
+}
+
+/// The script-font mechanism in DOC's own document (round 10, the captain's point d): a run of Gujarati, Arabic or Japanese text names a face Word has for it, in the body,
+/// in a title and in a running header; the Latin text around it, and a document with none, are as before.
+#[test]
+fn text_of_a_script_the_latin_face_lacks_names_a_face_for_it() {
+    let parts = [r#"<h1 class="resource-title">ULB</h1><p class="ulb-text">Luke ગુજરાતી text, العربية, 日本語. Plain text.</p>"#];
+    let (zip, _) = build_docx(&Job { book: "લૂક", title1: "ગુજરાતી", title2: "English", year: 2026, parts: &parts, books: &[] }).unwrap();
+    let all = parts_of(&zip);
+    let xml = |name: &str| String::from_utf8(all.iter().find(|p| p.0 == name).unwrap_or_else(|| panic!("{name}")).1.clone()).unwrap();
+    let body = xml("word/document.xml");
+    let gu = r#"<w:rFonts w:ascii="Nirmala UI" w:hAnsi="Nirmala UI" w:eastAsia="Nirmala UI" w:cs="Nirmala UI" w:hint="cs"/><w:cs/><w:lang w:bidi="gu-IN"/>"#;
+    assert!(body.contains(&format!(r#"<w:r><w:rPr>{gu}</w:rPr><w:t xml:space="preserve">ગુજરાતી</w:t></w:r>"#)), "the Gujarati title: {body}");
+    assert!(body.contains(&format!(r#"<w:r><w:t xml:space="preserve">Luke </w:t></w:r><w:r><w:rPr>{gu}</w:rPr><w:t xml:space="preserve">ગુજરાતી </w:t></w:r><w:r><w:t xml:space="preserve">text, </w:t></w:r>"#)), "Latin neighbours keep the default font: {body}");
+    assert!(body.contains(r#"<w:rFonts w:ascii="Arial" w:hAnsi="Arial" w:eastAsia="Arial" w:cs="Arial" w:hint="cs"/><w:rtl/><w:cs/><w:lang w:bidi="ar-SA"/>"#), "Arabic is right to left, complex script");
+    assert!(body.contains(r#"<w:rFonts w:ascii="Microsoft YaHei" w:hAnsi="Microsoft YaHei" w:eastAsia="Microsoft YaHei" w:cs="Microsoft YaHei" w:hint="eastAsia"/><w:lang w:eastAsia="zh-CN"/>"#), "Japanese Han");
+    let header = xml("word/header3.xml");
+    assert!(header.contains(&format!(r#"<w:r><w:rPr>{gu}</w:rPr><w:t xml:space="preserve">લૂક</w:t></w:r>"#)), "the running header's book name: {header}");
+    let table = xml("word/fontTable.xml");
+    for face in ["Nirmala UI", "Arial", "Microsoft YaHei"] {
+        assert!(table.contains(&format!(r#"w:name="{face}""#)), "{face} in the font table: {table}");
+    }
+    assert!(xml("[Content_Types].xml").contains("/word/fontTable.xml") && xml("word/_rels/document.xml.rels").contains(r#"Id="rIdFT""#));
+    // a Latin document has no font table and no script markup
+    let (zip, _) = build_docx(&Job { book: "Luke", title1: "One", title2: "", year: 2026, parts: &[r#"<p class="ulb-text">Привет, Ελληνικά, café</p>"#], books: &[] }).unwrap();
+    let names: Vec<String> = parts_of(&zip).into_iter().map(|p| p.0).collect();
+    assert!(!names.contains(&"word/fontTable.xml".to_string()));
 }

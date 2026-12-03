@@ -46,6 +46,12 @@ pub struct PassageEntry {
     /// The badge `(i/n)`: `i`-th time this source reference occurs in the document, of `n` (shown when `n > 1`).
     pub occurrence_index: i64,
     pub occurrence_total: i64,
+    /// The labels (`19-20`) of the bridges the source text comes from, when a verse of the reference is part of a bridge and the lookup found it there
+    /// (`bridge_aware_lookup`): the cell shows a note naming them. Empty when no text is a bridge's (and for every `as_built` document).
+    #[serde(default, skip_serializing_if = "Vec::is_empty")]
+    pub source_bridges: Vec<String>,
+    #[serde(default, skip_serializing_if = "Vec::is_empty")]
+    pub target_bridges: Vec<String>,
 }
 
 #[derive(Clone, Debug, Default, PartialEq, Eq, Serialize, Deserialize)]

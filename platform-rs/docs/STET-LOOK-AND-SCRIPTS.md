@@ -17,6 +17,17 @@ the cell text three quarters of a cell margin outside the heading. Now the table
 stands one cell margin (0.075 inch) outside it, as in Word 2010's tables. If the captain prefers the outline on the margin and the text 0.075 inch inside, it is `CELL_MARGIN`
 and `tblInd` 0 in `docx.rs`.
 
+## The Status header fits its column (stage 8)
+
+Cause of the defect the captain saw in round 10 ("Statu" / "s" in en-es-419, tpi-en and the double-spaced sample): the third column was 10 % of the table, 924 twips, 708 of
+text between the cell margins, and the word "Status" in bold 12 pt Noto Sans is 761 twips wide (Word breaks a word only when the word alone is wider than the cell). Now the
+third column is 10 % **or as wide as the widest word of its two cells (the status header and the OK) needs, whichever is more**, and the first two columns share the rest: English
+(and Indonesian, Portuguese) 1070 twips, Cebuano ("Kahimtang", the widest) 1700. The measure is `doc-stet-handler/src/header_fit.rs`: the bold advance widths of Noto Sans Bold
+(Gujarati: Noto Sans Gujarati Bold) at 12 pt from `header_metrics_gen.rs` (made by `ci/gen_header_metrics.py`), plus 12 % for kerning, a substituted face (Word on Windows draws
+Gujarati in Nirmala UI) and hinting. `tests/header_fit.rs` measures every header word of every one of the 13 languages against its column, and shows that the old 924 twips fail for
+"Status". Passages has no header row (its table is the borderless text table; its running header is a paragraph) and DOC's own Rust writer writes no table, so neither has the defect.
+Not done: a header of several words that does not fit one line (Bulgarian "Текущо състояние", 2291 twips) wraps between its words, which Word does anyway.
+
 ## Header and footer: the Passages document's
 
 Header: an empty `Header` paragraph, then the phrase, a tab (the style's centre stop is cleared in the paragraph so the tab goes to the right margin), `LANG0/LANG1`. Footer: one
@@ -31,6 +42,13 @@ Python and by the default set (`skip_suspect_rows`, S7, stays off: it is a behav
 with only its header row, then the next word's heading without space above it (Python's `reduce_spacing_around_tables` zeroed the heading's space). Not a writer defect and not the
 double spacing. The stage 7 sample is the real English file; the writer no longer zeroes spacing around tables and the word's heading has 18 pt above it.
 
+## The bridge note in a cell (stage 8)
+
+When a cell's text is a bridge's (`bridge_aware_lookup` found the verse inside `19-20`, finding `verse_from_bridge`) the cell shows the text and, on a paragraph of its own under it,
+a small (9 pt) italic note in the source language's words, "Text of the bridge 19-20." (`doc-stet` `BRIDGE_NOTES`, 13 languages; the job carries the template as `bridge_note`, the
+passage the labels as `source_bridges` / `target_bridges`). Several bridges of one reference are named together. Passages carries the same note in its cells (English only: Passages
+has no localised strings, its footer is English as built). The translations are the worker's and need a native reader.
+
 ## Fonts of non-Latin scripts
 
 Cause of the empty boxes: Word draws a character from the font slot of its class: ASCII `ascii`, other Latin, Greek and Cyrillic `hAnsi`, East Asian `eastAsia`, the complex scripts (Arabic,
@@ -39,7 +57,16 @@ run's language was `bidi=ar-SA`. Word on Windows did not fall back to a face wit
 twins; the table is in `script.rs` (`SCRIPTS`) and the report lists it. Latin, Greek and Cyrillic runs are written exactly as before. Not done: right-to-left paragraph direction
 (`w:bidi`) for Arabic, Hebrew and the other right-to-left scripts, so such a paragraph is aligned left; Word still lays the characters out right to left within the line.
 
-DOC's own writer (`doc-docx`, and DOC's Python) has the same cause for the same text. They are not changed (DOC is production; the Python is untouched); the report says so.
+DOC's own writer (`doc-docx`) had the same cause for the same text; since stage 8 it uses the same mechanism (`script.rs` moved from `doc-wordtable` to `doc-docx`, which `doc-wordtable`
+re-exports): body runs, titles and running headers; the Python generator is untouched. In DOC's goldens (written by the Python generator) only the `edge` fixture changes (its Japanese
+line): `tests/golden.rs` removes what the mechanism adds (the script elements in run properties, the font table part with its content type and relationship) and joins the runs it splits
+before comparing, and asserts that every other fixture has nothing to remove.
+
+**Round 10, markup change.** The captain's Word still drew boxes with the `cs` slot only. Word reads the `cs` face for a character it counts as complex-script, and whether it counts an
+Indic character as complex depends on the editing languages enabled in the installation; when it does not, it reads the `hAnsi` face (Noto Sans: no Gujarati). A script run now names
+its face in **all four slots** (`ascii`, `hAnsi`, `eastAsia`, `cs`) with the hint, and complex scripts carry the `w:cs` flag; so a piece of a script is a run of its own (Latin letters
+beside it keep the default font). `fonts-diagnostic.docx` lists each script's line in several candidate faces and in the three markups (A: the stage 7 markup, B: all slots, C: all
+slots and the flag) for the captain to say which render. This is the likely cause; it is unverified until the captain's Word check.
 
 ## Open items (stage 7)
 

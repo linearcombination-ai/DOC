@@ -33,6 +33,8 @@ const CELL_MARGIN: u32 = 108;
 /// The word's heading: DOC's `Heading 2` (left aligned, bold, black; `Heading 1` is DOC's centred resource title) with the space above a new word needs.
 const HEADING_STYLE: &str = "Heading2";
 const HEADING_BEFORE: u32 = 360;
+/// The bridge note's size: 9 pt (the body is 12 pt, the footer 10 pt).
+const BRIDGE_NOTE_HALF_POINTS: u32 = 18;
 /// The closing page: 24 pt lines.
 const LINE_TWIPS: u32 = 480;
 
@@ -45,11 +47,22 @@ fn text_width() -> u32 {
     Look::Doc.usable_width()
 }
 
-/// The three columns, in twips: 45 %, 45 % and 10 % of the table, which is the text column and a cell margin on each side (so the cell text fills the column).
-pub fn column_widths() -> [u32; 3] {
+/// The three columns, in twips, of a table that is the text column and a cell margin on each side (so the cell text fills the column): 45 %, 45 % and 10 % of it, the
+/// proportions of Python's table. The third column is wider when a header word of its two cells (the status and the OK) does not fit 10 % (round 10: "Status" broke
+/// after "Statu"): it is as wide as the widest of those words needs between its cell margins (`header_fit`), and the other two share the rest.
+pub fn column_widths(status_words: &[&str]) -> [u32; 3] {
     let total = text_width() + 2 * CELL_MARGIN;
     let a = (total * 45 + 50) / 100;
+    let ten_percent = total - 2 * a;
+    let needed = status_words.iter().map(|t| crate::header_fit::widest_word(t)).max().unwrap_or(0) + 2 * CELL_MARGIN;
+    let c = ten_percent.max(needed.div_ceil(10) * 10);
+    let a = (total - c) / 2;
     [a, a, total - 2 * a]
+}
+
+/// The columns of a job: the widths its status header and its OK need.
+pub fn job_column_widths(job: &StetDocJob) -> [u32; 3] {
+    column_widths(&[job.column_headers[2].as_str(), job.column_headers[3].as_str()])
 }
 
 /// The tab stop the `Header` style has at the centre (half the text column, 4513 twips), cleared in the header paragraph so the one tab goes to the right margin.
@@ -281,13 +294,25 @@ fn reference_cell(reference: &str, badge: Option<String>, width: u32) -> w::Cell
     w::Cell { width, centered: false, paragraphs: vec![para(inlines)] }
 }
 
-fn text_cell(inlines: Vec<w::Inline>, width: u32, double: bool) -> w::Cell {
+/// The note a cell carries when its text is a bridge's: "Text of the bridge 19-20." in the source language's words, small (9 pt) and italic, on a paragraph of its
+/// own under the text (round 10). Several bridges (a reference of several verses) are named together, separated by commas.
+fn bridge_note_paragraph(template: &str, labels: &[String]) -> Option<w::Paragraph> {
+    if labels.is_empty() {
+        return None;
+    }
+    let note = template.replace("{}", &labels.join(", "));
+    Some(para(vec![run(&note, w::RunProps { italic: true, size_half_points: Some(BRIDGE_NOTE_HALF_POINTS), ..w::RunProps::default() })]))
+}
+
+fn text_cell(inlines: Vec<w::Inline>, note: Option<w::Paragraph>, width: u32, double: bool) -> w::Cell {
     let spacing = if double { Spacing { line: Some((480, LineRule::Auto)), ..Spacing::default() } } else { Spacing::default() };
-    w::Cell { width, centered: false, paragraphs: vec![w::Paragraph { spacing, inlines, ..w::Paragraph::default() }] }
+    let mut paragraphs = vec![w::Paragraph { spacing, inlines, ..w::Paragraph::default() }];
+    paragraphs.extend(note);
+    w::Cell { width, centered: false, paragraphs }
 }
 
 fn table(job: &StetDocJob, entry: &JobEntry) -> w::Table {
-    let [wa, wb, wc] = column_widths();
+    let [wa, wb, wc] = job_column_widths(job);
     let spaced = job.compat.iter().any(|f| f == "spaced_flat_text");
     let mut rows = vec![w::Row { cells: vec![bold_cell(&job.column_headers[0], wa, None), bold_cell(&job.column_headers[1], wb, None), bold_cell(&job.column_headers[2], wc, Some(Align::Center))], header: true, cant_split: false }];
     for p in &entry.entry.passage_entries {
@@ -295,12 +320,12 @@ fn table(job: &StetDocJob, entry: &JobEntry) -> w::Table {
         rows.push(w::Row { cells: vec![reference_cell(&p.source_reference, badge.clone(), wa), reference_cell(&p.target_reference, badge, wb), bold_cell(&job.column_headers[3], wc, Some(Align::Center))], header: false, cant_split: false });
         let checkbox = w::Cell { width: wc, centered: true, paragraphs: vec![w::Paragraph { align: Some(Align::Center), inlines: vec![run("\u{2610}", w::RunProps::default())], ..w::Paragraph::default() }] };
         rows.push(w::Row {
-            cells: vec![text_cell(source_runs(entry, p), wa, job.use_increased_line_spacing), text_cell(target_runs(p, spaced), wb, job.use_increased_line_spacing), checkbox],
+            cells: vec![text_cell(source_runs(entry, p), bridge_note_paragraph(&job.bridge_note, &p.source_bridges), wa, job.use_increased_line_spacing), text_cell(target_runs(p, spaced), bridge_note_paragraph(&job.bridge_note, &p.target_bridges), wb, job.use_increased_line_spacing), checkbox],
             header: false,
             cant_split: true,
         });
     }
-    w::Table { indent: -i32::try_from(CELL_MARGIN).unwrap_or(0), grid: column_widths().to_vec(), rows }
+    w::Table { indent: -i32::try_from(CELL_MARGIN).unwrap_or(0), grid: [wa, wb, wc].to_vec(), rows }
 }
 
 /// The ruled page: one paragraph of tab lines (a right stop at the margin with a line leader), `num_lines - 1` tabs with a break between each.
@@ -404,9 +429,9 @@ mod tests {
 
     #[test]
     fn the_table_fills_the_text_column_with_its_cell_text_on_the_margin_and_the_ruled_page_has_29_lines() {
-        let cols = column_widths();
+        let cols = column_widths(&[]);
         assert_eq!(cols.iter().sum::<u32>(), text_width() + 216, "{cols:?}");
-        assert_eq!((cols[0], cols[1]), (4159, 4159));
+        assert_eq!(cols, [4159, 4159, 924], "45/45/10 when no header word needs more");
         assert_eq!(text_width(), 9026, "A4 less 1 inch margins");
         let l = lined_paragraph();
         assert_eq!(l.inlines.iter().filter(|i| matches!(i, w::Inline::Tab)).count(), 28);

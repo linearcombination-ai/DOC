@@ -29,6 +29,46 @@ pub struct RunProps {
     pub color: Option<String>,
     /// Font size in half-points.
     pub size_half_points: Option<u32>,
+    /// For the font diagnostic sample only: name this face for the run's script text, marked up in this variant (`diagnostic.rs`). `None` in every real document.
+    pub forced_font: Option<ForcedFont>,
+}
+
+/// The markup variants the font diagnostic compares: which `w:rFonts` slots and which flag a script run carries.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub enum FontMarkup {
+    /// Only the script's own slot (`cs` or `eastAsia`), no flag: the stage 7 markup.
+    OwnSlotOnly,
+    /// All four slots and the hint, no `w:cs` flag.
+    AllSlots,
+    /// All four slots, the hint and the `w:cs` flag (complex scripts): the markup of round 10.
+    AllSlotsAndFlag,
+}
+
+#[derive(Clone, Debug, PartialEq, Eq)]
+pub struct ForcedFont {
+    pub face: String,
+    pub markup: FontMarkup,
+}
+
+impl ForcedFont {
+    fn rfonts(&self, s: &ScriptInfo) -> String {
+        let f = escape_attr(&self.face);
+        let hint = match s.slot {
+            Slot::ComplexScript => r#" w:hint="cs""#,
+            Slot::EastAsian => r#" w:hint="eastAsia""#,
+            Slot::HAnsi => "",
+        };
+        match (self.markup, s.slot) {
+            (FontMarkup::OwnSlotOnly, Slot::ComplexScript) => format!(r#"<w:rFonts w:cs="{f}"/>"#),
+            (FontMarkup::OwnSlotOnly, Slot::EastAsian) => format!(r#"<w:rFonts w:eastAsia="{f}" w:hint="eastAsia"/>"#),
+            _ => format!(r#"<w:rFonts w:ascii="{f}" w:hAnsi="{f}" w:eastAsia="{f}" w:cs="{f}"{hint}/>"#),
+        }
+    }
+
+    fn tail(&self, s: &ScriptInfo) -> String {
+        let cs = self.markup == FontMarkup::AllSlotsAndFlag && s.slot == Slot::ComplexScript;
+        format!("{}{}{}", if script::is_rtl(s) { "<w:rtl/>" } else { "" }, if cs { "<w:cs/>" } else { "" }, script::lang(s))
+    }
 }
 
 #[derive(Clone, Debug, PartialEq, Eq)]
@@ -148,7 +188,10 @@ fn rpr(p: &RunProps, script: Option<&ScriptInfo>) -> String {
     let complex = script.is_some_and(|s| s.slot == Slot::ComplexScript);
     let mut s = String::new();
     if let Some(sc) = script {
-        s += &script::rfonts(sc);
+        s += &match &p.forced_font {
+            Some(f) => f.rfonts(sc),
+            None => script::rfonts(sc),
+        };
     }
     match p.bold {
         Some(true) => s += if complex { "<w:b/><w:bCs/>" } else { "<w:b/>" },
@@ -168,10 +211,10 @@ fn rpr(p: &RunProps, script: Option<&ScriptInfo>) -> String {
         }
     }
     if let Some(sc) = script {
-        if script::is_rtl(sc) {
-            s += "<w:rtl/>";
-        }
-        s += &script::lang(sc);
+        s += &match &p.forced_font {
+            Some(f) => f.tail(sc),
+            None => script::tail(sc),
+        };
     }
     if s.is_empty() {
         s

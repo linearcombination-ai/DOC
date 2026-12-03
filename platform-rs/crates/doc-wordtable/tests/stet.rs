@@ -101,7 +101,7 @@ fn the_checkbox_cell_is_vertically_centred_with_a_centred_ballot_box_and_the_tex
 
 #[test]
 fn runs_carry_bold_italic_colour_and_size_in_schema_order_and_an_explicit_not_bold_is_written() {
-    let props = RunProps { bold: Some(true), italic: true, color: Some("A9A9A9".into()), size_half_points: Some(20) };
+    let props = RunProps { bold: Some(true), italic: true, color: Some("A9A9A9".into()), size_half_points: Some(20), forced_font: None };
     let d = doc(vec![Block::Paragraph(para(vec![text("a & <b>\u{1}c", props), text("plain", RunProps::default()), text("off", RunProps { bold: Some(false), ..RunProps::default() }), text("", bold())])), Block::Table(table())]);
     let x = part(&write(&d).unwrap(), "word/document.xml");
     assert!(x.contains(r#"<w:r><w:rPr><w:b/><w:i/><w:color w:val="A9A9A9"/><w:sz w:val="20"/></w:rPr><w:t xml:space="preserve">a &amp; &lt;b&gt;c</w:t></w:r>"#), "{x}");
@@ -172,12 +172,12 @@ fn a_run_of_gujarati_names_a_face_word_has_and_the_language_and_the_complex_scri
     let zip = write(&doc(body)).unwrap();
     let x = part(&zip, "word/document.xml");
     assert!(x.contains(r#"<w:r><w:rPr><w:b/></w:rPr><w:t xml:space="preserve">Abba</w:t></w:r>"#), "Latin: no font attributes, no twins: {x}");
-    assert!(x.contains(r#"<w:r><w:rPr><w:rFonts w:cs="Nirmala UI"/><w:b/><w:bCs/><w:lang w:bidi="gu-IN"/></w:rPr><w:t xml:space="preserve">ગુજરાતી text</w:t></w:r>"#), "{x}");
-    assert!(x.contains(r#"<w:rPr><w:rFonts w:cs="Nirmala UI"/><w:i/><w:iCs/><w:sz w:val="20"/><w:szCs w:val="20"/><w:lang w:bidi="gu-IN"/></w:rPr>"#), "{x}");
+    assert!(x.contains(r#"<w:r><w:rPr><w:rFonts w:ascii="Nirmala UI" w:hAnsi="Nirmala UI" w:eastAsia="Nirmala UI" w:cs="Nirmala UI" w:hint="cs"/><w:b/><w:bCs/><w:cs/><w:lang w:bidi="gu-IN"/></w:rPr><w:t xml:space="preserve">ગુજરાતી </w:t></w:r><w:r><w:rPr><w:b/></w:rPr><w:t xml:space="preserve">text</w:t></w:r>"#), "{x}");
+    assert!(x.contains(r#"<w:rPr><w:rFonts w:ascii="Nirmala UI" w:hAnsi="Nirmala UI" w:eastAsia="Nirmala UI" w:cs="Nirmala UI" w:hint="cs"/><w:i/><w:iCs/><w:sz w:val="20"/><w:szCs w:val="20"/><w:cs/><w:lang w:bidi="gu-IN"/></w:rPr>"#), "{x}");
     // a script Word counts as Latin sets every slot, in a run of its own
     assert!(x.contains(r#"<w:rFonts w:ascii="Nyala" w:hAnsi="Nyala" w:eastAsia="Nyala" w:cs="Nyala"/><w:lang w:val="am-ET"/></w:rPr><w:t xml:space="preserve">አማርኛ </w:t></w:r><w:r><w:t xml:space="preserve">and Latin</w:t></w:r>"#), "{x}");
-    assert!(x.contains(r#"<w:rFonts w:eastAsia="Microsoft YaHei" w:hint="eastAsia"/><w:lang w:eastAsia="zh-CN"/>"#), "{x}");
-    assert!(x.contains(r#"<w:rFonts w:cs="Arial"/><w:rtl/><w:lang w:bidi="ar-SA"/>"#), "{x}");
+    assert!(x.contains(r#"<w:rFonts w:ascii="Microsoft YaHei" w:hAnsi="Microsoft YaHei" w:eastAsia="Microsoft YaHei" w:cs="Microsoft YaHei" w:hint="eastAsia"/><w:lang w:eastAsia="zh-CN"/>"#), "{x}");
+    assert!(x.contains(r#"<w:rFonts w:ascii="Arial" w:hAnsi="Arial" w:eastAsia="Arial" w:cs="Arial" w:hint="cs"/><w:rtl/><w:cs/><w:lang w:bidi="ar-SA"/>"#), "{x}");
     // the faces are in the font table with the Mac alternatives, and the package names it
     let t = part(&zip, "word/fontTable.xml");
     assert!(t.contains(r#"<w:font w:name="Nirmala UI"><w:altName w:val="Gujarati Sangam MN"/></w:font>"#) || t.contains(r#"w:name="Nirmala UI""#), "{t}");

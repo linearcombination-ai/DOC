@@ -217,7 +217,10 @@ async fn the_document_has_a_table_per_word_a_repeating_header_row_cant_split_tex
     let mut text_rows = 0;
     for (t, e) in tables.iter().zip(entries) {
         let grid: Vec<&str> = kids(kids(*t, "tblGrid")[0], "gridCol").iter().map(|c| c.attribute((doc_ns(), "w")).unwrap()).collect();
-        assert_eq!(grid, ["4159", "4159", "924"], "45/45/10 of the text column and a cell margin each side");
+        let w: Vec<u32> = grid.iter().map(|g| g.parse().unwrap()).collect();
+        assert_eq!(w.iter().sum::<u32>(), 9242, "the text column and a cell margin each side");
+        assert_eq!(w[0], w[1], "the first two columns share what the third leaves");
+        assert!(w[2] >= 924 && w[2] < 1200, "the third column is at least 10 % and wide enough for 'Status' (English: 1070): {w:?}");
         let rows = kids(*t, "tr");
         assert_eq!(rows.len(), 1 + 2 * e["passage_entries"].as_array().unwrap().len());
         let pr = |r: roxmltree::Node, name: &str| kids(r, "trPr").iter().any(|p| kids(*p, name).len() == 1);

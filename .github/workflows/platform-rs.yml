@@ -138,7 +138,7 @@ jobs:
         working-directory: platform-rs
         run: |
           MYPYPATH=python/docx mypy --strict e2e/e2e_remote.py ci/check_compose.py ci/check_build_paths.py ci/e2e_table.py ci/loadgen.py ci/stats_summary.py \
-            ci/docx_check.py ci/docx_pages.py ci/docx_real.py ci/docx_single.py ci/docx_compare.py ci/native_parity.py ci/pdf_look_check.py ci/look_golden.py ci/docx_golden.py ci/gen_entities.py ci/check_deps.py ci/passages_docx_compare.py ci/stet_docx_compare.py ci/passages_lc.py ci/stet_lc.py ci/wordread_oracle.py ci/gen_verse_oracle.py ci/gen_stet_tables.py ci/gen_stet_oracle.py ci/check_frontend_fence.py python/pdf_look.py python/pdfcheck.py python/tests/docx_fixture.py python/tests/test_docx_items.py python/tests/test_docx_pages.py python/tests/test_docx_compare.py python/tests/test_passages_docx_compare.py python/tests/test_stet_docx_compare.py python/tests/test_native_parity.py python/tests/test_pdf_look.py
+            ci/docx_check.py ci/docx_pages.py ci/docx_real.py ci/docx_single.py ci/docx_compare.py ci/native_parity.py ci/pdf_look_check.py ci/look_golden.py ci/docx_golden.py ci/gen_entities.py ci/check_deps.py ci/passages_docx_compare.py ci/stet_docx_compare.py ci/passages_lc.py ci/stet_lc.py ci/abu_diag.py ci/wordread_oracle.py ci/gen_verse_oracle.py ci/gen_stet_tables.py ci/gen_stet_oracle.py ci/check_frontend_fence.py python/pdf_look.py python/pdfcheck.py python/tests/docx_fixture.py python/tests/test_docx_items.py python/tests/test_docx_pages.py python/tests/test_docx_compare.py python/tests/test_passages_docx_compare.py python/tests/test_stet_docx_compare.py python/tests/test_native_parity.py python/tests/test_pdf_look.py
           python ci/check_no_any.py python ci e2e scripts
       - name: Python tests of the docx writer (items 2, 8, 9, 10, 11), of the PDF look (item 12) and of the CI comparison scripts
         working-directory: platform-rs
@@ -532,7 +532,7 @@ jobs:
   build-baseline:
     name: Build DOC ${{ matrix.name }} image (baseline and test runner)
     needs: [plan]
-    if: ${{ needs.plan.outputs.e2e_api == 'true' || needs.plan.outputs.e2e_ui == 'true' }}
+    if: ${{ needs.plan.outputs.e2e_api == 'true' || needs.plan.outputs.e2e_ui == 'true' || needs.plan.outputs.bench == 'true' }}
     runs-on: ubuntu-24.04
     timeout-minutes: 45
     strategy:
@@ -1274,6 +1274,22 @@ jobs:
           code=${PIPESTATUS[0]}
           { echo '### STET real pairs: Rust stack against DOC FastAPI stack'; echo '```'; tail -n 60 ci-out/lc-real.txt; echo '```'; } >> "$GITHUB_STEP_SUMMARY"
           exit "$code"
+      - name: "abu, 1 Thessalonians 1:10: DOC's working files for the chapter (the USFM as split, and the sidecar's HTML) and the Rust worker's clone, for the diagnosis (CI-only)"
+        if: always()
+        run: |
+          set +e
+          mkdir -p ci-out/abu
+          PY="docker compose -f docker-compose.yml -f docker-compose.api-test.yml"
+          for f in $($PY exec -T worker find / -name 'abu_*_1th_1.*' -not -path '/proc/*' 2>/dev/null | tr -d '\r'); do
+            echo "python worker file: $f"; $PY exec -T worker cat "$f" > "ci-out/abu/py-$(basename "$f")"
+          done
+          ( cd platform-rs
+            for f in $(docker compose exec -T worker-apps find / \( -ipath '*abu*' -a -iname '*1th*.usfm' \) -not -path '/proc/*' 2>/dev/null | tr -d '\r'); do
+              echo "rust worker file: $f"; docker compose exec -T worker-apps cat "$f" > "../ci-out/abu/rs-$(echo "$f" | tr / _)"
+            done )
+          ls -la ci-out/abu
+          python3 platform-rs/ci/abu_diag.py ci-out/abu 2>&1 | tee ci-out/abu-diagnosis.txt
+          { echo '### abu 1 Thessalonians 1:10'; echo '```'; head -n 80 ci-out/abu-diagnosis.txt; echo '```'; } >> "$GITHUB_STEP_SUMMARY"
       - name: Both stacks again with the 4 crafted sources' two files as their STET directory
         if: always()
         working-directory: platform-rs
@@ -1311,6 +1327,83 @@ jobs:
           name: stet-lc
           path: ci-out
           retention-days: 14
+
+  # ---------------------------------------------------------------------------------------------------------------------------------------------
+  # The two app kinds timed against DOC's Python (marker [bench], stage 8): the Rust stack (api + worker + worker-apps) and DOC's FastAPI + Celery stack, one after the other,
+  # the same STET and Passages requests (bench/bench_apps.py): the first request of a pair (repository clones), warm documents, repeats (cached), three or four at once.
+  # `[bench-only:<group>]` without `apps` skips it.
+  # ---------------------------------------------------------------------------------------------------------------------------------------------
+  bench-apps:
+    name: Bench apps (STET and Passages, Rust against Python)
+    needs: [plan, build, build-baseline]
+    if: ${{ always() && needs.build.result == 'success' && needs.build-baseline.result == 'success' && needs.plan.outputs.bench == 'true' }}
+    runs-on: ubuntu-24.04
+    timeout-minutes: 45
+    env:
+      IMAGE_TAG: local
+      API_HOST_PORT: "15005"
+      FILESERVER_HOST_PORT: "18089"
+      DOTNET_API_PORT: "18081"
+      CELERY_DASHBOARD_HOST_PORT: "15555"
+      FRONTEND_HOST_PORT: "18001"
+    steps:
+      - uses: actions/checkout@v4
+      - id: pick
+        env:
+          MSG: ${{ github.event.head_commit.message }}
+        run: |
+          run=true
+          case "$MSG" in *"[bench-only:"*) case "$MSG" in *"[bench-only:apps]"*) run=true;; *) run=false;; esac;; esac
+          echo "run=$run" >> "$GITHUB_OUTPUT"
+      - uses: actions/download-artifact@v4
+        if: ${{ steps.pick.outputs.run == 'true' }}
+        with:
+          pattern: "{image-*,docimage-*}"
+          path: ${{ runner.temp }}/images
+          merge-multiple: true
+      - name: Load images
+        if: ${{ steps.pick.outputs.run == 'true' }}
+        run: for f in "${{ runner.temp }}"/images/*.tar; do docker load -i "$f"; done
+      - name: Start the Rust stack (ports 5005 and 8089), the default flag set
+        if: ${{ steps.pick.outputs.run == 'true' }}
+        working-directory: platform-rs
+        run: |
+          mkdir -p ../ci-out
+          API_HOST_PORT=5005 FILESERVER_HOST_PORT=8089 FRONTEND_HOST_PORT=8001 docker compose up -d --no-build valkey api worker worker-apps gateway
+          API_HOST_PORT=5005 FILESERVER_HOST_PORT=8089 bash ci/wait-healthy.sh 300 valkey api worker worker-apps gateway
+      - name: Start DOC's own stack (ports 15005 and 18089)
+        if: ${{ steps.pick.outputs.run == 'true' }}
+        run: |
+          docker compose -f docker-compose.yml -f docker-compose.api-test.yml up -d api worker fileserver
+          for _ in $(seq 1 90); do curl -fsS http://localhost:15005/health/status >/dev/null 2>&1 && break; sleep 2; done
+          curl -fsS http://localhost:15005/health/status
+      - name: The two apps, both stacks, the same requests
+        if: ${{ steps.pick.outputs.run == 'true' }}
+        run: |
+          set +e
+          RS_WORKER=$(cd platform-rs && docker compose ps -q worker-apps | head -1)
+          PY_WORKER=$(docker compose -f docker-compose.yml -f docker-compose.api-test.yml ps -q worker | head -1)
+          python3 platform-rs/bench/bench_apps.py --rs-api http://localhost:5005 --py-api http://localhost:15005 --rs-worker "$RS_WORKER" --py-worker "$PY_WORKER" --out ci-out/bench-apps 2>&1 | tee ci-out/bench-apps.txt
+          code=${PIPESTATUS[0]}
+          { echo '### STET and Passages: Rust stack against DOC FastAPI stack (seconds)'; echo; cat ci-out/bench-apps.txt; } >> "$GITHUB_STEP_SUMMARY"
+          exit "$code"
+      - name: Logs
+        if: ${{ always() && steps.pick.outputs.run == 'true' }}
+        run: |
+          mkdir -p ci-out
+          ( cd platform-rs && docker compose logs --no-color --timestamps > ../ci-out/rs-logs.txt 2>&1 )
+          docker compose -f docker-compose.yml -f docker-compose.api-test.yml logs --no-color --timestamps > ci-out/py-logs.txt 2>&1
+      - name: Tear down
+        if: ${{ always() && steps.pick.outputs.run == 'true' }}
+        run: |
+          ( cd platform-rs && docker compose down -v )
+          docker compose -f docker-compose.yml -f docker-compose.api-test.yml down -v
+      - uses: actions/upload-artifact@v4
+        if: ${{ always() && steps.pick.outputs.run == 'true' }}
+        with:
+          name: bench-apps
+          path: ci-out
+          retention-days: 30
 
   e2e-native-report:
     name: Native suite against DOC's pytest, same tests

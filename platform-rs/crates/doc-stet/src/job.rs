@@ -75,9 +75,16 @@ pub struct StetDocJob {
     pub now: NowParts,
     /// `[Source Reference, Target Reference, Status, OK]` in the source language.
     pub column_headers: [String; 4],
+    /// The note of a bridged cell in the source language, `{}` for the bridge's label ("Text of the bridge {}.").
+    #[serde(default = "default_bridge_note")]
+    pub bridge_note: String,
     pub entries: Vec<JobEntry>,
     /// The flags that were on when the job was made (the findings file says too).
     pub compat: Vec<String>,
+}
+
+fn default_bridge_note() -> String {
+    "Text of the bridge {}.".to_string()
 }
 
 pub fn heading(entry: &WordEntry, compat: &Compat) -> String {
@@ -105,6 +112,7 @@ pub fn build_job(req: &StetRequest, built: BuildOutput, now: &NowParts, compat: 
         date_format: s.date_format.to_string(),
         now: *now,
         column_headers: s.columns.map(str::to_string),
+        bridge_note: s.bridge_note.to_string(),
         entries,
         compat: compat.on().into_iter().map(str::to_string).collect(),
     })

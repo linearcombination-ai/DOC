@@ -16,9 +16,9 @@ use crate::model::{BibleReference, BibleReferenceWithAvailability, Finding, Pass
 use crate::pytext::{py_int, py_strip};
 use crate::refs::PyError;
 
-/// The text of a bridged verse as it is shown under one of its members: a note says what the text covers.
+/// The text of a bridged verse as it is shown under one of its members: a note names the bridge ("Text of the bridge 3-4.", the wording of the STET note; Passages has no localised strings, its footer is English only as built).
 pub fn bridge_note(first: u32, last: u32) -> String {
-    format!(" (this text covers verses {first}-{last})")
+    format!(" Text of the bridge {first}-{last}.")
 }
 
 /// One verse of a passage: the marker as the reference asked for it, the verse's paragraphs, and, when the text is a bridge's, the bridge.

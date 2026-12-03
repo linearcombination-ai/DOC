@@ -3,6 +3,8 @@ use doc_look::docx::{numbering_xml, styles_xml, tw};
 use doc_look::table::Look;
 use doc_look::{IMAGE1_PNG, IMAGE2_PNG};
 
+use crate::script;
+
 pub const W: &str = r#"xmlns:w="http://schemas.openxmlformats.org/wordprocessingml/2006/main" xmlns:r="http://schemas.openxmlformats.org/officeDocument/2006/relationships" xmlns:wp="http://schemas.openxmlformats.org/drawingml/2006/wordprocessingDrawing""#;
 const REL: &str = "http://schemas.openxmlformats.org/officeDocument/2006/relationships";
 const A: &str = "http://schemas.openxmlformats.org/drawingml/2006/main";
@@ -50,11 +52,27 @@ fn anchored_logo(rid: &str, docpr_id: i64) -> String {
     )
 }
 
+/// A run of plain text, or one run per piece when the text has a script the Latin face lacks (`script.rs`): each such run names a face Word has for it. Latin,
+/// Greek and Cyrillic text is the one run `<w:r><w:t xml:space="preserve">..</w:t></w:r>` as it always was.
+pub fn plain_runs(text: &str) -> String {
+    if text.is_empty() {
+        return r#"<w:r><w:t xml:space="preserve"></w:t></w:r>"#.to_string();
+    }
+    script::segments(text)
+        .into_iter()
+        .map(|seg| {
+            let inner = script::rpr_inner("", "", seg.script);
+            let rpr = if inner.is_empty() { String::new() } else { format!("<w:rPr>{inner}</w:rPr>") };
+            format!(r#"<w:r>{rpr}<w:t xml:space="preserve">{}</w:t></w:r>"#, escape(seg.text))
+        })
+        .collect()
+}
+
 pub fn para(style: &str, text: &str, extra_ppr: &str, runs: Option<&str>) -> String {
     let ppr = format!(r#"<w:pPr><w:pStyle w:val="{style}"/>{extra_ppr}</w:pPr>"#);
     let body = match runs {
         Some(r) => r.to_string(),
-        None if !text.is_empty() => format!(r#"<w:r><w:t xml:space="preserve">{}</w:t></w:r>"#, escape(text)),
+        None if !text.is_empty() => plain_runs(text),
         None => String::new(),
     };
     format!("<w:p>{ppr}{body}</w:p>")
@@ -110,8 +128,8 @@ fn hdr(tag: &str, content: &str) -> String {
 /// The running header paragraph "Book [tab] resource [tab] chapter". The resource is static text, one header part per resource title (a section per resource run).
 pub fn running_header(book: &str, resource: &str) -> String {
     let tab = "<w:r><w:tab/></w:r>";
-    let name = if resource.is_empty() { String::new() } else { format!(r#"<w:r><w:t xml:space="preserve">{}</w:t></w:r>"#, escape(resource)) };
-    let runs = format!(r#"<w:r><w:t xml:space="preserve">{}</w:t></w:r>{tab}{name}{tab}{}"#, escape(book), field(r#"STYLEREF  "ULB Chapter Number"  \* MERGEFORMAT"#, "1", ""));
+    let name = if resource.is_empty() { String::new() } else { plain_runs(resource) };
+    let runs = format!(r#"{}{tab}{name}{tab}{}"#, plain_runs(book), field(r#"STYLEREF  "ULB Chapter Number"  \* MERGEFORMAT"#, "1", ""));
     para("Header", "", "", Some(&runs))
 }
 

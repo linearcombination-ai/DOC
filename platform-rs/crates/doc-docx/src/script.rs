@@ -1,3 +1,5 @@
+//! (This module lives in `doc-docx` so that DOC's own writer and the table writers of `doc-wordtable` (Passages, STET, which re-exports it) share one mechanism.)
+//!
 //! Fonts for the scripts Word does not draw with the Latin font: which script a piece of text is in, and the face, the language and the font slots Word needs for it.
 //!
 //! **Why a document needs this.** Word chooses a font per character by the character's class: ASCII uses the `ascii` slot of `w:rFonts`, Latin and the other
@@ -11,7 +13,7 @@
 
 use std::collections::BTreeSet;
 
-use doc_docx::base::escape_attr;
+use crate::base::escape_attr;
 
 /// Where Word looks for the font of a script's characters.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
@@ -121,9 +123,9 @@ pub struct Segment<'a> {
     pub script: Option<&'static ScriptInfo>,
 }
 
-/// The text in pieces with one font need each. A script Word draws from the `cs` or `eastAsia` slot does not need a run of its own (the Latin characters of the
-/// same run use their own slots), so such text breaks only where another script of that kind begins. A script Word counts as Latin (Ethiopic, Georgian, Armenian)
-/// sets the face in every slot, so it is a piece of its own: it ends where a Latin letter begins. Spaces, digits and punctuation stay with the piece they follow.
+/// The text in pieces with one font need each. A piece of a script names its face in every slot (see [`rfonts`]), so Latin letters beside it would be drawn in that
+/// face too: a piece ends where a Latin letter begins (or another script does), and the Latin letters are a piece of their own in the default font. Spaces, digits and
+/// punctuation stay with the piece they follow. (Until round 10 a complex or East Asian script kept its Latin neighbours in its run, because only its own slot was set.)
 pub fn segments(text: &str) -> Vec<Segment<'_>> {
     let mut out: Vec<Segment<'_>> = Vec::new();
     let mut start = 0usize;
@@ -132,8 +134,8 @@ pub fn segments(text: &str) -> Vec<Segment<'_>> {
         let sc = script_of(c);
         let breaks = match (cur, sc) {
             (Some(a), Some(b)) => a.name != b.name,
-            (Some(a), None) => a.slot == Ha && is_letter(c) && !c.is_ascii_digit(),
-            (None, Some(b)) => b.slot == Ha && text[start..i].chars().any(is_letter),
+            (Some(_), None) => is_letter(c) && !c.is_ascii_digit(),
+            (None, Some(_)) => text[start..i].chars().any(is_letter),
             (None, None) => false,
         };
         if breaks && i > start {
@@ -151,14 +153,18 @@ pub fn segments(text: &str) -> Vec<Segment<'_>> {
     out
 }
 
-/// `w:rFonts` for a script's text, written between `w:rStyle` and `w:b`.
+/// `w:rFonts` for a script's text, written between `w:rStyle` and `w:b`. **Every slot names the face** (round 10): the captain's Word still drew empty boxes with only the
+/// `cs` slot set, which is what Word reads for a character it counts as complex-script, but whether it counts an Indic character as complex depends on the editing languages
+/// the installation has enabled; when it does not, it reads the `hAnsi` slot (DOC's look: Noto Sans, no Gujarati) and draws a box. With the face in all four slots the
+/// character has it whichever slot Word reads. The hint says which class the text is.
 pub fn rfonts(s: &ScriptInfo) -> String {
     let f = escape_attr(s.font);
-    match s.slot {
-        Slot::ComplexScript => format!(r#"<w:rFonts w:cs="{f}"/>"#),
-        Slot::EastAsian => format!(r#"<w:rFonts w:eastAsia="{f}" w:hint="eastAsia"/>"#),
-        Slot::HAnsi => format!(r#"<w:rFonts w:ascii="{f}" w:hAnsi="{f}" w:eastAsia="{f}" w:cs="{f}"/>"#),
-    }
+    let hint = match s.slot {
+        Slot::ComplexScript => r#" w:hint="cs""#,
+        Slot::EastAsian => r#" w:hint="eastAsia""#,
+        Slot::HAnsi => "",
+    };
+    format!(r#"<w:rFonts w:ascii="{f}" w:hAnsi="{f}" w:eastAsia="{f}" w:cs="{f}"{hint}/>"#)
 }
 
 /// `w:lang` for a script's text, written last in `w:rPr`.
@@ -174,6 +180,28 @@ pub fn lang(s: &ScriptInfo) -> String {
 /// Whether the script's runs carry the `w:rtl` property (the scripts written right to left).
 pub fn is_rtl(s: &ScriptInfo) -> bool {
     matches!(s.name, "Arabic" | "Hebrew" | "Syriac" | "Thaana")
+}
+
+/// The end of a script run's `w:rPr`: `w:rtl` for the right-to-left scripts, `w:cs` for the complex scripts, then `w:lang`. The table writers add it after their own
+/// properties (after `w:vertAlign`, before nothing: the schema puts `rtl`, `cs`, `em`, `lang` last).
+pub fn tail(s: &ScriptInfo) -> String {
+    format!("{}{}{}", if is_rtl(s) { "<w:rtl/>" } else { "" }, if s.slot == Slot::ComplexScript { "<w:cs/>" } else { "" }, lang(s))
+}
+
+/// `w:rPr` of a run of `text` in `script`: `before` (a `w:rStyle`, which the schema puts first), the script's `w:rFonts`, `after` (`w:b` and the like, which follow
+/// `w:rFonts`), then `w:rtl`, `w:cs` (the run is complex-script text: Word reads the `cs` face and the `Cs` twins of bold, italic and size, whatever the installation's
+/// editing languages) and `w:lang`. With no script it is `before` and `after` only (the empty string when both are empty): a run of Latin, Greek or
+/// Cyrillic text is written as it always was.
+pub fn rpr_inner(before: &str, after: &str, script: Option<&ScriptInfo>) -> String {
+    match script {
+        None => format!("{before}{after}"),
+        Some(s) => format!("{before}{}{after}{}", rfonts(s), tail(s)),
+    }
+}
+
+/// The faces the pieces of these texts need, for the font table.
+pub fn faces_of<'a>(texts: impl IntoIterator<Item = &'a str>) -> BTreeSet<&'static str> {
+    texts.into_iter().flat_map(segments).filter_map(|s| s.script.map(|i| i.font)).collect()
 }
 
 /// The font table (`word/fontTable.xml`) for the faces a document names: each face with the macOS face for it as `w:altName`, so Word on a machine without the face
@@ -195,6 +223,10 @@ pub fn font_table(used: &BTreeSet<&'static str>, w_ns: &str, decl: &str) -> Opti
 mod tests {
     use super::*;
 
+    fn scripts_info(text: &str) -> Option<&'static ScriptInfo> {
+        segments(text).first().and_then(|s| s.script)
+    }
+
     fn scripts(text: &str) -> Vec<(&str, Option<&'static str>)> {
         segments(text).into_iter().map(|s| (s.text, s.script.map(|i| i.name))).collect()
     }
@@ -207,14 +239,19 @@ mod tests {
     }
 
     #[test]
-    fn gujarati_stays_in_one_run_with_the_latin_around_it() {
-        assert_eq!(scripts("ગુજરાતી text (G25)"), vec![("ગુજરાતી text (G25)", Some("Gujarati"))]);
-        assert_eq!(scripts("x ગુ"), vec![("x ગુ", Some("Gujarati"))]);
+    fn gujarati_is_a_run_of_its_own_and_the_latin_around_it_keeps_the_default_font() {
+        assert_eq!(scripts("ગુજરાતી text (G25)"), vec![("ગુજરાતી ", Some("Gujarati")), ("text (G25)", None)]);
+        assert_eq!(scripts("x ગુ"), vec![("x ", None), ("ગુ", Some("Gujarati"))]);
+        assert_eq!(scripts("ગુ (1)"), vec![("ગુ (1)", Some("Gujarati"))], "digits and punctuation follow the piece they come after");
     }
 
     #[test]
     fn two_complex_scripts_are_two_pieces() {
         assert_eq!(scripts("ગુ हिन्दी"), vec![("ગુ ", Some("Gujarati")), ("हिन्दी", Some("Devanagari"))]);
+        assert_eq!(rpr_inner("", "", scripts_info("ગુ")), r#"<w:rFonts w:ascii="Nirmala UI" w:hAnsi="Nirmala UI" w:eastAsia="Nirmala UI" w:cs="Nirmala UI" w:hint="cs"/><w:cs/><w:lang w:bidi="gu-IN"/>"#);
+        assert_eq!(rpr_inner("", "", scripts_info("ع")), r#"<w:rFonts w:ascii="Arial" w:hAnsi="Arial" w:eastAsia="Arial" w:cs="Arial" w:hint="cs"/><w:rtl/><w:cs/><w:lang w:bidi="ar-SA"/>"#);
+        assert_eq!(rpr_inner("", "", scripts_info("日")), r#"<w:rFonts w:ascii="Microsoft YaHei" w:hAnsi="Microsoft YaHei" w:eastAsia="Microsoft YaHei" w:cs="Microsoft YaHei" w:hint="eastAsia"/><w:lang w:eastAsia="zh-CN"/>"#);
+        assert_eq!(rpr_inner("<w:rStyle w:val=\"X\"/>", "<w:b/>", None), "<w:rStyle w:val=\"X\"/><w:b/>");
     }
 
     #[test]

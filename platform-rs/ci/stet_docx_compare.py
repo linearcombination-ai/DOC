@@ -7,7 +7,7 @@ python-docx look).
 It reuses the reading and the normalisation of `ci/passages_docx_compare.py`.
 
 Since stage 7 the Rust documents have **DOC's look**, so the look is not compared; the **content** is: the text and its order, the paragraph kinds (word heading, definition
-paragraph, list item), the bold, italic and not-bold runs (keyword runs, badges, marked-up verses), the tables (one per word, three columns in the same proportions, the header
+paragraph, list item), the bold, italic and not-bold runs (keyword runs, badges, marked-up verses), the tables (one per word, three columns, the header
 row that repeats, the reference row and the text row, the rows that cannot split, the centred checkbox cell), double line spacing, the list numbering and the two sections.
 
 **What is not compared**, so nothing is hidden: `w:rsid*`, `xml:space`, relationship ids, parts the Rust package does not have (theme, web settings, ...), run boundaries and the
@@ -61,7 +61,7 @@ class Allowance:
 
 ALLOWANCES = (
     Allowance("page-setup", "the page is A4 exactly with DOC's 1 inch margins in both sections (the captain's calls, rounds 6 and 9); Python's is A4 (8.27 x 11.69 in, 3 twips wider and 4 shorter) with 1 inch margins on the words and 0.75 inch on the ruled page"),
-    Allowance("column-widths", "the three columns keep Python's proportions (45, 45, 10 %), over the text column of DOC's page and a cell margin each side, not Python's 6.77 inches"),
+    Allowance("column-widths", "the table is the text column of DOC's page and a cell margin each side, not Python's 6.77 inches; its first two columns are equal and the third (status and OK) is 10 % of it, or wider when a header word of its language does not fit 10 % (round 10: 'Status' broke after 'Statu' at 10 %; the width is measured per language, `header_fit`). Widths are not compared; `rust_problems` checks them"),
     Allowance("table-placement", "the table is as wide as its grid, left aligned, its outline one cell margin outside the text column so the cell text starts on the margin like the heading (round 9: flush left); Python centres a table wider than the text column"),
     Allowance("heading-style", "the word's heading is DOC's Heading 2 (left aligned, bold, black); Python's is the template's Heading 1 (blue 14 pt)"),
     Allowance("paragraph-spacing", "the space before and after a paragraph is DOC's look (the style's, a word's heading has more space above it); Python's `reduce_spacing_around_tables` and its 10 pt after are not applied. Line spacing (double) is compared"),
@@ -184,9 +184,16 @@ def prepare_body(root: El, allow: frozenset[str]) -> El:
     if "script-fonts" in allow:
         drop_script_fonts(part)
     if "column-widths" in allow:
-        pdc.widths_to_proportions(part)
+        drop_widths(part)
     canon_ppr(part)
     return part
+
+
+def drop_widths(part: El) -> None:
+    """The widths of the grid columns and cells (checked on the Rust side by `rust_problems`; the third column is as wide as its header needs)."""
+    for e in walk(part):
+        if e.tag in ("gridCol", "tcW") and "w" in e.attrs:
+            e.attrs["w"] = "0"
 
 
 def prepare_chrome(root: El, allow: frozenset[str]) -> El:
@@ -291,6 +298,10 @@ def rust_problems(doc: Doc) -> list[str]:
         total = sum(int(c.attrs.get("w", "0")) for c in (grid.kids if grid is not None else []))
         if attr_int(ind, "w") != -CELL_MARGIN or total != TEXT_WIDTH + 2 * CELL_MARGIN or (pr is not None and pr.find("jc") is not None):
             out.append(f"a table is not placed with its cell text on the margin: indent {ind.attrs if ind is not None else None}, grid {total} (wanted -{CELL_MARGIN} and {TEXT_WIDTH + 2 * CELL_MARGIN}, left aligned)")
+            break
+        cols = [int(c.attrs.get("w", "0")) for c in (grid.kids if grid is not None else []) if c.tag == "gridCol"]
+        if len(cols) == 3 and (abs(cols[0] - cols[1]) > 1 or cols[2] < 924 or cols[2] > 1800):
+            out.append(f"a table's columns {cols}: the first two must be equal and the third between 924 and 1800 twips")
             break
     declared = {e.attrs.get("styleId", "") for e in doc.styles.kids if e.tag == "style"}
     missing = sorted(used_paragraph_styles(doc) - declared)

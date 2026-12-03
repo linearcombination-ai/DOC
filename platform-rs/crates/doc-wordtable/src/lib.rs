@@ -5,9 +5,10 @@
 //! paragraph or interleaving rules (the table is borderless; fonts, sizes, colours, character styles and the page are the [`Look`]'s).
 
 mod body;
+pub mod diagnostic;
 pub mod model;
 mod parts;
-pub mod script;
+pub use doc_docx::script;
 pub mod stet;
 
 pub use model::*;
