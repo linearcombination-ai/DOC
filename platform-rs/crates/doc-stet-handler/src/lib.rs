@@ -3,7 +3,7 @@
 //! lists from the catalog, decide the USFM types, locate and clone the repositories of the books the references name, read and repair the USFM, build the entries with
 //! the core (`doc-stet`), make the job, write the Word document (`docx`, over `doc-wordtable`) and send it by email when the request has an address.
 //!
-//! **Output**: `stet_<key>.docx` (the name DOC's Python gives it) with `<key>.job.json` (the [`StetDocJob`]: entries with definition blocks, passages and badges, the
+//! **Output**: `<key>.docx` (the name DOC's Python gives it: `docx_filepath(key)`, the key itself holds `_stet_`; DOC's UI links `<key>.docx` and its e2e test reads it) with `<key>.job.json` (the [`StetDocJob`]: entries with definition blocks, passages and badges, the
 //! strings of the source language, the resolved flag set) and `<key>.findings.json`, all in the worker's output directory. The job's result string is the key, as for
 //! DOC's documents; the key is DOC's in `as_built`, with `_c<8 hex>` of the flag differences otherwise (the default set has one: the bridge text).
 //! **Cache**: a document younger than the caching period is served again, not rebuilt. **Email** (the captain's call, round 5 and 8): sent whenever the request has an
@@ -86,9 +86,9 @@ pub fn job_path(dirs: &Dirs, key: &str) -> PathBuf {
     dirs.output.join(format!("{key}.job.json"))
 }
 
-/// Where the document of a request lives: `stet_<key>.docx`, the name DOC's Python gives it (`docx_filepath(key, "stet_")`).
+/// Where the document of a request lives: `<key>.docx`, the name DOC's Python gives it (`docx_filepath(key)`; the key holds `_stet_`).
 pub fn docx_path(dirs: &Dirs, key: &str) -> PathBuf {
-    dirs.output.join(format!("stet_{key}.docx"))
+    dirs.output.join(format!("{key}.docx"))
 }
 
 fn finding_json(f: &Finding) -> Value {

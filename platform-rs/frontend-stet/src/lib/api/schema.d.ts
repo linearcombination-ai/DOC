@@ -260,7 +260,7 @@ export interface operations {
         };
         requestBody?: never;
         responses: {
-            /** @description `PENDING` (also for an id nobody knows), then the progress strings, then `SUCCESS` with the document key as `result` (the file is `stet_<key>.docx`) or `FAILURE` */
+            /** @description `PENDING` (also for an id nobody knows), then the progress strings, then `SUCCESS` with the document key as `result` (the file is `<key>.docx`) or `FAILURE` */
             200: {
                 headers: {
                     [name: string]: unknown;
