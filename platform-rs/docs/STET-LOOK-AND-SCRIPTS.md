@@ -40,3 +40,12 @@ twins; the table is in `script.rs` (`SCRIPTS`) and the report lists it. Latin, G
 (`w:bidi`) for Arabic, Hebrew and the other right-to-left scripts, so such a paragraph is aligned left; Word still lays the characters out right to left within the line.
 
 DOC's own writer (`doc-docx`, and DOC's Python) has the same cause for the same text. They are not changed (DOC is production; the Python is untouched); the report says so.
+
+## Open items (stage 7)
+
+* **Right-to-left paragraph direction** (`w:bidi`) and Han variants (Traditional Chinese and Japanese Han use the Simplified-Chinese face): not done.
+* **Word rendering** of every sample is unseen: LibreOffice crashes on the build host, so the XML was checked and the captain's Word check is the first look.
+* **abu, 1 Thessalonians 1:10 (live data):** in the L-C comparison with DOC's FastAPI stack the real en to abu document differs in exactly one cell: the Rust reader finds the verse's text, Python's
+  (the dotnet USFM parser's) answer is an empty cell, with `-bridge_aware_lookup,-bullet_styles`. The comparison names it (`KNOWN_DIFFERENT` in `ci/stet_lc.py`) and fails on any other difference. The
+  verse corpus job proves the readers equal on 34 pinned books; this live book is not among them. Not diagnosed.
+* **DOC's own e2e test `test_send_email_with_es_419_ulb_jud_pdf`** failed once on DOC's own stack ("No verses found in HTML"): a content fetch of that run, not STET.
