@@ -1,0 +1,397 @@
+{
+  "openapi": "3.1.0",
+  "info": {
+    "title": "DOC STET",
+    "description": "The STET service: the source and target language lists, the document request and its status. The language list of the DOC service (`/language_codes_and_names`) is the source of both lists.",
+    "license": {
+      "name": ""
+    },
+    "version": "0.0.4"
+  },
+  "paths": {
+    "/stet/documents_docx": {
+      "post": {
+        "tags": [
+          "stet"
+        ],
+        "summary": "Queue the STET Word document.",
+        "operationId": "documents_docx",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/StetDocumentRequestBody"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "description": "the job was queued (or joined a job already running for the same request: header `X-Doc-Coalesced: true`); poll `/stet/task_status/{task_id}`",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/TaskCreated"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "the body is not a STET document request",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ValidationBody"
+                }
+              }
+            }
+          },
+          "503": {
+            "description": "the queue is down or the disk is full (retryable)",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiProblem"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/stet/source_languages": {
+      "get": {
+        "tags": [
+          "stet"
+        ],
+        "summary": "The source languages.",
+        "operationId": "source_languages",
+        "parameters": [
+          {
+            "name": "x-is-production",
+            "in": "header",
+            "description": "`true` on the production site: only `en`, `es-419` and `pt-br`, and only those whose source file has a fourth column",
+            "required": false,
+            "schema": {
+              "type": [
+                "string",
+                "null"
+              ]
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "`[code, \"national (english)\", is_gateway]` for each language that has a source file (and, in production, passes the filter), sorted by display name",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "array",
+                  "items": {
+                    "$ref": "#/components/schemas/LanguageEntry"
+                  }
+                }
+              }
+            }
+          },
+          "503": {
+            "description": "data API unavailable",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/UnavailableBody"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/stet/target_languages/{lang0_code}": {
+      "get": {
+        "tags": [
+          "stet"
+        ],
+        "summary": "The target languages for a source language.",
+        "operationId": "target_languages",
+        "parameters": [
+          {
+            "name": "lang0_code",
+            "in": "path",
+            "description": "the source language, left out of the list",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "`[code, \"national (english)\", is_gateway]` for every language with USFM except the source language, sorted by display name",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "array",
+                  "items": {
+                    "$ref": "#/components/schemas/LanguageEntry"
+                  }
+                }
+              }
+            }
+          },
+          "503": {
+            "description": "data API unavailable",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/UnavailableBody"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/stet/task_status/{task_id}": {
+      "get": {
+        "tags": [
+          "stet"
+        ],
+        "summary": "The state of a STET document job.",
+        "operationId": "task_status",
+        "parameters": [
+          {
+            "name": "task_id",
+            "in": "path",
+            "description": "the id `POST /stet/documents_docx` answered",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "`PENDING` (also for an id nobody knows), then the progress strings, then `SUCCESS` with the document key as `result` (the file is `stet_<key>.docx`) or `FAILURE`",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/TaskStatusBody"
+                }
+              }
+            }
+          },
+          "503": {
+            "description": "the queue is down; keep polling",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiProblem"
+                }
+              }
+            }
+          }
+        }
+      }
+    }
+  },
+  "components": {
+    "schemas": {
+      "ApiProblem": {
+        "type": "object",
+        "description": "A typed, retryable (or not) refusal: 501 (a feature not built), 503 (queue down, disk full).",
+        "required": [
+          "detail",
+          "code",
+          "retryable"
+        ],
+        "properties": {
+          "detail": {
+            "type": "string"
+          },
+          "code": {
+            "type": "string"
+          },
+          "retryable": {
+            "type": "boolean"
+          }
+        }
+      },
+      "ErrorKind": {
+        "type": "string",
+        "enum": [
+          "catalog_unavailable",
+          "catalog_malformed",
+          "deadline_exceeded"
+        ]
+      },
+      "JobFailureBody": {
+        "type": "object",
+        "description": "The failure result added to `FAILURE` (the legacy answer has no `result` there).",
+        "required": [
+          "code",
+          "message",
+          "retryable"
+        ],
+        "properties": {
+          "code": {
+            "type": "string"
+          },
+          "message": {
+            "type": "string"
+          },
+          "retryable": {
+            "type": "boolean"
+          }
+        }
+      },
+      "LanguageEntry": {
+        "type": "array",
+        "items": false,
+        "prefixItems": [
+          {
+            "type": "string"
+          },
+          {
+            "type": "string"
+          },
+          {
+            "type": "boolean"
+          }
+        ],
+        "description": "`[language code, \"national (english)\", is_gateway]`",
+        "maxItems": 3,
+        "minItems": 3
+      },
+      "StetDocumentRequestBody": {
+        "type": "object",
+        "description": "The body of `POST /stet/documents_docx`.",
+        "required": [
+          "lang0_code",
+          "lang1_code",
+          "email_address"
+        ],
+        "properties": {
+          "lang0_code": {
+            "type": "string",
+            "description": "The source language (the language of the Word file with the words and their passages)."
+          },
+          "lang1_code": {
+            "type": "string",
+            "description": "The target language."
+          },
+          "use_increased_line_spacing": {
+            "type": [
+              "boolean",
+              "null"
+            ],
+            "default": false
+          },
+          "email_address": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "description": "Where to mail the document; `null` for no email."
+          }
+        }
+      },
+      "TaskCreated": {
+        "type": "object",
+        "description": "`{\"task_id\": \"...\"}`; the header `X-Doc-Coalesced: true` marks a request that joined one already running.",
+        "required": [
+          "task_id"
+        ],
+        "properties": {
+          "task_id": {
+            "type": "string"
+          }
+        }
+      },
+      "TaskResult": {
+        "oneOf": [
+          {
+            "type": "string",
+            "description": "On `SUCCESS`: the document request key (the file name stem)."
+          },
+          {
+            "$ref": "#/components/schemas/JobFailureBody",
+            "description": "On `FAILURE`: why."
+          }
+        ]
+      },
+      "TaskStatusBody": {
+        "type": "object",
+        "description": "`{\"state\": ...}`: `PENDING`, then the progress strings the UI matches literally (`Receiving request`,\n`Locating assets`, `Provisioning asset files`, `Parsing asset files`, `Assembling content`,\n`Converting to Docx`, `Sending email`), then `SUCCESS` (with `result`) or `FAILURE` (with `result`).",
+        "required": [
+          "state"
+        ],
+        "properties": {
+          "state": {
+            "type": "string"
+          },
+          "result": {
+            "oneOf": [
+              {
+                "$ref": "#/components/schemas/TaskResult"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          }
+        }
+      },
+      "UnavailableBody": {
+        "type": "object",
+        "required": [
+          "kind",
+          "message",
+          "retryable"
+        ],
+        "properties": {
+          "kind": {
+            "$ref": "#/components/schemas/ErrorKind"
+          },
+          "message": {
+            "type": "string"
+          },
+          "retryable": {
+            "type": "boolean"
+          }
+        }
+      },
+      "ValidationBody": {
+        "type": "object",
+        "description": "DOC's 422 envelope. `status_code` is the application code 10422, not the HTTP status.",
+        "required": [
+          "status_code",
+          "message"
+        ],
+        "properties": {
+          "status_code": {
+            "type": "integer",
+            "format": "int32",
+            "minimum": 0
+          },
+          "message": {
+            "type": "string"
+          },
+          "data": {
+            "type": [
+              "string",
+              "null"
+            ]
+          }
+        }
+      }
+    }
+  },
+  "tags": [
+    {
+      "name": "stet",
+      "description": "STET"
+    }
+  ]
+}

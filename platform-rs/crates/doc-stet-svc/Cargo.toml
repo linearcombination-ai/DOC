@@ -1,0 +1,37 @@
+[package]
+name = "doc-stet-svc"
+description = "The STET web service: the routes of DOC's FastAPI STET router (the source and target language lists with the production filter, the document request, task status) with their OpenAPI document. A shell crate: the api process of doc-jobd mounts it."
+version.workspace = true
+edition.workspace = true
+rust-version.workspace = true
+publish.workspace = true
+
+[lints]
+workspace = true
+
+[lib]
+name = "doc_stet_svc"
+path = "src/lib.rs"
+
+[dependencies]
+doc-jobs = { path = "../doc-jobs" }
+doc-app.workspace = true
+doc-stet = { path = "../doc-stet" }
+doc-wordread = { path = "../doc-wordread" }
+doc-contract.workspace = true
+doc-ports.workspace = true
+axum.workspace = true
+utoipa.workspace = true
+utoipa-axum.workspace = true
+serde.workspace = true
+serde_json.workspace = true
+tokio.workspace = true
+tracing.workspace = true
+thiserror.workspace = true
+
+[dev-dependencies]
+doc-lookup.workspace = true
+doc-model.workspace = true
+tokio = { workspace = true, features = ["macros", "rt"] }
+tempfile = "3"
+reqwest.workspace = true

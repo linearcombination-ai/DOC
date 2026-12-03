@@ -624,6 +624,7 @@ dependencies = [
  "doc-shell",
  "doc-stet",
  "doc-stet-handler",
+ "doc-stet-svc",
  "futures",
  "nix",
  "redis",
@@ -879,6 +880,30 @@ dependencies = [
  "tempfile",
  "tokio",
  "tracing",
+]
+
+[[package]]
+name = "doc-stet-svc"
+version = "0.0.4"
+dependencies = [
+ "axum",
+ "doc-app",
+ "doc-contract",
+ "doc-jobs",
+ "doc-lookup",
+ "doc-model",
+ "doc-ports",
+ "doc-stet",
+ "doc-wordread",
+ "reqwest",
+ "serde",
+ "serde_json",
+ "tempfile",
+ "thiserror",
+ "tokio",
+ "tracing",
+ "utoipa",
+ "utoipa-axum",
 ]
 
 [[package]]

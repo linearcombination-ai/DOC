@@ -152,7 +152,7 @@ services:
     ports:
       - "${API_HOST_PORT:-5005}:5005"
       - "${FILESERVER_HOST_PORT:-8089}:8089"
-      - "${FRONTEND_HOST_PORT:-8001}:8001"   # the UI edge: /passages -> frontend-passages, the rest -> DOC's frontend
+      - "${FRONTEND_HOST_PORT:-8001}:8001"   # the UI edge: /passages -> frontend-passages, /stet -> frontend-stet, the rest -> DOC's frontend
     volumes:
       # nocopy: a secondary mount of the still-empty volume must never copy its image's directory ownership into it (found by the other build, run 5:
       # the test runner's read-only mount did, and the worker could no longer write). The gateway image has no such directory; this keeps it that way.
@@ -216,6 +216,31 @@ services:
     logging: *logging
     healthcheck:
       test: ["CMD", "node", "-e", "fetch('http://127.0.0.1:8001/passages').then(r=>process.exit(r.ok?0:1),()=>process.exit(1))"]
+      interval: 5s
+      timeout: 5s
+      retries: 10
+      start_period: 10s
+
+  frontend-stet:
+    # The STET UI: its own package (frontend-stet, with the shared kit frontend-kit), same SvelteKit, Svelte and Node versions as DOC's frontend.
+    image: doc-rs/frontend-stet:${DOC_RS_TAG:-local}
+    build:
+      context: .
+      dockerfile: frontend-stet/Dockerfile
+    environment:
+      PUBLIC_BACKEND_API_URL: ${PUBLIC_BACKEND_API_URL:-http://localhost:5005}
+      PUBLIC_FILE_SERVER_URL: ${PUBLIC_FILE_SERVER_URL:-http://localhost:8089}
+      PUBLIC_DOC_VERSION: ${PUBLIC_DOC_VERSION:-rs-build}
+      PUBLIC_DOC_BUILD_TIMESTAMP: ${PUBLIC_DOC_BUILD_TIMESTAMP:-}
+    depends_on:
+      gateway:
+        condition: service_healthy
+    restart: unless-stopped
+    mem_limit: ${FRONTEND_MEM:-384m}
+    cpus: 1.0
+    logging: *logging
+    healthcheck:
+      test: ["CMD", "node", "-e", "fetch('http://127.0.0.1:8002/stet').then(r=>process.exit(r.ok?0:1),()=>process.exit(1))"]
       interval: 5s
       timeout: 5s
       retries: 10

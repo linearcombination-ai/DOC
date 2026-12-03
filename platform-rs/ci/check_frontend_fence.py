@@ -39,6 +39,7 @@ from pathlib import Path
 REPO = Path(__file__).resolve().parents[2]
 SRC = REPO / "frontend" / "src"
 PASSAGES_SRC = REPO / "platform-rs" / "frontend-passages" / "src"
+STET_SRC = REPO / "platform-rs" / "frontend-stet" / "src"
 KIT_SRC = REPO / "platform-rs" / "frontend-kit" / "src"
 
 APPS = ("stet", "passages")
@@ -156,13 +157,14 @@ def _exists(base: Path, target: str) -> bool:
     return any((base / (target + ext)).is_file() for ext in ("", ".ts", ".js", ".svelte"))
 
 
-def classify_package(rel: str, spec: str, pkg: Path, kit: Path, in_kit: bool) -> str | None:
+def classify_package(rel: str, spec: str, pkg: Path, kit: Path, in_kit: bool, own_apps: bool = False) -> str | None:
     """The rule for a file of frontend-passages (in_kit False) or of frontend-kit (in_kit True); None when allowed."""
     if spec.startswith("$lib"):
         if in_kit:
             return "the kit is presentational: it does not import $lib"
         target = "lib/" + spec[len("$lib/") :] if spec.startswith("$lib/") else "lib"
-        if target.startswith(("lib/stores", "lib/stet")):
+        # frontend-stet (own_apps): its stores and `$lib/stet` are copies inside the package, so they are its own files, not DOC's
+        if target.startswith(("lib/stores", "lib/stet")) and not own_apps:
             return "DOC store or another app (the Passages stores live in $lib/passages/stores)"
         return None if _exists(pkg, target) else f"{spec} names no file of the package"
     if spec.startswith("$kit/"):
@@ -186,7 +188,7 @@ def classify_package(rel: str, spec: str, pkg: Path, kit: Path, in_kit: bool) ->
     return f"package `{spec}` is not on the allowlist"
 
 
-def scan_package(pkg: Path, kit: Path) -> list[str]:
+def scan_package(pkg: Path, kit: Path, name: str = "frontend-passages", own_apps: bool = False) -> list[str]:
     out: list[str] = []
     for root, in_kit in ((pkg, False), (kit, True)):
         if not root.is_dir():
@@ -196,9 +198,9 @@ def scan_package(pkg: Path, kit: Path) -> list[str]:
                 continue
             rel = path.relative_to(root).as_posix()
             text = path.read_text(encoding="utf-8")
-            where = ("frontend-kit/" if in_kit else "frontend-passages/") + rel
+            where = ("frontend-kit/" if in_kit else name + "/") + rel
             for spec in specifiers(text):
-                reason = classify_package(rel, spec, pkg, kit, in_kit)
+                reason = classify_package(rel, spec, pkg, kit, in_kit, own_apps and not in_kit)
                 if reason is not None:
                     out.append(f"{where}: imports {spec}: {reason}")
             if in_kit and re.search(r"\bfetch\(", COMMENT_RE.sub("", text)):
@@ -332,9 +334,11 @@ def main(argv: list[str]) -> int:
     found = scan(SRC)
     problems = check(found, BASELINE)
     package_problems = scan_package(PASSAGES_SRC, KIT_SRC)
+    stet_problems = scan_package(STET_SRC, KIT_SRC, "frontend-stet", own_apps=True)
+    package_problems = package_problems + stet_problems
     for p in problems + package_problems:
         print(p)
-    print(f"frontend fence: {len(found)} import(s) outside the fence, {len(BASELINE)} in the baseline, {len(problems)} problem(s); packages frontend-passages and frontend-kit: {len(package_problems)} problem(s)")
+    print(f"frontend fence: {len(found)} import(s) outside the fence, {len(BASELINE)} in the baseline, {len(problems)} problem(s); packages frontend-passages, frontend-stet and frontend-kit: {len(package_problems)} problem(s)")
     return 1 if problems or package_problems else 0
 
 
