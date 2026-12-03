@@ -1,0 +1,13 @@
+# STET L-C, the crafted phase, Rust stack: the two crafted source files (stet_en.docx, stet_es-419.docx; fixtures/stet-passages/stet_crafted) replace the bundled STET
+# directory of the api (the service) and the worker (the job). Used from platform-rs/:
+#   docker compose -f docker-compose.yml -f ci/docker-compose.stet-crafted-rs.yml up -d --no-build valkey api worker worker-apps gateway
+services:
+  api:
+    volumes:
+      - ./fixtures/stet-passages/stet_crafted:/app/data/stet:ro
+  worker:
+    volumes:
+      - ./fixtures/stet-passages/stet_crafted:/app/data/stet:ro
+  worker-apps:
+    volumes:
+      - ./fixtures/stet-passages/stet_crafted:/app/data/stet:ro
