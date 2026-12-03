@@ -13,6 +13,7 @@ pub mod entities;
 pub mod error;
 pub mod html;
 pub mod package;
+pub mod script;
 pub mod unescape;
 
 pub use error::{DocxError, ErrorKind};

@@ -43,10 +43,7 @@ fn rpr(p: &RunProps, script: Option<&ScriptInfo>) -> String {
         s += r#"<w:vertAlign w:val="superscript"/>"#;
     }
     if let Some(sc) = script {
-        if script::is_rtl(sc) {
-            s += "<w:rtl/>";
-        }
-        s += &script::lang(sc);
+        s += &script::tail(sc);
     }
     if s.is_empty() {
         s

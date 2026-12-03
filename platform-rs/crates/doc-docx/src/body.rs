@@ -4,9 +4,10 @@
 //! written for and the anchors that are linked to), one relationship per distinct external URL, an empty bookmark where a linked id sits (the first holder of
 //! an id wins), and a link whose bookmark is not written is plain text plus a warning.
 
-use crate::base::{build_base, escape, sect};
+use crate::base::{build_base, escape, sect, W};
 use crate::error::DocxError;
 use crate::html::{tokenize, Tok};
+use crate::script;
 use crate::{Built, Job};
 use doc_look::py_strip;
 use doc_look::table::LOOK;
@@ -16,6 +17,9 @@ use std::collections::BTreeSet;
 const FRAME: &str = r#"<w:framePr w:dropCap="drop" w:lines="2" w:hSpace="72" w:wrap="around" w:vAnchor="text" w:hAnchor="text"/>"#;
 const LINK_RPR: &str = r#"<w:rStyle w:val="PlainHyperlinkChar0"/>"#;
 const BLOCKS: [&str; 8] = ["h1", "h2", "h3", "h4", "h5", "h6", "p", "li"];
+const REL_FONT_TABLE: &str = "http://schemas.openxmlformats.org/officeDocument/2006/relationships/fontTable";
+const DECL: &str = r#"<?xml version="1.0" encoding="UTF-8" standalone="yes"?>"#;
+const CT: &str = "application/vnd.openxmlformats-officedocument.wordprocessingml";
 const REL_HYPERLINK: &str = "http://schemas.openxmlformats.org/officeDocument/2006/relationships/hyperlink";
 
 /// The one table: (tag, class) to a Word style id (python/docx/gen_docx.py `STYLE_FOR`; the CSS selectors in doc-look's table are the same keys).
@@ -110,6 +114,8 @@ pub struct Body {
     books: Vec<String>,
     links_internal: usize,
     links_external: usize,
+    /// the faces the text's non-Latin scripts name (`script.rs`), for the font table
+    fonts: BTreeSet<&'static str>,
 }
 
 #[derive(Clone, PartialEq)]
@@ -254,15 +260,23 @@ impl Body {
             if py_strip(&text).is_empty() && self.runs.is_empty() {
                 continue;
             }
-            let rpr = if self.sup {
-                r#"<w:rPr><w:rStyle w:val="VerseNumber"/></w:rPr>"#.to_string()
+            let style = if self.sup {
+                r#"<w:rStyle w:val="VerseNumber"/>"#
             } else if self.link_start.is_some() && !self.link_target.is_empty() {
                 // an `a` with a target: the text is styled as a link, whether or not the hyperlink is written at the end
-                format!("<w:rPr>{LINK_RPR}</w:rPr>")
+                LINK_RPR
             } else {
-                String::new()
+                ""
             };
-            self.runs.push(format!(r#"<w:r>{rpr}<w:t xml:space="preserve">{}</w:t></w:r>"#, escape(&text)));
+            // text of a script the Latin face lacks (Gujarati, Arabic, ...) is a run that names a face Word has for it; Latin, Greek and Cyrillic text is one run as before
+            for seg in script::segments(&text) {
+                if let Some(s) = seg.script {
+                    self.fonts.insert(s.font);
+                }
+                let inner = script::rpr_inner(style, "", seg.script);
+                let rpr = if inner.is_empty() { String::new() } else { format!("<w:rPr>{inner}</w:rPr>") };
+                self.runs.push(format!(r#"<w:r>{rpr}<w:t xml:space="preserve">{}</w:t></w:r>"#, escape(seg.text)));
+            }
             self.cur_text.push(text);
         }
     }
@@ -436,6 +450,10 @@ pub fn build(job: &Job) -> Result<Built, DocxError> {
     let titles: Vec<String> = headers.iter().map(|(_, t)| t.clone()).collect();
     let books: Vec<String> = headers.iter().map(|(b, _)| b.clone()).collect();
     let mut files = build_base(look, job.title1, job.title2, "", job.book, &titles, &books, job.year);
+    // the faces of the titles and running headers (the body's are in `p.fonts`)
+    let mut fonts = p.fonts.clone();
+    fonts.extend(script::faces_of([job.title1, job.title2].into_iter().chain(titles.iter().map(String::as_str)).chain(books.iter().map(String::as_str)).chain([job.book])));
+    let font_table = script::font_table(&fonts, W, DECL);
     for (name, data) in files.iter_mut() {
         let text = |d: &Vec<u8>| String::from_utf8(d.clone()).map_err(|e| DocxError::render(format!("{name} is not UTF-8: {e}")));
         match name.as_str() {
@@ -446,6 +464,23 @@ pub fn build(job: &Job) -> Result<Built, DocxError> {
                 *data = format!("{}{}{}{}", &s[..cut], xml.concat(), final_sect, tail).into_bytes();
             }
             "word/numbering.xml" => *data = numbering_patch(&text(data)?, &p.nums)?.into_bytes(),
+            "[Content_Types].xml" if font_table.is_some() => {
+                let o = format!(r#"<Override PartName="/word/fontTable.xml" ContentType="{CT}.fontTable+xml"/>"#);
+                *data = text(data)?.replace("</Types>", &format!("{o}</Types>")).into_bytes();
+            }
+            "word/_rels/document.xml.rels" if font_table.is_some() => {
+                let r = format!(r#"<Relationship Id="rIdFT" Type="{REL_FONT_TABLE}" Target="fontTable.xml"/>"#);
+                let mut s = text(data)?.replace("</Relationships>", &format!("{r}</Relationships>"));
+                if !p.externals.is_empty() {
+                    let rels: String = p
+                        .externals
+                        .iter()
+                        .map(|(url, rid)| format!(r#"<Relationship Id="{rid}" Type="{REL_HYPERLINK}" Target="{}" TargetMode="External"/>"#, escape(url).replace('"', "&quot;")))
+                        .collect();
+                    s = s.replace("</Relationships>", &format!("{rels}</Relationships>"));
+                }
+                *data = s.into_bytes();
+            }
             "word/_rels/document.xml.rels" if !p.externals.is_empty() => {
                 let rels: String = p
                     .externals
@@ -456,6 +491,9 @@ pub fn build(job: &Job) -> Result<Built, DocxError> {
             }
             _ => {}
         }
+    }
+    if let Some(t) = font_table {
+        files.push(("word/fontTable.xml".into(), t.into_bytes()));
     }
     Ok(Built {
         files,

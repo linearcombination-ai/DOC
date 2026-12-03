@@ -14,6 +14,8 @@
 //! fail the job permanently; an unreachable catalog or repository is a retry.
 
 pub mod docx;
+pub mod header_fit;
+mod header_metrics_gen;
 
 use std::collections::HashMap;
 use std::path::PathBuf;

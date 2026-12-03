@@ -339,7 +339,7 @@ def verse_style_to_superscript(root: El) -> None:
             rpr.kids = [k for k in rpr.kids if k.tag != "rStyle"] + [El("vertAlign", {"val": "superscript"})]
 
 
-SCRIPT_FONT_TAGS = frozenset({"rFonts", "rtl", "lang", "bCs", "iCs", "szCs"})
+SCRIPT_FONT_TAGS = frozenset({"rFonts", "rtl", "cs", "lang", "bCs", "iCs", "szCs"})
 
 
 def drop_script_fonts(part: El) -> None:

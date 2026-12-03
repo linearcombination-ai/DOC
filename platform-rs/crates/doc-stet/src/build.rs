@@ -111,23 +111,27 @@ fn select<'a>(books: &'a [LoadedBook], lang: &str, code: &str, type_name: &str) 
 }
 
 /// The paragraphs of a verse as STET prints them, empty when the book has no such verse. Findings say why a text is empty.
-fn lookup(book: &LoadedBook, chapter: i64, verse: &str, compat: &Compat, side: &str, reference: &str, findings: &mut Vec<Finding>) -> Vec<String> {
+/// The paragraphs and, when the verse's text is a bridge's, the bridge's label.
+type Looked = (Vec<String>, Option<String>);
+
+fn lookup(book: &LoadedBook, chapter: i64, verse: &str, compat: &Compat, side: &str, reference: &str, findings: &mut Vec<Finding>) -> Looked {
     let vc = compat.verse();
     let ch = u32::try_from(chapter).ok().and_then(|c| book.verses.chapter(c));
     let Some(ch) = ch else {
         findings.push(Finding::new("chapter_missing", Severity::Warning, format!("{side}: {} has no chapter {chapter}; the text is empty", book.verses.book)).at(reference).for_lang(&book.lang));
-        return Vec::new();
+        return (Vec::new(), None);
     };
     match ch.lookup(verse, &vc) {
         Some(v) => {
             let paragraphs = v.paragraphs(&vc);
-            if v.label != verse && v.first != v.last {
+            let bridged = v.label != verse && v.first != v.last;
+            if bridged {
                 findings.push(Finding::new("verse_from_bridge", Severity::Info, format!("{side}: verse {verse} is part of the bridge {}; its text is the bridge's", v.label)).at(reference).for_lang(&book.lang));
             }
             if paragraphs.is_empty() {
                 findings.push(Finding::new("verse_text_empty", Severity::Info, format!("{side}: {} {chapter}:{verse} is in the book but has no text", book.verses.book)).at(reference).for_lang(&book.lang));
             }
-            paragraphs
+            (paragraphs, bridged.then(|| v.label.to_string()))
         }
         None => {
             let n: Option<u16> = verse.trim().parse().ok();
@@ -137,7 +141,7 @@ fn lookup(book: &LoadedBook, chapter: i64, verse: &str, compat: &Compat, side: &
                 None => ("verse_missing", format!("{side}: {} {chapter}:{verse} is not in the book; the text is empty", book.verses.book)),
             };
             findings.push(Finding::new(code, Severity::Warning, message).at(reference).for_lang(&book.lang));
-            Vec::new()
+            (Vec::new(), None)
         }
     }
 }
@@ -213,20 +217,31 @@ pub fn build_entries(input: &BuildInput, compat: &Compat) -> Result<BuildOutput,
             // the paragraphs of the text: as built each verse of the reference replaces the last (register S1); accumulating keeps them all
             let (mut source_paragraphs, mut target_paragraphs): (Vec<String>, Vec<String>) = (Vec::new(), Vec::new());
             let mut source_text = String::new();
+            let (mut source_bridges, mut target_bridges): (Vec<String>, Vec<String>) = (Vec::new(), Vec::new());
             let sep = if compat.spaced_flat_text { " " } else { "" };
             for verse_ref in &p.verse_refs {
                 let v = py_strip(verse_ref);
-                let s_one: Vec<String> = if p.source_text_with_bolding.is_some() {
-                    Vec::new()
+                let (s_one, s_bridge): Looked = if p.source_text_with_bolding.is_some() {
+                    (Vec::new(), None)
                 } else if let Some(b) = src_book {
                     lookup(b, p.chapter_num, v, compat, "source", &localized_source, &mut findings)
                 } else {
-                    Vec::new()
+                    (Vec::new(), None)
                 };
-                let t_one = match tgt_book {
+                let (t_one, t_bridge): Looked = match tgt_book {
                     Some(b) => lookup(b, p.chapter_num, v, compat, "target", &localized_target, &mut findings),
-                    None => Vec::new(),
+                    None => (Vec::new(), None),
                 };
+                // the bridge is named only when its text is what the cell shows (as built the last verse's text replaces the others')
+                if !compat.accumulate_verses {
+                    source_bridges.clear();
+                    target_bridges.clear();
+                }
+                for (label, into) in [(s_bridge, &mut source_bridges), (t_bridge, &mut target_bridges)] {
+                    if let Some(l) = label.filter(|l| !into.contains(l)) {
+                        into.push(l);
+                    }
+                }
                 if compat.accumulate_verses {
                     source_paragraphs.extend(s_one);
                     target_paragraphs.extend(t_one);
@@ -264,6 +279,8 @@ pub fn build_entries(input: &BuildInput, compat: &Compat) -> Result<BuildOutput,
                 source_text_with_bolding: p.source_text_with_bolding.clone(),
                 occurrence_index: *index,
                 occurrence_total: total,
+                source_bridges,
+                target_bridges,
             });
         }
         entries.push(entry);

@@ -10,6 +10,7 @@
 //!   Indonesian files; the typed bullet `•` in front of a list item is stripped when on. No Gujarati or Indonesian USFM is in the fixtures, so their verse columns are
 //!   empty; the definitions are the sample;
 //! * `gu-script`: the first words of the real Gujarati file, to see the script display in Word; `scripts`: one word per script STET text can be in, to see every script;
+//! * `fonts-diagnostic`: for each script the same line in several candidate faces and three markups, labelled, for the captain to say which render on his machine;
 //! * `bridge`: one small document that asks the same passages twice, without and with the bridge handling (es-419's Genesis 7:19-20 and Psalm 105:5-6).
 #![allow(clippy::unwrap_used, clippy::expect_used, clippy::panic)]
 
@@ -201,6 +202,10 @@ fn the_g2_samples_are_written() {
     assert!(first_text(&document_xml(&docx), "<w:tbl>"));
     let empty_target_cells = |j: &StetDocJob| j.entries.iter().map(|e| e.entry.passage_entries.iter().filter(|p| p.target_text.is_empty()).count()).collect::<Vec<_>>();
     assert!(empty_target_cells(&demo).chunks(2).all(|c| c == [2, 0]), "OFF: both cells empty; ON: the bridge's text in both: {:?}", empty_target_cells(&demo));
+    // the visible note (round 10): a bridged cell says so, small and italic, on a paragraph under the text; the OFF half has no bridged text and so no note
+    let bridge_xml = document_xml(&docx);
+    let notes = bridge_xml.matches("Text of the bridge ").count();
+    assert!(notes >= 4 && bridge_xml.contains(r#"<w:i/><w:sz w:val="18"/>"#), "the ON half carries the note: {notes}");
 
     // 5: a Gujarati document to see the script display, and one word per script
     let gu_table = read_stet(&support::bundled("gu")).expect("reads").value;
@@ -216,12 +221,17 @@ fn the_g2_samples_are_written() {
         let (job, findings) = job_of(&req, &dtos, &[], &en_books, (en_code.as_str(), en_code.as_str()), &Compat::default(), &clock);
         let docx = write(&dir, "gu-script", &job, json!({"entries": dtos.len(), "findings": findings, "what": "the first 12 words of the real Gujarati file (Gujarati headings and definitions); the verse columns are empty (no Gujarati USFM in the fixtures)"}), &mut summary);
         let x = document_xml(&docx);
-        assert!(x.contains(r#"<w:rFonts w:cs="Nirmala UI"/>"#) && x.contains(r#"<w:lang w:bidi="gu-IN"/>"#), "the Gujarati runs name a face Word has");
+        assert!(x.contains(r#"w:cs="Nirmala UI" w:hint="cs"/>"#) && x.contains(r#"<w:lang w:bidi="gu-IN"/>"#), "the Gujarati runs name a face Word has");
     }
     let scripts_job = scripts_sample(&oracle.job("f3_en__es-419", &compat));
     let docx = write(&dir, "scripts", &scripts_job, json!({"what": "one word per script, with a phrase in the heading, the definition and both columns of one passage"}), &mut summary);
     let t = doc_docx::package::read_parts(&docx).unwrap().into_iter().find(|(n, _)| n == "word/fontTable.xml").map(|(_, b)| String::from_utf8(b).unwrap()).expect("the font table");
     summary.get_mut("scripts").unwrap()["faces_in_the_font_table"] = json!(t.matches("<w:font ").count());
+
+    // the font diagnostic: each script's line with each candidate face in three markups, labelled (the captain still sees empty boxes; this asks his machine which face and markup work)
+    let diagnostic = doc_wordtable::stet::write(&doc_wordtable::diagnostic::font_diagnostic()).unwrap();
+    std::fs::write(dir.join("fonts-diagnostic.docx"), &diagnostic).unwrap();
+    summary.insert("fonts-diagnostic".to_string(), json!({"bytes": diagnostic.len(), "scripts": doc_wordtable::diagnostic::CANDIDATES.len(), "notes": "each script: the Noto Sans control and the candidate faces, in markup A (own slot only), B (all four slots), C (all slots and the complex-script flag)"}));
 
     std::fs::write(dir.join("samples.json"), serde_json::to_string_pretty(&summary).unwrap()).unwrap();
     println!("{}", serde_json::to_string_pretty(&summary).unwrap());
@@ -277,6 +287,8 @@ fn passage(src_ref: &str, src: &str, tgt_ref: &str, tgt: &str) -> PassageEntry {
         source_text_with_bolding: None,
         occurrence_index: 1,
         occurrence_total: 1,
+        source_bridges: Vec::new(),
+        target_bridges: Vec::new(),
     }
 }
 

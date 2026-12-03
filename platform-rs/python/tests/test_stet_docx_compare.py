@@ -114,3 +114,12 @@ def test_the_rust_document_must_be_a4_with_inch_margins_placed_flush_and_have_wh
     assert any("font table" in p for p in sdc.rust_problems(sdc.load(make(tmp_path / "g.docx", gujarati, RUST_HEADER, RUST_FOOTER, RUST_STYLES))))
     table = f'<w:fonts {NS}><w:font w:name="Nirmala UI"/></w:fonts>'
     assert sdc.rust_problems(sdc.load(make(tmp_path / "g2.docx", gujarati, RUST_HEADER, RUST_FOOTER, RUST_STYLES, table))) == []
+
+
+def test_a_wider_status_column_is_allowed_and_unequal_reference_columns_are_not(tmp_path: Path) -> None:
+    wide = rust_body("a").replace('w:gridCol w:w="4159"', 'w:gridCol w:w="4086"').replace('w:gridCol w:w="924"', 'w:gridCol w:w="1070"')
+    assert sdc.rust_problems(sdc.load(make(tmp_path / "wide.docx", wide, RUST_HEADER, RUST_FOOTER, RUST_STYLES))) == []
+    diffs, _ = pair(tmp_path, "a", "a")
+    assert diffs == []
+    unequal = rust_body("a").replace('<w:gridCol w:w="4159"/><w:gridCol w:w="4159"/>', '<w:gridCol w:w="3000"/><w:gridCol w:w="5318"/>')
+    assert any("first two must be equal" in p for p in sdc.rust_problems(sdc.load(make(tmp_path / "u.docx", unequal, RUST_HEADER, RUST_FOOTER, RUST_STYLES))))
