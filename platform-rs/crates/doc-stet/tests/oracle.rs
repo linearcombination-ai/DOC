@@ -236,6 +236,13 @@ fn bullet_styles_off_reads_them_as_plain_and_on_as_list_items() {
         eprintln!("{lang}: {by_style} paragraphs in a ...Bullet style; list lines off {} on {}", bullet_lines(&off.dtos), bullet_lines(&on.dtos));
         assert_eq!(by_style, bullets, "{lang}: the number of paragraphs the flag changes");
         assert_eq!(bullet_lines(&on.dtos) - bullet_lines(&off.dtos), bullets);
+        // the sample the captain asked for: the same entries each way (written when DOC_STET_SAMPLE_OUT names a directory; CI publishes it)
+        if let Ok(out) = std::env::var("DOC_STET_SAMPLE_OUT") {
+            let differing: Vec<Value> = off.dtos.iter().zip(&on.dtos).filter(|(a, b)| a.definition != b.definition).take(3).map(|(a, b)| serde_json::json!({"words": a.words, "definition_bullet_styles_off": a.definition, "definition_bullet_styles_on": b.definition})).collect();
+            let sample = serde_json::json!({"lang": lang, "paragraphs_in_a_bullet_style": by_style, "entries_changed": off.dtos.iter().zip(&on.dtos).filter(|(a, b)| a.definition != b.definition).count(), "first_three": differing});
+            std::fs::create_dir_all(&out).unwrap();
+            std::fs::write(std::path::Path::new(&out).join(format!("stet_bullet_sample_{lang}.json")), serde_json::to_string_pretty(&sample).unwrap()).unwrap();
+        }
         // off is Python's reading (F1 proves it equal); on differs only in the definitions
         for (a, b) in off.dtos.iter().zip(&on.dtos) {
             assert_eq!((&a.words, &a.passage_ref_dtos, &a.bolded_phrases), (&b.words, &b.passage_ref_dtos, &b.bolded_phrases));
@@ -284,4 +291,27 @@ fn the_crafted_sources_read_and_the_findings_name_what_python_drops() {
         let got = read_source(&table(&crafted(file)), &ctx(lang0, lang1, &l0, &l1, &en), &Compat::as_built());
         assert_eq!(dtos_json(&got.dtos), doc["dtos"], "{name}");
     }
+}
+
+/// What the reader and the row parser say about the 13 bundled files that Python does without a word: counts per finding code and language (printed; CI keeps the log).
+#[test]
+fn what_the_13_bundled_files_make_visible_that_python_leaves_silent() {
+    let oracle = fixture("stet_oracle.json.gz");
+    let en = english();
+    let mut total: std::collections::BTreeMap<String, usize> = std::collections::BTreeMap::new();
+    for (lang, rec) in oracle["f1"].as_object().unwrap() {
+        let l0 = pairs(&rec["book_lists"][lang.as_str()]);
+        let l1 = pairs(&rec["book_lists"]["en"]);
+        let t = table(&bundled(lang));
+        let c = ctx(lang, "en", &l0, &l1, &en);
+        let compat = Compat::as_built();
+        let r = read_source(&t, &c, &compat);
+        let mut per: std::collections::BTreeMap<String, usize> = std::collections::BTreeMap::new();
+        for f in doc_stet::reader_findings(&t, &[], &compat, lang).iter().chain(r.findings.iter()) {
+            *per.entry(f.code.to_string()).or_default() += 1;
+            *total.entry(f.code.to_string()).or_default() += 1;
+        }
+        eprintln!("FINDINGS {lang}: {per:?}");
+    }
+    eprintln!("FINDINGS all 13: {total:?}");
 }
