@@ -22,7 +22,6 @@
       "assembly_layout_kind": "1c",
       "layout_for_print": false,
       "generate_pdf": false,
-      "generate_epub": false,
       "generate_docx": true,
       "resource_requests": [
        {
@@ -60,7 +59,6 @@
       "assembly_layout_kind": "1c_c",
       "layout_for_print": true,
       "generate_pdf": true,
-      "generate_epub": false,
       "generate_docx": false,
       "use_prince": true,
       "resource_requests": [
@@ -100,7 +98,6 @@
       "assembly_layout_kind": "1c",
       "layout_for_print": false,
       "generate_pdf": true,
-      "generate_epub": false,
       "generate_docx": false,
       "use_prince": true,
       "resource_requests": [
@@ -145,7 +142,6 @@
       "assembly_layout_kind": "1c_c",
       "layout_for_print": true,
       "generate_pdf": true,
-      "generate_epub": false,
       "generate_docx": false,
       "use_prince": true,
       "resource_requests": [
@@ -190,7 +186,6 @@
       "assembly_layout_kind": "1c",
       "layout_for_print": false,
       "generate_pdf": true,
-      "generate_epub": false,
       "generate_docx": false,
       "resource_requests": [
        {
@@ -229,7 +224,6 @@
       "assembly_layout_kind": "1c_c",
       "layout_for_print": true,
       "generate_pdf": true,
-      "generate_epub": false,
       "generate_docx": false,
       "resource_requests": [
        {
@@ -268,7 +262,6 @@
       "assembly_layout_kind": "1c",
       "layout_for_print": false,
       "generate_pdf": true,
-      "generate_epub": false,
       "generate_docx": false,
       "resource_requests": [
        {
@@ -307,7 +300,6 @@
       "assembly_layout_kind": "1c",
       "layout_for_print": false,
       "generate_pdf": true,
-      "generate_epub": false,
       "generate_docx": false,
       "use_prince": true,
       "resource_requests": [
@@ -347,7 +339,6 @@
       "assembly_layout_kind": "1c_c",
       "layout_for_print": true,
       "generate_pdf": true,
-      "generate_epub": false,
       "generate_docx": false,
       "use_prince": true,
       "resource_requests": [
@@ -387,7 +378,6 @@
       "assembly_layout_kind": "1c",
       "layout_for_print": false,
       "generate_pdf": true,
-      "generate_epub": false,
       "generate_docx": false,
       "use_prince": true,
       "resource_requests": [
@@ -437,7 +427,6 @@
       "assembly_layout_kind": "1c_c",
       "layout_for_print": true,
       "generate_pdf": true,
-      "generate_epub": false,
       "generate_docx": false,
       "use_prince": true,
       "resource_requests": [
@@ -487,7 +476,6 @@
       "assembly_layout_kind": "1c",
       "layout_for_print": false,
       "generate_pdf": true,
-      "generate_epub": false,
       "generate_docx": false,
       "use_prince": true,
       "resource_requests": [
@@ -547,7 +535,6 @@
       "assembly_layout_kind": "1c_c",
       "layout_for_print": true,
       "generate_pdf": true,
-      "generate_epub": false,
       "generate_docx": false,
       "resource_requests": [
        {
@@ -606,7 +593,6 @@
       "assembly_layout_kind": null,
       "layout_for_print": false,
       "generate_pdf": true,
-      "generate_epub": false,
       "generate_docx": false,
       "resource_requests": [
        {
@@ -690,7 +676,6 @@
       "assembly_layout_kind": null,
       "layout_for_print": true,
       "generate_pdf": true,
-      "generate_epub": false,
       "generate_docx": false,
       "resource_requests": [
        {
@@ -774,7 +759,6 @@
       "assembly_layout_kind": null,
       "layout_for_print": false,
       "generate_pdf": true,
-      "generate_epub": false,
       "generate_docx": false,
       "resource_requests": [
        {
@@ -848,7 +832,6 @@
       "assembly_layout_kind": null,
       "layout_for_print": true,
       "generate_pdf": true,
-      "generate_epub": false,
       "generate_docx": false,
       "resource_requests": [
        {
@@ -937,7 +920,6 @@
       "assembly_layout_kind": null,
       "layout_for_print": false,
       "generate_pdf": true,
-      "generate_epub": false,
       "generate_docx": false,
       "resource_requests": [
        {
@@ -1006,7 +988,6 @@
       "assembly_layout_kind": null,
       "layout_for_print": true,
       "generate_pdf": true,
-      "generate_epub": false,
       "generate_docx": false,
       "resource_requests": [
        {
@@ -1075,7 +1056,6 @@
       "assembly_layout_kind": null,
       "layout_for_print": false,
       "generate_pdf": true,
-      "generate_epub": false,
       "generate_docx": false,
       "resource_requests": [
        {
@@ -1159,7 +1139,6 @@
       "assembly_layout_kind": null,
       "layout_for_print": true,
       "generate_pdf": true,
-      "generate_epub": false,
       "generate_docx": false,
       "resource_requests": [
        {
@@ -1248,7 +1227,6 @@
       "assembly_layout_kind": null,
       "layout_for_print": false,
       "generate_pdf": true,
-      "generate_epub": false,
       "generate_docx": false,
       "resource_requests": [
        {
@@ -1322,7 +1300,6 @@
       "assembly_layout_kind": null,
       "layout_for_print": true,
       "generate_pdf": true,
-      "generate_epub": false,
       "generate_docx": false,
       "resource_requests": [
        {
@@ -1396,7 +1373,6 @@
       "assembly_layout_kind": null,
       "layout_for_print": false,
       "generate_pdf": true,
-      "generate_epub": false,
       "generate_docx": false,
       "resource_requests": [
        {
@@ -1435,7 +1411,6 @@
       "assembly_layout_kind": null,
       "layout_for_print": true,
       "generate_pdf": true,
-      "generate_epub": false,
       "generate_docx": false,
       "resource_requests": [
        {
@@ -1474,7 +1449,6 @@
       "assembly_layout_kind": null,
       "layout_for_print": false,
       "generate_pdf": true,
-      "generate_epub": false,
       "generate_docx": false,
       "resource_requests": [
        {
@@ -1523,7 +1497,6 @@
       "assembly_layout_kind": null,
       "layout_for_print": false,
       "generate_pdf": false,
-      "generate_epub": false,
       "generate_docx": true,
       "resource_requests": [
        {
@@ -1572,7 +1545,6 @@
       "assembly_layout_kind": null,
       "layout_for_print": true,
       "generate_pdf": true,
-      "generate_epub": false,
       "generate_docx": false,
       "resource_requests": [
        {
@@ -1621,7 +1593,6 @@
       "assembly_layout_kind": null,
       "layout_for_print": false,
       "generate_pdf": true,
-      "generate_epub": false,
       "generate_docx": false,
       "resource_requests": [
        {
@@ -1660,7 +1631,6 @@
       "assembly_layout_kind": null,
       "layout_for_print": true,
       "generate_pdf": true,
-      "generate_epub": false,
       "generate_docx": false,
       "resource_requests": [
        {
@@ -1699,7 +1669,6 @@
       "assembly_layout_kind": null,
       "layout_for_print": false,
       "generate_pdf": false,
-      "generate_epub": false,
       "generate_docx": true,
       "resource_requests": [
        {
@@ -1738,7 +1707,6 @@
       "assembly_layout_kind": null,
       "layout_for_print": true,
       "generate_pdf": true,
-      "generate_epub": false,
       "generate_docx": false,
       "resource_requests": [
        {
@@ -1772,7 +1740,6 @@
       "assembly_layout_kind": null,
       "layout_for_print": false,
       "generate_pdf": true,
-      "generate_epub": false,
       "generate_docx": false,
       "resource_requests": [
        {
@@ -1806,7 +1773,6 @@
       "assembly_layout_kind": null,
       "layout_for_print": false,
       "generate_pdf": true,
-      "generate_epub": false,
       "generate_docx": false,
       "resource_requests": [
        {
@@ -1840,7 +1806,6 @@
       "assembly_layout_kind": null,
       "layout_for_print": false,
       "generate_pdf": true,
-      "generate_epub": false,
       "generate_docx": false,
       "resource_requests": [
        {
@@ -1874,7 +1839,6 @@
       "assembly_layout_kind": null,
       "layout_for_print": false,
       "generate_pdf": true,
-      "generate_epub": false,
       "generate_docx": false,
       "resource_requests": [
        {
@@ -1913,7 +1877,6 @@
       "assembly_layout_kind": null,
       "layout_for_print": false,
       "generate_pdf": true,
-      "generate_epub": false,
       "generate_docx": false,
       "resource_requests": [
        {
@@ -1952,7 +1915,6 @@
       "assembly_layout_kind": null,
       "layout_for_print": false,
       "generate_pdf": false,
-      "generate_epub": false,
       "generate_docx": true,
       "resource_requests": [
        {
@@ -1990,7 +1952,6 @@
       "assembly_layout_kind": "1c",
       "layout_for_print": false,
       "generate_pdf": false,
-      "generate_epub": false,
       "generate_docx": true,
       "resource_requests": [
        {
@@ -2023,7 +1984,6 @@
       "assembly_layout_kind": "1c",
       "layout_for_print": false,
       "generate_pdf": true,
-      "generate_epub": false,
       "generate_docx": false,
       "resource_requests": [
        {
@@ -2073,7 +2033,6 @@
       "assembly_layout_kind": "1c",
       "layout_for_print": false,
       "generate_pdf": false,
-      "generate_epub": false,
       "generate_docx": false,
       "resource_requests": [
        {
@@ -2112,7 +2071,6 @@
       "assembly_layout_kind": "1c_c",
       "layout_for_print": true,
       "generate_pdf": false,
-      "generate_epub": false,
       "generate_docx": false,
       "resource_requests": [
        {
@@ -2151,7 +2109,6 @@
       "assembly_layout_kind": "1c",
       "layout_for_print": false,
       "generate_pdf": false,
-      "generate_epub": false,
       "generate_docx": false,
       "resource_requests": [
        {
@@ -2190,7 +2147,6 @@
       "assembly_layout_kind": "1c_c",
       "layout_for_print": true,
       "generate_pdf": false,
-      "generate_epub": false,
       "generate_docx": false,
       "resource_requests": [
        {
@@ -2229,7 +2185,6 @@
       "assembly_layout_kind": "1c",
       "layout_for_print": false,
       "generate_pdf": false,
-      "generate_epub": false,
       "generate_docx": false,
       "resource_requests": [
        {
@@ -2278,7 +2233,6 @@
       "assembly_layout_kind": "1c_c",
       "layout_for_print": true,
       "generate_pdf": false,
-      "generate_epub": false,
       "generate_docx": false,
       "resource_requests": [
        {
@@ -2327,7 +2281,6 @@
       "assembly_layout_kind": "1c",
       "layout_for_print": false,
       "generate_pdf": false,
-      "generate_epub": false,
       "generate_docx": false,
       "resource_requests": [
        {
@@ -2386,7 +2339,6 @@
       "assembly_layout_kind": "1c",
       "layout_for_print": true,
       "generate_pdf": false,
-      "generate_epub": false,
       "generate_docx": false,
       "resource_requests": [
        {
@@ -2445,7 +2397,6 @@
       "assembly_layout_kind": "1c",
       "layout_for_print": false,
       "generate_pdf": false,
-      "generate_epub": false,
       "generate_docx": false,
       "resource_requests": [
        {
@@ -2519,7 +2470,6 @@
       "assembly_layout_kind": "1c_c",
       "layout_for_print": true,
       "generate_pdf": false,
-      "generate_epub": false,
       "generate_docx": false,
       "resource_requests": [
        {
@@ -2593,7 +2543,6 @@
       "assembly_layout_kind": "1c",
       "layout_for_print": false,
       "generate_pdf": false,
-      "generate_epub": false,
       "generate_docx": false,
       "resource_requests": [
        {
@@ -2652,7 +2601,6 @@
       "assembly_layout_kind": "1c_c",
       "layout_for_print": true,
       "generate_pdf": false,
-      "generate_epub": false,
       "generate_docx": false,
       "resource_requests": [
        {
@@ -2711,7 +2659,6 @@
       "assembly_layout_kind": "1c",
       "layout_for_print": false,
       "generate_pdf": false,
-      "generate_epub": false,
       "generate_docx": false,
       "resource_requests": [
        {
@@ -2785,7 +2732,6 @@
       "assembly_layout_kind": "1c_c",
       "layout_for_print": true,
       "generate_pdf": false,
-      "generate_epub": false,
       "generate_docx": false,
       "resource_requests": [
        {
@@ -2859,7 +2805,6 @@
       "assembly_layout_kind": "1c",
       "layout_for_print": false,
       "generate_pdf": false,
-      "generate_epub": false,
       "generate_docx": false,
       "resource_requests": [
        {
@@ -2918,7 +2863,6 @@
       "assembly_layout_kind": "1c_c",
       "layout_for_print": true,
       "generate_pdf": false,
-      "generate_epub": false,
       "generate_docx": false,
       "resource_requests": [
        {
@@ -2977,7 +2921,6 @@
       "assembly_layout_kind": "1c",
       "layout_for_print": false,
       "generate_pdf": false,
-      "generate_epub": false,
       "generate_docx": false,
       "resource_requests": [
        {
@@ -3026,7 +2969,6 @@
       "assembly_layout_kind": "1c_c",
       "layout_for_print": true,
       "generate_pdf": false,
-      "generate_epub": false,
       "generate_docx": false,
       "resource_requests": [
        {
@@ -3075,7 +3017,6 @@
       "assembly_layout_kind": "1c",
       "layout_for_print": false,
       "generate_pdf": false,
-      "generate_epub": false,
       "generate_docx": false,
       "resource_requests": [
        {
@@ -3114,7 +3055,6 @@
       "assembly_layout_kind": "1c",
       "layout_for_print": false,
       "generate_pdf": false,
-      "generate_epub": false,
       "generate_docx": false,
       "resource_requests": [
        {
@@ -3163,7 +3103,6 @@
       "assembly_layout_kind": "1c_c",
       "layout_for_print": true,
       "generate_pdf": false,
-      "generate_epub": false,
       "generate_docx": false,
       "resource_requests": [
        {
@@ -3212,7 +3151,6 @@
       "assembly_layout_kind": "1c",
       "layout_for_print": false,
       "generate_pdf": false,
-      "generate_epub": false,
       "generate_docx": false,
       "resource_requests": [
        {
@@ -3251,7 +3189,6 @@
       "assembly_layout_kind": "1c_c",
       "layout_for_print": false,
       "generate_pdf": false,
-      "generate_epub": false,
       "generate_docx": false,
       "resource_requests": [
        {
@@ -3290,7 +3227,6 @@
       "assembly_layout_kind": "1c",
       "layout_for_print": false,
       "generate_pdf": false,
-      "generate_epub": false,
       "generate_docx": false,
       "resource_requests": [
        {
@@ -3334,7 +3270,6 @@
       "assembly_layout_kind": "1c_c",
       "layout_for_print": true,
       "generate_pdf": false,
-      "generate_epub": false,
       "generate_docx": false,
       "resource_requests": [
        {
@@ -3378,7 +3313,6 @@
       "assembly_layout_kind": "1c",
       "layout_for_print": false,
       "generate_pdf": false,
-      "generate_epub": false,
       "generate_docx": false,
       "resource_requests": [
        {
@@ -3422,7 +3356,6 @@
       "assembly_layout_kind": "1c_c",
       "layout_for_print": true,
       "generate_pdf": false,
-      "generate_epub": false,
       "generate_docx": false,
       "resource_requests": [
        {
@@ -3466,7 +3399,6 @@
       "assembly_layout_kind": "1c",
       "layout_for_print": false,
       "generate_pdf": false,
-      "generate_epub": false,
       "generate_docx": false,
       "resource_requests": [
        {
@@ -3505,7 +3437,6 @@
       "assembly_layout_kind": "1c_c",
       "layout_for_print": true,
       "generate_pdf": false,
-      "generate_epub": false,
       "generate_docx": false,
       "resource_requests": [
        {
@@ -3559,7 +3490,6 @@
       "assembly_layout_kind": "1c",
       "layout_for_print": false,
       "generate_pdf": false,
-      "generate_epub": false,
       "generate_docx": false,
       "resource_requests": [
        {
@@ -3613,7 +3543,6 @@
       "assembly_layout_kind": "1c",
       "layout_for_print": false,
       "generate_pdf": false,
-      "generate_epub": false,
       "generate_docx": false,
       "resource_requests": [
        {
@@ -3662,7 +3591,6 @@
       "assembly_layout_kind": "1c_c",
       "layout_for_print": true,
       "generate_pdf": false,
-      "generate_epub": false,
       "generate_docx": false,
       "resource_requests": [
        {
@@ -3711,7 +3639,6 @@
       "assembly_layout_kind": "1c",
       "layout_for_print": false,
       "generate_pdf": false,
-      "generate_epub": false,
       "generate_docx": false,
       "resource_requests": [
        {
@@ -3755,7 +3682,6 @@
       "assembly_layout_kind": "1c_c",
       "layout_for_print": true,
       "generate_pdf": false,
-      "generate_epub": false,
       "generate_docx": false,
       "resource_requests": [
        {
@@ -3799,7 +3725,6 @@
       "assembly_layout_kind": "1c",
       "layout_for_print": false,
       "generate_pdf": false,
-      "generate_epub": false,
       "generate_docx": false,
       "resource_requests": [
        {
@@ -3868,7 +3793,6 @@
       "assembly_layout_kind": "1c_c",
       "layout_for_print": true,
       "generate_pdf": false,
-      "generate_epub": false,
       "generate_docx": false,
       "resource_requests": [
        {
@@ -3969,7 +3893,6 @@
       "assembly_layout_kind": "1c",
       "layout_for_print": false,
       "generate_pdf": false,
-      "generate_epub": false,
       "generate_docx": false,
       "resource_requests": [
        {
@@ -4008,7 +3931,6 @@
       "assembly_layout_kind": "1c",
       "layout_for_print": false,
       "generate_pdf": false,
-      "generate_epub": false,
       "generate_docx": false,
       "resource_requests": [
        {
@@ -4047,7 +3969,6 @@
       "assembly_layout_kind": "1c",
       "layout_for_print": false,
       "generate_pdf": false,
-      "generate_epub": false,
       "generate_docx": true,
       "resource_requests": [
        {
@@ -4086,7 +4007,6 @@
       "assembly_layout_kind": "1c",
       "layout_for_print": false,
       "generate_pdf": false,
-      "generate_epub": false,
       "generate_docx": true,
       "resource_requests": [
        {
@@ -4125,7 +4045,6 @@
       "assembly_layout_kind": "1c",
       "layout_for_print": false,
       "generate_pdf": false,
-      "generate_epub": false,
       "generate_docx": true,
       "resource_requests": [
        {
@@ -4174,7 +4093,6 @@
       "assembly_layout_kind": "1c",
       "layout_for_print": false,
       "generate_pdf": false,
-      "generate_epub": false,
       "generate_docx": true,
       "resource_requests": [
        {
@@ -4233,7 +4151,6 @@
       "assembly_layout_kind": "1c",
       "layout_for_print": false,
       "generate_pdf": false,
-      "generate_epub": false,
       "generate_docx": true,
       "resource_requests": [
        {
@@ -4307,7 +4224,6 @@
       "assembly_layout_kind": "1c",
       "layout_for_print": false,
       "generate_pdf": false,
-      "generate_epub": false,
       "generate_docx": true,
       "resource_requests": [
        {
@@ -4366,7 +4282,6 @@
       "assembly_layout_kind": "1c",
       "layout_for_print": false,
       "generate_pdf": false,
-      "generate_epub": false,
       "generate_docx": true,
       "resource_requests": [
        {
@@ -4455,7 +4370,6 @@
       "assembly_layout_kind": "1c",
       "layout_for_print": false,
       "generate_pdf": false,
-      "generate_epub": false,
       "generate_docx": true,
       "resource_requests": [
        {
@@ -4514,7 +4428,6 @@
       "assembly_layout_kind": "1c",
       "layout_for_print": false,
       "generate_pdf": false,
-      "generate_epub": false,
       "generate_docx": true,
       "resource_requests": [
        {
@@ -4563,7 +4476,6 @@
       "assembly_layout_kind": "1c",
       "layout_for_print": false,
       "generate_pdf": false,
-      "generate_epub": false,
       "generate_docx": true,
       "resource_requests": [
        {
@@ -4602,7 +4514,6 @@
       "assembly_layout_kind": "1c",
       "layout_for_print": false,
       "generate_pdf": false,
-      "generate_epub": false,
       "generate_docx": true,
       "resource_requests": [
        {
@@ -4651,7 +4562,6 @@
       "assembly_layout_kind": "1c",
       "layout_for_print": false,
       "generate_pdf": false,
-      "generate_epub": false,
       "generate_docx": true,
       "resource_requests": [
        {
@@ -4700,7 +4610,6 @@
       "assembly_layout_kind": "1c",
       "layout_for_print": false,
       "generate_pdf": false,
-      "generate_epub": false,
       "generate_docx": true,
       "resource_requests": [
        {
@@ -4744,7 +4653,6 @@
       "assembly_layout_kind": "1c",
       "layout_for_print": false,
       "generate_pdf": false,
-      "generate_epub": false,
       "generate_docx": true,
       "resource_requests": [
        {
@@ -4798,7 +4706,6 @@
       "assembly_layout_kind": "1c",
       "layout_for_print": false,
       "generate_pdf": false,
-      "generate_epub": false,
       "generate_docx": true,
       "resource_requests": [
        {
@@ -4847,7 +4754,6 @@
       "assembly_layout_kind": "1c",
       "layout_for_print": false,
       "generate_pdf": false,
-      "generate_epub": false,
       "generate_docx": true,
       "resource_requests": [
        {
@@ -4891,7 +4797,6 @@
       "assembly_layout_kind": "1c",
       "layout_for_print": false,
       "generate_pdf": false,
-      "generate_epub": false,
       "generate_docx": true,
       "resource_requests": [
        {
@@ -4960,7 +4865,6 @@
       "assembly_layout_kind": "1c",
       "layout_for_print": false,
       "generate_pdf": false,
-      "generate_epub": false,
       "generate_docx": true,
       "resource_requests": [
        {
@@ -5009,7 +4913,6 @@
       "assembly_layout_kind": "1c",
       "layout_for_print": false,
       "generate_pdf": false,
-      "generate_epub": false,
       "generate_docx": true,
       "resource_requests": [
        {
@@ -5048,7 +4951,6 @@
       "assembly_layout_kind": "1c",
       "layout_for_print": false,
       "generate_pdf": false,
-      "generate_epub": false,
       "generate_docx": false,
       "resource_requests": [
        {
@@ -5117,7 +5019,6 @@
       "assembly_layout_kind": "1c_c",
       "layout_for_print": true,
       "generate_pdf": false,
-      "generate_epub": false,
       "generate_docx": false,
       "resource_requests": [
        {
@@ -5186,7 +5087,6 @@
       "assembly_layout_kind": "1c",
       "layout_for_print": false,
       "generate_pdf": false,
-      "generate_epub": false,
       "generate_docx": false,
       "resource_requests": [
        {
@@ -5255,7 +5155,6 @@
       "assembly_layout_kind": "1c_c",
       "layout_for_print": true,
       "generate_pdf": false,
-      "generate_epub": false,
       "generate_docx": false,
       "resource_requests": [
        {
@@ -5324,7 +5223,6 @@
       "assembly_layout_kind": "1c",
       "layout_for_print": false,
       "generate_pdf": false,
-      "generate_epub": false,
       "generate_docx": false,
       "resource_requests": [
        {
@@ -5383,7 +5281,6 @@
       "assembly_layout_kind": "1c_c",
       "layout_for_print": true,
       "generate_pdf": false,
-      "generate_epub": false,
       "generate_docx": false,
       "resource_requests": [
        {
@@ -5442,7 +5339,6 @@
       "assembly_layout_kind": null,
       "layout_for_print": false,
       "generate_pdf": false,
-      "generate_epub": false,
       "generate_docx": false,
       "resource_requests": [
        {
@@ -5516,7 +5412,6 @@
       "assembly_layout_kind": "1c_c",
       "layout_for_print": true,
       "generate_pdf": false,
-      "generate_epub": false,
       "generate_docx": false,
       "resource_requests": [
        {
@@ -5590,7 +5485,6 @@
       "assembly_layout_kind": "1c",
       "layout_for_print": false,
       "generate_pdf": false,
-      "generate_epub": false,
       "generate_docx": false,
       "resource_requests": [
        {
@@ -5649,7 +5543,6 @@
       "assembly_layout_kind": "1c_c",
       "layout_for_print": true,
       "generate_pdf": false,
-      "generate_epub": false,
       "generate_docx": false,
       "resource_requests": [
        {
@@ -5708,7 +5601,6 @@
       "assembly_layout_kind": "1c",
       "layout_for_print": false,
       "generate_pdf": false,
-      "generate_epub": false,
       "generate_docx": false,
       "resource_requests": [
        {
@@ -5782,7 +5674,6 @@
       "assembly_layout_kind": "1c_c",
       "layout_for_print": true,
       "generate_pdf": false,
-      "generate_epub": false,
       "generate_docx": false,
       "resource_requests": [
        {
@@ -5856,7 +5747,6 @@
       "assembly_layout_kind": "1c",
       "layout_for_print": false,
       "generate_pdf": false,
-      "generate_epub": false,
       "generate_docx": false,
       "resource_requests": [
        {
@@ -5925,7 +5815,6 @@
       "assembly_layout_kind": "1c_c",
       "layout_for_print": true,
       "generate_pdf": false,
-      "generate_epub": false,
       "generate_docx": false,
       "resource_requests": [
        {
@@ -5994,7 +5883,6 @@
       "assembly_layout_kind": "1c",
       "layout_for_print": false,
       "generate_pdf": false,
-      "generate_epub": false,
       "generate_docx": false,
       "resource_requests": [
        {
@@ -6043,7 +5931,6 @@
       "assembly_layout_kind": "1c_c",
       "layout_for_print": true,
       "generate_pdf": false,
-      "generate_epub": false,
       "generate_docx": false,
       "resource_requests": [
        {
@@ -6092,7 +5979,6 @@
       "assembly_layout_kind": "1c",
       "layout_for_print": false,
       "generate_pdf": false,
-      "generate_epub": false,
       "generate_docx": false,
       "resource_requests": [
        {
@@ -6131,7 +6017,6 @@
       "assembly_layout_kind": "1c_c",
       "layout_for_print": true,
       "generate_pdf": false,
-      "generate_epub": false,
       "generate_docx": false,
       "resource_requests": [
        {
@@ -6170,7 +6055,6 @@
       "assembly_layout_kind": "1c",
       "layout_for_print": false,
       "generate_pdf": false,
-      "generate_epub": false,
       "generate_docx": false,
       "resource_requests": [
        {
@@ -6219,7 +6103,6 @@
       "assembly_layout_kind": "1c_c",
       "layout_for_print": true,
       "generate_pdf": false,
-      "generate_epub": false,
       "generate_docx": false,
       "resource_requests": [
        {
@@ -6268,7 +6151,6 @@
       "assembly_layout_kind": "1c",
       "layout_for_print": false,
       "generate_pdf": false,
-      "generate_epub": false,
       "generate_docx": false,
       "resource_requests": [
        {
@@ -6312,7 +6194,6 @@
       "assembly_layout_kind": "1c_c",
       "layout_for_print": true,
       "generate_pdf": false,
-      "generate_epub": false,
       "generate_docx": false,
       "resource_requests": [
        {
@@ -6356,7 +6237,6 @@
       "assembly_layout_kind": "1c",
       "layout_for_print": false,
       "generate_pdf": false,
-      "generate_epub": false,
       "generate_docx": false,
       "resource_requests": [
        {
@@ -6400,7 +6280,6 @@
       "assembly_layout_kind": "1c_c",
       "layout_for_print": true,
       "generate_pdf": false,
-      "generate_epub": false,
       "generate_docx": false,
       "resource_requests": [
        {
@@ -6444,7 +6323,6 @@
       "assembly_layout_kind": "1c",
       "layout_for_print": false,
       "generate_pdf": false,
-      "generate_epub": false,
       "generate_docx": false,
       "resource_requests": [
        {
@@ -6538,7 +6416,6 @@
       "assembly_layout_kind": "1c_c",
       "layout_for_print": true,
       "generate_pdf": false,
-      "generate_epub": false,
       "generate_docx": false,
       "resource_requests": [
        {
@@ -6632,7 +6509,6 @@
       "assembly_layout_kind": "1c",
       "layout_for_print": false,
       "generate_pdf": false,
-      "generate_epub": false,
       "generate_docx": false,
       "resource_requests": [
        {
@@ -6686,7 +6562,6 @@
       "assembly_layout_kind": "1c_c",
       "layout_for_print": true,
       "generate_pdf": false,
-      "generate_epub": false,
       "generate_docx": false,
       "resource_requests": [
        {
@@ -6740,7 +6615,6 @@
       "assembly_layout_kind": "1c",
       "layout_for_print": false,
       "generate_pdf": false,
-      "generate_epub": false,
       "generate_docx": false,
       "resource_requests": [
        {
@@ -6789,7 +6663,6 @@
       "assembly_layout_kind": "1c_c",
       "layout_for_print": true,
       "generate_pdf": false,
-      "generate_epub": false,
       "generate_docx": false,
       "resource_requests": [
        {
@@ -6838,7 +6711,6 @@
       "assembly_layout_kind": "1c",
       "layout_for_print": false,
       "generate_pdf": false,
-      "generate_epub": false,
       "generate_docx": false,
       "resource_requests": [
        {
@@ -6907,7 +6779,6 @@
       "assembly_layout_kind": "1c_c",
       "layout_for_print": true,
       "generate_pdf": false,
-      "generate_epub": false,
       "generate_docx": false,
       "resource_requests": [
        {
@@ -6976,7 +6847,6 @@
       "assembly_layout_kind": "1c",
       "layout_for_print": false,
       "generate_pdf": false,
-      "generate_epub": false,
       "generate_docx": false,
       "resource_requests": [
        {
@@ -7025,7 +6895,6 @@
       "assembly_layout_kind": "1c_c",
       "layout_for_print": true,
       "generate_pdf": false,
-      "generate_epub": false,
       "generate_docx": false,
       "resource_requests": [
        {
@@ -7074,7 +6943,6 @@
       "assembly_layout_kind": "1c",
       "layout_for_print": false,
       "generate_pdf": false,
-      "generate_epub": false,
       "generate_docx": false,
       "resource_requests": [
        {
@@ -7123,7 +6991,6 @@
       "assembly_layout_kind": "1c_c",
       "layout_for_print": true,
       "generate_pdf": false,
-      "generate_epub": false,
       "generate_docx": false,
       "resource_requests": [
        {
@@ -7172,7 +7039,6 @@
       "assembly_layout_kind": "1c",
       "layout_for_print": true,
       "generate_pdf": false,
-      "generate_epub": false,
       "generate_docx": false,
       "resource_requests": [
        {
@@ -7217,7 +7083,6 @@
       "assembly_layout_kind": "1c",
       "layout_for_print": false,
       "generate_pdf": true,
-      "generate_epub": false,
       "generate_docx": false,
       "use_prince": true,
       "resource_requests": [
@@ -7252,7 +7117,6 @@
       "assembly_layout_kind": "1c_c",
       "layout_for_print": true,
       "generate_pdf": false,
-      "generate_epub": false,
       "generate_docx": false,
       "resource_requests": [
        {
@@ -7321,7 +7185,6 @@
       "assembly_layout_kind": "1c",
       "layout_for_print": false,
       "generate_pdf": true,
-      "generate_epub": false,
       "generate_docx": false,
       "resource_requests": [
        {
@@ -8193,7 +8056,6 @@
       "assembly_layout_kind": "1c",
       "layout_for_print": false,
       "generate_pdf": true,
-      "generate_epub": false,
       "generate_docx": false,
       "resource_requests": [
        {
@@ -8227,7 +8089,6 @@
       "assembly_layout_kind": "1c",
       "layout_for_print": false,
       "generate_pdf": true,
-      "generate_epub": false,
       "generate_docx": false,
       "resource_requests": [
        {
@@ -8261,7 +8122,6 @@
       "assembly_layout_kind": "1c",
       "layout_for_print": false,
       "generate_pdf": true,
-      "generate_epub": false,
       "generate_docx": false,
       "resource_requests": [
        {
@@ -8295,7 +8155,6 @@
       "assembly_layout_kind": "1c",
       "layout_for_print": false,
       "generate_pdf": true,
-      "generate_epub": false,
       "generate_docx": false,
       "resource_requests": [
        {
@@ -8329,7 +8188,6 @@
       "assembly_layout_kind": "1c",
       "layout_for_print": false,
       "generate_pdf": true,
-      "generate_epub": false,
       "generate_docx": false,
       "resource_requests": [
        {
@@ -8363,7 +8221,6 @@
       "assembly_layout_kind": "1c",
       "layout_for_print": false,
       "generate_pdf": true,
-      "generate_epub": false,
       "generate_docx": false,
       "resource_requests": [
        {
@@ -8397,7 +8254,6 @@
       "assembly_layout_kind": "1c",
       "layout_for_print": false,
       "generate_pdf": true,
-      "generate_epub": false,
       "generate_docx": false,
       "resource_requests": [
        {
@@ -8431,7 +8287,6 @@
       "assembly_layout_kind": "1c",
       "layout_for_print": false,
       "generate_pdf": true,
-      "generate_epub": false,
       "generate_docx": false,
       "resource_requests": [
        {
@@ -8465,7 +8320,6 @@
       "assembly_layout_kind": "1c",
       "layout_for_print": false,
       "generate_pdf": true,
-      "generate_epub": false,
       "generate_docx": false,
       "resource_requests": [
        {
@@ -8499,7 +8353,6 @@
       "assembly_layout_kind": "1c",
       "layout_for_print": false,
       "generate_pdf": true,
-      "generate_epub": false,
       "generate_docx": false,
       "resource_requests": [
        {
@@ -8533,7 +8386,6 @@
       "assembly_layout_kind": "1c",
       "layout_for_print": false,
       "generate_pdf": true,
-      "generate_epub": false,
       "generate_docx": false,
       "resource_requests": [
        {
@@ -8567,7 +8419,6 @@
       "assembly_layout_kind": "1c",
       "layout_for_print": false,
       "generate_pdf": true,
-      "generate_epub": false,
       "generate_docx": false,
       "resource_requests": [
        {
@@ -8601,7 +8452,6 @@
       "assembly_layout_kind": "1c",
       "layout_for_print": false,
       "generate_pdf": true,
-      "generate_epub": false,
       "generate_docx": false,
       "resource_requests": [
        {
@@ -8635,7 +8485,6 @@
       "assembly_layout_kind": "1c",
       "layout_for_print": false,
       "generate_pdf": true,
-      "generate_epub": false,
       "generate_docx": false,
       "resource_requests": [
        {
@@ -8669,7 +8518,6 @@
       "assembly_layout_kind": "1c",
       "layout_for_print": false,
       "generate_pdf": true,
-      "generate_epub": false,
       "generate_docx": false,
       "resource_requests": [
        {
@@ -8703,7 +8551,6 @@
       "assembly_layout_kind": "1c",
       "layout_for_print": false,
       "generate_pdf": true,
-      "generate_epub": false,
       "generate_docx": false,
       "resource_requests": [
        {
@@ -8737,7 +8584,6 @@
       "assembly_layout_kind": "1c",
       "layout_for_print": false,
       "generate_pdf": true,
-      "generate_epub": false,
       "generate_docx": false,
       "resource_requests": [
        {
@@ -8771,7 +8617,6 @@
       "assembly_layout_kind": "1c",
       "layout_for_print": false,
       "generate_pdf": true,
-      "generate_epub": false,
       "generate_docx": false,
       "resource_requests": [
        {
@@ -8805,7 +8650,6 @@
       "assembly_layout_kind": "1c",
       "layout_for_print": false,
       "generate_pdf": true,
-      "generate_epub": false,
       "generate_docx": false,
       "resource_requests": [
        {
@@ -8839,7 +8683,6 @@
       "assembly_layout_kind": "1c",
       "layout_for_print": false,
       "generate_pdf": true,
-      "generate_epub": false,
       "generate_docx": false,
       "resource_requests": [
        {
@@ -8873,7 +8716,6 @@
       "assembly_layout_kind": "1c",
       "layout_for_print": false,
       "generate_pdf": true,
-      "generate_epub": false,
       "generate_docx": false,
       "resource_requests": [
        {
@@ -8907,7 +8749,6 @@
       "assembly_layout_kind": "1c",
       "layout_for_print": false,
       "generate_pdf": true,
-      "generate_epub": false,
       "generate_docx": false,
       "resource_requests": [
        {
@@ -8941,7 +8782,6 @@
       "assembly_layout_kind": "1c",
       "layout_for_print": false,
       "generate_pdf": true,
-      "generate_epub": false,
       "generate_docx": false,
       "resource_requests": [
        {
@@ -8975,7 +8815,6 @@
       "assembly_layout_kind": "1c",
       "layout_for_print": false,
       "generate_pdf": true,
-      "generate_epub": false,
       "generate_docx": false,
       "resource_requests": [
        {
@@ -9009,7 +8848,6 @@
       "assembly_layout_kind": "1c",
       "layout_for_print": false,
       "generate_pdf": true,
-      "generate_epub": false,
       "generate_docx": false,
       "resource_requests": [
        {
@@ -9043,7 +8881,6 @@
       "assembly_layout_kind": "1c",
       "layout_for_print": false,
       "generate_pdf": true,
-      "generate_epub": false,
       "generate_docx": false,
       "resource_requests": [
        {
@@ -9077,7 +8914,6 @@
       "assembly_layout_kind": "1c",
       "layout_for_print": false,
       "generate_pdf": true,
-      "generate_epub": false,
       "generate_docx": false,
       "resource_requests": [
        {
@@ -9111,7 +8947,6 @@
       "assembly_layout_kind": "1c",
       "layout_for_print": false,
       "generate_pdf": true,
-      "generate_epub": false,
       "generate_docx": false,
       "resource_requests": [
        {
@@ -9145,7 +8980,6 @@
       "assembly_layout_kind": "1c",
       "layout_for_print": false,
       "generate_pdf": true,
-      "generate_epub": false,
       "generate_docx": false,
       "resource_requests": [
        {
@@ -9179,7 +9013,6 @@
       "assembly_layout_kind": "1c",
       "layout_for_print": false,
       "generate_pdf": true,
-      "generate_epub": false,
       "generate_docx": false,
       "resource_requests": [
        {
@@ -9213,7 +9046,6 @@
       "assembly_layout_kind": "1c",
       "layout_for_print": false,
       "generate_pdf": true,
-      "generate_epub": false,
       "generate_docx": false,
       "resource_requests": [
        {
@@ -9247,7 +9079,6 @@
       "assembly_layout_kind": "1c",
       "layout_for_print": false,
       "generate_pdf": true,
-      "generate_epub": false,
       "generate_docx": false,
       "resource_requests": [
        {
@@ -9281,7 +9112,6 @@
       "assembly_layout_kind": "1c",
       "layout_for_print": false,
       "generate_pdf": true,
-      "generate_epub": false,
       "generate_docx": false,
       "resource_requests": [
        {
@@ -9315,7 +9145,6 @@
       "assembly_layout_kind": "1c",
       "layout_for_print": false,
       "generate_pdf": true,
-      "generate_epub": false,
       "generate_docx": false,
       "resource_requests": [
        {
@@ -9349,7 +9178,6 @@
       "assembly_layout_kind": "1c",
       "layout_for_print": false,
       "generate_pdf": true,
-      "generate_epub": false,
       "generate_docx": false,
       "resource_requests": [
        {
@@ -9383,7 +9211,6 @@
       "assembly_layout_kind": "1c",
       "layout_for_print": false,
       "generate_pdf": true,
-      "generate_epub": false,
       "generate_docx": false,
       "resource_requests": [
        {
@@ -9417,7 +9244,6 @@
       "assembly_layout_kind": "1c",
       "layout_for_print": false,
       "generate_pdf": true,
-      "generate_epub": false,
       "generate_docx": false,
       "resource_requests": [
        {
@@ -9451,7 +9277,6 @@
       "assembly_layout_kind": "1c",
       "layout_for_print": false,
       "generate_pdf": true,
-      "generate_epub": false,
       "generate_docx": false,
       "resource_requests": [
        {
@@ -9485,7 +9310,6 @@
       "assembly_layout_kind": "1c",
       "layout_for_print": false,
       "generate_pdf": true,
-      "generate_epub": false,
       "generate_docx": false,
       "resource_requests": [
        {
@@ -9519,7 +9343,6 @@
       "assembly_layout_kind": "1c",
       "layout_for_print": false,
       "generate_pdf": true,
-      "generate_epub": false,
       "generate_docx": false,
       "resource_requests": [
        {
@@ -9553,7 +9376,6 @@
       "assembly_layout_kind": "1c",
       "layout_for_print": false,
       "generate_pdf": true,
-      "generate_epub": false,
       "generate_docx": false,
       "resource_requests": [
        {
@@ -9587,7 +9409,6 @@
       "assembly_layout_kind": "1c",
       "layout_for_print": false,
       "generate_pdf": true,
-      "generate_epub": false,
       "generate_docx": false,
       "resource_requests": [
        {
@@ -9621,7 +9442,6 @@
       "assembly_layout_kind": "1c",
       "layout_for_print": false,
       "generate_pdf": true,
-      "generate_epub": false,
       "generate_docx": false,
       "resource_requests": [
        {
@@ -9655,7 +9475,6 @@
       "assembly_layout_kind": "1c",
       "layout_for_print": false,
       "generate_pdf": true,
-      "generate_epub": false,
       "generate_docx": false,
       "resource_requests": [
        {
@@ -9689,7 +9508,6 @@
       "assembly_layout_kind": "1c",
       "layout_for_print": false,
       "generate_pdf": true,
-      "generate_epub": false,
       "generate_docx": false,
       "resource_requests": [
        {
@@ -9723,7 +9541,6 @@
       "assembly_layout_kind": "1c",
       "layout_for_print": false,
       "generate_pdf": true,
-      "generate_epub": false,
       "generate_docx": false,
       "resource_requests": [
        {
@@ -9757,7 +9574,6 @@
       "assembly_layout_kind": "1c",
       "layout_for_print": false,
       "generate_pdf": true,
-      "generate_epub": false,
       "generate_docx": false,
       "resource_requests": [
        {
@@ -9791,7 +9607,6 @@
       "assembly_layout_kind": "1c",
       "layout_for_print": false,
       "generate_pdf": true,
-      "generate_epub": false,
       "generate_docx": false,
       "resource_requests": [
        {
@@ -9825,7 +9640,6 @@
       "assembly_layout_kind": "1c",
       "layout_for_print": false,
       "generate_pdf": true,
-      "generate_epub": false,
       "generate_docx": false,
       "resource_requests": [
        {
@@ -9859,7 +9673,6 @@
       "assembly_layout_kind": "1c",
       "layout_for_print": false,
       "generate_pdf": true,
-      "generate_epub": false,
       "generate_docx": false,
       "resource_requests": [
        {
@@ -9893,7 +9706,6 @@
       "assembly_layout_kind": "1c",
       "layout_for_print": false,
       "generate_pdf": true,
-      "generate_epub": false,
       "generate_docx": false,
       "resource_requests": [
        {
@@ -9927,7 +9739,6 @@
       "assembly_layout_kind": "1c",
       "layout_for_print": false,
       "generate_pdf": true,
-      "generate_epub": false,
       "generate_docx": false,
       "resource_requests": [
        {
@@ -9961,7 +9772,6 @@
       "assembly_layout_kind": "1c",
       "layout_for_print": false,
       "generate_pdf": true,
-      "generate_epub": false,
       "generate_docx": false,
       "resource_requests": [
        {
@@ -9995,7 +9805,6 @@
       "assembly_layout_kind": "1c",
       "layout_for_print": false,
       "generate_pdf": true,
-      "generate_epub": false,
       "generate_docx": false,
       "resource_requests": [
        {
@@ -10029,7 +9838,6 @@
       "assembly_layout_kind": "1c",
       "layout_for_print": false,
       "generate_pdf": true,
-      "generate_epub": false,
       "generate_docx": false,
       "resource_requests": [
        {
@@ -10063,7 +9871,6 @@
       "assembly_layout_kind": "1c",
       "layout_for_print": false,
       "generate_pdf": true,
-      "generate_epub": false,
       "generate_docx": false,
       "resource_requests": [
        {
@@ -10097,7 +9904,6 @@
       "assembly_layout_kind": "1c",
       "layout_for_print": false,
       "generate_pdf": true,
-      "generate_epub": false,
       "generate_docx": false,
       "resource_requests": [
        {
@@ -10131,7 +9937,6 @@
       "assembly_layout_kind": "1c",
       "layout_for_print": false,
       "generate_pdf": true,
-      "generate_epub": false,
       "generate_docx": false,
       "resource_requests": [
        {
@@ -10165,7 +9970,6 @@
       "assembly_layout_kind": "1c",
       "layout_for_print": false,
       "generate_pdf": true,
-      "generate_epub": false,
       "generate_docx": false,
       "resource_requests": [
        {
@@ -10199,7 +10003,6 @@
       "assembly_layout_kind": "1c",
       "layout_for_print": false,
       "generate_pdf": true,
-      "generate_epub": false,
       "generate_docx": false,
       "resource_requests": [
        {
@@ -10233,7 +10036,6 @@
       "assembly_layout_kind": "1c",
       "layout_for_print": false,
       "generate_pdf": true,
-      "generate_epub": false,
       "generate_docx": false,
       "resource_requests": [
        {
@@ -10267,7 +10069,6 @@
       "assembly_layout_kind": "1c",
       "layout_for_print": false,
       "generate_pdf": true,
-      "generate_epub": false,
       "generate_docx": false,
       "resource_requests": [
        {
@@ -10301,7 +10102,6 @@
       "assembly_layout_kind": "1c",
       "layout_for_print": false,
       "generate_pdf": true,
-      "generate_epub": false,
       "generate_docx": false,
       "resource_requests": [
        {
@@ -10335,7 +10135,6 @@
       "assembly_layout_kind": "1c",
       "layout_for_print": false,
       "generate_pdf": true,
-      "generate_epub": false,
       "generate_docx": false,
       "resource_requests": [
        {
@@ -10369,7 +10168,6 @@
       "assembly_layout_kind": "1c",
       "layout_for_print": false,
       "generate_pdf": true,
-      "generate_epub": false,
       "generate_docx": false,
       "resource_requests": [
        {
@@ -10403,7 +10201,6 @@
       "assembly_layout_kind": "1c",
       "layout_for_print": false,
       "generate_pdf": true,
-      "generate_epub": false,
       "generate_docx": false,
       "resource_requests": [
        {
@@ -10437,7 +10234,6 @@
       "assembly_layout_kind": "1c",
       "layout_for_print": false,
       "generate_pdf": true,
-      "generate_epub": false,
       "generate_docx": false,
       "resource_requests": [
        {
@@ -10471,7 +10267,6 @@
       "assembly_layout_kind": "1c",
       "layout_for_print": false,
       "generate_pdf": true,
-      "generate_epub": false,
       "generate_docx": false,
       "resource_requests": [
        {
@@ -10505,7 +10300,6 @@
       "assembly_layout_kind": "1c",
       "layout_for_print": false,
       "generate_pdf": true,
-      "generate_epub": false,
       "generate_docx": false,
       "resource_requests": [
        {
@@ -10539,7 +10333,6 @@
       "assembly_layout_kind": "1c",
       "layout_for_print": false,
       "generate_pdf": true,
-      "generate_epub": false,
       "generate_docx": false,
       "resource_requests": [
        {
@@ -10573,7 +10366,6 @@
       "assembly_layout_kind": "1c",
       "layout_for_print": false,
       "generate_pdf": true,
-      "generate_epub": false,
       "generate_docx": false,
       "resource_requests": [
        {
@@ -10607,7 +10399,6 @@
       "assembly_layout_kind": "1c",
       "layout_for_print": false,
       "generate_pdf": true,
-      "generate_epub": false,
       "generate_docx": false,
       "resource_requests": [
        {
@@ -10641,7 +10432,6 @@
       "assembly_layout_kind": "1c",
       "layout_for_print": false,
       "generate_pdf": true,
-      "generate_epub": false,
       "generate_docx": false,
       "resource_requests": [
        {
@@ -10675,7 +10465,6 @@
       "assembly_layout_kind": "1c",
       "layout_for_print": false,
       "generate_pdf": true,
-      "generate_epub": false,
       "generate_docx": false,
       "resource_requests": [
        {
@@ -10709,7 +10498,6 @@
       "assembly_layout_kind": "1c",
       "layout_for_print": false,
       "generate_pdf": true,
-      "generate_epub": false,
       "generate_docx": false,
       "resource_requests": [
        {
@@ -10743,7 +10531,6 @@
       "assembly_layout_kind": "1c",
       "layout_for_print": false,
       "generate_pdf": true,
-      "generate_epub": false,
       "generate_docx": false,
       "resource_requests": [
        {
@@ -10777,7 +10564,6 @@
       "assembly_layout_kind": "1c",
       "layout_for_print": false,
       "generate_pdf": true,
-      "generate_epub": false,
       "generate_docx": false,
       "resource_requests": [
        {
@@ -10811,7 +10597,6 @@
       "assembly_layout_kind": "1c",
       "layout_for_print": false,
       "generate_pdf": true,
-      "generate_epub": false,
       "generate_docx": false,
       "resource_requests": [
        {
@@ -10845,7 +10630,6 @@
       "assembly_layout_kind": "1c",
       "layout_for_print": false,
       "generate_pdf": true,
-      "generate_epub": false,
       "generate_docx": false,
       "resource_requests": [
        {
@@ -10879,7 +10663,6 @@
       "assembly_layout_kind": "1c",
       "layout_for_print": false,
       "generate_pdf": true,
-      "generate_epub": false,
       "generate_docx": false,
       "resource_requests": [
        {
@@ -10913,7 +10696,6 @@
       "assembly_layout_kind": "1c",
       "layout_for_print": false,
       "generate_pdf": true,
-      "generate_epub": false,
       "generate_docx": false,
       "resource_requests": [
        {
@@ -10947,7 +10729,6 @@
       "assembly_layout_kind": "1c",
       "layout_for_print": false,
       "generate_pdf": true,
-      "generate_epub": false,
       "generate_docx": false,
       "resource_requests": [
        {
@@ -10981,7 +10762,6 @@
       "assembly_layout_kind": "1c",
       "layout_for_print": false,
       "generate_pdf": true,
-      "generate_epub": false,
       "generate_docx": false,
       "resource_requests": [
        {
@@ -11015,7 +10795,6 @@
       "assembly_layout_kind": "1c",
       "layout_for_print": false,
       "generate_pdf": true,
-      "generate_epub": false,
       "generate_docx": false,
       "resource_requests": [
        {
@@ -11049,7 +10828,6 @@
       "assembly_layout_kind": "1c",
       "layout_for_print": false,
       "generate_pdf": true,
-      "generate_epub": false,
       "generate_docx": false,
       "resource_requests": [
        {
@@ -11083,7 +10861,6 @@
       "assembly_layout_kind": "1c",
       "layout_for_print": false,
       "generate_pdf": true,
-      "generate_epub": false,
       "generate_docx": false,
       "resource_requests": [
        {
@@ -11117,7 +10894,6 @@
       "assembly_layout_kind": "1c",
       "layout_for_print": false,
       "generate_pdf": true,
-      "generate_epub": false,
       "generate_docx": false,
       "resource_requests": [
        {
@@ -11151,7 +10927,6 @@
       "assembly_layout_kind": "1c",
       "layout_for_print": false,
       "generate_pdf": true,
-      "generate_epub": false,
       "generate_docx": false,
       "resource_requests": [
        {
@@ -11185,7 +10960,6 @@
       "assembly_layout_kind": "1c",
       "layout_for_print": false,
       "generate_pdf": true,
-      "generate_epub": false,
       "generate_docx": false,
       "resource_requests": [
        {
@@ -11219,7 +10993,6 @@
       "assembly_layout_kind": "1c",
       "layout_for_print": false,
       "generate_pdf": true,
-      "generate_epub": false,
       "generate_docx": false,
       "resource_requests": [
        {
@@ -11253,7 +11026,6 @@
       "assembly_layout_kind": "1c",
       "layout_for_print": false,
       "generate_pdf": true,
-      "generate_epub": false,
       "generate_docx": false,
       "resource_requests": [
        {
@@ -11287,7 +11059,6 @@
       "assembly_layout_kind": "1c",
       "layout_for_print": false,
       "generate_pdf": true,
-      "generate_epub": false,
       "generate_docx": false,
       "resource_requests": [
        {
@@ -11321,7 +11092,6 @@
       "assembly_layout_kind": "1c",
       "layout_for_print": false,
       "generate_pdf": true,
-      "generate_epub": false,
       "generate_docx": false,
       "resource_requests": [
        {
@@ -11355,7 +11125,6 @@
       "assembly_layout_kind": "1c",
       "layout_for_print": false,
       "generate_pdf": true,
-      "generate_epub": false,
       "generate_docx": false,
       "resource_requests": [
        {
@@ -11389,7 +11158,6 @@
       "assembly_layout_kind": "1c",
       "layout_for_print": false,
       "generate_pdf": true,
-      "generate_epub": false,
       "generate_docx": false,
       "resource_requests": [
        {
@@ -11423,7 +11191,6 @@
       "assembly_layout_kind": "1c",
       "layout_for_print": false,
       "generate_pdf": true,
-      "generate_epub": false,
       "generate_docx": false,
       "resource_requests": [
        {
@@ -11457,7 +11224,6 @@
       "assembly_layout_kind": "1c",
       "layout_for_print": false,
       "generate_pdf": true,
-      "generate_epub": false,
       "generate_docx": false,
       "resource_requests": [
        {
@@ -11491,7 +11257,6 @@
       "assembly_layout_kind": "1c",
       "layout_for_print": false,
       "generate_pdf": true,
-      "generate_epub": false,
       "generate_docx": false,
       "resource_requests": [
        {
@@ -11525,7 +11290,6 @@
       "assembly_layout_kind": "1c",
       "layout_for_print": false,
       "generate_pdf": true,
-      "generate_epub": false,
       "generate_docx": false,
       "resource_requests": [
        {
@@ -11559,7 +11323,6 @@
       "assembly_layout_kind": "1c",
       "layout_for_print": false,
       "generate_pdf": true,
-      "generate_epub": false,
       "generate_docx": false,
       "resource_requests": [
        {
@@ -11593,7 +11356,6 @@
       "assembly_layout_kind": "1c",
       "layout_for_print": false,
       "generate_pdf": true,
-      "generate_epub": false,
       "generate_docx": false,
       "resource_requests": [
        {
@@ -11627,7 +11389,6 @@
       "assembly_layout_kind": "1c",
       "layout_for_print": false,
       "generate_pdf": true,
-      "generate_epub": false,
       "generate_docx": false,
       "resource_requests": [
        {
@@ -11661,7 +11422,6 @@
       "assembly_layout_kind": "1c",
       "layout_for_print": false,
       "generate_pdf": true,
-      "generate_epub": false,
       "generate_docx": false,
       "resource_requests": [
        {
@@ -11695,7 +11455,6 @@
       "assembly_layout_kind": "1c",
       "layout_for_print": false,
       "generate_pdf": true,
-      "generate_epub": false,
       "generate_docx": false,
       "resource_requests": [
        {
@@ -11729,7 +11488,6 @@
       "assembly_layout_kind": "1c",
       "layout_for_print": false,
       "generate_pdf": true,
-      "generate_epub": false,
       "generate_docx": false,
       "resource_requests": [
        {
@@ -11763,7 +11521,6 @@
       "assembly_layout_kind": "1c",
       "layout_for_print": false,
       "generate_pdf": true,
-      "generate_epub": false,
       "generate_docx": false,
       "resource_requests": [
        {
@@ -11797,7 +11554,6 @@
       "assembly_layout_kind": "1c",
       "layout_for_print": false,
       "generate_pdf": true,
-      "generate_epub": false,
       "generate_docx": false,
       "resource_requests": [
        {
@@ -11831,7 +11587,6 @@
       "assembly_layout_kind": "1c",
       "layout_for_print": false,
       "generate_pdf": true,
-      "generate_epub": false,
       "generate_docx": false,
       "resource_requests": [
        {
@@ -11865,7 +11620,6 @@
       "assembly_layout_kind": "1c",
       "layout_for_print": false,
       "generate_pdf": true,
-      "generate_epub": false,
       "generate_docx": false,
       "resource_requests": [
        {
@@ -11899,7 +11653,6 @@
       "assembly_layout_kind": "1c",
       "layout_for_print": false,
       "generate_pdf": true,
-      "generate_epub": false,
       "generate_docx": false,
       "resource_requests": [
        {
@@ -11933,7 +11686,6 @@
       "assembly_layout_kind": "1c",
       "layout_for_print": false,
       "generate_pdf": true,
-      "generate_epub": false,
       "generate_docx": false,
       "resource_requests": [
        {
@@ -11967,7 +11719,6 @@
       "assembly_layout_kind": "1c",
       "layout_for_print": false,
       "generate_pdf": true,
-      "generate_epub": false,
       "generate_docx": false,
       "resource_requests": [
        {
@@ -12001,7 +11752,6 @@
       "assembly_layout_kind": "1c",
       "layout_for_print": false,
       "generate_pdf": true,
-      "generate_epub": false,
       "generate_docx": false,
       "resource_requests": [
        {
@@ -12035,7 +11785,6 @@
       "assembly_layout_kind": "1c",
       "layout_for_print": false,
       "generate_pdf": true,
-      "generate_epub": false,
       "generate_docx": false,
       "resource_requests": [
        {
@@ -12069,7 +11818,6 @@
       "assembly_layout_kind": "1c",
       "layout_for_print": false,
       "generate_pdf": true,
-      "generate_epub": false,
       "generate_docx": false,
       "resource_requests": [
        {
@@ -12103,7 +11851,6 @@
       "assembly_layout_kind": "1c",
       "layout_for_print": false,
       "generate_pdf": true,
-      "generate_epub": false,
       "generate_docx": false,
       "resource_requests": [
        {
@@ -12137,7 +11884,6 @@
       "assembly_layout_kind": "1c",
       "layout_for_print": false,
       "generate_pdf": true,
-      "generate_epub": false,
       "generate_docx": false,
       "resource_requests": [
        {
@@ -12171,7 +11917,6 @@
       "assembly_layout_kind": "1c",
       "layout_for_print": false,
       "generate_pdf": true,
-      "generate_epub": false,
       "generate_docx": false,
       "resource_requests": [
        {
@@ -12205,7 +11950,6 @@
       "assembly_layout_kind": "1c",
       "layout_for_print": false,
       "generate_pdf": true,
-      "generate_epub": false,
       "generate_docx": false,
       "resource_requests": [
        {
@@ -12239,7 +11983,6 @@
       "assembly_layout_kind": "1c",
       "layout_for_print": false,
       "generate_pdf": true,
-      "generate_epub": false,
       "generate_docx": false,
       "resource_requests": [
        {
@@ -12273,7 +12016,6 @@
       "assembly_layout_kind": "1c",
       "layout_for_print": false,
       "generate_pdf": true,
-      "generate_epub": false,
       "generate_docx": false,
       "resource_requests": [
        {
@@ -12307,7 +12049,6 @@
       "assembly_layout_kind": "1c",
       "layout_for_print": false,
       "generate_pdf": true,
-      "generate_epub": false,
       "generate_docx": false,
       "resource_requests": [
        {
@@ -12341,7 +12082,6 @@
       "assembly_layout_kind": "1c",
       "layout_for_print": false,
       "generate_pdf": true,
-      "generate_epub": false,
       "generate_docx": false,
       "resource_requests": [
        {
@@ -12375,7 +12115,6 @@
       "assembly_layout_kind": "1c",
       "layout_for_print": false,
       "generate_pdf": true,
-      "generate_epub": false,
       "generate_docx": false,
       "resource_requests": [
        {
@@ -12409,7 +12148,6 @@
       "assembly_layout_kind": "1c",
       "layout_for_print": false,
       "generate_pdf": true,
-      "generate_epub": false,
       "generate_docx": false,
       "resource_requests": [
        {
@@ -12443,7 +12181,6 @@
       "assembly_layout_kind": "1c",
       "layout_for_print": false,
       "generate_pdf": true,
-      "generate_epub": false,
       "generate_docx": false,
       "resource_requests": [
        {
@@ -12477,7 +12214,6 @@
       "assembly_layout_kind": "1c",
       "layout_for_print": false,
       "generate_pdf": true,
-      "generate_epub": false,
       "generate_docx": false,
       "resource_requests": [
        {
@@ -12511,7 +12247,6 @@
       "assembly_layout_kind": "1c",
       "layout_for_print": false,
       "generate_pdf": true,
-      "generate_epub": false,
       "generate_docx": false,
       "resource_requests": [
        {
@@ -12545,7 +12280,6 @@
       "assembly_layout_kind": "1c",
       "layout_for_print": false,
       "generate_pdf": true,
-      "generate_epub": false,
       "generate_docx": false,
       "resource_requests": [
        {
@@ -12579,7 +12313,6 @@
       "assembly_layout_kind": "1c",
       "layout_for_print": false,
       "generate_pdf": true,
-      "generate_epub": false,
       "generate_docx": false,
       "resource_requests": [
        {
@@ -12613,7 +12346,6 @@
       "assembly_layout_kind": "1c",
       "layout_for_print": false,
       "generate_pdf": true,
-      "generate_epub": false,
       "generate_docx": false,
       "resource_requests": [
        {
@@ -12647,7 +12379,6 @@
       "assembly_layout_kind": "1c",
       "layout_for_print": false,
       "generate_pdf": true,
-      "generate_epub": false,
       "generate_docx": false,
       "resource_requests": [
        {
@@ -12681,7 +12412,6 @@
       "assembly_layout_kind": "1c",
       "layout_for_print": false,
       "generate_pdf": true,
-      "generate_epub": false,
       "generate_docx": false,
       "resource_requests": [
        {
@@ -12715,7 +12445,6 @@
       "assembly_layout_kind": "1c",
       "layout_for_print": false,
       "generate_pdf": true,
-      "generate_epub": false,
       "generate_docx": false,
       "resource_requests": [
        {
@@ -12749,7 +12478,6 @@
       "assembly_layout_kind": "1c",
       "layout_for_print": false,
       "generate_pdf": true,
-      "generate_epub": false,
       "generate_docx": false,
       "resource_requests": [
        {
@@ -12783,7 +12511,6 @@
       "assembly_layout_kind": "1c",
       "layout_for_print": false,
       "generate_pdf": true,
-      "generate_epub": false,
       "generate_docx": false,
       "resource_requests": [
        {
@@ -12817,7 +12544,6 @@
       "assembly_layout_kind": "1c",
       "layout_for_print": false,
       "generate_pdf": true,
-      "generate_epub": false,
       "generate_docx": false,
       "resource_requests": [
        {
@@ -12851,7 +12577,6 @@
       "assembly_layout_kind": "1c",
       "layout_for_print": false,
       "generate_pdf": true,
-      "generate_epub": false,
       "generate_docx": false,
       "resource_requests": [
        {
@@ -12885,7 +12610,6 @@
       "assembly_layout_kind": "1c",
       "layout_for_print": false,
       "generate_pdf": true,
-      "generate_epub": false,
       "generate_docx": false,
       "resource_requests": [
        {
@@ -12919,7 +12643,6 @@
       "assembly_layout_kind": "1c",
       "layout_for_print": false,
       "generate_pdf": true,
-      "generate_epub": false,
       "generate_docx": false,
       "resource_requests": [
        {
@@ -12953,7 +12676,6 @@
       "assembly_layout_kind": "1c",
       "layout_for_print": false,
       "generate_pdf": true,
-      "generate_epub": false,
       "generate_docx": false,
       "resource_requests": [
        {
@@ -12987,7 +12709,6 @@
       "assembly_layout_kind": "1c",
       "layout_for_print": false,
       "generate_pdf": true,
-      "generate_epub": false,
       "generate_docx": false,
       "resource_requests": [
        {
@@ -13021,7 +12742,6 @@
       "assembly_layout_kind": "1c",
       "layout_for_print": false,
       "generate_pdf": true,
-      "generate_epub": false,
       "generate_docx": false,
       "resource_requests": [
        {
@@ -13055,7 +12775,6 @@
       "assembly_layout_kind": "1c",
       "layout_for_print": false,
       "generate_pdf": true,
-      "generate_epub": false,
       "generate_docx": false,
       "resource_requests": [
        {
@@ -13089,7 +12808,6 @@
       "assembly_layout_kind": "1c",
       "layout_for_print": false,
       "generate_pdf": true,
-      "generate_epub": false,
       "generate_docx": false,
       "resource_requests": [
        {
@@ -13123,7 +12841,6 @@
       "assembly_layout_kind": "1c",
       "layout_for_print": false,
       "generate_pdf": true,
-      "generate_epub": false,
       "generate_docx": false,
       "resource_requests": [
        {
@@ -13157,7 +12874,6 @@
       "assembly_layout_kind": "1c",
       "layout_for_print": false,
       "generate_pdf": true,
-      "generate_epub": false,
       "generate_docx": false,
       "resource_requests": [
        {
@@ -13191,7 +12907,6 @@
       "assembly_layout_kind": "1c",
       "layout_for_print": false,
       "generate_pdf": true,
-      "generate_epub": false,
       "generate_docx": false,
       "resource_requests": [
        {
@@ -13225,7 +12940,6 @@
       "assembly_layout_kind": "1c",
       "layout_for_print": false,
       "generate_pdf": true,
-      "generate_epub": false,
       "generate_docx": false,
       "resource_requests": [
        {
@@ -13259,7 +12973,6 @@
       "assembly_layout_kind": "1c",
       "layout_for_print": false,
       "generate_pdf": true,
-      "generate_epub": false,
       "generate_docx": false,
       "resource_requests": [
        {
@@ -13293,7 +13006,6 @@
       "assembly_layout_kind": "1c",
       "layout_for_print": false,
       "generate_pdf": true,
-      "generate_epub": false,
       "generate_docx": false,
       "resource_requests": [
        {
@@ -13327,7 +13039,6 @@
       "assembly_layout_kind": "1c",
       "layout_for_print": false,
       "generate_pdf": true,
-      "generate_epub": false,
       "generate_docx": false,
       "resource_requests": [
        {
@@ -13361,7 +13072,6 @@
       "assembly_layout_kind": "1c",
       "layout_for_print": false,
       "generate_pdf": true,
-      "generate_epub": false,
       "generate_docx": false,
       "resource_requests": [
        {
@@ -13395,7 +13105,6 @@
       "assembly_layout_kind": "1c",
       "layout_for_print": false,
       "generate_pdf": true,
-      "generate_epub": false,
       "generate_docx": false,
       "resource_requests": [
        {
@@ -13429,7 +13138,6 @@
       "assembly_layout_kind": "1c",
       "layout_for_print": false,
       "generate_pdf": true,
-      "generate_epub": false,
       "generate_docx": false,
       "resource_requests": [
        {
@@ -13463,7 +13171,6 @@
       "assembly_layout_kind": "1c",
       "layout_for_print": false,
       "generate_pdf": true,
-      "generate_epub": false,
       "generate_docx": false,
       "resource_requests": [
        {
@@ -13497,7 +13204,6 @@
       "assembly_layout_kind": "1c",
       "layout_for_print": false,
       "generate_pdf": true,
-      "generate_epub": false,
       "generate_docx": false,
       "resource_requests": [
        {
@@ -13531,7 +13237,6 @@
       "assembly_layout_kind": "1c",
       "layout_for_print": false,
       "generate_pdf": true,
-      "generate_epub": false,
       "generate_docx": false,
       "resource_requests": [
        {
@@ -13565,7 +13270,6 @@
       "assembly_layout_kind": "1c",
       "layout_for_print": false,
       "generate_pdf": true,
-      "generate_epub": false,
       "generate_docx": false,
       "resource_requests": [
        {
@@ -13599,7 +13303,6 @@
       "assembly_layout_kind": "1c",
       "layout_for_print": false,
       "generate_pdf": true,
-      "generate_epub": false,
       "generate_docx": false,
       "resource_requests": [
        {
@@ -13633,7 +13336,6 @@
       "assembly_layout_kind": "1c",
       "layout_for_print": false,
       "generate_pdf": true,
-      "generate_epub": false,
       "generate_docx": false,
       "resource_requests": [
        {
@@ -13667,7 +13369,6 @@
       "assembly_layout_kind": "1c",
       "layout_for_print": false,
       "generate_pdf": true,
-      "generate_epub": false,
       "generate_docx": false,
       "resource_requests": [
        {
@@ -13701,7 +13402,6 @@
       "assembly_layout_kind": "1c",
       "layout_for_print": false,
       "generate_pdf": true,
-      "generate_epub": false,
       "generate_docx": false,
       "resource_requests": [
        {
@@ -13735,7 +13435,6 @@
       "assembly_layout_kind": "1c",
       "layout_for_print": false,
       "generate_pdf": true,
-      "generate_epub": false,
       "generate_docx": false,
       "resource_requests": [
        {
@@ -13769,7 +13468,6 @@
       "assembly_layout_kind": "1c",
       "layout_for_print": false,
       "generate_pdf": true,
-      "generate_epub": false,
       "generate_docx": false,
       "resource_requests": [
        {
@@ -13803,7 +13501,6 @@
       "assembly_layout_kind": "1c",
       "layout_for_print": false,
       "generate_pdf": true,
-      "generate_epub": false,
       "generate_docx": false,
       "resource_requests": [
        {
@@ -13837,7 +13534,6 @@
       "assembly_layout_kind": "1c",
       "layout_for_print": false,
       "generate_pdf": true,
-      "generate_epub": false,
       "generate_docx": false,
       "resource_requests": [
        {
@@ -13871,7 +13567,6 @@
       "assembly_layout_kind": "1c",
       "layout_for_print": false,
       "generate_pdf": true,
-      "generate_epub": false,
       "generate_docx": false,
       "resource_requests": [
        {
@@ -13905,7 +13600,6 @@
       "assembly_layout_kind": "1c",
       "layout_for_print": false,
       "generate_pdf": true,
-      "generate_epub": false,
       "generate_docx": false,
       "resource_requests": [
        {
@@ -13939,7 +13633,6 @@
       "assembly_layout_kind": "1c",
       "layout_for_print": false,
       "generate_pdf": true,
-      "generate_epub": false,
       "generate_docx": false,
       "resource_requests": [
        {
@@ -13973,7 +13666,6 @@
       "assembly_layout_kind": "1c",
       "layout_for_print": false,
       "generate_pdf": true,
-      "generate_epub": false,
       "generate_docx": false,
       "resource_requests": [
        {
@@ -14007,7 +13699,6 @@
       "assembly_layout_kind": "1c",
       "layout_for_print": false,
       "generate_pdf": true,
-      "generate_epub": false,
       "generate_docx": false,
       "resource_requests": [
        {
@@ -14041,7 +13732,6 @@
       "assembly_layout_kind": "1c",
       "layout_for_print": false,
       "generate_pdf": true,
-      "generate_epub": false,
       "generate_docx": false,
       "resource_requests": [
        {
@@ -14075,7 +13765,6 @@
       "assembly_layout_kind": "1c",
       "layout_for_print": false,
       "generate_pdf": true,
-      "generate_epub": false,
       "generate_docx": false,
       "resource_requests": [
        {
@@ -14109,7 +13798,6 @@
       "assembly_layout_kind": "1c",
       "layout_for_print": false,
       "generate_pdf": true,
-      "generate_epub": false,
       "generate_docx": false,
       "resource_requests": [
        {
@@ -14143,7 +13831,6 @@
       "assembly_layout_kind": "1c",
       "layout_for_print": false,
       "generate_pdf": true,
-      "generate_epub": false,
       "generate_docx": false,
       "resource_requests": [
        {
@@ -14177,7 +13864,6 @@
       "assembly_layout_kind": "1c",
       "layout_for_print": false,
       "generate_pdf": true,
-      "generate_epub": false,
       "generate_docx": false,
       "resource_requests": [
        {
@@ -14211,7 +13897,6 @@
       "assembly_layout_kind": "1c",
       "layout_for_print": false,
       "generate_pdf": true,
-      "generate_epub": false,
       "generate_docx": false,
       "resource_requests": [
        {
@@ -14245,7 +13930,6 @@
       "assembly_layout_kind": "1c",
       "layout_for_print": false,
       "generate_pdf": true,
-      "generate_epub": false,
       "generate_docx": false,
       "resource_requests": [
        {
@@ -14279,7 +13963,6 @@
       "assembly_layout_kind": "1c",
       "layout_for_print": false,
       "generate_pdf": true,
-      "generate_epub": false,
       "generate_docx": false,
       "resource_requests": [
        {
@@ -14313,7 +13996,6 @@
       "assembly_layout_kind": "1c",
       "layout_for_print": false,
       "generate_pdf": true,
-      "generate_epub": false,
       "generate_docx": false,
       "resource_requests": [
        {
@@ -14347,7 +14029,6 @@
       "assembly_layout_kind": "1c",
       "layout_for_print": false,
       "generate_pdf": true,
-      "generate_epub": false,
       "generate_docx": false,
       "resource_requests": [
        {
@@ -14381,7 +14062,6 @@
       "assembly_layout_kind": "1c",
       "layout_for_print": false,
       "generate_pdf": true,
-      "generate_epub": false,
       "generate_docx": false,
       "resource_requests": [
        {
@@ -14415,7 +14095,6 @@
       "assembly_layout_kind": "1c",
       "layout_for_print": false,
       "generate_pdf": true,
-      "generate_epub": false,
       "generate_docx": false,
       "resource_requests": [
        {
@@ -14449,7 +14128,6 @@
       "assembly_layout_kind": "1c",
       "layout_for_print": false,
       "generate_pdf": true,
-      "generate_epub": false,
       "generate_docx": false,
       "resource_requests": [
        {
@@ -14483,7 +14161,6 @@
       "assembly_layout_kind": "1c",
       "layout_for_print": false,
       "generate_pdf": true,
-      "generate_epub": false,
       "generate_docx": false,
       "resource_requests": [
        {
@@ -14517,7 +14194,6 @@
       "assembly_layout_kind": "1c",
       "layout_for_print": false,
       "generate_pdf": true,
-      "generate_epub": false,
       "generate_docx": false,
       "resource_requests": [
        {
@@ -14551,7 +14227,6 @@
       "assembly_layout_kind": "1c",
       "layout_for_print": false,
       "generate_pdf": true,
-      "generate_epub": false,
       "generate_docx": false,
       "resource_requests": [
        {
@@ -14585,7 +14260,6 @@
       "assembly_layout_kind": "1c",
       "layout_for_print": false,
       "generate_pdf": true,
-      "generate_epub": false,
       "generate_docx": false,
       "resource_requests": [
        {
@@ -14619,7 +14293,6 @@
       "assembly_layout_kind": "1c",
       "layout_for_print": false,
       "generate_pdf": true,
-      "generate_epub": false,
       "generate_docx": false,
       "resource_requests": [
        {
@@ -14653,7 +14326,6 @@
       "assembly_layout_kind": "1c",
       "layout_for_print": false,
       "generate_pdf": true,
-      "generate_epub": false,
       "generate_docx": false,
       "resource_requests": [
        {
@@ -14687,7 +14359,6 @@
       "assembly_layout_kind": "1c",
       "layout_for_print": false,
       "generate_pdf": true,
-      "generate_epub": false,
       "generate_docx": false,
       "resource_requests": [
        {
@@ -14721,7 +14392,6 @@
       "assembly_layout_kind": "1c",
       "layout_for_print": false,
       "generate_pdf": true,
-      "generate_epub": false,
       "generate_docx": false,
       "resource_requests": [
        {
@@ -14755,7 +14425,6 @@
       "assembly_layout_kind": "1c",
       "layout_for_print": false,
       "generate_pdf": true,
-      "generate_epub": false,
       "generate_docx": false,
       "resource_requests": [
        {
@@ -14789,7 +14458,6 @@
       "assembly_layout_kind": "1c",
       "layout_for_print": false,
       "generate_pdf": true,
-      "generate_epub": false,
       "generate_docx": false,
       "resource_requests": [
        {
@@ -14823,7 +14491,6 @@
       "assembly_layout_kind": "1c",
       "layout_for_print": false,
       "generate_pdf": true,
-      "generate_epub": false,
       "generate_docx": false,
       "resource_requests": [
        {
@@ -14857,7 +14524,6 @@
       "assembly_layout_kind": "1c",
       "layout_for_print": false,
       "generate_pdf": true,
-      "generate_epub": false,
       "generate_docx": false,
       "resource_requests": [
        {
@@ -14891,7 +14557,6 @@
       "assembly_layout_kind": "1c",
       "layout_for_print": false,
       "generate_pdf": true,
-      "generate_epub": false,
       "generate_docx": false,
       "resource_requests": [
        {
@@ -14925,7 +14590,6 @@
       "assembly_layout_kind": "1c",
       "layout_for_print": false,
       "generate_pdf": true,
-      "generate_epub": false,
       "generate_docx": false,
       "resource_requests": [
        {
@@ -14959,7 +14623,6 @@
       "assembly_layout_kind": "1c",
       "layout_for_print": false,
       "generate_pdf": true,
-      "generate_epub": false,
       "generate_docx": false,
       "resource_requests": [
        {
@@ -14993,7 +14656,6 @@
       "assembly_layout_kind": "1c",
       "layout_for_print": false,
       "generate_pdf": true,
-      "generate_epub": false,
       "generate_docx": false,
       "resource_requests": [
        {
@@ -15027,7 +14689,6 @@
       "assembly_layout_kind": "1c",
       "layout_for_print": false,
       "generate_pdf": true,
-      "generate_epub": false,
       "generate_docx": false,
       "resource_requests": [
        {
@@ -15061,7 +14722,6 @@
       "assembly_layout_kind": "1c",
       "layout_for_print": false,
       "generate_pdf": true,
-      "generate_epub": false,
       "generate_docx": false,
       "resource_requests": [
        {
@@ -15095,7 +14755,6 @@
       "assembly_layout_kind": "1c",
       "layout_for_print": false,
       "generate_pdf": true,
-      "generate_epub": false,
       "generate_docx": false,
       "resource_requests": [
        {
@@ -15129,7 +14788,6 @@
       "assembly_layout_kind": "1c",
       "layout_for_print": false,
       "generate_pdf": true,
-      "generate_epub": false,
       "generate_docx": false,
       "resource_requests": [
        {
@@ -15163,7 +14821,6 @@
       "assembly_layout_kind": "1c",
       "layout_for_print": false,
       "generate_pdf": true,
-      "generate_epub": false,
       "generate_docx": false,
       "resource_requests": [
        {
@@ -15197,7 +14854,6 @@
       "assembly_layout_kind": "1c",
       "layout_for_print": false,
       "generate_pdf": true,
-      "generate_epub": false,
       "generate_docx": false,
       "resource_requests": [
        {
@@ -15231,7 +14887,6 @@
       "assembly_layout_kind": "1c",
       "layout_for_print": false,
       "generate_pdf": true,
-      "generate_epub": false,
       "generate_docx": false,
       "resource_requests": [
        {
@@ -15281,7 +14936,6 @@
       "assembly_layout_kind": "1c",
       "layout_for_print": false,
       "generate_pdf": true,
-      "generate_epub": false,
       "generate_docx": false,
       "resource_requests": [
        {
@@ -15315,7 +14969,6 @@
       "assembly_layout_kind": "1c_c",
       "layout_for_print": false,
       "generate_pdf": true,
-      "generate_epub": false,
       "generate_docx": false,
       "resource_requests": [
        {
@@ -15384,7 +15037,6 @@
       "assembly_layout_kind": "1c",
       "layout_for_print": false,
       "generate_pdf": true,
-      "generate_epub": false,
       "generate_docx": false,
       "use_prince": true,
       "resource_requests": [
