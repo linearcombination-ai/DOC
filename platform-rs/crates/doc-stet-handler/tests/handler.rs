@@ -149,7 +149,7 @@ async fn the_job_and_the_findings_are_written_under_docs_key_and_the_second_requ
     for (n, bytes) in doc_docx::package::read_parts(&docx).unwrap() {
         roxmltree::Document::parse(std::str::from_utf8(&bytes).unwrap()).unwrap_or_else(|e| panic!("{n}: {e}"));
     }
-    assert!(docx_path(&dirs, &key).file_name().unwrap().to_str().unwrap().starts_with("stet_"));
+    assert_eq!(docx_path(&dirs, &key).file_name().unwrap().to_str().unwrap(), format!("{key}.docx"));
     assert!(codes.contains(&"book_name_unresolved"), "a book name that is neither language's is a finding (Jonas): {codes:?}");
     assert!(codes.contains(&"chapter_missing"), "John 99:1 has no chapter: {codes:?}");
     // the same request again: served from the job file, nothing cloned
@@ -384,7 +384,7 @@ async fn the_email_is_sent_when_the_document_is_made_and_again_for_each_request_
     {
         let sent = got.lock().unwrap();
         assert_eq!(sent.len(), 1, "one message for the fresh document");
-        assert!(sent[0].contains("To: reader@example.org") && sent[0].contains(&format!("stet_{key}.docx")) && sent[0].contains("wordprocessingml.document"), "{}", sent[0]);
+        assert!(sent[0].contains("To: reader@example.org") && sent[0].contains(&format!("{key}.docx")) && sent[0].contains("wordprocessingml.document"), "{}", sent[0]);
     }
     // the same request again is served from the cache (nothing cloned) and the person who asked for the email gets it
     let clones = git.0.load(Ordering::SeqCst);
@@ -393,7 +393,7 @@ async fn the_email_is_sent_when_the_document_is_made_and_again_for_each_request_
     {
         let sent = got.lock().unwrap();
         assert_eq!(sent.len(), 2, "one more message for the cache hit");
-        assert!(sent[1].contains("To: reader@example.org") && sent[1].contains(&format!("stet_{key}.docx")), "{}", sent[1]);
+        assert!(sent[1].contains("To: reader@example.org") && sent[1].contains(&format!("{key}.docx")), "{}", sent[1]);
     }
     // another address on a cached document: that address gets it; a cached request with no address sends nothing
     h.make(noop, &with_address(&payload("en", "es-419"), "other@example.org"), &RunInfo::once("task-c")).await.unwrap();

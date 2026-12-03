@@ -242,7 +242,7 @@ async fn documents_docx<C: Catalog, A: Acquirer, S: JobStore>(State(svc): State<
 #[utoipa::path(get, path = "/stet/task_status/{task_id}", tag = "stet",
     params(("task_id" = String, Path, description = "the id `POST /stet/documents_docx` answered")),
     responses(
-        (status = 200, description = "`PENDING` (also for an id nobody knows), then the progress strings, then `SUCCESS` with the document key as `result` (the file is `stet_<key>.docx`) or `FAILURE`", body = TaskStatusBody),
+        (status = 200, description = "`PENDING` (also for an id nobody knows), then the progress strings, then `SUCCESS` with the document key as `result` (the file is `<key>.docx`) or `FAILURE`", body = TaskStatusBody),
         (status = 503, description = "the queue is down; keep polling", body = ApiProblem)))]
 async fn task_status<C: Catalog, A: Acquirer, S: JobStore>(State(svc): State<Arc<StetSvc<C, A, S>>>, Path(id): Path<String>) -> Response {
     match svc.store.status(&id).await {
