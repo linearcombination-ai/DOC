@@ -30,7 +30,7 @@
     let json = res.data
     let state = json?.state
     if (state === 'SUCCESS') {
-      let result = json?.result
+      let result = json?.result as string
       return [state, result]
     }
     return state
@@ -57,7 +57,7 @@
     const data = response.data
     if (!response.ok) {
       console.error(`data.detail: ${data.detail}`)
-      $errorStore = data.detail
+      $errorStore = data.detail ?? null
     } else {
       console.log(`data: ${JSON.stringify(data)}`)
       const timerIntervalId = setInterval(async function () {

@@ -14,7 +14,7 @@
     "test:integration": "playwright test",
     "test:unit": "vitest",
     "gen:api": "openapi-typescript ../contract/stet-openapi.json -o src/lib/api/schema.d.ts",
-    "check:api": "openapi-typescript ../contract/stet-openapi.json -o /tmp/stet-schema.d.ts && diff -u src/lib/api/schema.d.ts /tmp/passages-schema.d.ts",
+    "check:api": "openapi-typescript ../contract/stet-openapi.json -o /tmp/stet-schema.d.ts && diff -u src/lib/api/schema.d.ts /tmp/stet-schema.d.ts",
     "lint:fence": "eslint -c .eslintrc.fence.cjs --no-eslintrc --ext .ts,.js,.svelte src ../frontend-kit/src"
   },
   "devDependencies": {
