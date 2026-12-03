@@ -554,7 +554,7 @@ jobs:
     steps:
       - uses: actions/checkout@v4
       - uses: docker/setup-buildx-action@v3
-      - name: DOC's Dockerfile without the Calibre step and the mypy lines
+      - name: DOC's Dockerfile without the mypy lines
         if: ${{ matrix.name == 'api' }}
         run: bash platform-rs/ci/make-baseline-dockerfile.sh > "${{ runner.temp }}/Dockerfile.baseline"
       - name: Start timer
