@@ -12798,5 +12798,81 @@
   "skip": "Skipped: unconditional skip",
   "calls": [],
   "custom": null
+ },
+ {
+  "id": "tests/e2e/stet/test_api_stet_docx.py::test_en_es_419_stet_docx",
+  "markers": [
+   "docx",
+   "stet"
+  ],
+  "skip": null,
+  "calls": [
+   {
+    "op": "post",
+    "path": "/stet/documents_docx",
+    "json": {
+     "lang0_code": "en",
+     "lang1_code": "es-419",
+     "email_address": "fake@example.com"
+    },
+    "rid": "rec-stet-1"
+   },
+   {
+    "op": "check",
+    "check": "result",
+    "rid": "rec-stet-1",
+    "suffix": "docx"
+   }
+  ],
+  "custom": null
+ },
+ {
+  "id": "tests/e2e/stet/test_api_stet_docx.py::test_en_abu_stet_docx",
+  "markers": [
+   "docx",
+   "stet"
+  ],
+  "skip": null,
+  "calls": [
+   {
+    "op": "post",
+    "path": "/stet/documents_docx",
+    "json": {
+     "lang0_code": "en",
+     "lang1_code": "abu",
+     "email_address": "fake@example.com"
+    },
+    "rid": "rec-stet-2"
+   },
+   {
+    "op": "check",
+    "check": "result",
+    "rid": "rec-stet-2",
+    "suffix": "docx"
+   }
+  ],
+  "custom": null
+ },
+ {
+  "id": "tests/e2e/stet/test_api_stet_docx.py::test_en_ln_stet_docx",
+  "markers": [
+   "docx",
+   "stet",
+   "skip"
+  ],
+  "skip": "Skipped: unconditional skip",
+  "calls": [],
+  "custom": null
+ },
+ {
+  "id": "tests/e2e/stet/test_api_stet_docx.py::test_en_ln_stet_docx_contents",
+  "markers": [
+   "docx",
+   "stet",
+   "skip"
+  ],
+  "skip": "Skipped: unconditional skip",
+  "calls": [],
+  "custom": null
  }
 ]

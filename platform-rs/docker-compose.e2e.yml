@@ -41,6 +41,8 @@ services:
       - /app/tests/e2e/doc
       # DOC's Passages e2e (its one test is skipped by DOC itself: collecting it proves the import path and the marker; the 18 requests are answered in the L-C job)
       - /app/tests/e2e/passages
+      # DOC's STET e2e (tests/e2e/stet), unmodified: two documents are made through this stack's STET service and worker, two tests are skipped by DOC itself
+      - /app/tests/e2e/stet
     environment:
       E2E_TARGET: http://gateway:5005
       PYTHONPATH: /app/backend:/app/tests:/e2e
