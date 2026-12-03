@@ -178,6 +178,8 @@ ALLOWANCES = (
     Allowance("header-footer-styles", "the Header and Footer styles are DOC's look (its tab stops and spacing, 12 pt Noto Sans); Python's are the template's"),
     Allowance("header-footer-colour", "the header text, the page number and the footer time carry no colour of their own, so they take DOC's text colour (DOC's own header and footer: no grey chrome); Python colours them grey A9A9A9"),
     Allowance("verse-number-style", "a verse number is a run of DOC's VerseNumber character style (superscript, doc-look); Python writes direct superscript formatting"),
+    Allowance("script-fonts", "a run of a complex or East Asian script (Arabic, Gujarati, Thai, Han, ...) names a font that has the script and its language (cs or eastAsia font, `w:lang bidi`, `w:rtl` for right-to-left), so it shows in Word; "
+              "Python's run has none of these and shows empty boxes where the default font lacks the script (stage 7)"),
     Allowance("footer-tab-stops", "the footer paragraph has no tab stops of its own: the Footer style's centre and right stops are the page number's and the time's (Python's paragraph "
               "adds a second pair at A4 positions, and the time lands on a centre stop next to the number: the defect fixed in stage 3b); the stops are checked on their own"),
 )
@@ -337,6 +339,17 @@ def verse_style_to_superscript(root: El) -> None:
             rpr.kids = [k for k in rpr.kids if k.tag != "rStyle"] + [El("vertAlign", {"val": "superscript"})]
 
 
+SCRIPT_FONT_TAGS = frozenset({"rFonts", "rtl", "lang", "bCs", "iCs", "szCs"})
+
+
+def drop_script_fonts(part: El) -> None:
+    """The script font, language and right-to-left properties of runs, and the run properties that were only those."""
+    for run in (e for e in walk(part) if e.tag == "r"):
+        for rpr in (k for k in run.kids if k.tag == "rPr"):
+            rpr.kids = [k for k in rpr.kids if k.tag not in SCRIPT_FONT_TAGS]
+        run.kids = [k for k in run.kids if not (k.tag == "rPr" and not k.kids and not k.attrs)]
+
+
 def drop_footer_tabs(footer: El) -> None:
     for p in (e for e in walk(footer) if e.tag == "p"):
         for ppr in (k for k in p.kids if k.tag == "pPr"):
@@ -393,6 +406,9 @@ def prepare(doc: Doc, allow: frozenset[str], rust_side: bool) -> Prepared:
             verse_style_to_superscript(part)
     if KEEP_TOGETHER_PAGE.name in allow:
         drop_page_planned(body)
+    if "script-fonts" in allow and rust_side:
+        for part in (body, header, footer):
+            drop_script_fonts(part)
     if "footer-tab-stops" in allow:
         drop_footer_tabs(footer)
     if "header-footer-colour" in allow:
