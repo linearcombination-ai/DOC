@@ -22,9 +22,9 @@ CRATES = Path(__file__).resolve().parents[1] / "crates"
 APPS = ("doc-passages", "doc-stet")
 SVC = ("doc-passages-svc", "doc-stet-svc")
 # the Passages job handler (stage 2): a shell crate (worker I/O) that is not the HTTP service of stage 4
-HANDLERS = ("doc-passages-handler",)
+HANDLERS = ("doc-passages-handler", "doc-stet-handler")
 # crates that only the new code may use; DOC's own path must never depend on them
-NEW = ("doc-verse", "doc-wordread", "doc-wordtable", "doc-passages", "doc-stet", "doc-passages-svc", "doc-stet-svc", "doc-passages-handler")
+NEW = ("doc-verse", "doc-wordread", "doc-wordtable", "doc-passages", "doc-stet", "doc-passages-svc", "doc-stet-svc", "doc-passages-handler", "doc-stet-handler")
 # DOC's own path
 DOC_OWN = ("doc-app", "doc-shell", "doc-interleave", "doc-md", "doc-request", "doc-lookup", "doc-ports", "doc-model", "doc-contract", "doc-canon", "doc-docx", "doc-look")
 # shells: processes, routes, workers

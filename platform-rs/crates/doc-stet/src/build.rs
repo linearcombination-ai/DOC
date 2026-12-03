@@ -107,7 +107,7 @@ fn type_name(code: &str) -> Result<&'static str, BuildError> {
 }
 
 fn select<'a>(books: &'a [LoadedBook], lang: &str, code: &str, type_name: &str) -> Option<&'a LoadedBook> {
-    books.iter().find(|b| b.lang == lang && b.verses.book == code && b.resource_type_name == type_name)
+    books.iter().find(|b| b.lang == lang && b.verses.book.eq_ignore_ascii_case(code) && b.resource_type_name == type_name)
 }
 
 /// The paragraphs of a verse as STET prints them, empty when the book has no such verse. Findings say why a text is empty.
