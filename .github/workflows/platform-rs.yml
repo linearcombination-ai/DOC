@@ -883,6 +883,55 @@ jobs:
           path: ci-out
           retention-days: 14
 
+  # The STET UI (its own package, behind the gateway's UI edge) and DOC's Playwright STET tests (frontend/tests/e2e/stet_test.ts and stet_test_2.ts, unchanged: 10 tests, among them
+  # the production filter) on the Rust stack.
+  e2e-ui-stet:
+    name: DOC's STET Playwright tests on the Rust stack (the new UI and service)
+    needs: [plan, build, build-ui-tests]
+    if: ${{ always() && needs.build.result == 'success' && needs.build-ui-tests.result == 'success' && needs.plan.outputs.e2e_ui == 'true' }}
+    runs-on: ubuntu-24.04
+    timeout-minutes: 40
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/download-artifact@v4
+        with:
+          pattern: "{image-*,uiimage-tests}"
+          path: ${{ runner.temp }}/images
+          merge-multiple: true
+      - name: Load images
+        run: for f in "${{ runner.temp }}"/images/*.tar; do docker load -i "$f"; done
+      - name: Start the stack
+        working-directory: platform-rs
+        run: |
+          mkdir -p -m 0777 ../ci-out ../e2e-results
+          docker compose up -d --no-build
+          bash ci/wait-healthy.sh 300 valkey api worker worker-apps gateway frontend frontend-passages frontend-stet
+      - name: STET tests (stet_test, stet_test_2)
+        run: |
+          set +e
+          docker run --rm --network host --ipc host -e CI=true -e PLAYWRIGHT_JUNIT_OUTPUT_NAME=/results/junit-stet.xml -v "$PWD/e2e-results:/results" wycliffeassociates/doc-ui-tests:local \
+            sh -c 'exec npx playwright test --reporter=list,junit stet_test' 2>&1 | tee ci-out/playwright-stet.txt
+          code=${PIPESTATUS[0]}
+          echo "stet tests exit=$code" | tee -a "$GITHUB_STEP_SUMMARY"
+          exit "$code"
+      - name: Logs and state
+        if: always()
+        working-directory: platform-rs
+        run: |
+          cp ../e2e-results/*.xml ../ci-out/ 2>/dev/null || true
+          docker compose ps -a > ../ci-out/compose-ps.txt
+          docker compose logs --no-color --timestamps > ../ci-out/compose-logs.txt 2>&1
+      - name: Tear down
+        if: always()
+        working-directory: platform-rs
+        run: docker compose down -v
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: ui-stet-rs
+          path: ci-out
+          retention-days: 14
+
   e2e-ui-doc:
     name: DOC frontend tests on DOC's own stack (shard ${{ matrix.shard }}/4)
     needs: [plan, build, build-baseline, build-ui-tests]
