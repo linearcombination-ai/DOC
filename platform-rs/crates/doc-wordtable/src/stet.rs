@@ -1,19 +1,23 @@
-//! The STET document: the writer for what DOC's Python makes with python-docx's default template (`stet/domain/document_generator.py`, `stet/utils/docx_utils.py`).
-//! The captain's call (round 8): STET exactly as DOC traditionally makes it, **not** DOC's look, so this is a different document model from [`crate::Document`]
-//! (Passages) with its own package: a body of headings, definition paragraphs and many `Table Grid` tables, a header row that repeats, `cantSplit` text rows with a
-//! checkbox cell, runs with bold and italic, a header, a footer, a section break and a closing page of ruled lines (a right tab stop with a line leader).
+//! The STET document: the writer for what DOC's Python makes with python-docx (`stet/domain/document_generator.py`, `stet/utils/docx_utils.py`), in **DOC's look**
+//! (the captain's call, round 9, after the Word check of the python-docx look: STET looks like the Passages document and like DOC; `Look::Doc` of `doc-look`, A4, the
+//! same `Header`, `Footer` and styles). Its model differs from [`crate::Document`] (Passages): a body of headings, definition paragraphs and many `Table Grid` tables, a
+//! header row that repeats, `cantSplit` text rows with a checkbox cell, runs with bold and italic, a header, a footer, a section break and a closing page of ruled lines (a
+//! right tab stop with a line leader).
 //!
-//! Pure, like the rest of the crate: a [`StetDocument`] in, a docx out, no I/O, no clock, no panics on input. Every length is in twips. Properties are written in
-//! the order the schema requires (python-docx writes some in another order, `sectPr` before `spacing` for one, which a reader may refuse; the structure comparison
-//! with Python normalises the order). The package takes the container and escaping of `doc-docx` and python-docx's template settings of this crate; the styles,
-//! the one numbering definition (List Bullet) and the theme fonts the template gives (Cambria for text, Calibri for headings) are written here.
+//! Pure, like the rest of the crate: a [`StetDocument`] in, a docx out, no I/O, no clock, no panics on input. Every length is in twips. Properties are written in the order
+//! the schema requires. The package takes the container and escaping of `doc-docx`, the styles table, numbering and page of `doc-look`, and from this crate the script
+//! fonts (`script.rs`: Gujarati and the other non-Latin scripts get a face Word really has). The table is placed so that its **cell text** starts at the left margin, where
+//! the headings and the definitions start (`Table::indent`): the grid's outline stands one cell margin outside it, as in Word 2010's tables.
 
 use doc_docx::base::{escape, escape_attr};
 use doc_docx::package::zip_files;
 
+use std::collections::BTreeSet;
+
 use crate::body::xml_text;
-use crate::model::{Page, TabKind};
-use crate::parts::{python_docx_settings, CT, DECL, REL, W};
+use crate::model::{Look, Page, TabKind};
+use crate::parts::{CT, DECL, REL, W};
+use crate::script::{self, ScriptInfo, Slot};
 use crate::WordTableError;
 
 /// `w:rPr` of a run. `bold: Some(false)` is an explicit `<w:b w:val="0"/>` (python-docx writes it for `run.bold = False`; the marked-up source column has it).
@@ -86,7 +90,7 @@ pub struct Section {
 
 #[derive(Clone, Debug, Default, PartialEq, Eq)]
 pub struct Paragraph {
-    /// `Heading1`, `ListBullet`, `Header` or `Footer`: the styles this package declares.
+    /// A paragraph style of DOC's look (`Heading2`, `ListBullet`, `Header`, `Footer`, ...).
     pub style: Option<String>,
     pub tabs: Vec<Tab>,
     pub spacing: Spacing,
@@ -113,9 +117,10 @@ pub struct Row {
     pub cant_split: bool,
 }
 
-/// A `Table Grid` table, centred, fixed layout, `tblW` auto (what python-docx's `add_table` and the generator's settings make).
+/// A `Table Grid` table, fixed layout, as wide as its grid (`tblW` dxa), its left edge `indent` twips from the margin (negative: outside it).
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub struct Table {
+    pub indent: i32,
     pub grid: Vec<u32>,
     pub rows: Vec<Row>,
 }
@@ -137,23 +142,36 @@ pub struct StetDocument {
     pub page: Page,
 }
 
-const PARAGRAPH_STYLES: [&str; 4] = ["Heading1", "ListBullet", "Header", "Footer"];
-
-fn rpr(p: &RunProps) -> String {
+/// `w:rPr` in schema order. `script` is the script of the run's text when it needs a font of its own (`script.rs`): `w:rFonts` first, the `Cs` twins of bold, italic and
+/// size for a complex script (what Word reads for such text), `w:rtl` and `w:lang` last.
+fn rpr(p: &RunProps, script: Option<&ScriptInfo>) -> String {
+    let complex = script.is_some_and(|s| s.slot == Slot::ComplexScript);
     let mut s = String::new();
+    if let Some(sc) = script {
+        s += &script::rfonts(sc);
+    }
     match p.bold {
-        Some(true) => s += "<w:b/>",
-        Some(false) => s += r#"<w:b w:val="0"/>"#,
+        Some(true) => s += if complex { "<w:b/><w:bCs/>" } else { "<w:b/>" },
+        Some(false) => s += if complex { r#"<w:b w:val="0"/><w:bCs w:val="0"/>"# } else { r#"<w:b w:val="0"/>"# },
         None => {}
     }
     if p.italic {
-        s += "<w:i/>";
+        s += if complex { "<w:i/><w:iCs/>" } else { "<w:i/>" };
     }
     if let Some(c) = &p.color {
         s += &format!(r#"<w:color w:val="{}"/>"#, escape_attr(c));
     }
     if let Some(sz) = p.size_half_points {
         s += &format!(r#"<w:sz w:val="{sz}"/>"#);
+        if complex {
+            s += &format!(r#"<w:szCs w:val="{sz}"/>"#);
+        }
+    }
+    if let Some(sc) = script {
+        if script::is_rtl(sc) {
+            s += "<w:rtl/>";
+        }
+        s += &script::lang(sc);
     }
     if s.is_empty() {
         s
@@ -163,14 +181,13 @@ fn rpr(p: &RunProps) -> String {
 }
 
 fn run_text(text: &str, props: &RunProps) -> String {
-    let pr = rpr(props);
     let mut out = String::new();
     for (i, line) in text.split('\n').enumerate() {
         if i > 0 {
             out += "<w:r><w:br/></w:r>";
         }
-        if !line.is_empty() {
-            out += &format!(r#"<w:r>{pr}<w:t xml:space="preserve">{}</w:t></w:r>"#, xml_text(line));
+        for seg in script::segments(line) {
+            out += &format!(r#"<w:r>{}<w:t xml:space="preserve">{}</w:t></w:r>"#, rpr(props, seg.script), xml_text(seg.text));
         }
     }
     out
@@ -181,7 +198,7 @@ fn inline(i: &Inline) -> String {
         Inline::Text(t, p) => run_text(t, p),
         Inline::Tab => "<w:r><w:tab/></w:r>".to_string(),
         Inline::Break => "<w:r><w:br/></w:r>".to_string(),
-        Inline::Field { instr, cached, props } => format!(r#"<w:fldSimple w:instr="{}"><w:r>{}<w:t>{}</w:t></w:r></w:fldSimple>"#, escape_attr(instr), rpr(props), xml_text(cached)),
+        Inline::Field { instr, cached, props } => format!(r#"<w:fldSimple w:instr="{}"><w:r>{}<w:t>{}</w:t></w:r></w:fldSimple>"#, escape_attr(instr), rpr(props, None), xml_text(cached)),
     }
 }
 
@@ -209,6 +226,7 @@ fn paragraph(p: &Paragraph) -> String {
                     TabKind::Left => "left",
                     TabKind::Center => "center",
                     TabKind::Right => "right",
+                    TabKind::Clear => "clear",
                 };
                 let leader = match t.leader {
                     Some(Leader::Underscore) => r#" w:leader="underscore""#,
@@ -277,8 +295,10 @@ fn table(t: &Table) -> String {
         return "<w:p/>".to_string();
     }
     let grid: String = t.grid.iter().map(|w| format!(r#"<w:gridCol w:w="{w}"/>"#)).collect();
+    let width: u32 = t.grid.iter().sum();
     format!(
-        r#"<w:tbl><w:tblPr><w:tblStyle w:val="TableGrid"/><w:tblW w:w="0" w:type="auto"/><w:jc w:val="center"/><w:tblLayout w:type="fixed"/><w:tblLook w:val="04A0" w:firstRow="1" w:lastRow="0" w:firstColumn="1" w:lastColumn="0" w:noHBand="0" w:noVBand="1"/></w:tblPr><w:tblGrid>{grid}</w:tblGrid>{}</w:tbl>"#,
+        r#"<w:tbl><w:tblPr><w:tblStyle w:val="TableGrid"/><w:tblW w:w="{width}" w:type="dxa"/><w:tblInd w:w="{}" w:type="dxa"/><w:tblLayout w:type="fixed"/><w:tblLook w:val="04A0" w:firstRow="1" w:lastRow="0" w:firstColumn="1" w:lastColumn="0" w:noHBand="0" w:noVBand="1"/></w:tblPr><w:tblGrid>{grid}</w:tblGrid>{}</w:tbl>"#,
+        t.indent,
         t.rows.iter().map(row).collect::<String>()
     )
 }
@@ -304,17 +324,18 @@ fn validate(doc: &StetDocument) -> Result<(), WordTableError> {
     }
     for p in paras {
         if let Some(st) = &p.style {
-            if !PARAGRAPH_STYLES.contains(&st.as_str()) {
-                return bad(format!("paragraph style `{st}` is not declared by the STET package"));
+            if !Look::Doc.has_paragraph_style(st) {
+                return bad(format!("paragraph style `{st}` is not declared by DOC's look"));
             }
         }
     }
     Ok(())
 }
 
-fn content_types() -> String {
+fn content_types(fonts: bool) -> String {
+    let font_table = if fonts { format!(r#"<Override PartName="/word/fontTable.xml" ContentType="{CT}.fontTable+xml"/>"#) } else { String::new() };
     format!(
-        r#"{DECL}<Types xmlns="http://schemas.openxmlformats.org/package/2006/content-types"><Default Extension="rels" ContentType="application/vnd.openxmlformats-package.relationships+xml"/><Default Extension="xml" ContentType="application/xml"/><Override PartName="/word/document.xml" ContentType="{CT}.document.main+xml"/><Override PartName="/word/styles.xml" ContentType="{CT}.styles+xml"/><Override PartName="/word/numbering.xml" ContentType="{CT}.numbering+xml"/><Override PartName="/word/settings.xml" ContentType="{CT}.settings+xml"/><Override PartName="/word/header1.xml" ContentType="{CT}.header+xml"/><Override PartName="/word/footer1.xml" ContentType="{CT}.footer+xml"/><Override PartName="/docProps/core.xml" ContentType="application/vnd.openxmlformats-package.core-properties+xml"/></Types>"#
+        r#"{DECL}<Types xmlns="http://schemas.openxmlformats.org/package/2006/content-types"><Default Extension="rels" ContentType="application/vnd.openxmlformats-package.relationships+xml"/><Default Extension="xml" ContentType="application/xml"/><Override PartName="/word/document.xml" ContentType="{CT}.document.main+xml"/><Override PartName="/word/styles.xml" ContentType="{CT}.styles+xml"/><Override PartName="/word/numbering.xml" ContentType="{CT}.numbering+xml"/><Override PartName="/word/settings.xml" ContentType="{CT}.settings+xml"/>{font_table}<Override PartName="/word/header1.xml" ContentType="{CT}.header+xml"/><Override PartName="/word/footer1.xml" ContentType="{CT}.footer+xml"/><Override PartName="/docProps/core.xml" ContentType="application/vnd.openxmlformats-package.core-properties+xml"/></Types>"#
     )
 }
 
@@ -331,9 +352,10 @@ fn core(title: &str) -> String {
     )
 }
 
-fn document_rels() -> String {
+fn document_rels(fonts: bool) -> String {
+    let font_table = if fonts { format!(r#"<Relationship Id="rIdFT" Type="{REL}/fontTable" Target="fontTable.xml"/>"#) } else { String::new() };
     format!(
-        r#"{DECL}<Relationships xmlns="http://schemas.openxmlformats.org/package/2006/relationships"><Relationship Id="rIdS" Type="{REL}/styles" Target="styles.xml"/><Relationship Id="rIdN" Type="{REL}/numbering" Target="numbering.xml"/><Relationship Id="rIdT" Type="{REL}/settings" Target="settings.xml"/><Relationship Id="rIdH1" Type="{REL}/header" Target="header1.xml"/><Relationship Id="rIdF1" Type="{REL}/footer" Target="footer1.xml"/></Relationships>"#
+        r#"{DECL}<Relationships xmlns="http://schemas.openxmlformats.org/package/2006/relationships"><Relationship Id="rIdS" Type="{REL}/styles" Target="styles.xml"/><Relationship Id="rIdN" Type="{REL}/numbering" Target="numbering.xml"/><Relationship Id="rIdT" Type="{REL}/settings" Target="settings.xml"/>{font_table}<Relationship Id="rIdH1" Type="{REL}/header" Target="header1.xml"/><Relationship Id="rIdF1" Type="{REL}/footer" Target="footer1.xml"/></Relationships>"#
     )
 }
 
@@ -349,33 +371,39 @@ fn document(doc: &StetDocument) -> String {
     format!(r#"{DECL}<w:document {W}><w:body>{body}{}</w:body></w:document>"#, sect_pr(&Section { page: doc.page, header_footer: false }))
 }
 
-/// python-docx's default template, the parts STET uses: the defaults (the theme's minor font, Cambria 11 pt, 10 pt after, 1.15 lines), Normal, Heading 1 (the major
-/// font, Calibri 14 pt bold, blue 365F91, 24 pt before, keep with next), List Bullet (numbering 1), Table Grid (single 0.5 pt borders, no spacing), Header and Footer
-/// (centre stop 4680 and right stop 9360, no spacing). The theme fonts are written as the faces they resolve to.
+/// DOC's styles table (`doc_look::docx::styles_xml`, the function DOC's own writer calls) and the one table style STET adds: `Table Grid` (single 0.5 pt borders, no
+/// paragraph spacing inside the table, 108-twip cell margins).
 fn styles() -> String {
-    let mut s = format!(
-        r#"{DECL}<w:styles {W}><w:docDefaults><w:rPrDefault><w:rPr><w:rFonts w:ascii="Cambria" w:hAnsi="Cambria"/><w:sz w:val="22"/><w:szCs w:val="22"/><w:lang w:val="en-US" w:eastAsia="en-US" w:bidi="ar-SA"/></w:rPr></w:rPrDefault><w:pPrDefault><w:pPr><w:spacing w:after="200" w:line="276" w:lineRule="auto"/></w:pPr></w:pPrDefault></w:docDefaults>"#
-    );
-    s += r#"<w:style w:type="paragraph" w:default="1" w:styleId="Normal"><w:name w:val="Normal"/><w:qFormat/></w:style>"#;
-    s += r#"<w:style w:type="character" w:default="1" w:styleId="DefaultParagraphFont"><w:name w:val="Default Paragraph Font"/><w:uiPriority w:val="1"/><w:semiHidden/><w:unhideWhenUsed/></w:style>"#;
-    s += r#"<w:style w:type="table" w:default="1" w:styleId="TableNormal"><w:name w:val="Normal Table"/><w:uiPriority w:val="99"/><w:semiHidden/><w:unhideWhenUsed/><w:tblPr><w:tblInd w:w="0" w:type="dxa"/><w:tblCellMar><w:top w:w="0" w:type="dxa"/><w:left w:w="108" w:type="dxa"/><w:bottom w:w="0" w:type="dxa"/><w:right w:w="108" w:type="dxa"/></w:tblCellMar></w:tblPr></w:style>"#;
-    s += r#"<w:style w:type="numbering" w:default="1" w:styleId="NoList"><w:name w:val="No List"/><w:uiPriority w:val="99"/><w:semiHidden/><w:unhideWhenUsed/></w:style>"#;
-    s += r#"<w:style w:type="paragraph" w:styleId="Heading1"><w:name w:val="heading 1"/><w:basedOn w:val="Normal"/><w:next w:val="Normal"/><w:uiPriority w:val="9"/><w:qFormat/><w:pPr><w:keepNext/><w:keepLines/><w:spacing w:before="480" w:after="0"/><w:outlineLvl w:val="0"/></w:pPr><w:rPr><w:rFonts w:ascii="Calibri" w:hAnsi="Calibri"/><w:b/><w:bCs/><w:color w:val="365F91"/><w:sz w:val="28"/><w:szCs w:val="28"/></w:rPr></w:style>"#;
-    s += r#"<w:style w:type="paragraph" w:styleId="ListBullet"><w:name w:val="List Bullet"/><w:basedOn w:val="Normal"/><w:uiPriority w:val="99"/><w:unhideWhenUsed/><w:pPr><w:numPr><w:numId w:val="1"/></w:numPr><w:contextualSpacing/></w:pPr></w:style>"#;
+    let mut s = doc_look::docx::styles_xml(&doc_look::table::LOOK);
+    s.truncate(s.len().saturating_sub("</w:styles>".len()));
     s += r#"<w:style w:type="table" w:styleId="TableGrid"><w:name w:val="Table Grid"/><w:basedOn w:val="TableNormal"/><w:uiPriority w:val="59"/><w:pPr><w:spacing w:after="0" w:line="240" w:lineRule="auto"/></w:pPr><w:tblPr><w:tblInd w:w="0" w:type="dxa"/><w:tblBorders><w:top w:val="single" w:sz="4" w:space="0" w:color="auto"/><w:left w:val="single" w:sz="4" w:space="0" w:color="auto"/><w:bottom w:val="single" w:sz="4" w:space="0" w:color="auto"/><w:right w:val="single" w:sz="4" w:space="0" w:color="auto"/><w:insideH w:val="single" w:sz="4" w:space="0" w:color="auto"/><w:insideV w:val="single" w:sz="4" w:space="0" w:color="auto"/></w:tblBorders><w:tblCellMar><w:top w:w="0" w:type="dxa"/><w:left w:w="108" w:type="dxa"/><w:bottom w:w="0" w:type="dxa"/><w:right w:w="108" w:type="dxa"/></w:tblCellMar></w:tblPr></w:style>"#;
-    for (id, name) in [("Header", "header"), ("Footer", "footer")] {
-        s += &format!(
-            r#"<w:style w:type="paragraph" w:styleId="{id}"><w:name w:val="{name}"/><w:basedOn w:val="Normal"/><w:uiPriority w:val="99"/><w:unhideWhenUsed/><w:pPr><w:tabs><w:tab w:val="center" w:pos="4680"/><w:tab w:val="right" w:pos="9360"/></w:tabs><w:spacing w:after="0" w:line="240" w:lineRule="auto"/></w:pPr></w:style>"#
-        );
-    }
     s + "</w:styles>"
 }
 
-/// The one numbering definition the template's List Bullet style points at (`numId` 1, abstract 8: a bullet in Symbol, 0.25 inch hanging indent).
-fn numbering() -> String {
+/// DOC's settings (the default tab stop) and Word 2013's layout (compatibility mode 15), the mode in which a table's left edge is where `tblInd` puts it: the text
+/// of the first cell then starts at the margin when the indent is one cell margin outside it, in every Word since 2013, whatever mode the file would otherwise open in.
+fn settings() -> String {
     format!(
-        r#"{DECL}<w:numbering {W}><w:abstractNum w:abstractNumId="8"><w:nsid w:val="FFFFFF89"/><w:multiLevelType w:val="singleLevel"/><w:tmpl w:val="29761A62"/><w:lvl w:ilvl="0"><w:start w:val="1"/><w:numFmt w:val="bullet"/><w:pStyle w:val="ListBullet"/><w:lvlText w:val="&#xF0B7;"/><w:lvlJc w:val="left"/><w:pPr><w:tabs><w:tab w:val="num" w:pos="360"/></w:tabs><w:ind w:left="360" w:hanging="360"/></w:pPr><w:rPr><w:rFonts w:ascii="Symbol" w:hAnsi="Symbol" w:hint="default"/></w:rPr></w:lvl></w:abstractNum><w:num w:numId="1"><w:abstractNumId w:val="8"/></w:num></w:numbering>"#
+        r#"{DECL}<w:settings {W}><w:defaultTabStop w:val="720"/><w:compat><w:compatSetting w:name="compatibilityMode" w:uri="http://schemas.microsoft.com/office/word" w:val="15"/></w:compat></w:settings>"#
     )
+}
+
+/// The faces the text of the document needs for its non-Latin scripts, for the font table.
+fn used_fonts(doc: &StetDocument) -> BTreeSet<&'static str> {
+    let mut paras: Vec<&Paragraph> = doc.header.iter().chain(doc.footer.iter()).collect();
+    for b in &doc.body {
+        match b {
+            Block::Paragraph(p) => paras.push(p),
+            Block::Table(t) => paras.extend(t.rows.iter().flat_map(|r| r.cells.iter().flat_map(|c| c.paragraphs.iter()))),
+        }
+    }
+    let mut used = BTreeSet::new();
+    for i in paras.into_iter().flat_map(|p| p.inlines.iter()) {
+        if let Inline::Text(t, _) = i {
+            used.extend(script::segments(t).into_iter().filter_map(|s| s.script.map(|i| i.font)));
+        }
+    }
+    used
 }
 
 fn hdr(tag: &str, content: &str) -> String {
@@ -386,18 +414,24 @@ fn hdr(tag: &str, content: &str) -> String {
 pub fn parts(doc: &StetDocument) -> Result<Vec<(String, Vec<u8>)>, WordTableError> {
     validate(doc)?;
     let x = String::into_bytes;
-    Ok(vec![
-        ("[Content_Types].xml".into(), x(content_types())),
+    let font_table = script::font_table(&used_fonts(doc), W, DECL);
+    let fonts = font_table.is_some();
+    let mut parts = vec![
+        ("[Content_Types].xml".into(), x(content_types(fonts))),
         ("_rels/.rels".into(), x(root_rels())),
         ("docProps/core.xml".into(), x(core(&doc.title))),
         ("word/document.xml".into(), x(document(doc))),
-        ("word/_rels/document.xml.rels".into(), x(document_rels())),
+        ("word/_rels/document.xml.rels".into(), x(document_rels(fonts))),
         ("word/styles.xml".into(), x(styles())),
-        ("word/numbering.xml".into(), x(numbering())),
-        ("word/settings.xml".into(), x(python_docx_settings())),
-        ("word/header1.xml".into(), x(hdr("hdr", &paragraphs_or_empty(&doc.header)))),
-        ("word/footer1.xml".into(), x(hdr("ftr", &paragraphs_or_empty(&doc.footer)))),
-    ])
+        ("word/numbering.xml".into(), x(doc_look::docx::numbering_xml())),
+        ("word/settings.xml".into(), x(settings())),
+    ];
+    if let Some(t) = font_table {
+        parts.push(("word/fontTable.xml".into(), x(t)));
+    }
+    parts.push(("word/header1.xml".into(), x(hdr("hdr", &paragraphs_or_empty(&doc.header)))));
+    parts.push(("word/footer1.xml".into(), x(hdr("ftr", &paragraphs_or_empty(&doc.footer)))));
+    Ok(parts)
 }
 
 /// The document as a docx (a zip archive, every part deflated).

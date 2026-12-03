@@ -34,8 +34,8 @@ x-core-env: &core-env
   # Passages (the api and the worker must agree: the api derives the document key from the flags): `as_built` (the default) or `fixed`, and single flags by a comma list (`-name` turns one off)
   DOC_PASSAGES_MODE: ${DOC_PASSAGES_MODE:-as_built}
   DOC_PASSAGES_COMPAT: ${DOC_PASSAGES_COMPAT:-}
-  # STET: the worker reads the flags once. Unset is the default set (as built plus `bridge_aware_lookup`: a verse inside a bridge prints the bridge's text; the captain's call, stage 6);
-  # `as_built` is Python exactly. `bullet_styles` (off by default) reads the "...Bullet" paragraph styles of a definition as list items and strips a typed leading bullet
+  # STET: the worker reads the flags once. Unset is the default set (as built plus `bridge_aware_lookup`: a verse inside a bridge prints the bridge's text, and `bullet_styles`: the "...Bullet"
+  # paragraph styles of a definition are list items and a typed leading bullet is stripped; the captain's calls, rounds 8 and 9); `as_built` is Python exactly; `-bullet_styles` switches the bullets off
   DOC_STET_MODE: ${DOC_STET_MODE:-}
   DOC_STET_COMPAT: ${DOC_STET_COMPAT:-}
   DOC_JOBD_DUMP_PARTS: ${DOC_JOBD_DUMP_PARTS:-}  # CI only: keep each docx job's inputs (<key>.docx-job.json), the parts and the PDF's HTML beside the documents

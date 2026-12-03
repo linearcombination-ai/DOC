@@ -9,8 +9,7 @@
 //! ```
 //!
 //! [`Compat`] is the compatibility switch (`DOC_STET_MODE`, `DOC_STET_COMPAT`): `as_built()` reproduces DOC's Python exactly (the captain's call: STET as DOC has always
-//! made it), `fixed()` repairs what the earlier reports registered, and single flags can be switched on top, in particular [`Compat::bullet_styles`], which the captain
-//! wants to try before deciding. Where Python is silent (it logs, or drops without a word) the core reports a [`Finding`] in both modes.
+//! made it), `fixed()` repairs what the earlier reports registered, and single flags can be switched on top; the default set is as built plus the bridge text and [`Compat::bullet_styles`] (the captain's calls, rounds 8 and 9). Where Python is silent (it logs, or drops without a word) the core reports a [`Finding`] in both modes.
 
 pub mod build;
 pub mod compat;

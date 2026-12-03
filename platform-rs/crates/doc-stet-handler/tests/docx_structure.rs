@@ -1,12 +1,13 @@
 #![allow(clippy::unwrap_used, clippy::expect_used, clippy::panic)]
 //! The Rust writer over the 11 documents the core experiment's Python made (`stet_oracle.json.gz`: 7 pairs of the real source files, 4 crafted sources). Each
 //! document is built **by the Rust core** from Python's own parsed entries, its book lists, its resource types and the verse maps it left (as `doc-stet`'s golden tests
-//! do, which prove the text equal to Python's), under the **default flag set** (as built plus the bridge text under every member verse), then written by the
-//! STET writer. The documents go to `DOC_STET_DOCX_OUT`; in CI `ci/stet_docx_compare.py` compares them with what DOC's `generate_docx` makes from the same
+//! do, which prove the text equal to Python's), under the **default flag set** (as built plus the bridge text under every member verse and the bullet styles), then written by the
+//! STET writer (DOC's look since stage 7). The documents go to `DOC_STET_DOCX_OUT`; in CI `ci/stet_docx_compare.py` compares them with what DOC's `generate_docx` makes from the same
 //! entries (`ci/stet_docx_oracle.py`). Here the documents are only checked well-formed and for the table count; without the variable they go to a temporary directory.
 //!
-//! The bridge default changes none of the 9,820 passages of these documents (`doc-stet`'s `the_default_set_differs_from_python_only_where_a_bridge_member_verse_had_no_text`),
-//! so no document differs from Python's for it; with `DOC_STET_AS_PYTHON` set the flag is switched off (`-bridge_aware_lookup`) for the strict as-Python run.
+//! The bridge default changes none of the 9,820 passages of these documents (`doc-stet`'s `the_default_set_differs_from_python_only_where_a_bridge_member_verse_had_no_text`)
+//! and the bullet default acts on the reading of a source file (these entries are Python's own), so no document differs from Python's content for them; with
+//! `DOC_STET_AS_PYTHON` set both are switched off (`-bridge_aware_lookup,-bullet_styles`) for the strict as-Python run.
 
 mod oracle_docs;
 
@@ -23,7 +24,7 @@ fn eleven_documents_from_pythons_entries_are_written_well_formed() {
         Err(_) => std::env::temp_dir().join(format!("stet-docx-{}", std::process::id())),
     };
     std::fs::create_dir_all(&out).unwrap();
-    let compat = if std::env::var("DOC_STET_AS_PYTHON").is_ok() { Compat::default().with_overrides("-bridge_aware_lookup").unwrap() } else { Compat::default() };
+    let compat = if std::env::var("DOC_STET_AS_PYTHON").is_ok() { Compat::default().with_overrides("-bridge_aware_lookup,-bullet_styles").unwrap() } else { Compat::default() };
     let oracle = Oracle::load();
     let (mut made, mut tables, mut rows) = (0, 0, 0);
     for name in oracle.names() {

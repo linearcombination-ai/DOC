@@ -2,8 +2,8 @@
 //! **fixed** behaviour it switches on. `Compat::as_built()` reproduces DOC's Python exactly (captain: STET exactly as DOC traditionally makes it); `fixed()`
 //! switches every repair on; single flags are overridable by a list (`DOC_STET_MODE`, `DOC_STET_COMPAT`).
 //!
-//! The one flag the captain asked to *see* before deciding is [`Compat::bullet_styles`] (a definition paragraph whose style name contains "Bullet" is a list item):
-//! off as Python does it today, on to try it; `docs/STET-BULLET-SAMPLE.md` says how to produce a sample each way.
+//! The flag the captain asked to *see* before deciding was [`Compat::bullet_styles`] (a definition paragraph whose style name contains "Bullet" is a list item): he saw
+//! the off and on samples for Gujarati and Indonesian (round 9) and found ON clearly better, so the default set has it on; it stays switchable (`-bullet_styles`).
 
 use doc_contract::Mode;
 
@@ -77,12 +77,14 @@ impl Compat {
             tight_notes: false,
         }
     }
-    /// The set STET runs with when nothing says otherwise (captain, round 8): DOC's Python plus one decision, **the text of a bridge under every member verse**
-    /// ([`Compat::bridge_aware_lookup`]; Python prints nothing for a verse inside a bridge). Every other register entry stays as built. `as_built()` is still
-    /// Python exactly, for the comparisons with it; `-bridge_aware_lookup` on this set is `as_built()`.
+    /// The set STET runs with when nothing says otherwise: DOC's Python plus **two decisions of the captain**: the text of a bridge under every member verse
+    /// ([`Compat::bridge_aware_lookup`], round 8; Python prints nothing for a verse inside a bridge) and the bullet styles ([`Compat::bullet_styles`], round 9: a
+    /// "...Bullet" paragraph is a list item and its typed leading bullet is stripped). Every other register entry stays as built. `as_built()` is still Python
+    /// exactly, for the comparisons with it; `-bridge_aware_lookup,-bullet_styles` on this set is `as_built()`.
     pub const fn standard() -> Compat {
         let mut c = Compat::as_built();
         c.bridge_aware_lookup = true;
+        c.bullet_styles = true;
         c
     }
     pub const fn fixed() -> Compat {
@@ -151,7 +153,7 @@ impl Compat {
         Ok(self)
     }
 
-    /// `DOC_STET_MODE` (unset: [`Compat::standard`], DOC's Python plus the bridge text; `as_built`: Python exactly; `fixed`: every repair) and `DOC_STET_COMPAT` (the individual flags on top of it).
+    /// `DOC_STET_MODE` (unset: [`Compat::standard`], DOC's Python plus the bridge text and the bullet styles; `as_built`: Python exactly; `fixed`: every repair) and `DOC_STET_COMPAT` (the individual flags on top of it).
     pub fn from_env() -> Result<Compat, CompatError> {
         Compat::from_values(std::env::var("DOC_STET_MODE").ok().as_deref(), std::env::var("DOC_STET_COMPAT").ok().as_deref())
     }
@@ -223,12 +225,13 @@ mod tests {
         assert_eq!(Compat::from_values(None, None), Ok(Compat::standard()), "nothing set: the default set (as built plus the bridge text)");
         assert_eq!(Compat::from_values(Some(""), Some("")), Ok(Compat::standard()), "the compose files pass empty strings for an unset variable");
         assert_eq!(Compat::from_values(Some("as_built"), None), Ok(Compat::as_built()), "as_built is Python exactly");
-        assert_eq!(Compat::from_values(None, Some("-bridge_aware_lookup")), Ok(Compat::as_built()), "the default set less the bridge flag is Python exactly");
+        assert_eq!(Compat::from_values(None, Some("-bridge_aware_lookup,-bullet_styles")), Ok(Compat::as_built()), "the default set less its two flags is Python exactly");
+        assert_eq!(Compat::from_values(None, Some("-bullet_styles")).map(|c| c.on()), Ok(vec!["bridge_aware_lookup"]), "the bullet flag stays switchable");
         assert_eq!(Compat::from_values(Some("fixed"), None), Ok(Compat::fixed()));
         assert_eq!(Compat::from_values(Some("as_built"), Some("  ")), Ok(Compat::as_built()), "an empty list is no override");
-        assert_eq!(Compat::standard().on(), vec!["bridge_aware_lookup"]);
+        assert_eq!(Compat::standard().on(), vec!["bridge_aware_lookup", "bullet_styles"]);
         assert_eq!(Compat::default(), Compat::standard());
-        assert!(!Compat::standard().bullet_styles, "the bullet styles flag stays off by default");
+        assert!(Compat::standard().bullet_styles, "the bullet styles flag is on by default (the captain's call, round 9)");
         assert_eq!(Compat::from_values(Some(""), Some("bullet_styles")).map(|c| c.bullet_styles), Ok(true));
         assert_eq!(Compat::from_values(Some("loose"), None), Err(CompatError::UnknownMode("loose".into())));
         assert!(Compat::fixed().verse().bridge_aware_lookup && Compat::fixed().verse().spaced_flat_text && !Compat::fixed().verse().middle_chapters);

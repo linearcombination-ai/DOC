@@ -337,14 +337,15 @@ const BRIDGE_PASSAGES_CHANGED: usize = 0;
 /// The golden re-pinned for exactly one difference. The default set (`Compat::standard()`) builds the same entries as Python's everywhere except a verse inside a
 /// bridge (`3` of `3-4`): Python prints nothing for it, the default prints the bridge's text. Every changed passage is such a case: its text was empty on the
 /// changed side, is not now, and nothing else in the passage (reference, badge, marked-up text, the other side) differs. With the flag off the default set is
-/// Python again (`-bridge_aware_lookup`; `f3_f4_...` above runs on `as_built()`).
+/// Python again (`-bridge_aware_lookup,-bullet_styles`; `f3_f4_...` above runs on `as_built()`). The entries here are built from Python's own parsed entries, so
+/// the bullet flag (a source-reading flag) cannot change them.
 #[test]
 fn the_default_set_differs_from_python_only_where_a_bridge_member_verse_had_no_text() {
     let oracle = fixture("stet_oracle.json.gz");
     let books = typed_books();
     let default = Compat::default();
-    assert_eq!(default.differences_from_as_built(), vec!["+bridge_aware_lookup"]);
-    assert_eq!(Compat::default().with_overrides("-bridge_aware_lookup").unwrap(), Compat::as_built(), "the flag off is the as-Python comparison");
+    assert_eq!(default.differences_from_as_built(), vec!["+bridge_aware_lookup", "+bullet_styles"]);
+    assert_eq!(Compat::default().with_overrides("-bridge_aware_lookup,-bullet_styles").unwrap(), Compat::as_built(), "the two flags off is the as-Python comparison");
     let (mut compared, mut changes): (usize, Vec<Value>) = (0, Vec::new());
     let mut empty_as_built = 0;
     let mut per_doc: std::collections::BTreeMap<String, usize> = std::collections::BTreeMap::new();

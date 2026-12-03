@@ -4,6 +4,7 @@
 use doc_docx::base::{escape, escape_attr};
 
 use crate::model::{Cell, Document, Inline, Paragraph, Row, RunProps, Table, TabKind};
+use crate::script::{self, ScriptInfo, Slot};
 use crate::WordTableError;
 
 /// XML 1.0 forbids most control characters; a verse text that carries one must not make the document unreadable.
@@ -12,22 +13,40 @@ pub(crate) fn xml_text(s: &str) -> String {
     escape(&clean)
 }
 
-fn rpr(p: &RunProps) -> String {
+/// `w:rPr` of a run in schema order. `script` is the script of the run's text when it needs a font of its own (`script.rs`): its `w:rFonts` follows the style,
+/// its `w:lang` comes last, and a complex script's italic and size are also written as `iCs` and `szCs` (what Word reads for such text).
+fn rpr(p: &RunProps, script: Option<&ScriptInfo>) -> String {
+    let complex = script.is_some_and(|s| s.slot == Slot::ComplexScript);
     let mut s = String::new();
     if let Some(st) = &p.style {
         s += &format!(r#"<w:rStyle w:val="{}"/>"#, escape_attr(st));
     }
+    if let Some(sc) = script {
+        s += &script::rfonts(sc);
+    }
     if p.italic {
         s += "<w:i/>";
+        if complex {
+            s += "<w:iCs/>";
+        }
     }
     if let Some(c) = &p.color {
         s += &format!(r#"<w:color w:val="{}"/>"#, escape_attr(c));
     }
     if let Some(sz) = p.size_half_points {
         s += &format!(r#"<w:sz w:val="{sz}"/>"#);
+        if complex {
+            s += &format!(r#"<w:szCs w:val="{sz}"/>"#);
+        }
     }
     if p.superscript {
         s += r#"<w:vertAlign w:val="superscript"/>"#;
+    }
+    if let Some(sc) = script {
+        if script::is_rtl(sc) {
+            s += "<w:rtl/>";
+        }
+        s += &script::lang(sc);
     }
     if s.is_empty() {
         s
@@ -37,14 +56,13 @@ fn rpr(p: &RunProps) -> String {
 }
 
 fn run_text(text: &str, props: &RunProps) -> String {
-    let pr = rpr(props);
     let mut out = String::new();
     for (i, line) in text.split('\n').enumerate() {
         if i > 0 {
-            out += &format!("<w:r>{pr}<w:br/></w:r>");
+            out += &format!("<w:r>{}<w:br/></w:r>", rpr(props, None));
         }
-        if !line.is_empty() {
-            out += &format!(r#"<w:r>{pr}<w:t xml:space="preserve">{}</w:t></w:r>"#, xml_text(line));
+        for seg in script::segments(line) {
+            out += &format!(r#"<w:r>{}<w:t xml:space="preserve">{}</w:t></w:r>"#, rpr(props, seg.script), xml_text(seg.text));
         }
     }
     out
@@ -53,9 +71,9 @@ fn run_text(text: &str, props: &RunProps) -> String {
 fn inline(i: &Inline) -> String {
     match i {
         Inline::Text(t, p) => run_text(t, p),
-        Inline::Tab(p) => format!("<w:r>{}<w:tab/></w:r>", rpr(p)),
+        Inline::Tab(p) => format!("<w:r>{}<w:tab/></w:r>", rpr(p, None)),
         Inline::Field { instr, cached, props } => {
-            format!(r#"<w:fldSimple w:instr="{}"><w:r>{}<w:t>{}</w:t></w:r></w:fldSimple>"#, escape_attr(instr), rpr(props), xml_text(cached))
+            format!(r#"<w:fldSimple w:instr="{}"><w:r>{}<w:t>{}</w:t></w:r></w:fldSimple>"#, escape_attr(instr), rpr(props, None), xml_text(cached))
         }
     }
 }
@@ -83,6 +101,7 @@ pub fn paragraph(p: &Paragraph) -> String {
                     TabKind::Left => "left",
                     TabKind::Center => "center",
                     TabKind::Right => "right",
+                    TabKind::Clear => "clear",
                 };
                 format!(r#"<w:tab w:val="{kind}" w:pos="{}"/>"#, t.pos)
             })
