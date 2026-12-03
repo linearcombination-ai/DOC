@@ -65,6 +65,28 @@ def run_request(name: str, request: dict[str, JsonValue], side: dict[str, str], 
         if fstatus == 200:
             out.mkdir(parents=True, exist_ok=True)
             (out / f"{name}.docx").write_bytes(plc.fix_clock(content))
+        if side.get("findings"):
+            # the Rust job's findings file (the reasons it noted: a verse from a bridge, a missing verse ...), kept beside the documents
+            key = fname.removesuffix(".docx")
+            gstatus, found = plc.call("GET", f"{side['files']}/{key}.findings.json")
+            if gstatus == 200:
+                out.mkdir(parents=True, exist_ok=True)
+                (out / f"{name}.findings.json").write_bytes(found)
+                try:
+                    doc = json.loads(found)
+                except ValueError:
+                    doc = None
+                items = doc.get("findings", doc) if isinstance(doc, dict) else doc
+                if isinstance(items, list):
+                    codes: dict[str, int] = {}
+                    for it in items:
+                        code = str(it.get("code", "?")) if isinstance(it, dict) else "?"
+                        codes[code] = codes.get(code, 0) + 1
+                    print(f"  {name}: Rust findings by code {codes}")
+                    for it in items:
+                        text = json.dumps(it, ensure_ascii=False)
+                        if "1th" in text.lower() or "thessalonians" in text.lower():
+                            print("    " + text[:400])
     return rec
 
 
@@ -100,7 +122,7 @@ def main(argv: list[str]) -> int:
     docs = json.load(gzip.open(FIXTURE))["docs"]
     names = [n for n, d in docs.items() if bool(d["crafted"]) == (a.phase == "crafted")]
     problems: list[str] = []
-    rs_side = {"api": a.rs_api, "files": a.rs_files}
+    rs_side = {"api": a.rs_api, "files": a.rs_files, "findings": "1"}
     py_side = {"api": a.py_api, "files": a.py_files}
     verdicts: dict[str, JsonValue] = {}
     for name in names:
