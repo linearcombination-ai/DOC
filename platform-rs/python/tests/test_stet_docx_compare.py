@@ -1,67 +1,116 @@
-"""Tests of `ci/stet_docx_compare.py`: what the allow-list lets through (the A4 page, white space inside a source cell, a relationship id) and that anything else is a
-difference. mypy --strict clean, no typing.Any."""
+"""Tests of `ci/stet_docx_compare.py`: what the allow-list lets through (the look of DOC: page, table placement, heading style, spacing, header and footer, script fonts, white
+space inside a source cell, a relationship id) and that anything else in the content is a difference; and what `rust_problems` demands of the Rust document. mypy --strict
+clean, no typing.Any."""
 
 from __future__ import annotations
 
 import sys
 import zipfile
 from pathlib import Path
-from xml.etree import ElementTree as ET
 
 HERE = Path(__file__).resolve().parent
 sys.path.insert(0, str(HERE.parent.parent / "ci"))
-import passages_docx_compare as pdc  # noqa: E402
 import stet_docx_compare as sdc  # noqa: E402
 
 NS = 'xmlns:w="http://schemas.openxmlformats.org/wordprocessingml/2006/main" xmlns:r="http://schemas.openxmlformats.org/officeDocument/2006/relationships"'
 NUMBERING = f'<w:numbering {NS}><w:abstractNum w:abstractNumId="8"><w:nsid w:val="1"/><w:lvl w:ilvl="0"><w:numFmt w:val="bullet"/></w:lvl></w:abstractNum><w:num w:numId="1"><w:abstractNumId w:val="8"/></w:num></w:numbering>'
-STYLES = f'<w:styles {NS}><w:style w:type="paragraph" w:styleId="Heading1"><w:name w:val="heading 1"/><w:pPr><w:keepNext/></w:pPr></w:style></w:styles>'
-PAGE_PY = '<w:pgSz w:w="11909" w:h="16834"/>'
-PAGE_A4 = '<w:pgSz w:w="11906" w:h="16838"/>'
+TEXT_STOPS = '<w:tabs><w:tab w:val="center" w:pos="4513"/><w:tab w:val="right" w:pos="9026"/></w:tabs>'
+BORDERS = "".join(f'<w:{side} w:val="single"/>' for side in ("top", "left", "bottom", "right", "insideH", "insideV"))
+RUST_STYLES = (
+    f'<w:styles {NS}><w:style w:type="paragraph" w:styleId="Heading2"><w:name w:val="heading 2"/></w:style><w:style w:type="paragraph" w:styleId="ListBullet"><w:name w:val="List Bullet"/></w:style>'
+    f'<w:style w:type="paragraph" w:styleId="Header"><w:pPr>{TEXT_STOPS}</w:pPr></w:style><w:style w:type="paragraph" w:styleId="Footer"><w:pPr>{TEXT_STOPS}</w:pPr></w:style>'
+    f'<w:style w:type="table" w:styleId="TableGrid"><w:tblPr><w:tblBorders>{BORDERS}</w:tblBorders></w:tblPr></w:style></w:styles>'
+)
+PY_STYLES = f'<w:styles {NS}><w:style w:type="paragraph" w:styleId="Heading1"><w:name w:val="heading 1"/></w:style></w:styles>'
+SETTINGS = f'<w:settings {NS}><w:compat><w:compatSetting w:name="compatibilityMode" w:val="15"/></w:compat></w:settings>'
+RUST_SECT = (
+    '<w:sectPr><w:headerReference w:type="default" r:id="rIdH1"/><w:footerReference w:type="default" r:id="rIdF1"/><w:pgSz w:w="11906" w:h="16838"/>'
+    '<w:pgMar w:top="1440" w:right="1440" w:bottom="1440" w:left="1440" w:header="720" w:footer="720" w:gutter="0"/></w:sectPr>'
+)
+RUST_LAST = '<w:sectPr><w:pgSz w:w="11906" w:h="16838"/><w:pgMar w:top="1440" w:right="1440" w:bottom="1440" w:left="1440" w:header="720" w:footer="720" w:gutter="0"/></w:sectPr>'
 
 
-def docx(path: Path, cell_text: str, page: str, ref_id: str, heading_style: str = STYLES) -> Path:
-    body = (
-        f'<w:tbl><w:tr><w:tc><w:p><w:r><w:t xml:space="preserve">{cell_text}</w:t></w:r></w:p></w:tc></w:tr></w:tbl>'
-        f'<w:sectPr><w:headerReference w:type="default" r:id="{ref_id}"/><w:footerReference w:type="default" r:id="{ref_id}"/>{page}</w:sectPr>'
+def rust_body(cell_text: str, run_props: str = "") -> str:
+    return (
+        '<w:p><w:pPr><w:pStyle w:val="Heading2"/><w:spacing w:before="360"/></w:pPr><w:r><w:t>Abba</w:t></w:r></w:p>'
+        '<w:tbl><w:tblPr><w:tblStyle w:val="TableGrid"/><w:tblW w:w="9242" w:type="dxa"/><w:tblInd w:w="-108" w:type="dxa"/><w:tblLayout w:type="fixed"/></w:tblPr>'
+        '<w:tblGrid><w:gridCol w:w="4159"/><w:gridCol w:w="4159"/><w:gridCol w:w="924"/></w:tblGrid>'
+        f'<w:tr><w:tc><w:tcPr><w:tcW w:w="4159" w:type="dxa"/></w:tcPr><w:p><w:r>{run_props}<w:t xml:space="preserve">{cell_text}</w:t></w:r></w:p></w:tc>'
+        '<w:tc><w:tcPr><w:tcW w:w="4159" w:type="dxa"/></w:tcPr><w:p/></w:tc><w:tc><w:tcPr><w:tcW w:w="924" w:type="dxa"/></w:tcPr><w:p/></w:tc></w:tr></w:tbl>'
+        f'<w:p><w:pPr>{RUST_SECT}</w:pPr></w:p>{RUST_LAST}'
     )
+
+
+def py_body(cell_text: str) -> str:
+    return (
+        '<w:p><w:pPr><w:pStyle w:val="Heading1"/></w:pPr><w:r><w:t>Abba</w:t></w:r></w:p>'
+        '<w:tbl><w:tblPr><w:tblStyle w:val="TableGrid"/><w:tblW w:w="0" w:type="auto"/><w:jc w:val="center"/><w:tblLayout w:type="fixed"/></w:tblPr>'
+        '<w:tblGrid><w:gridCol w:w="4387"/><w:gridCol w:w="4387"/><w:gridCol w:w="975"/></w:tblGrid>'
+        f'<w:tr><w:tc><w:tcPr><w:tcW w:w="4387" w:type="dxa"/></w:tcPr><w:p><w:r><w:t xml:space="preserve">{cell_text}</w:t></w:r></w:p></w:tc>'
+        '<w:tc><w:tcPr><w:tcW w:w="4387" w:type="dxa"/></w:tcPr><w:p/></w:tc><w:tc><w:tcPr><w:tcW w:w="975" w:type="dxa"/></w:tcPr><w:p/></w:tc></w:tr></w:tbl>'
+        '<w:p><w:pPr><w:spacing w:before="0"/><w:sectPr><w:headerReference w:type="default" r:id="rId9"/><w:footerReference w:type="default" r:id="rId8"/><w:pgSz w:w="11909" w:h="16834"/><w:pgMar w:top="1440" w:right="1440" w:bottom="1440" w:left="1440" w:header="720" w:footer="720" w:gutter="0"/></w:sectPr></w:pPr></w:p>'
+        '<w:sectPr><w:pgSz w:w="11909" w:h="16834"/><w:pgMar w:top="1080" w:right="1080" w:bottom="1080" w:left="1080" w:header="720" w:footer="720" w:gutter="0"/></w:sectPr>'
+    )
+
+
+RUST_HEADER = f'<w:hdr {NS}><w:p><w:pPr><w:pStyle w:val="Header"/></w:pPr></w:p><w:p><w:pPr><w:tabs><w:tab w:val="clear" w:pos="4513"/></w:tabs></w:pPr><w:r><w:t>STET</w:t></w:r><w:r><w:tab/></w:r><w:r><w:t>EN/ES</w:t></w:r></w:p></w:hdr>'
+PY_HEADER = f'<w:hdr {NS}><w:p/><w:p><w:pPr><w:tabs><w:tab w:val="right" w:pos="8212"/></w:tabs></w:pPr><w:r><w:rPr><w:color w:val="A9A9A9"/></w:rPr><w:t>STET</w:t></w:r><w:r><w:tab/></w:r><w:r><w:t>EN/ES</w:t></w:r></w:p></w:hdr>'
+RUST_FOOTER = f'<w:ftr {NS}><w:p><w:pPr><w:pStyle w:val="Footer"/></w:pPr><w:r><w:tab/></w:r><w:fldSimple w:instr="PAGE"><w:r><w:t>1</w:t></w:r></w:fldSimple><w:r><w:tab/></w:r><w:r><w:t>Generated on x</w:t></w:r></w:p></w:ftr>'
+PY_FOOTER = f'<w:ftr {NS}><w:p><w:pPr><w:tabs><w:tab w:val="center" w:pos="3095307"/></w:tabs></w:pPr><w:r><w:tab/></w:r><w:fldSimple w:instr="PAGE"><w:r><w:t>1</w:t></w:r></w:fldSimple><w:r><w:tab/></w:r><w:r><w:rPr><w:color w:val="A9A9A9"/></w:rPr><w:t>Generated on x</w:t></w:r></w:p></w:ftr>'
+
+
+def make(path: Path, body: str, header: str, footer: str, styles: str, fonts: str | None = None) -> Path:
     with zipfile.ZipFile(path, "w") as z:
         z.writestr("word/document.xml", f"<w:document {NS}><w:body>{body}</w:body></w:document>")
-        z.writestr("word/header1.xml", f"<w:hdr {NS}><w:p/></w:hdr>")
-        z.writestr("word/footer1.xml", f"<w:ftr {NS}><w:p/></w:ftr>")
-        z.writestr("word/styles.xml", heading_style)
+        z.writestr("word/header1.xml", header)
+        z.writestr("word/footer1.xml", footer)
+        z.writestr("word/styles.xml", styles)
         z.writestr("word/numbering.xml", NUMBERING)
+        z.writestr("word/settings.xml", SETTINGS)
+        if fonts is not None:
+            z.writestr("word/fontTable.xml", fonts)
     return path
 
 
-def result(tmp: Path, rust: tuple[str, str, str], python: tuple[str, str, str], allow: frozenset[str] = sdc.ALLOWANCE_NAMES, styles: str = STYLES) -> tuple[list[str], int]:
-    a = sdc.load(docx(tmp / "rust.docx", rust[0], rust[1], rust[2], styles))
-    b = sdc.load(docx(tmp / "python.docx", python[0], python[1], python[2]))
+def pair(tmp: Path, rust_cell: str, py_cell: str, run_props: str = "", allow: frozenset[str] = sdc.ALLOWANCE_NAMES, fonts: str | None = None) -> tuple[list[str], int]:
+    a = sdc.load(make(tmp / "rust.docx", rust_body(rust_cell, run_props), RUST_HEADER, RUST_FOOTER, RUST_STYLES, fonts))
+    b = sdc.load(make(tmp / "python.docx", py_body(py_cell), PY_HEADER, PY_FOOTER, PY_STYLES))
     return sdc.compare(a, b, allow)
 
 
-def test_the_page_size_and_the_relationship_ids_are_allowed_and_nothing_else_is(tmp_path: Path) -> None:
-    diffs, ws = result(tmp_path, ("a", PAGE_A4, "rIdF1"), ("a", PAGE_PY, "rId9"))
+def test_the_look_of_doc_is_allowed_and_nothing_else_is(tmp_path: Path) -> None:
+    diffs, ws = pair(tmp_path, "a", "a")
     assert diffs == [] and ws == 0
-    strict, _ = result(tmp_path, ("a", PAGE_A4, "rIdF1"), ("a", PAGE_PY, "rId9"), allow=frozenset())
-    assert strict and "pgSz" in strict[0]
+    strict, _ = pair(tmp_path, "a", "a", allow=frozenset())
+    assert strict, "with no allowance the look differences are reported"
 
 
-def test_white_space_inside_a_source_cell_is_allowed_and_counted_a_different_word_is_not(tmp_path: Path) -> None:
-    diffs, _ = result(tmp_path, ("one  two", PAGE_A4, "rId9"), ("one two\n\nthree", PAGE_A4, "rId9"))
+def test_a_different_word_is_a_difference_and_white_space_inside_a_source_cell_is_allowed_and_counted(tmp_path: Path) -> None:
+    diffs, _ = pair(tmp_path, "one  two", "one two\n\nthree")
     assert diffs, "a word more is a difference"
-    diffs, ws = result(tmp_path, ("one  two", PAGE_A4, "rId9"), ("one \n\n two", PAGE_A4, "rId9"))
+    diffs, ws = pair(tmp_path, "one  two", "one \n\n two")
     assert diffs == [] and ws == 1
 
 
-def test_a_changed_style_is_a_difference(tmp_path: Path) -> None:
-    other = STYLES.replace("<w:keepNext/>", "<w:keepLines/>")
-    diffs, _ = result(tmp_path, ("a", PAGE_A4, "rId9"), ("a", PAGE_A4, "rId9"), styles=other)
-    assert any("Heading1" in d for d in diffs), diffs
+def test_the_font_of_a_non_latin_script_is_allowed_on_the_rust_side(tmp_path: Path) -> None:
+    props = '<w:rPr><w:rFonts w:cs="Nirmala UI"/><w:b/><w:bCs/><w:lang w:bidi="gu-IN"/></w:rPr>'
+    diffs, _ = pair(tmp_path, "ગુજરાતી", "ગુજરાતી", run_props=props.replace("<w:b/><w:bCs/>", ""))
+    assert diffs == []
+    diffs, _ = pair(tmp_path, "ગુજરાતી", "ગુજરાતી", run_props=props)
+    assert diffs, "a bold the Python run does not have is a difference (only the Cs twin and the font are allowed)"
 
 
-def test_the_rust_page_must_be_a4_in_both_sections_with_the_references_in_the_first() -> None:
-    body = pdc.from_et(ET.fromstring(f'<w:document {NS}><w:body><w:sectPr><w:headerReference/><w:footerReference/>{PAGE_A4}</w:sectPr><w:sectPr>{PAGE_PY}</w:sectPr></w:body></w:document>'))
-    doc = sdc.Doc(body, body, body, body, body, "Calibri", "Cambria")
-    problems = sdc.rust_problems(doc)
-    assert len(problems) == 1 and "section 2" in problems[0]
+def test_the_rust_document_must_be_a4_with_inch_margins_placed_flush_and_have_what_it_names(tmp_path: Path) -> None:
+    good = sdc.load(make(tmp_path / "rust.docx", rust_body("a"), RUST_HEADER, RUST_FOOTER, RUST_STYLES))
+    assert sdc.rust_problems(good) == []
+    wrong_page = rust_body("a").replace('w:w="11906" w:h="16838"', 'w:w="11909" w:h="16834"', 1)
+    problems = sdc.rust_problems(sdc.load(make(tmp_path / "wrong.docx", wrong_page, RUST_HEADER, RUST_FOOTER, RUST_STYLES)))
+    assert len(problems) == 1 and "section 1" in problems[0]
+    centred = rust_body("a").replace('<w:tblInd w:w="-108" w:type="dxa"/>', '<w:jc w:val="center"/>')
+    assert any("cell text on the margin" in p for p in sdc.rust_problems(sdc.load(make(tmp_path / "c.docx", centred, RUST_HEADER, RUST_FOOTER, RUST_STYLES))))
+    own_stop = RUST_FOOTER.replace("<w:pStyle", '<w:tabs><w:tab w:val="center" w:pos="3095307"/></w:tabs><w:pStyle')
+    assert any("stops of its own" in p for p in sdc.rust_problems(sdc.load(make(tmp_path / "f.docx", rust_body("a"), RUST_HEADER, own_stop, RUST_STYLES))))
+    gujarati = rust_body("ગુજરાતી", '<w:rPr><w:rFonts w:cs="Nirmala UI"/></w:rPr>')
+    assert any("font table" in p for p in sdc.rust_problems(sdc.load(make(tmp_path / "g.docx", gujarati, RUST_HEADER, RUST_FOOTER, RUST_STYLES))))
+    table = f'<w:fonts {NS}><w:font w:name="Nirmala UI"/></w:fonts>'
+    assert sdc.rust_problems(sdc.load(make(tmp_path / "g2.docx", gujarati, RUST_HEADER, RUST_FOOTER, RUST_STYLES, table))) == []

@@ -3,17 +3,21 @@
 use doc_docx::base::{escape, escape_attr};
 
 use crate::body::{paragraphs_or_empty, table};
-use crate::model::{CharStyle, Document, Look};
+use std::collections::BTreeSet;
+
+use crate::model::{CharStyle, Document, Inline, Look};
+use crate::script;
 
 pub(crate) const W: &str = r#"xmlns:w="http://schemas.openxmlformats.org/wordprocessingml/2006/main" xmlns:r="http://schemas.openxmlformats.org/officeDocument/2006/relationships""#;
 pub(crate) const REL: &str = "http://schemas.openxmlformats.org/officeDocument/2006/relationships";
 pub(crate) const CT: &str = "application/vnd.openxmlformats-officedocument.wordprocessingml";
 pub(crate) const DECL: &str = r#"<?xml version="1.0" encoding="UTF-8" standalone="yes"?>"#;
 
-fn content_types(look: &Look) -> String {
+fn content_types(look: &Look, fonts: bool) -> String {
+    let font_table = if fonts { format!(r#"<Override PartName="/word/fontTable.xml" ContentType="{CT}.fontTable+xml"/>"#) } else { String::new() };
     let numbering = if matches!(look, Look::Doc) { format!(r#"<Override PartName="/word/numbering.xml" ContentType="{CT}.numbering+xml"/>"#) } else { String::new() };
     format!(
-        r#"{DECL}<Types xmlns="http://schemas.openxmlformats.org/package/2006/content-types"><Default Extension="rels" ContentType="application/vnd.openxmlformats-package.relationships+xml"/><Default Extension="xml" ContentType="application/xml"/><Override PartName="/word/document.xml" ContentType="{CT}.document.main+xml"/><Override PartName="/word/styles.xml" ContentType="{CT}.styles+xml"/>{numbering}<Override PartName="/word/settings.xml" ContentType="{CT}.settings+xml"/><Override PartName="/word/header1.xml" ContentType="{CT}.header+xml"/><Override PartName="/word/footer1.xml" ContentType="{CT}.footer+xml"/><Override PartName="/docProps/core.xml" ContentType="application/vnd.openxmlformats-package.core-properties+xml"/></Types>"#
+        r#"{DECL}<Types xmlns="http://schemas.openxmlformats.org/package/2006/content-types"><Default Extension="rels" ContentType="application/vnd.openxmlformats-package.relationships+xml"/><Default Extension="xml" ContentType="application/xml"/><Override PartName="/word/document.xml" ContentType="{CT}.document.main+xml"/><Override PartName="/word/styles.xml" ContentType="{CT}.styles+xml"/>{numbering}<Override PartName="/word/settings.xml" ContentType="{CT}.settings+xml"/>{font_table}<Override PartName="/word/header1.xml" ContentType="{CT}.header+xml"/><Override PartName="/word/footer1.xml" ContentType="{CT}.footer+xml"/><Override PartName="/docProps/core.xml" ContentType="application/vnd.openxmlformats-package.core-properties+xml"/></Types>"#
     )
 }
 
@@ -30,10 +34,11 @@ fn core(title: &str) -> String {
     )
 }
 
-fn document_rels(look: &Look) -> String {
+fn document_rels(look: &Look, fonts: bool) -> String {
+    let font_table = if fonts { format!(r#"<Relationship Id="rIdFT" Type="{REL}/fontTable" Target="fontTable.xml"/>"#) } else { String::new() };
     let numbering = if matches!(look, Look::Doc) { format!(r#"<Relationship Id="rIdN" Type="{REL}/numbering" Target="numbering.xml"/>"#) } else { String::new() };
     format!(
-        r#"{DECL}<Relationships xmlns="http://schemas.openxmlformats.org/package/2006/relationships"><Relationship Id="rIdS" Type="{REL}/styles" Target="styles.xml"/>{numbering}<Relationship Id="rIdT" Type="{REL}/settings" Target="settings.xml"/><Relationship Id="rIdH1" Type="{REL}/header" Target="header1.xml"/><Relationship Id="rIdF1" Type="{REL}/footer" Target="footer1.xml"/></Relationships>"#
+        r#"{DECL}<Relationships xmlns="http://schemas.openxmlformats.org/package/2006/relationships"><Relationship Id="rIdS" Type="{REL}/styles" Target="styles.xml"/>{numbering}<Relationship Id="rIdT" Type="{REL}/settings" Target="settings.xml"/>{font_table}<Relationship Id="rIdH1" Type="{REL}/header" Target="header1.xml"/><Relationship Id="rIdF1" Type="{REL}/footer" Target="footer1.xml"/></Relationships>"#
     )
 }
 
@@ -125,15 +130,28 @@ fn hdr(tag: &str, content: &str) -> String {
     format!("{DECL}<w:{tag} {W}>{content}</w:{tag}>")
 }
 
+/// The faces the document's text needs for its non-Latin scripts (`script.rs`), for the font table.
+fn used_fonts(doc: &Document) -> BTreeSet<&'static str> {
+    let paragraphs = doc.header.iter().chain(doc.footer.iter()).chain(doc.table.rows.iter().flat_map(|r| r.cells.iter().flat_map(|c| c.paragraphs.iter())));
+    let mut used = BTreeSet::new();
+    for i in paragraphs.flat_map(|p| p.inlines.iter()) {
+        if let Inline::Text(t, _) = i {
+            used.extend(script::segments(t).into_iter().filter_map(|s| s.script.map(|i| i.font)));
+        }
+    }
+    used
+}
+
 /// The package's parts in archive order.
 pub fn package(doc: &Document) -> Vec<(String, Vec<u8>)> {
     let x = String::into_bytes;
+    let font_table = script::font_table(&used_fonts(doc), W, DECL);
     let mut parts = vec![
-        ("[Content_Types].xml".into(), x(content_types(&doc.look))),
+        ("[Content_Types].xml".into(), x(content_types(&doc.look, font_table.is_some()))),
         ("_rels/.rels".into(), x(root_rels())),
         ("docProps/core.xml".into(), x(core(&doc.title))),
         ("word/document.xml".into(), x(document(doc))),
-        ("word/_rels/document.xml.rels".into(), x(document_rels(&doc.look))),
+        ("word/_rels/document.xml.rels".into(), x(document_rels(&doc.look, font_table.is_some()))),
         ("word/styles.xml".into(), x(styles(doc))),
     ];
     // the DOC look's list styles point at numbering definitions: the part DOC's own writer makes
@@ -141,6 +159,9 @@ pub fn package(doc: &Document) -> Vec<(String, Vec<u8>)> {
         parts.push(("word/numbering.xml".into(), x(doc_look::docx::numbering_xml())));
     }
     parts.push(("word/settings.xml".into(), x(settings(&doc.look))));
+    if let Some(t) = font_table {
+        parts.push(("word/fontTable.xml".into(), x(t)));
+    }
     parts.push(("word/header1.xml".into(), x(hdr("hdr", &paragraphs_or_empty(&doc.header)))));
     parts.push(("word/footer1.xml".into(), x(hdr("ftr", &paragraphs_or_empty(&doc.footer)))));
     parts

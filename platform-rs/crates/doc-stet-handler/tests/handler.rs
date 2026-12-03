@@ -217,7 +217,7 @@ async fn the_document_has_a_table_per_word_a_repeating_header_row_cant_split_tex
     let mut text_rows = 0;
     for (t, e) in tables.iter().zip(entries) {
         let grid: Vec<&str> = kids(kids(*t, "tblGrid")[0], "gridCol").iter().map(|c| c.attribute((doc_ns(), "w")).unwrap()).collect();
-        assert_eq!(grid, ["4387", "4387", "975"]);
+        assert_eq!(grid, ["4159", "4159", "924"], "45/45/10 of the text column and a cell margin each side");
         let rows = kids(*t, "tr");
         assert_eq!(rows.len(), 1 + 2 * e["passage_entries"].as_array().unwrap().len());
         let pr = |r: roxmltree::Node, name: &str| kids(r, "trPr").iter().any(|p| kids(*p, name).len() == 1);
@@ -234,17 +234,18 @@ async fn the_document_has_a_table_per_word_a_repeating_header_row_cant_split_tex
         }
     }
     assert!(text_rows >= 8);
-    assert!(body_xml.contains(r#"<w:pStyle w:val="Heading1"/>"#));
+    assert!(body_xml.contains(r#"<w:pStyle w:val="Heading2"/>"#) && !body_xml.contains("Heading1"), "the word is DOC's Heading 2, left aligned");
+    assert!(body_xml.contains(r#"<w:tblInd w:w="-108" w:type="dxa"/>"#), "the cell text of the first column starts at the margin");
     // a marked-up reference: its bold word is a bold run, the rest explicitly not bold
     assert!(body_xml.contains(r#"<w:rPr><w:b/></w:rPr><w:t xml:space="preserve">God</w:t>"#) && body_xml.contains(r#"<w:rPr><w:b w:val="0"/></w:rPr>"#), "the marked-up row");
     // the first section ends in a paragraph that carries the header and footer, the ruled page is A4 and a leader tab, the document ends in its own sectPr
     assert!(body_xml.contains(r#"<w:pgSz w:w="11906" w:h="16838"/>"#));
-    assert!(body_xml.contains(r#"<w:tab w:val="right" w:leader="underscore" w:pos="9746"/>"#));
+    assert!(body_xml.contains(r#"<w:tab w:val="right" w:leader="underscore" w:pos="9026"/>"#));
     assert_eq!(body_xml.matches("<w:sectPr>").count(), 2, "two sections");
     let header = xml(&docx, "word/header1.xml");
     assert!(header.contains("EN/ES-419") && header.contains(job["header_phrase"].as_str().unwrap()), "{header}");
     let footer = xml(&docx, "word/footer1.xml");
-    assert!(footer.contains(job["footer_text"].as_str().unwrap()) && footer.contains("PAGE") && footer.contains(r#"w:pos="3095307""#), "{footer}");
+    assert!(footer.contains(job["footer_text"].as_str().unwrap()) && footer.contains("PAGE") && !footer.contains("w:pos=") && footer.contains(r#"<w:pStyle w:val="Footer"/>"#), "the footer takes the style's stops (the margins'): {footer}");
 }
 
 fn doc_ns() -> &'static str {
@@ -252,13 +253,13 @@ fn doc_ns() -> &'static str {
 }
 
 #[tokio::test]
-async fn the_default_set_is_as_built_plus_the_bridge_text_so_its_key_carries_the_suffix_and_double_spacing_reaches_the_cells() {
+async fn the_default_set_is_as_built_plus_the_bridge_text_and_the_bullet_styles_so_its_key_carries_the_suffix_and_double_spacing_reaches_the_cells() {
     let dir = tempfile::tempdir().unwrap();
     let h = handler(dir.path(), Compat::default(), FakeGit(Arc::new(AtomicUsize::new(0))));
     let key = h.make(noop, &payload("en", "es-419"), &run()).await.unwrap();
     assert!(key.starts_with("en-es-419_stet_b2e30a4169c2_c") && key.len() == "en-es-419_stet_b2e30a4169c2_c".len() + 8, "{key}");
     let (job, _) = read(dir.path(), &key);
-    assert_eq!(job["compat"], json!(["bridge_aware_lookup"]));
+    assert_eq!(job["compat"], json!(["bridge_aware_lookup", "bullet_styles"]));
     // double line spacing: a request of its own (the key hashes it), every text paragraph of the text rows has `line=480`
     let spaced = h.make(noop, &json!({"lang0_code": "en", "lang1_code": "es-419", "use_increased_line_spacing": true}).to_string(), &run()).await.unwrap();
     assert_ne!(spaced, key);

@@ -29,6 +29,8 @@ pub enum TabKind {
     Left,
     Center,
     Right,
+    /// `w:val="clear"`: removes the stop the paragraph's style has at this position.
+    Clear,
 }
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]

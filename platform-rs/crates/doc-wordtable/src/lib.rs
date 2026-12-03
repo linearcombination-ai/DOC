@@ -7,6 +7,7 @@
 mod body;
 pub mod model;
 mod parts;
+pub mod script;
 pub mod stet;
 
 pub use model::*;

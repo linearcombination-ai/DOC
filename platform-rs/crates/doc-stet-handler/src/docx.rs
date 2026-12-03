@@ -1,47 +1,60 @@
-//! The STET job as a Word document (stage 6): the mapping from [`StetDocJob`] to `doc_wordtable::stet::StetDocument`, the shell side of the writer as for Passages.
-//! The writer makes no content decision and reads no clock; everything the document says is in the job. What this module decides is what **DOC's Python**
-//! (`stet/domain/document_generator.py: generate_docx`, `stet/utils/docx_utils.py`) decides in the layout, reproduced to the letter (the captain's call, round 8:
-//! STET exactly as DOC traditionally makes it, the python-docx look, not DOC's):
+//! The STET job as a Word document (stage 6, look changed in stage 7): the mapping from [`StetDocJob`] to `doc_wordtable::stet::StetDocument`, the shell side of the
+//! writer as for Passages. The writer makes no content decision and reads no clock; everything the document says is in the job. What this module decides is what
+//! **DOC's Python** (`stet/domain/document_generator.py: generate_docx`, `stet/utils/docx_utils.py`) decides about the *content* of the layout, reproduced to the letter:
 //!
-//! * per word a `Heading 1`, the definition (paragraphs and `List Bullet` items), a `Table Grid` table of 4387 + 4387 + 975 twips (45/45/10 % of 6.77 inches),
-//!   a header row that repeats (`tblHeader`), per passage a reference row (bold, the badge bold italic) and a text row (`cantSplit`) with the source text, the target
-//!   text and a vertically centred `☐`; the text paragraphs double spaced when asked;
+//! * per word a heading, the definition (paragraphs and `List Bullet` items), a `Table Grid` table of three columns (45, 45 and 10 %), a header row that repeats
+//!   (`tblHeader`), per passage a reference row (bold, the badge bold italic) and a text row (`cantSplit`) with the source text, the target text and a vertically centred
+//!   `☐`; the text paragraphs double spaced when asked;
 //! * the **source** column bolds the keywords (`\b(k1|k2)\b`, case-insensitive: the bolded phrases of the fourth column, else the words) and keeps the white space
 //!   `html4docx` leaves: a verse of several paragraphs (poetry) has a space after the first and a space before and after each of the others, so two spaces between
 //!   lines; a marked-up reference (`<b>`) is copied as its runs, each with an explicit bold or not-bold;
 //! * the **target** column is stripped, each paragraph's text its own run, with nothing between them (as built);
-//! * `reduce_spacing_around_tables`: the paragraph before a table has no space after, the paragraph after one no space before;
-//! * the header (the phrase and `LANG0/LANG1`, grey), the footer (page number, grey date) with the tab stops Python writes in EMU where twips belong (`3095307`
-//!   and `6189895`, as built), then a section break and a closing page of 29 tab lines with a right leader stop at 9746 twips for note taking.
+//! * a section break and a closing page of tab lines with a right leader stop at the margin for note taking.
 //!
-//! **The one difference from Python on the page is its size**: both sections are A4 exactly (11906 x 16838 twips); python-docx's `Inches(8.27) x Inches(11.69)` is
-//! 11909 x 16834. The other numbers (the columns, the header's and the footer's tab stops) are the ones Python computed from its page, kept as built.
+//! **The look is DOC's** (the captain's call, round 9: STET adopts the look and feel Passages has; `doc-wordtable`'s `stet` writer takes the styles table, numbering and
+//! page of `doc-look`): A4 with 1 inch margins, Noto Sans 12 pt, the word as `Heading 2` (left aligned, bold, black), the same `Header` and `Footer` styles and the same
+//! header and footer paragraphs as the Passages document: no colour of their own, the page number centred and the "Generated on" time at the right margin (the
+//! style's stops are the margins', so they are right for A4; Python's EMU-in-twips footer stops are gone). Differences from Python that are the look, each listed by
+//! name in `ci/stet_docx_compare.py`: the page and margins, the column widths (the same proportions of the narrower page), the heading style, the spacing rules
+//! (`reduce_spacing_around_tables` is not applied: the look's paragraph spacing is the gap), the header and footer paragraphs, the styles, a table placed with its cell
+//! text on the margin, and the fonts of non-Latin scripts.
 
 use doc_stet::job::JobEntry;
 use doc_stet::markdown::{Block, Inline as Md};
 use doc_stet::pytext::{is_py_word, py_strip};
 use doc_stet::{PassageEntry, StetDocJob};
 use doc_wordtable::stet::{self as w, Align, Leader, LineRule, Section, Spacing, StetDocument, Tab};
-use doc_wordtable::{Page, TabKind, WordTableError};
+use doc_wordtable::{Look, Page, TabKind, WordTableError};
 use regex::{Regex, RegexBuilder};
 
-/// The three columns, in twips: 45 %, 45 % and 10 % of the printable width python-docx computed (`Inches(8.27) - 2 * Inches(0.75)`).
-pub const COLUMN_WIDTHS: [u32; 3] = [4387, 4387, 975];
-/// A4, exactly.
-const A4: (u32, u32) = (11906, 16838);
-const GREY: &str = "A9A9A9";
-/// The header's right tab stop: `left_margin + usable_width * 0.75` on python-docx's page, in twips.
-const HEADER_TAB: u32 = 8212;
-/// The footer's two stops: python-docx's `add_footer` writes `usable_width / 2` and `usable_width - 720` in EMU (`Length`) where `w:pos` wants twips. The width is
-/// python-docx's page (11909 twips) less its 1080-twip margins at the time of the call, times 635 EMU a twip: 6190615.
-const FOOTER_USABLE_EMU: u32 = (11909 - 2 * 1080) * 635;
-const FOOTER_TABS: (u32, u32) = (FOOTER_USABLE_EMU / 2, FOOTER_USABLE_EMU - 720);
-/// The closing page: A4 with 54 pt margins, 24 pt lines.
-const LINED_MARGIN: u32 = 1080;
+/// A table cell's left and right margin (Word's default, the `Table Grid` style's): the table's outline is this far outside the text column on each side, so the
+/// text of the first and the last cell lines up with the margins like the heading and the definition.
+const CELL_MARGIN: u32 = 108;
+/// The word's heading: DOC's `Heading 2` (left aligned, bold, black; `Heading 1` is DOC's centred resource title) with the space above a new word needs.
+const HEADING_STYLE: &str = "Heading2";
+const HEADING_BEFORE: u32 = 360;
+/// The closing page: 24 pt lines.
 const LINE_TWIPS: u32 = 480;
 
-fn page(margin: u32) -> Page {
-    Page { width: A4.0, height: A4.1, top: margin, right: margin, bottom: margin, left: margin, header: 720, footer: 720 }
+fn look_page() -> Page {
+    Look::Doc.page()
+}
+
+/// The text column of DOC's page, in twips (A4 less two inches: 9026).
+fn text_width() -> u32 {
+    Look::Doc.usable_width()
+}
+
+/// The three columns, in twips: 45 %, 45 % and 10 % of the table, which is the text column and a cell margin on each side (so the cell text fills the column).
+pub fn column_widths() -> [u32; 3] {
+    let total = text_width() + 2 * CELL_MARGIN;
+    let a = (total * 45 + 50) / 100;
+    [a, a, total - 2 * a]
+}
+
+/// The tab stop the `Header` style has at the centre (half the text column, 4513 twips), cleared in the header paragraph so the one tab goes to the right margin.
+fn header_center_stop() -> u32 {
+    text_width() / 2
 }
 
 fn props(bold: Option<bool>, italic: bool) -> w::RunProps {
@@ -274,7 +287,7 @@ fn text_cell(inlines: Vec<w::Inline>, width: u32, double: bool) -> w::Cell {
 }
 
 fn table(job: &StetDocJob, entry: &JobEntry) -> w::Table {
-    let [wa, wb, wc] = COLUMN_WIDTHS;
+    let [wa, wb, wc] = column_widths();
     let spaced = job.compat.iter().any(|f| f == "spaced_flat_text");
     let mut rows = vec![w::Row { cells: vec![bold_cell(&job.column_headers[0], wa, None), bold_cell(&job.column_headers[1], wb, None), bold_cell(&job.column_headers[2], wc, Some(Align::Center))], header: true, cant_split: false }];
     for p in &entry.entry.passage_entries {
@@ -287,34 +300,15 @@ fn table(job: &StetDocJob, entry: &JobEntry) -> w::Table {
             cant_split: true,
         });
     }
-    w::Table { grid: COLUMN_WIDTHS.to_vec(), rows }
-}
-
-/// `reduce_spacing_around_tables`: the paragraph before a table has no space after, the paragraph after a table none before.
-fn reduce_spacing_around_tables(body: &mut [w::Block]) {
-    let mut previous: Option<usize> = None;
-    for i in 0..body.len() {
-        let is_table = matches!(body[i], w::Block::Table(_));
-        if let Some(j) = previous {
-            if is_table {
-                if let w::Block::Paragraph(p) = &mut body[j] {
-                    p.spacing.after = Some(0);
-                }
-            } else if matches!(body[j], w::Block::Table(_)) {
-                if let w::Block::Paragraph(p) = &mut body[i] {
-                    p.spacing.before = Some(0);
-                }
-            }
-        }
-        previous = Some(i);
-    }
+    w::Table { indent: -i32::try_from(CELL_MARGIN).unwrap_or(0), grid: column_widths().to_vec(), rows }
 }
 
 /// The ruled page: one paragraph of tab lines (a right stop at the margin with a line leader), `num_lines - 1` tabs with a break between each.
 fn lined_paragraph() -> w::Paragraph {
-    let usable_width = A4.0 - 2 * LINED_MARGIN;
-    let usable_height = A4.1 - 2 * LINED_MARGIN;
-    let tabs = usable_height / LINE_TWIPS - 1;
+    let p = look_page();
+    let usable_width = text_width();
+    let usable_height = p.height.saturating_sub(p.top).saturating_sub(p.bottom);
+    let tabs = (usable_height / LINE_TWIPS).saturating_sub(1);
     let mut inlines = Vec::new();
     for i in 0..tabs {
         inlines.push(w::Inline::Tab);
@@ -332,33 +326,32 @@ fn lined_paragraph() -> w::Paragraph {
 
 /// The document of a job.
 pub fn stet_document(job: &StetDocJob) -> StetDocument {
-    let grey = |size: Option<u32>| w::RunProps { color: Some(GREY.into()), size_half_points: size, ..w::RunProps::default() };
+    // the header and the footer are the Passages document's: `Header` and `Footer` styles with no colour of their own; the footer's page number sits on the style's
+    // centre stop and the time (10 pt) on its right stop
     let header = vec![
         w::Paragraph { style: Some("Header".into()), ..w::Paragraph::default() },
         w::Paragraph {
-            tabs: vec![Tab { kind: TabKind::Right, pos: HEADER_TAB, leader: None }],
-            align: Some(Align::Left),
-            inlines: vec![run(&job.header_phrase, grey(Some(24))), w::Inline::Tab, run(&format!("{}/{}", job.lang0_code.to_uppercase(), job.lang1_code.to_uppercase()), grey(None))],
+            style: Some("Header".into()),
+            tabs: vec![Tab { kind: TabKind::Clear, pos: header_center_stop(), leader: None }],
+            inlines: vec![run(&job.header_phrase, w::RunProps::default()), w::Inline::Tab, run(&format!("{}/{}", job.lang0_code.to_uppercase(), job.lang1_code.to_uppercase()), w::RunProps::default())],
             ..w::Paragraph::default()
         },
     ];
     let footer = vec![w::Paragraph {
         style: Some("Footer".into()),
-        tabs: vec![Tab { kind: TabKind::Center, pos: FOOTER_TABS.0, leader: None }, Tab { kind: TabKind::Right, pos: FOOTER_TABS.1, leader: None }],
-        inlines: vec![w::Inline::Tab, w::Inline::Field { instr: "PAGE".into(), cached: "1".into(), props: w::RunProps::default() }, w::Inline::Tab, run(&job.footer_text, grey(Some(20)))],
+        inlines: vec![w::Inline::Tab, w::Inline::Field { instr: "PAGE".into(), cached: "1".into(), props: w::RunProps::default() }, w::Inline::Tab, run(&job.footer_text, w::RunProps { size_half_points: Some(20), ..w::RunProps::default() })],
         ..w::Paragraph::default()
     }];
     let mut body: Vec<w::Block> = Vec::new();
     for entry in &job.entries {
-        body.push(w::Block::Paragraph(w::Paragraph { style: Some("Heading1".into()), inlines: vec![run(&entry.heading, w::RunProps::default())], ..w::Paragraph::default() }));
+        body.push(w::Block::Paragraph(w::Paragraph { style: Some(HEADING_STYLE.into()), spacing: Spacing { before: Some(HEADING_BEFORE), ..Spacing::default() }, inlines: vec![run(&entry.heading, w::RunProps::default())], ..w::Paragraph::default() }));
         body.extend(definition(&entry.definition_blocks).into_iter().map(w::Block::Paragraph));
         body.push(w::Block::Table(table(job, entry)));
     }
     // the first section ends here (python-docx's `add_section` leaves an empty paragraph carrying the section's properties), then the ruled page
-    body.push(w::Block::Paragraph(w::Paragraph { section: Some(Section { page: page(1440), header_footer: true }), ..w::Paragraph::default() }));
+    body.push(w::Block::Paragraph(w::Paragraph { section: Some(Section { page: look_page(), header_footer: true }), ..w::Paragraph::default() }));
     body.push(w::Block::Paragraph(lined_paragraph()));
-    reduce_spacing_around_tables(&mut body);
-    StetDocument { title: job.header_phrase.clone(), header, footer, body, page: page(LINED_MARGIN) }
+    StetDocument { title: job.header_phrase.clone(), header, footer, body, page: look_page() }
 }
 
 /// The docx of a job.
@@ -410,21 +403,15 @@ mod tests {
     }
 
     #[test]
-    fn spacing_around_tables_is_python_s() {
-        let p = || w::Block::Paragraph(w::Paragraph::default());
-        let t = || w::Block::Table(w::Table { grid: vec![1], rows: vec![] });
-        let mut body = vec![p(), p(), t(), p(), p(), t(), p()];
-        reduce_spacing_around_tables(&mut body);
-        let sp = |i: usize| match &body[i] { w::Block::Paragraph(p) => (p.spacing.before, p.spacing.after), _ => (None, None) };
-        assert_eq!((sp(0), sp(1), sp(3), sp(4), sp(6)), ((None, None), (None, Some(0)), (Some(0), None), (None, Some(0)), (Some(0), None)));
-    }
-
-    #[test]
-    fn the_footer_stops_are_python_s_emu_values_and_the_closing_page_has_29_tab_lines() {
-        assert_eq!(FOOTER_TABS, (3_095_307, 6_189_895));
+    fn the_table_fills_the_text_column_with_its_cell_text_on_the_margin_and_the_ruled_page_has_29_lines() {
+        let cols = column_widths();
+        assert_eq!(cols.iter().sum::<u32>(), text_width() + 216, "{cols:?}");
+        assert_eq!((cols[0], cols[1]), (4159, 4159));
+        assert_eq!(text_width(), 9026, "A4 less 1 inch margins");
         let l = lined_paragraph();
-        assert_eq!(l.inlines.iter().filter(|i| matches!(i, w::Inline::Tab)).count(), 29);
-        assert_eq!(l.inlines.iter().filter(|i| matches!(i, w::Inline::Break)).count(), 28);
-        assert_eq!(l.tabs[0].pos, 9746);
+        assert_eq!(l.inlines.iter().filter(|i| matches!(i, w::Inline::Tab)).count(), 28);
+        assert_eq!(l.inlines.iter().filter(|i| matches!(i, w::Inline::Break)).count(), 27);
+        assert_eq!(l.tabs[0].pos, 9026);
+        assert_eq!(header_center_stop(), 4513);
     }
 }

@@ -64,13 +64,19 @@ Package parts (`[Content_Types].xml`, `_rels/.rels`, `word/document.xml`, `word/
 (`pStyle, keepNext, keepLines, pageBreakBefore, tabs, spacing, jc` and `rStyle, i, color, sz, vertAlign`), the page set-up (`pgSz`, `pgMar`, `cols`, `docGrid`), the
 fields, and its own typed error. Nothing of it is shared back into `doc-docx`.
 
-## 2b. The STET writer (stage 6): `doc_wordtable::stet`
+## 2b. The STET writer (stage 6, DOC's look since stage 7): `doc_wordtable::stet`, and `script`
 
-A second, pure writer beside the Passages one: `StetDocument` to the bytes of a `.docx` (`parts` and `write`). It makes python-docx's **default template look**, not DOC's:
-Cambria body, `Heading 1`, `List Bullet` with its numbering, `Table Grid` (one table per word), a repeating header row (`tblHeader`), `cantSplit` text rows, a vertically
-centred checkbox cell, runs with explicit bold or not-bold, a section break to a ruled closing page, header and footer parts (tab stops, a `PAGE` field) and the Word 2010
-settings python-docx writes. It makes no content decision (the handler's `docx.rs` maps the job to it) and reads no clock. Tested in `tests/stet.rs`; its structure
-against DOC's Python is compared in CI by `ci/stet_docx_compare.py` (11 of 11 documents; the allow-list is A4 and white space inside source cells).
+A second, pure writer beside the Passages one: `StetDocument` to the bytes of a `.docx` (`parts` and `write`). Since stage 7 (the captain's call, round 9) it has **DOC's look**,
+like the Passages document: the styles table, numbering, settings base and A4 page of `doc-look`, the same `Header` and `Footer` styles, a word as `Heading 2`, `List Bullet`,
+`Table Grid` (one table per word, borders; the style is the one addition to DOC's table), a repeating header row (`tblHeader`), `cantSplit` text rows, a vertically centred
+checkbox cell, runs with explicit bold or not-bold, a section break to a ruled closing page. The table is `tblW` its grid, `tblInd` one cell margin outside the margin, with
+Word 2013's compatibility mode written in the settings, so the **cell text starts on the left margin** like the headings and the definitions (`docs/STET-LOOK-AND-SCRIPTS.md`).
+It makes no content decision (the handler's `docx.rs` maps the job to it) and reads no clock. Tested in `tests/stet.rs`; its content against DOC's Python is compared in CI by
+`ci/stet_docx_compare.py` (11 of 11 documents; the allow-list names every look difference).
+
+`script.rs` (both writers): the script of a piece of text, and for the scripts Word draws from another font slot than the Latin one (Indic, Arabic, Hebrew, Thai, Khmer,
+Burmese, Tibetan; CJK; Ethiopic, Georgian, Armenian) the face, the language and the slot (`w:rFonts`, `w:lang`, the `Cs` twins of bold, italic and size); a `word/fontTable.xml` with
+each face and its macOS alternative as `w:altName` is added when a document names one. A Latin document is unchanged.
 
 ## 3. Dependency direction (enforced by `ci/check_deps.py`)
 
