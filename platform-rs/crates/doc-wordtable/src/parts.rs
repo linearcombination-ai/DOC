@@ -5,10 +5,10 @@ use doc_docx::base::{escape, escape_attr};
 use crate::body::{paragraphs_or_empty, table};
 use crate::model::{CharStyle, Document, Look};
 
-const W: &str = r#"xmlns:w="http://schemas.openxmlformats.org/wordprocessingml/2006/main" xmlns:r="http://schemas.openxmlformats.org/officeDocument/2006/relationships""#;
-const REL: &str = "http://schemas.openxmlformats.org/officeDocument/2006/relationships";
-const CT: &str = "application/vnd.openxmlformats-officedocument.wordprocessingml";
-const DECL: &str = r#"<?xml version="1.0" encoding="UTF-8" standalone="yes"?>"#;
+pub(crate) const W: &str = r#"xmlns:w="http://schemas.openxmlformats.org/wordprocessingml/2006/main" xmlns:r="http://schemas.openxmlformats.org/officeDocument/2006/relationships""#;
+pub(crate) const REL: &str = "http://schemas.openxmlformats.org/officeDocument/2006/relationships";
+pub(crate) const CT: &str = "application/vnd.openxmlformats-officedocument.wordprocessingml";
+pub(crate) const DECL: &str = r#"<?xml version="1.0" encoding="UTF-8" standalone="yes"?>"#;
 
 fn content_types(look: &Look) -> String {
     let numbering = if matches!(look, Look::Doc) { format!(r#"<Override PartName="/word/numbering.xml" ContentType="{CT}.numbering+xml"/>"#) } else { String::new() };
@@ -58,10 +58,15 @@ fn document(doc: &Document) -> String {
 fn settings(look: &Look) -> String {
     match look {
         Look::Doc => format!(r#"{DECL}<w:settings {W}><w:defaultTabStop w:val="720"/></w:settings>"#),
-        Look::PythonDocx { .. } => format!(
-            r#"{DECL}<w:settings {W}><w:defaultTabStop w:val="720"/><w:characterSpacingControl w:val="doNotCompress"/><w:compat><w:useFELayout/><w:compatSetting w:name="compatibilityMode" w:uri="http://schemas.microsoft.com/office/word" w:val="14"/><w:compatSetting w:name="overrideTableStyleFontSizeAndJustification" w:uri="http://schemas.microsoft.com/office/word" w:val="1"/><w:compatSetting w:name="enableOpenTypeFeatures" w:uri="http://schemas.microsoft.com/office/word" w:val="1"/><w:compatSetting w:name="doNotFlipMirrorIndents" w:uri="http://schemas.microsoft.com/office/word" w:val="1"/></w:compat></w:settings>"#
-        ),
+        Look::PythonDocx { .. } => python_docx_settings(),
     }
+}
+
+/// python-docx's template settings: Word 2010 compatibility mode (the line spacing and table metrics of that mode). Shared with the STET writer.
+pub(crate) fn python_docx_settings() -> String {
+    format!(
+        r#"{DECL}<w:settings {W}><w:defaultTabStop w:val="720"/><w:characterSpacingControl w:val="doNotCompress"/><w:compat><w:useFELayout/><w:compatSetting w:name="compatibilityMode" w:uri="http://schemas.microsoft.com/office/word" w:val="14"/><w:compatSetting w:name="overrideTableStyleFontSizeAndJustification" w:uri="http://schemas.microsoft.com/office/word" w:val="1"/><w:compatSetting w:name="enableOpenTypeFeatures" w:uri="http://schemas.microsoft.com/office/word" w:val="1"/><w:compatSetting w:name="doNotFlipMirrorIndents" w:uri="http://schemas.microsoft.com/office/word" w:val="1"/></w:compat></w:settings>"#
+    )
 }
 
 /// One caller's character style.

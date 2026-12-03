@@ -77,6 +77,14 @@ impl Compat {
             tight_notes: false,
         }
     }
+    /// The set STET runs with when nothing says otherwise (captain, round 8): DOC's Python plus one decision, **the text of a bridge under every member verse**
+    /// ([`Compat::bridge_aware_lookup`]; Python prints nothing for a verse inside a bridge). Every other register entry stays as built. `as_built()` is still
+    /// Python exactly, for the comparisons with it; `-bridge_aware_lookup` on this set is `as_built()`.
+    pub const fn standard() -> Compat {
+        let mut c = Compat::as_built();
+        c.bridge_aware_lookup = true;
+        c
+    }
     pub const fn fixed() -> Compat {
         Compat {
             accumulate_verses: true,
@@ -143,7 +151,7 @@ impl Compat {
         Ok(self)
     }
 
-    /// `DOC_STET_MODE` (`as_built` by default, the captain's call) and `DOC_STET_COMPAT` (the individual flags on top of it).
+    /// `DOC_STET_MODE` (unset: [`Compat::standard`], DOC's Python plus the bridge text; `as_built`: Python exactly; `fixed`: every repair) and `DOC_STET_COMPAT` (the individual flags on top of it).
     pub fn from_env() -> Result<Compat, CompatError> {
         Compat::from_values(std::env::var("DOC_STET_MODE").ok().as_deref(), std::env::var("DOC_STET_COMPAT").ok().as_deref())
     }
@@ -152,7 +160,7 @@ impl Compat {
     /// files pass empty strings for an unset variable).
     pub fn from_values(mode: Option<&str>, flags: Option<&str>) -> Result<Compat, CompatError> {
         let base = match mode.map(str::trim).filter(|m| !m.is_empty()) {
-            None => Compat::as_built(),
+            None => Compat::standard(),
             Some(m) if m.eq_ignore_ascii_case("as_built") => Compat::as_built(),
             Some(m) if m.eq_ignore_ascii_case("fixed") => Compat::fixed(),
             Some(other) => return Err(CompatError::UnknownMode(other.to_string())),
@@ -189,7 +197,7 @@ impl Compat {
 
 impl Default for Compat {
     fn default() -> Self {
-        Compat::as_built()
+        Compat::standard()
     }
 }
 
@@ -212,9 +220,15 @@ mod tests {
 
     #[test]
     fn mode_and_flags_from_values() {
-        assert_eq!(Compat::from_values(None, None), Ok(Compat::as_built()));
+        assert_eq!(Compat::from_values(None, None), Ok(Compat::standard()), "nothing set: the default set (as built plus the bridge text)");
+        assert_eq!(Compat::from_values(Some(""), Some("")), Ok(Compat::standard()), "the compose files pass empty strings for an unset variable");
+        assert_eq!(Compat::from_values(Some("as_built"), None), Ok(Compat::as_built()), "as_built is Python exactly");
+        assert_eq!(Compat::from_values(None, Some("-bridge_aware_lookup")), Ok(Compat::as_built()), "the default set less the bridge flag is Python exactly");
         assert_eq!(Compat::from_values(Some("fixed"), None), Ok(Compat::fixed()));
         assert_eq!(Compat::from_values(Some("as_built"), Some("  ")), Ok(Compat::as_built()), "an empty list is no override");
+        assert_eq!(Compat::standard().on(), vec!["bridge_aware_lookup"]);
+        assert_eq!(Compat::default(), Compat::standard());
+        assert!(!Compat::standard().bullet_styles, "the bullet styles flag stays off by default");
         assert_eq!(Compat::from_values(Some(""), Some("bullet_styles")).map(|c| c.bullet_styles), Ok(true));
         assert_eq!(Compat::from_values(Some("loose"), None), Err(CompatError::UnknownMode("loose".into())));
         assert!(Compat::fixed().verse().bridge_aware_lookup && Compat::fixed().verse().spaced_flat_text && !Compat::fixed().verse().middle_chapters);

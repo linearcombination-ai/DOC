@@ -7,7 +7,7 @@ use crate::model::{Cell, Document, Inline, Paragraph, Row, RunProps, Table, TabK
 use crate::WordTableError;
 
 /// XML 1.0 forbids most control characters; a verse text that carries one must not make the document unreadable.
-fn xml_text(s: &str) -> String {
+pub(crate) fn xml_text(s: &str) -> String {
     let clean: String = s.chars().filter(|c| matches!(*c, '\t' | '\n' | '\r' | '\u{20}'..='\u{D7FF}' | '\u{E000}'..='\u{FFFD}' | '\u{10000}'..='\u{10FFFF}')).collect();
     escape(&clean)
 }
