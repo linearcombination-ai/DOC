@@ -1288,6 +1288,8 @@ jobs:
           if [ -n "$U" ]; then
             $PY exec -T worker python3 -c "import requests,sys; r=requests.post('http://usfmparserapi:80/api/converter/convert', json={'InputFile': sys.argv[1], 'OutputFile': sys.argv[1]+'.diag.html'}); print('sidecar', r.status_code, r.text[:80])" "$U"
             $PY exec -T worker cat "$U.diag.html" > ci-out/abu/py-abu_reg_1th_1.html
+            # controls: a trivial chapter (can the sidecar write there?) and the chapter in two variants; the script runs inside the worker
+            $PY exec -T worker python3 - "$U" < platform-rs/ci/abu_sidecar.py
           fi
           ( cd platform-rs
             for f in $(docker compose exec -T worker-apps find / \( -ipath '*abu*' -a -iname '*1th*.usfm' \) -not -path '/proc/*' 2>/dev/null | tr -d '\r'); do
