@@ -1,15 +1,19 @@
-//! The handler of the job kind `stet.docx` (stage 5: the job, not yet the document). The flow is DOC's `generate_docx_document` for STET as stages with the legacy
-//! progress strings: parse the request, answer from the cache when the job is fresh, read the language's Word file (`stet_<lang0>.docx` in `STET_DIR`) with the
-//! doc-wordread reader, read both languages' book lists from the catalog, decide the USFM types, locate and clone the repositories of the books the references
-//! name, read and repair the USFM, build the entries with the core (`doc-stet`) and make the job.
+//! The handler of the job kind `stet.docx`. The flow is DOC's `generate_docx_document` for STET as stages with the legacy progress strings: parse the request, answer
+//! from the cache when the document is fresh, read the language's Word file (`stet_<lang0>.docx` in `STET_DIR`) with the doc-wordread reader, read both languages' book
+//! lists from the catalog, decide the USFM types, locate and clone the repositories of the books the references name, read and repair the USFM, build the entries with
+//! the core (`doc-stet`), make the job, write the Word document (`docx`, over `doc-wordtable`) and send it by email when the request has an address.
 //!
-//! **Output**: `<key>.job.json` (the [`StetDocJob`]: entries with definition blocks, passages and badges, the strings of the source language, the resolved flag set)
-//! and `<key>.findings.json`, in the worker's output directory. The job's result string is the key, as for DOC's documents; the key is DOC's in `as_built`
-//! (`stet_request_key`), with `_c<8 hex>` of the flag differences otherwise. The Word document is stage 6: nothing here writes one, and the email (which carries
-//! the document) is not sent yet; a request with an address gets the finding `email_waits_for_writer`.
-//! **Cache**: a job file younger than the caching period is served again, not rebuilt (`file_needs_update`, on the job file for now).
+//! **Output**: `stet_<key>.docx` (the name DOC's Python gives it) with `<key>.job.json` (the [`StetDocJob`]: entries with definition blocks, passages and badges, the
+//! strings of the source language, the resolved flag set) and `<key>.findings.json`, all in the worker's output directory. The job's result string is the key, as for
+//! DOC's documents; the key is DOC's in `as_built`, with `_c<8 hex>` of the flag differences otherwise (the default set has one: the bridge text).
+//! **Cache**: a document younger than the caching period is served again, not rebuilt. **Email** (the captain's call, round 5 and 8): sent whenever the request has an
+//! address, whether the document is made or served from the cache. It is DOC's task-idempotent step (`doc_jobs::email`), exactly as Passages does it: at most once per
+//! *task*, so a retry or a redelivery of one job never sends twice, while another request for the same cached document (another task) sends again. A retry after a
+//! refused send finds the document (fresh) and goes through the same step; a failed send is the finding `email_not_sent` and the document is still delivered.
 //! **Failures**: a language without STET strings, a missing source file, and a language with no USFM resource in a document that has passages (DOC's `KeyError`)
 //! fail the job permanently; an unreachable catalog or repository is a retry.
+
+pub mod docx;
 
 use std::collections::HashMap;
 use std::path::PathBuf;
@@ -19,10 +23,13 @@ use std::time::Duration;
 use doc_app::App;
 use doc_contract::Mode;
 use doc_jobs::clock::Clock;
+use doc_jobs::email::{self, Delivery, EmailConfig, Mail};
 use doc_jobs::model::{JobError, Progress};
 use doc_jobs::output::{write_atomic, Dirs};
 use doc_jobs::pipeline::{find_usfm, UsfmFound};
 use doc_jobs::runner::{Handler, JobCtx};
+use doc_jobs::seam::validate_docx_file;
+use doc_jobs::store::JobStore;
 use doc_lookup::booklist;
 use doc_lookup::locator::{self, RepoRef};
 use doc_lookup::reader::{RepoReader, Workspace};
@@ -33,29 +40,55 @@ use serde_json::{json, Value};
 use tracing::info;
 
 pub const KIND_STET: &str = "stet.docx";
+const DOCX_MIME: &str = "application/vnd.openxmlformats-officedocument.wordprocessingml.document";
 
 #[derive(Clone, Debug)]
 pub struct StetConfig {
     pub dirs: Dirs,
     /// DOC's `STET_DIR`: where `stet_<lang>.docx` lives.
     pub stet_dir: PathBuf,
-    /// `ASSET_CACHING_PERIOD`: a job file younger than this is served again, not rebuilt.
+    /// `ASSET_CACHING_PERIOD`: a document younger than this is served again, not rebuilt.
     pub fresh_for: Duration,
     pub locate: Duration,
     pub provision: Duration,
-    /// The resolved flag set (`DOC_STET_MODE`, `DOC_STET_COMPAT`); `as_built` unless the operator says otherwise.
+    /// The resolved flag set (`DOC_STET_MODE`, `DOC_STET_COMPAT`); [`Compat::standard`] (as built plus the bridge text) unless the operator says otherwise.
     pub compat: Compat,
     pub clock: Clock,
+    /// DOC's `SEND_EMAIL` and SMTP settings; `None` sends nothing.
+    pub email: Option<EmailConfig>,
+    pub email_body_template: Option<PathBuf>,
 }
 
-pub struct StetHandler<C: Catalog, A: Acquirer> {
+pub struct StetHandler<C: Catalog, A: Acquirer, S: JobStore> {
     pub app: Arc<App<C, A>>,
+    /// The job store: the email step claims its once-per-task record there.
+    pub store: Arc<S>,
     pub cfg: StetConfig,
+}
+
+/// What of the running job the email step needs (the task's identity makes the email once per task).
+#[derive(Clone, Debug)]
+pub struct RunInfo {
+    pub task_id: String,
+    pub attempt: u32,
+    pub max_attempts: u32,
+}
+
+impl RunInfo {
+    /// A job that is run once, outside a worker (tests, tools).
+    pub fn once(task_id: &str) -> RunInfo {
+        RunInfo { task_id: task_id.to_string(), attempt: 1, max_attempts: 1 }
+    }
 }
 
 /// Where the job JSON of a request lives.
 pub fn job_path(dirs: &Dirs, key: &str) -> PathBuf {
     dirs.output.join(format!("{key}.job.json"))
+}
+
+/// Where the document of a request lives: `stet_<key>.docx`, the name DOC's Python gives it (`docx_filepath(key, "stet_")`).
+pub fn docx_path(dirs: &Dirs, key: &str) -> PathBuf {
+    dirs.output.join(format!("stet_{key}.docx"))
 }
 
 fn finding_json(f: &Finding) -> Value {
@@ -66,15 +99,45 @@ fn info_finding(code: &str, message: String, lang: Option<&str>) -> Value {
     json!({"code": code, "severity": "info", "message": message, "lang": lang})
 }
 
-impl<C: Catalog, A: Acquirer> StetHandler<C, A> {
-    /// DOC's `file_needs_update`, on the job file: it must exist, be younger than the caching period and be whole JSON.
+impl<C: Catalog, A: Acquirer, S: JobStore> StetHandler<C, A, S> {
+    /// DOC's `file_needs_update`, tightened as the DOC pipeline's: the document must exist, be younger than the caching period and be a whole zip.
     async fn fresh(&self, key: &str) -> bool {
-        let path = job_path(&self.cfg.dirs, key);
+        let path = docx_path(&self.cfg.dirs, key);
         let Ok(meta) = tokio::fs::metadata(&path).await else { return false };
-        if meta.modified().ok().and_then(|m| m.elapsed().ok()).is_none_or(|age| age >= self.cfg.fresh_for) {
-            return false;
+        meta.modified().ok().and_then(|m| m.elapsed().ok()).is_some_and(|age| age < self.cfg.fresh_for) && validate_docx_file(&path).await.is_ok()
+    }
+
+    /// The email step, as DOC's pipeline has it: once per task, a failure is a finding (the document is still delivered), a store that is down is a retry.
+    async fn send_email(&self, run: &RunInfo, to: &str, key: &str, path: &std::path::Path) -> Result<Option<Value>, JobError> {
+        let Some(cfg) = self.cfg.email.as_ref().filter(|c| c.enabled) else { return Ok(None) };
+        let body = email::email_body(self.cfg.email_body_template.as_deref(), key);
+        let mail = Mail { to, message_id: format!("{}.{key}", run.task_id), body, attachment: Some((path, DOCX_MIME)) };
+        let owner = format!("{}#a{}", run.task_id, run.attempt);
+        match email::deliver(&*self.store, cfg, &run.task_id, &owner, &mail, run.attempt >= run.max_attempts).await {
+            Delivery::RetryLater(m) => Err(JobError::transient("email_retry", m)),
+            Delivery::InDoubt => Ok(Some(json!({"code": "email_in_doubt", "severity": "warning", "message": "an earlier attempt may have sent the email; it was not sent again"}))),
+            Delivery::Failed(m) => Ok(Some(json!({"code": "email_not_sent", "severity": "warning", "message": m}))),
+            Delivery::Sent | Delivery::AlreadySent | Delivery::Skipped => Ok(None),
         }
-        tokio::fs::read(&path).await.ok().is_some_and(|b| serde_json::from_slice::<Value>(&b).is_ok())
+    }
+
+    /// The email of a request, for a document just made and for one served from the cache alike. The document is the file on disk (the cache's own); the result of
+    /// the step is kept in the findings file under `email_*` codes, replacing an earlier run's (a cache hit after a failed send that now succeeds clears it). An `Err`
+    /// is a retry of the job (relay down on a non-final attempt, store down): the document stays, and the retry finds it fresh and comes back here.
+    async fn email_step(&self, run: &RunInfo, to: &str, key: &str) -> Result<(), JobError> {
+        let finding = self.send_email(run, to, key, &docx_path(&self.cfg.dirs, key)).await?;
+        let path = self.cfg.dirs.findings_path(key);
+        let Ok(bytes) = tokio::fs::read(&path).await else { return Ok(()) };
+        let Ok(mut findings) = serde_json::from_slice::<Vec<Value>>(&bytes) else { return Ok(()) };
+        let before = findings.len();
+        findings.retain(|f| !f["code"].as_str().is_some_and(|c| c.starts_with("email_")));
+        let changed = findings.len() != before || finding.is_some();
+        findings.extend(finding);
+        if changed {
+            let b = serde_json::to_vec_pretty(&findings).map_err(|e| JobError::permanent("job_serialize", e.to_string()))?;
+            write_atomic(&path, &b).await?;
+        }
+        Ok(())
     }
 
     /// One language's `(code, name)` book list, USFM resources only (`book_codes_for_lang_from_usfm_only`), as DOC has it: a failure DOC swallows into an empty
@@ -89,7 +152,7 @@ impl<C: Catalog, A: Acquirer> StetHandler<C, A> {
     }
 
     /// The whole job. `progress` publishes the legacy status strings (the runner's context, or nothing in a test).
-    pub async fn make(&self, progress: impl Fn(Progress) -> std::pin::Pin<Box<dyn std::future::Future<Output = ()> + Send>>, payload: &str) -> Result<String, JobError> {
+    pub async fn make(&self, progress: impl Fn(Progress) -> std::pin::Pin<Box<dyn std::future::Future<Output = ()> + Send>>, payload: &str, run: &RunInfo) -> Result<String, JobError> {
         progress(Progress::ReceivingRequest).await;
         let req: StetRequest = serde_json::from_str(payload).map_err(|e| JobError::permanent("invalid_request", e.to_string()))?;
         // the address is not part of the request model or of the cache key (DOC's `email_address` is a separate argument of the task)
@@ -97,7 +160,11 @@ impl<C: Catalog, A: Acquirer> StetHandler<C, A> {
         let compat = &self.cfg.compat;
         let key = stet_key(&req, compat);
         if self.fresh(&key).await {
-            info!(key = %key, "cache hit: a fresh job exists");
+            info!(key = %key, "cache hit: a fresh document exists");
+            if let Some(to) = &email_to {
+                progress(Progress::SendingEmail).await;
+                self.email_step(run, to, &key).await?;
+            }
             return Ok(key);
         }
         tokio::fs::create_dir_all(&self.cfg.dirs.output).await.map_err(|e| JobError::transient("output_io", e.to_string()))?;
@@ -105,9 +172,6 @@ impl<C: Catalog, A: Acquirer> StetHandler<C, A> {
         doc_stet::strings_for(&req.lang0_code).map_err(|e| JobError::permanent("invalid_request", e.to_string()))?;
 
         let mut findings: Vec<Value> = vec![info_finding("compat_flags", format!("stet flag set: [{}] (differences from as_built)", compat.differences_from_as_built().join(", ")), None)];
-        if email_to.is_some() {
-            findings.push(info_finding("email_waits_for_writer", "the request has an email address; the document is made by stage 6, and the email carries it, so nothing is sent yet".to_string(), None));
-        }
 
         // the source file
         let file = self.cfg.stet_dir.join(format!("stet_{}.docx", req.lang0_code));
@@ -213,22 +277,31 @@ impl<C: Catalog, A: Acquirer> StetHandler<C, A> {
         let entries = built.entries.len();
         let job = build_job(&req, built, &NowParts { year, month, day, hour, minute, second }, compat).map_err(|e| JobError::permanent("invalid_request", e.to_string()))?;
 
+        progress(Progress::ConvertingToDocx).await;
+        let docx_bytes = docx::stet_docx(&job).map_err(|e| JobError::permanent("docx_render", e.to_string()))?;
         let job_bytes = serde_json::to_vec_pretty(&job).map_err(|e| JobError::permanent("job_serialize", e.to_string()))?;
         let findings_bytes = serde_json::to_vec_pretty(&findings).map_err(|e| JobError::permanent("job_serialize", e.to_string()))?;
-        // the findings first: the job's freshness is the cache's answer, so it is written last
+        // the findings and the job first: the document's freshness is the cache's answer, so it is written last
         write_atomic(&self.cfg.dirs.findings_path(&key), &findings_bytes).await?;
         write_atomic(&job_path(&self.cfg.dirs, &key), &job_bytes).await?;
-        info!(key = %key, entries, findings = findings.len(), warnings, errors, bytes = job_bytes.len(), "stet job written");
+        write_atomic(&docx_path(&self.cfg.dirs, &key), &docx_bytes).await?;
+        info!(key = %key, entries, findings = findings.len(), warnings, errors, bytes = docx_bytes.len(), "stet document written");
+        if let Some(to) = &email_to {
+            progress(Progress::SendingEmail).await;
+            // the findings of this run are already written; the step adds its own to the file (and takes an earlier run's email finding out)
+            self.email_step(run, to, &key).await?;
+        }
         Ok(key)
     }
 }
 
-impl<C: Catalog, A: Acquirer> Handler for StetHandler<C, A> {
+impl<C: Catalog, A: Acquirer, S: JobStore> Handler for StetHandler<C, A, S> {
     async fn run(&self, ctx: JobCtx) -> Result<String, JobError> {
         let progress = |p: Progress| -> std::pin::Pin<Box<dyn std::future::Future<Output = ()> + Send>> {
             let ctx = ctx.clone();
             Box::pin(async move { ctx.progress(p).await })
         };
-        self.make(progress, &ctx.payload).await
+        let run = RunInfo { task_id: ctx.task_id.clone(), attempt: ctx.attempt, max_attempts: ctx.max_attempts };
+        self.make(progress, &ctx.payload, &run).await
     }
 }
