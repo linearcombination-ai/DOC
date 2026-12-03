@@ -4,7 +4,7 @@
 
 The worker, started with DOC_JOBD_DUMP_PARTS=1, writes beside every served `<key>.docx` a `<key>.docx-job.json` holding exactly the writer's inputs:
 {"book_name", "title1", "title2", "year", "parts"}. This script reads every `*.docx-job.json` in OUTPUT_DIR, runs `python/docx/gen_docx.build(parts, book_name,
-title1, title2, year)` and compares the Python package with `<key>.docx` PART BY PART: the same part names in the same order, every part byte-equal. The zip
+title1, title2, year)` and compares the Python package with `<key>.docx` PART BY PART: the same part names in the same order, every part byte-equal. A served package with a font table (text of a script the Latin face lacks, stage 8) is also compared with its script markup removed (`without_script_fonts`); the zip
 containers are never compared (they differ). One line per key, then a summary. Exit 1 on any difference, on a missing or unreadable `<key>.docx`, or when fewer
 than --min jobs were found. Standard library only (the generator is imported from python/docx). mypy --strict clean, no typing.Any.
 """
@@ -14,6 +14,7 @@ from __future__ import annotations
 import argparse
 import io
 import json
+import re
 import sys
 import zipfile
 from pathlib import Path
@@ -43,6 +44,48 @@ def first_difference(python: list[tuple[str, bytes]], served: list[tuple[str, by
             at = next((i for i, (x, y) in enumerate(zip(a, b)) if x != y), min(len(a), len(b)))
             return f"part {name} differs at byte {at} (python {len(a)} bytes, served {len(b)} bytes)"
     return None
+
+
+RPR = re.compile(r"<w:rPr>(.*?)</w:rPr>", re.S)
+SCRIPT_TAGS = re.compile(r"<w:(?:rFonts|rtl|cs|lang)(?: [^>]*)?/>")
+MERGE = re.compile(r'(<w:r>(?:<w:rPr>(?:(?!</w:rPr>).)*</w:rPr>)?)<w:t xml:space="preserve">([^<]*)</w:t></w:r>\1<w:t xml:space="preserve">', re.S)
+SCRIPT_RUN = re.compile(r'<w:r><w:rPr>(?:(?!</w:rPr>).)*?<w:rFonts [^>]*w:cs="([^"]*)"[^>]*/>(?:(?!</w:rPr>).)*</w:rPr><w:t[^>]*>([^<]*)</w:t>', re.S)
+
+
+def _strip_rpr(m: re.Match[str]) -> str:
+    inner = SCRIPT_TAGS.sub("", m.group(1))
+    return f"<w:rPr>{inner}</w:rPr>" if inner else ""
+
+
+def _merge_runs(xml: str) -> str:
+    previous = None
+    while previous != xml:
+        previous = xml
+        xml = MERGE.sub(lambda m: f'{m.group(1)}<w:t xml:space="preserve">{m.group(2)}', xml)
+    return xml
+
+
+def without_script_fonts(parts: list[tuple[str, bytes]]) -> tuple[list[tuple[str, bytes]], list[str]]:
+    """The package as the Python generator would write it, when the Rust writer's script-font mechanism (stage 8: text of a script the Latin face lacks names a face Word has
+    for it) is the only addition: no `word/fontTable.xml`, no `w:rFonts`/`w:rtl`/`w:cs`/`w:lang` inside the run properties of the body and the headers, the runs
+    split at script boundaries joined again. Returns the parts and a line per script run found (face and text), to say which text was given a face."""
+    found: list[str] = []
+    out: list[tuple[str, bytes]] = []
+    for name, data in parts:
+        if name == "word/fontTable.xml":
+            continue
+        run_part = name == "word/document.xml" or (name.startswith("word/header") and name.endswith(".xml"))
+        if run_part:
+            text = data.decode("utf-8")
+            found += [f"{face}: {t[:40]}" for face, t in SCRIPT_RUN.findall(text)]
+            text = _merge_runs(RPR.sub(_strip_rpr, text))
+            data = text.encode("utf-8")
+        elif name == "[Content_Types].xml":
+            data = re.sub(rb'<Override PartName="/word/fontTable.xml"[^>]*/>', b"", data)
+        elif name == "word/_rels/document.xml.rels":
+            data = re.sub(rb'<Relationship [^>]*fontTable[^>]*/>', b"", data)
+        out.append((name, data))
+    return out, found
 
 
 def load_job(path: Path) -> tuple[list[dict[str, object]], str, str, str, int]:
@@ -80,7 +123,15 @@ def compare_dir(out_dir: Path) -> list[tuple[str, str | None]]:
         try:
             parts, book, title1, title2, year = load_job(job)
             python_pkg, _warnings = gen_docx.build(parts, book, title1, title2, year)
-            problem = first_difference(package_parts(python_pkg), package_parts(served.read_bytes()))
+            py_parts, rs_parts = package_parts(python_pkg), package_parts(served.read_bytes())
+            problem = first_difference(py_parts, rs_parts)
+            if problem is not None and any(n == "word/fontTable.xml" for n, _ in rs_parts):
+                plain, found = without_script_fonts(rs_parts)
+                again = first_difference([(n, _merge_runs(d.decode("utf-8")).encode("utf-8") if n == "word/document.xml" else d) for n, d in py_parts], plain)
+                for line in found[:12]:
+                    print(f"  script run in {key}: {line}")
+                print(f"  script runs in {key}: {len(found)}; without the script fonts: {'identical' if again is None else again}")
+                problem = None if again is None else f"{problem}; and without the script fonts: {again}"
         except (ValueError, OSError, zipfile.BadZipFile, KeyError) as e:
             problem = f"cannot compare: {e}"
         results.append((key, problem))
