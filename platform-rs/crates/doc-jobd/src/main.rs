@@ -151,7 +151,7 @@ async fn run<S: JobStore>(store: Arc<S>, store_kind: &'static str, cfg: JobdConf
         }
     };
     info!(flags = ?passages_compat.on(), "passages flag set resolved");
-    // the STET flag set, resolved once as well (DOC_STET_MODE: as_built by default, the captain's call; DOC_STET_COMPAT: single flags on top, e.g. bullet_styles)
+    // the STET flag set, resolved once as well (DOC_STET_MODE unset: as built plus the bridge text, the captain's call; as_built: Python exactly; DOC_STET_COMPAT: single flags on top, e.g. bullet_styles)
     let stet_compat = match doc_stet::Compat::from_env() {
         Ok(c) => c,
         Err(e) => {
@@ -169,7 +169,7 @@ async fn run<S: JobStore>(store: Arc<S>, store_kind: &'static str, cfg: JobdConf
         let swept = pc.dirs.sweep_scratch(cfg.runner.job_ceiling * 2);
         info!(swept, output = %pc.dirs.output.display(), "worker starting; scratch of dead attempts removed");
         // the DOC pipeline serves the DOC kinds; `passages.docx` is served by the Passages handler (the Word document, with the job JSON and the findings
-        // file next to it); `stet.docx` is served by the STET handler (stage 5: the job JSON and the findings file; the Word document is stage 6). A kind that
+        // file next to it); `stet.docx` is served by the STET handler (stage 6: the Word document, the job JSON, the findings file and the email). A kind that
         // is an app kind but has no handler fails permanently and says so
         let passages = doc_passages_handler::PassagesHandler {
             app: app.clone(),
@@ -187,6 +187,7 @@ async fn run<S: JobStore>(store: Arc<S>, store_kind: &'static str, cfg: JobdConf
         };
         let stet = doc_stet_handler::StetHandler {
             app: app.clone(),
+            store: store.clone(),
             cfg: doc_stet_handler::StetConfig {
                 dirs: pc.dirs.clone(),
                 stet_dir: std::path::PathBuf::from(std::env::var("DOC_STET_DIR").unwrap_or_else(|_| "backend/stet/data".to_string())),
@@ -195,6 +196,8 @@ async fn run<S: JobStore>(store: Arc<S>, store_kind: &'static str, cfg: JobdConf
                 provision: pc.stages.provision,
                 compat: stet_compat,
                 clock: pc.clock.clone(),
+                email: pc.email.clone(),
+                email_body_template: pc.email_body_template.clone(),
             },
         };
         let handler = Arc::new(Dispatch {
