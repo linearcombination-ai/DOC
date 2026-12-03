@@ -1,6 +1,6 @@
 #!/usr/bin/env bash
 # Operations scenarios against the running compose stack (run in the directory of docker-compose.yml, after the stack is healthy):
-#   OUT=ci-out SOAK_MINUTES=8 bash ci/ops.sh [scenario ...]        scenarios: limits apps drain kill engine valkey api burst rollback soak   (default: all, in that order)
+#   OUT=ci-out SOAK_MINUTES=8 bash ci/ops.sh [scenario ...]        scenarios: limits apps appkill drain kill engine valkey api burst rollback soak   (default: all, in that order)
 # One line per check: PASS/FAIL name seconds detail. Exit 1 if any FAIL. Evidence (logs, JSON) goes to $OUT/ops-*.
 # The scenarios are the P6 fault tests carried over to containers: SIGTERM drain, SIGKILL mid-job (docker kill and a crash inside the container), Valkey restart, API crash, burst, soak, rollback.
 set -uo pipefail
@@ -53,7 +53,16 @@ until_state() { # task id, state substring, timeout: wait until the job reports 
   done
   return 1
 }
-ALL=(limits apps drain kill engine valkey api burst rollback soak)
+until_app() { # task id, stet|passages, timeout: wait until the app job has left the queue and is working (its progress string is any state but PENDING)
+  local deadline=$(( $(now) + $3 )) st
+  while [ "$(now)" -lt "$deadline" ]; do
+    st=$(curl -fsS --max-time 10 "$API/$2/task_status/$1" 2>/dev/null | python3 -c 'import sys,json; d=json.load(sys.stdin); print(d["state"])' 2>/dev/null)
+    case "$st" in ""|PENDING|"Receiving request"|SUCCESS|FAILURE) ;; *) echo "$st"; return 0;; esac
+    sleep 0.3
+  done
+  echo "(not seen working)"; return 1
+}
+ALL=(limits apps appkill drain kill engine valkey api burst rollback soak)
 LIST=("$@"); [ "${#LIST[@]}" -eq 0 ] && LIST=("${ALL[@]}")
 want() { for w in "${LIST[@]}"; do [ "$w" = "$1" ] && return 0; done; return 1; }
 
@@ -86,6 +95,45 @@ if want apps; then
   docker compose start worker-apps >/dev/null 2>&1; wait_running worker-apps 120
   id=$(lg submit doc 8); with_apps_up=$(lg wait "$id" 180 | python3 -c 'import sys,json; print(json.load(sys.stdin)["state"])' 2>/dev/null)
   if [ "$with_apps_down" = SUCCESS ] && [ "$with_apps_up" = SUCCESS ]; then pass doc-with-apps-worker-down-and-up "$(( $(now) - t ))" "a DOC document is made with worker-apps stopped ($with_apps_down) and running ($with_apps_up)"; else bad doc-with-apps-worker-down-and-up "$(( $(now) - t ))" "stopped=$with_apps_down running=$with_apps_up"; fi
+fi
+
+# ---------------------------------------------------------------------------------------------------------------------------------------------
+# Stage 8: a STET job and a Passages job in flight on the apps worker (DOC_JOBD_KINDS=stet.docx,passages.docx) while it is killed, twice: `docker kill -s KILL` (a manual
+# stop: started again by hand) and a crash of the process inside the container (the restart policy acts). Both documents must arrive (retry, lease, fencing: the jobs of
+# the other worker are untouched), a DOC document made on the other worker meanwhile must arrive too, and a repeated request must be a cache hit with the same key.
+if want appkill; then
+  appstate() { python3 -c 'import sys,json; print(json.load(sys.stdin)["state"])' 2>/dev/null; }
+  wait_app() { lg wait "$1" "$2" "$3" | appstate; } # task id, timeout, stet|passages
+  for how in kill crash; do
+    t=$(now)
+    sid=$(lg submit stet $([ "$how" = kill ] && echo 0 || echo 4) 2>/dev/null) || sid=$(lg submit stet 0)
+    pid=$(lg submit passages $([ "$how" = kill ] && echo 0 || echo 1))
+    sst=$(until_app "$sid" stet 90); pst=$(until_app "$pid" passages 90)
+    echo "appkill($how): stet $sid in '$sst', passages $pid in '$pst' when worker-apps is killed"
+    if [ "$how" = kill ]; then docker kill -s KILL "$(cid worker-apps)" >/dev/null 2>&1; before=0
+    else before=$(restart_count worker-apps); crash worker-apps '^/usr/local/bin/doc-jobd'; fi
+    k0=$(now)
+    if [ "$how" = kill ]; then
+      restarted=no; for _ in $(seq 1 15); do sleep 2; [ "$(docker inspect -f '{{.State.Status}}' "$(cid worker-apps)" 2>/dev/null)" = running ] && { restarted=yes; break; }; done
+      [ "$restarted" = no ] && docker compose start worker-apps >/dev/null 2>&1
+    else
+      restarted=no; for _ in $(seq 1 30); do sleep 2; [ "$(restart_count worker-apps)" != "$before" ] && [ "$(docker inspect -f '{{.State.Status}}' "$(cid worker-apps)" 2>/dev/null)" = running ] && { restarted=yes; break; }; done
+    fi
+    wait_running worker-apps 120
+    # a DOC document on the other worker, made while the apps worker was down and coming back
+    did=$(lg submit doc $(( 30 + $([ "$how" = kill ] && echo 0 || echo 1) ))); dstate=$(lg wait "$did" 240 | appstate)
+    sres=$(wait_app "$sid" 600 stet); pres=$(wait_app "$pid" 600 passages)
+    docker compose logs --no-color --timestamps worker-apps > "$OUT/ops-appkill-$how-worker-apps.log" 2>&1
+    if [ "$sres" = SUCCESS ] && [ "$pres" = SUCCESS ] && [ "$dstate" = SUCCESS ]; then
+      pass "appkill-$how-midjob-recovery" "$(( $(now) - t ))" "STET $sres (was '$sst') and Passages $pres (was '$pst') arrived after worker-apps was killed ($how); DOC document on the other worker $dstate; policy restarted by itself: $restarted"
+    else bad "appkill-$how-midjob-recovery" "$(( $(now) - t ))" "stet=$sres passages=$pres doc=$dstate"; fi
+    # the same request again is the cached document: same key, and no new work
+    t=$(now)
+    sid2=$(lg submit stet $([ "$how" = kill ] && echo 0 || echo 4)); sres2=$(wait_app "$sid2" 120 stet)
+    k1=$(curl -fsS "$API/stet/task_status/$sid" | python3 -c 'import sys,json; print(json.load(sys.stdin).get("result"))' 2>/dev/null)
+    k2=$(curl -fsS "$API/stet/task_status/$sid2" | python3 -c 'import sys,json; print(json.load(sys.stdin).get("result"))' 2>/dev/null)
+    if [ "$sres2" = SUCCESS ] && [ -n "$k1" ] && [ "$k1" = "$k2" ]; then pass "appkill-$how-cache-hit" "$(( $(now) - t ))" "the repeated STET request returned the same document key ($k1)"; else bad "appkill-$how-cache-hit" "$(( $(now) - t ))" "keys '$k1' and '$k2', state $sres2"; fi
+  done
 fi
 
 # ---------------------------------------------------------------------------------------------------------------------------------------------
