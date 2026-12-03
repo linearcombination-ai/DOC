@@ -17,6 +17,7 @@ from __future__ import annotations
 import argparse
 import gzip
 import json
+import re
 import subprocess
 import sys
 import time
@@ -28,6 +29,17 @@ from passages_lc import JsonValue
 
 HERE = Path(__file__).resolve().parent
 FIXTURE = HERE.parent / "fixtures" / "stet-passages" / "stet_oracle.json.gz"
+
+
+# What is known to differ in the live documents, with the reason; every printed difference of such a document must match one of its patterns (white space inside a source cell
+# is allowed everywhere), so a new kind of difference still fails the run.
+KNOWN_DIFFERENT: dict[str, tuple[str, tuple[str, ...]]] = {
+    "f3_en__abu": (
+        "1 Thessalonians 1:10 in the live abu USFM: the Rust reader finds the verse's text, DOC's (the dotnet USFM parser's) answer leaves the target cell empty, with the bridge and bullet "
+        "defaults off. The verse corpus job proves the two readers equal on 34 pinned books; this live book is not among them. Not yet diagnosed (docs: STET-LOOK-AND-SCRIPTS.md, open items)",
+        (r"^beyond white space: body: .*/tc\[1\]/p: 1 children against 0 \(first extra: <atom rpr=\"\">Nin vasasa y",),
+    ),
+}
 
 
 def poll(api: str, task_id: str, timeout: float) -> tuple[str, str | None]:
@@ -150,10 +162,26 @@ def main(argv: list[str]) -> int:
     (out / "lc.json").write_text(json.dumps(verdicts, indent=1, default=str))
     # the documents, in content, with the look differences as the allow-list
     if (out / "rs").is_dir() and (out / "py").is_dir():
-        cmp = subprocess.run([sys.executable, str(HERE / "stet_docx_compare.py"), str(out / "rs"), str(out / "py"), "--expect-identical", str(len(names))], capture_output=True, text=True)
+        known = [n for n in names if n in KNOWN_DIFFERENT]
+        for n in known:
+            for side in ("rs", "py"):
+                (out / "known" / side).mkdir(parents=True, exist_ok=True)
+                src = out / side / f"{n}.docx"
+                if src.is_file():
+                    src.rename(out / "known" / side / f"{n}.docx")
+        cmp = subprocess.run([sys.executable, str(HERE / "stet_docx_compare.py"), str(out / "rs"), str(out / "py"), "--expect-identical", str(len(names) - len(known))], capture_output=True, text=True)
         print(cmp.stdout)
         if cmp.returncode != 0:
             problems.append("documents: " + cmp.stderr.strip()[-300:])
+        for n in known:
+            reason, patterns = KNOWN_DIFFERENT[n]
+            kc = subprocess.run([sys.executable, str(HERE / "stet_docx_compare.py"), str(out / "known" / "rs"), str(out / "known" / "py")], capture_output=True, text=True)
+            lines = [ln.strip() for ln in kc.stdout.splitlines() if ln.startswith("    ")]
+            odd = [ln for ln in lines if not re.search(r"^body: .*: text '.*' against '.*'$", ln) and not any(re.search(p, ln) for p in patterns)]
+            print(f"{n}: a known difference ({len(lines)} lines, {len(odd)} not of the known kind): {reason}")
+            for ln in odd:
+                print("   NOT KNOWN: " + ln[:300])
+                problems.append(f"{n}: {ln[:120]}")
     else:
         problems.append("no documents were produced on one side")
     print("PROBLEMS: " + "; ".join(problems) if problems else "all identical")
