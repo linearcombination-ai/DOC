@@ -354,9 +354,7 @@ jobs:
       - name: Report
         if: always()
         run: |
-          { echo '### Verse model against DOC Python'; echo '```'; grep -E '^(typed books|verses in the oracle|join )' ../ci-out/verse-report.txt || echo "no report"; echo '```'; } >> "$GITHUB_STEP_SUMMARY"
-          { echo '### Passages Word documents: structure of the Rust writer against DOC Python'; echo '```'; tail -24 ../ci-out/passages-docx-compare.txt 2>/dev/null || echo "no comparison"; echo '```'; } >> "$GITHUB_STEP_SUMMARY"
-          { echo '### STET Word documents: structure of the Rust writer against DOC Python'; echo '```'; tail -24 ../ci-out/stet-docx-compare.txt 2>/dev/null || echo "no comparison"; echo '```'; } >> "$GITHUB_STEP_SUMMARY"
+          { echo '### Verse model against DOC Python'; echo '```'; grep -E '^(typed books|verses in the oracle|join )' ../ci-out/verse-report.txt || echo "no report"; echo '```'; echo '### Passages Word documents: structure of the Rust writer against DOC Python'; echo '```'; tail -24 ../ci-out/passages-docx-compare.txt 2>/dev/null || echo "no comparison"; echo '```'; echo '### STET Word documents: structure of the Rust writer against DOC Python'; echo '```'; tail -24 ../ci-out/stet-docx-compare.txt 2>/dev/null || echo "no comparison"; echo '```'; } >> "$GITHUB_STEP_SUMMARY"
       - uses: actions/upload-artifact@v4
         if: always()
         with:
