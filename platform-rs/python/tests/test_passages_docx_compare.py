@@ -151,7 +151,8 @@ def test_every_look_difference_is_reported_without_the_allow_list_and_none_with_
     assert strict and any(d.startswith("body:") for d in strict) and any("defaults/body font" in d for d in strict), strict
     assert pdc.compare(rust, py, ALL) == []
     # each allowance is needed: take one away and its difference shows
-    assert sorted(pdc.allowances_used(rust, py)) == sorted(ALL)
+    # (script-fonts is needed only by a document with a non-Latin run: the Arabic one of the corpus, checked by the comparison itself)
+    assert sorted(pdc.allowances_used(rust, py)) == sorted(ALL - {"script-fonts"})
 
 
 def test_the_allow_list_does_not_hide_the_table_or_the_keep_together_properties(tmp_path: Path) -> None:

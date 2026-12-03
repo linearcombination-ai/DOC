@@ -121,6 +121,9 @@ def drop_relationship_ids(body: El) -> None:
 def drop_page_setup(body: El) -> None:
     for sect in (e for e in walk(body) if e.tag == "sectPr"):
         sect.kids = [k for k in sect.kids if k.tag not in ("pgSz", "pgMar")]
+    # the ruled line's right tab is the text width of the page (9026 on DOC's A4, 9746 on Python's 0.75 inch margins): a page measure like the margins
+    for tab in (e for e in walk(body) if e.tag == "tab" and e.attrs.get("leader") == "underscore"):
+        tab.attrs.pop("pos", None)
 
 
 def drop_table_placement(body: El) -> None:
