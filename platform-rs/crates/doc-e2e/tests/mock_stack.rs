@@ -90,6 +90,7 @@ async fn start() -> (S, Api) {
     let app = Router::new()
         .route("/documents", post(submit))
         .route("/documents_docx", post(submit))
+        .route("/stet/documents_docx", post(submit))
         .route("/task_status/{id}", get(status))
         .route("/language_codes_and_names", get(|| async { Json(json!([["en", "English"]])) }))
         .route("/chapters_in_books", get(|| async { Json(json!({"gen": 50})) }))

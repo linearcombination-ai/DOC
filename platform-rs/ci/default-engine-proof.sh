@@ -10,10 +10,10 @@ log="$OUT/worker-default-engine.log"
 docker compose logs --no-color worker > "$log" 2>&1
 fail() { echo "FAIL default engine: $*"; exit 1; }
 
-# 1. exactly the seven services (the second worker serves the STET and Passages kinds; the Passages UI is its own service)
+# 1. exactly the eight services (the second worker serves the STET and Passages kinds; the Passages and STET UIs are their own services)
 services=$(docker compose ps --services | sort | tr '\n' ' ')
 echo "running services: $services"
-[ "$services" = "api frontend frontend-passages gateway valkey worker worker-apps " ] || fail "the running services are not exactly api frontend frontend-passages gateway valkey worker worker-apps: $services"
+[ "$services" = "api frontend frontend-passages frontend-stet gateway valkey worker worker-apps " ] || fail "the running services are not exactly api frontend frontend-passages frontend-stet gateway valkey worker worker-apps: $services"
 
 # 2. the documents: docx by the core, PDF by Prince run directly, no fallback
 grep -q 'docx written by the core' "$log" || fail "no docx was written by the core"
