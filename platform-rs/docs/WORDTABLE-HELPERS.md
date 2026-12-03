@@ -64,6 +64,14 @@ Package parts (`[Content_Types].xml`, `_rels/.rels`, `word/document.xml`, `word/
 (`pStyle, keepNext, keepLines, pageBreakBefore, tabs, spacing, jc` and `rStyle, i, color, sz, vertAlign`), the page set-up (`pgSz`, `pgMar`, `cols`, `docGrid`), the
 fields, and its own typed error. Nothing of it is shared back into `doc-docx`.
 
+## 2b. The STET writer (stage 6): `doc_wordtable::stet`
+
+A second, pure writer beside the Passages one: `StetDocument` to the bytes of a `.docx` (`parts` and `write`). It makes python-docx's **default template look**, not DOC's:
+Cambria body, `Heading 1`, `List Bullet` with its numbering, `Table Grid` (one table per word), a repeating header row (`tblHeader`), `cantSplit` text rows, a vertically
+centred checkbox cell, runs with explicit bold or not-bold, a section break to a ruled closing page, header and footer parts (tab stops, a `PAGE` field) and the Word 2010
+settings python-docx writes. It makes no content decision (the handler's `docx.rs` maps the job to it) and reads no clock. Tested in `tests/stet.rs`; its structure
+against DOC's Python is compared in CI by `ci/stet_docx_compare.py` (11 of 11 documents; the allow-list is A4 and white space inside source cells).
+
 ## 3. Dependency direction (enforced by `ci/check_deps.py`)
 
 ```

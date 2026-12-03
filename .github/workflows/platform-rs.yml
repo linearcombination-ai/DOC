@@ -138,7 +138,7 @@ jobs:
         working-directory: platform-rs
         run: |
           MYPYPATH=python/docx mypy --strict e2e/e2e_remote.py ci/check_compose.py ci/check_build_paths.py ci/e2e_table.py ci/loadgen.py ci/stats_summary.py \
-            ci/docx_check.py ci/docx_pages.py ci/docx_real.py ci/docx_single.py ci/docx_compare.py ci/native_parity.py ci/pdf_look_check.py ci/look_golden.py ci/docx_golden.py ci/gen_entities.py ci/check_deps.py ci/passages_docx_compare.py ci/passages_lc.py ci/wordread_oracle.py ci/gen_verse_oracle.py ci/gen_stet_tables.py ci/gen_stet_oracle.py ci/check_frontend_fence.py python/pdf_look.py python/pdfcheck.py python/tests/docx_fixture.py python/tests/test_docx_items.py python/tests/test_docx_pages.py python/tests/test_docx_compare.py python/tests/test_passages_docx_compare.py python/tests/test_native_parity.py python/tests/test_pdf_look.py
+            ci/docx_check.py ci/docx_pages.py ci/docx_real.py ci/docx_single.py ci/docx_compare.py ci/native_parity.py ci/pdf_look_check.py ci/look_golden.py ci/docx_golden.py ci/gen_entities.py ci/check_deps.py ci/passages_docx_compare.py ci/stet_docx_compare.py ci/passages_lc.py ci/wordread_oracle.py ci/gen_verse_oracle.py ci/gen_stet_tables.py ci/gen_stet_oracle.py ci/check_frontend_fence.py python/pdf_look.py python/pdfcheck.py python/tests/docx_fixture.py python/tests/test_docx_items.py python/tests/test_docx_pages.py python/tests/test_docx_compare.py python/tests/test_passages_docx_compare.py python/tests/test_stet_docx_compare.py python/tests/test_native_parity.py python/tests/test_pdf_look.py
           python ci/check_no_any.py python ci e2e scripts
       - name: Python tests of the docx writer (items 2, 8, 9, 10, 11), of the PDF look (item 12) and of the CI comparison scripts
         working-directory: platform-rs
@@ -328,11 +328,35 @@ jobs:
         run: |
           mkdir -p ../ci-out/sample
           DOC_VERSE_PINS="$RUNNER_TEMP/pins" DOC_PASSAGES_SAMPLE_OUT="$PWD/../ci-out/sample" cargo test -p doc-passages-handler --locked --test sample -- --nocapture 2>&1 | tee ../ci-out/passages-sample.log | grep -E '^(test |test result|as_built|fixed|error|failures)'
+      - name: "STET Word documents, the Python side: DOC's own generate_docx (python-docx 1.2.0, html4docx) on the word entries of the 11 oracle documents, a fixed clock (CI-only oracle)"
+        shell: bash
+        working-directory: ${{ github.workspace }}
+        run: |
+          "$RUNNER_TEMP/doc-venv/bin/python" platform-rs/ci/stet_docx_oracle.py "$RUNNER_TEMP/py-stet-docx"
+      - name: "STET Word documents, the Rust writer: the STET writer's unit tests (table, header row repeat, cantSplit, checkbox, runs, closing section, footer), the handler tests (documents, cache, email on a fresh run and on a cache hit), the 11 documents from Python's entries (default set, and as Python with the bridge flag off) and their structure against Python's (A4 and white space in source cells as the explicit allow-list)"
+        shell: bash
+        run: |
+          mkdir -p ../ci-out/stet-docx/rust ../ci-out/stet-docx/python ../ci-out/stet-docx/rust-as-python
+          cargo test -p doc-wordtable --locked --test stet -- --nocapture 2>&1 | tee ../ci-out/stet-writer-test.log | grep -E '^(test |test result|error|failures)'
+          cargo test -p doc-stet-handler --locked --lib --test handler -- --nocapture 2>&1 | tee ../ci-out/stet-handler-test.log | grep -E '^(test |test result|error|failures)'
+          DOC_STET_DOCX_OUT="$RUNNER_TEMP/rs-stet-docx" cargo test -p doc-stet-handler --locked --test docx_structure -- --nocapture 2>&1 | tee ../ci-out/stet-docx-test.log | grep -E '^(test |test result|[0-9]+ documents|error|failures)'
+          DOC_STET_AS_PYTHON=1 DOC_STET_DOCX_OUT="$RUNNER_TEMP/rs-stet-docx-as-python" cargo test -p doc-stet-handler --locked --test docx_structure -- --nocapture 2>&1 | grep -E '^(test result|error|failures)'
+          python ci/stet_docx_compare.py "$RUNNER_TEMP/rs-stet-docx" "$RUNNER_TEMP/py-stet-docx" --expect-identical 11 | tee ../ci-out/stet-docx-compare.txt
+          python ci/stet_docx_compare.py "$RUNNER_TEMP/rs-stet-docx-as-python" "$RUNNER_TEMP/py-stet-docx" --expect-identical 11 | tee ../ci-out/stet-docx-compare-as-python.txt
+          cp "$RUNNER_TEMP"/rs-stet-docx/*.docx ../ci-out/stet-docx/rust/
+          cp "$RUNNER_TEMP"/rs-stet-docx-as-python/*.docx ../ci-out/stet-docx/rust-as-python/
+          cp "$RUNNER_TEMP"/py-stet-docx/*.docx ../ci-out/stet-docx/python/
+      - name: "STET sample documents for the captain's Word check (en-es-419, tpi with both fourth-column shapes, gu and id with the bullet flag off and on, a bridge with and without the default)"
+        shell: bash
+        run: |
+          mkdir -p ../ci-out/stet-samples
+          DOC_STET_SAMPLES_OUT="$PWD/../ci-out/stet-samples" cargo test -p doc-stet-handler --locked --test sample -- --nocapture 2>&1 | tee ../ci-out/stet-sample.log | grep -E '^(test |test result|error|failures)'
       - name: Report
         if: always()
         run: |
           { echo '### Verse model against DOC Python'; echo '```'; grep -E '^(typed books|verses in the oracle|join )' ../ci-out/verse-report.txt || echo "no report"; echo '```'; } >> "$GITHUB_STEP_SUMMARY"
           { echo '### Passages Word documents: structure of the Rust writer against DOC Python'; echo '```'; tail -24 ../ci-out/passages-docx-compare.txt 2>/dev/null || echo "no comparison"; echo '```'; } >> "$GITHUB_STEP_SUMMARY"
+          { echo '### STET Word documents: structure of the Rust writer against DOC Python'; echo '```'; tail -24 ../ci-out/stet-docx-compare.txt 2>/dev/null || echo "no comparison"; echo '```'; } >> "$GITHUB_STEP_SUMMARY"
       - uses: actions/upload-artifact@v4
         if: always()
         with:
