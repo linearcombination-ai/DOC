@@ -42,6 +42,14 @@ impl Catalog for FakeCatalog {
             Query::Primary => {
                 let row = |url: &str, rt: &str, lang: &str, name: &str| format!(r#"{{"repo_url":"{url}","content":{{"resource_type":"{rt}","language":{{"english_name":"{name}","ietf_code":"{lang}","national_name":"{name}","direction":"ltr"}}}}}}"#);
                 let rows = [row("https://content.example.org/WycliffeAssociates/en_ulb", "ulb", "en", "English"), row("https://content.example.org/WycliffeAssociates/es-419_ulb", "ulb", "es-419", "Spanish")];
+                // gu: a ULB repository whose books have no verse text, and a regular repository per book that has it; hi: both have it
+                let mut rows = rows.to_vec();
+                for lang in ["gu", "hi"] {
+                    rows.push(row(&format!("https://content.example.org/WA-Catalog/{lang}_ulb"), "ulb", lang, lang));
+                    for (_, code, ..) in BOOKS {
+                        rows.push(row(&format!("https://content.example.org/Someone/{lang}_{}_text_reg", code.to_lowercase()), "reg", lang, lang));
+                    }
+                }
                 format!(r#"{{"data":{{"git_repo":[{}]}}}}"#, rows.join(","))
             }
             Query::Augmented => r#"{"data":{"git_repo":[]}}"#.to_string(),
@@ -70,10 +78,18 @@ impl Acquirer for FakeGit {
         let acquired = repos
             .iter()
             .map(|r| {
-                let tag = if r.segment.starts_with("es-419") { "es" } else { "en" };
+                let tag = match r.segment.as_str() {
+                    s if s.starts_with("es-419") => "es",
+                    "hi_ulb" => "hi-ulb",
+                    s if s.starts_with("hi_") => "hi-reg",
+                    s if s.starts_with("gu_") && s != "gu_ulb" => "gu-reg",
+                    _ => "en",
+                };
                 let mut repo = MemRepo::new();
                 for (file, code, name, chapter, verses) in BOOKS {
-                    repo = repo.with(&format!("{file}.usfm"), &usfm(tag, code, name, *chapter, *verses));
+                    // gu's ULB has the books, with the verse markers and no verse text
+                    let text = if r.segment == "gu_ulb" { (1..=*verses).fold(format!("\\id {code}\n\\h {name}\n\\c {chapter}\n\\p\n"), |a, v| a + &format!("\\v {v}\n")) } else { usfm(tag, code, name, *chapter, *verses) };
+                    repo = repo.with(&format!("{file}.usfm"), &text);
                 }
                 Acquired { url: r.url.clone(), segment: r.segment.clone(), reader: Arc::new(repo), freshness: Freshness::Fetched, age_secs: 0, refresh_error: None, root: None }
             })
@@ -581,4 +597,22 @@ async fn a_document_with_verse_text_in_both_columns_has_no_notice_and_the_bytes_
     // an old job file (without the new fields) reads, and writes the same bytes
     let again = doc_stet_handler::docx::stet_docx(&serde_json::from_value(job).unwrap()).unwrap();
     assert_eq!(again, docx, "the document is a function of the job alone, and the job has no notice");
+}
+
+/// gu offers a ULB with no verse text and a Regular resource with text; hi offers both with text. DOC's own choice is the ULB for both.
+#[tokio::test]
+async fn a_ulb_with_no_verse_text_gives_way_to_the_regular_resource_and_a_ulb_with_text_is_kept() {
+    for (lang, want, tag, how) in [("gu", "gu-reg", "reg", "has none"), ("hi", "hi-ulb", "ulb", "DOC's choice")] {
+        let dir = tempfile::tempdir().unwrap();
+        let h = handler(dir.path(), Compat::as_built(), FakeGit(Arc::new(AtomicUsize::new(0))));
+        let key = h.make(noop, &payload("en", lang), &run()).await.unwrap();
+        let (job, findings) = read(dir.path(), &key);
+        let entries = job["entries"].as_array().unwrap();
+        assert!(entries.iter().any(|e| e["passage_entries"].as_array().unwrap().iter().any(|p| p["target_text"].as_str().unwrap_or("").contains(&format!("{want} JHN 3:16")))), "{lang}: the target is read from {want}");
+        assert!(job.get("empty_verse_languages").is_none() && !findings.iter().any(|f| f["code"] == "no_verse_text_notice"), "{lang}: no notice, the column has text");
+        let chosen = findings.iter().find(|f| f["code"] == "resource_type_chosen" && f["lang"] == lang).unwrap_or_else(|| panic!("{findings:?}"));
+        let message = chosen["message"].as_str().unwrap();
+        assert!(message.contains(&format!("{tag} resource")) && message.contains(how), "{lang}: {message}");
+        assert!(!findings.iter().any(|f| f["code"] == "usfm_not_found" && f["lang"] == lang), "{lang}: {findings:?}");
+    }
 }

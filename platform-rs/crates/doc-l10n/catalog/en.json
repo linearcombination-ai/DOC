@@ -44,6 +44,7 @@
   "finding_resource_not_in_catalog_doc": "{resource_type} has no repository in the catalog for {lang}; the document is built without it (DOC leaves it out too)",
   "finding_resource_not_in_catalog_passages": "{resource_type} has no repository in the catalog for {lang}; its passages are empty",
   "finding_resource_not_in_catalog_stet": "{resource_type} has no repository in the catalog for {lang} {book}; its passages are empty",
+  "finding_resource_type_chosen": "{lang} verse text is read from the {resource_type} resource: {how}",
   "finding_tw_word_rule_no_space_script": "word rule {rule} cannot segment a script written without spaces; Translation Words matches may be missing or spurious",
   "finding_usfm_arity_unsupported": "{count} USFM resources for one language and book",
   "finding_usfm_not_found_doc": "{repo} has no USFM file for {book}; the book is empty in the document",

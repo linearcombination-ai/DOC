@@ -39,7 +39,10 @@ impl Catalog for FakeCatalog {
         let body = match query {
             Query::Primary => {
                 let row = |url: &str, rt: &str, lang: &str, name: &str| format!(r#"{{"repo_url":"{url}","content":{{"resource_type":"{rt}","language":{{"english_name":"{name}","ietf_code":"{lang}","national_name":"{name}","direction":"ltr"}}}}}}"#);
-                let rows = [row("https://content.example.org/WycliffeAssociates/en_ulb", "ulb", "en", "English"), row("https://content.example.org/WycliffeAssociates/es-419_ulb", "ulb", "es-419", "Spanish")];
+                let rows = [row("https://content.example.org/WycliffeAssociates/en_ulb", "ulb", "en", "English"), row("https://content.example.org/WycliffeAssociates/es-419_ulb", "ulb", "es-419", "Spanish"),
+                    // gu: a ULB repository whose books have no verse text, and a regular (per-book) one that has it; hi: both have it
+                    row("https://content.example.org/WA-Catalog/gu_ulb", "ulb", "gu", "Gujarati"), row("https://content.example.org/Someone/gu_jud_text_reg", "reg", "gu", "Gujarati"),
+                    row("https://content.example.org/WA-Catalog/hi_ulb", "ulb", "hi", "Hindi"), row("https://content.example.org/Someone/hi_jud_text_reg", "reg", "hi", "Hindi")];
                 format!(r#"{{"data":{{"git_repo":[{}]}}}}"#, rows.join(","))
             }
             Query::Augmented => r#"{"data":{"git_repo":[]}}"#.to_string(),
@@ -62,7 +65,14 @@ impl Acquirer for FakeGit {
             .iter()
             .map(|r| {
                 let tag = if r.segment.starts_with("es-419") { "es" } else { "en" };
-                Acquired { url: r.url.clone(), segment: r.segment.clone(), reader: Arc::new(MemRepo::new().with("66-JUD.usfm", &jude(tag))), freshness: Freshness::Fetched, age_secs: 0, refresh_error: None, root: None }
+                let usfm = match r.segment.as_str() {
+                    "gu_ulb" => "\\id JUD\n\\h Jude\n\\c 1\n\\p\n\\v 1\n\\v 2\n\\v 3\n".to_string(),
+                    "gu_jud_text_reg" => jude("gu-reg"),
+                    "hi_ulb" => jude("hi-ulb"),
+                    "hi_jud_text_reg" => jude("hi-reg"),
+                    _ => jude(tag),
+                };
+                Acquired { url: r.url.clone(), segment: r.segment.clone(), reader: Arc::new(MemRepo::new().with("66-JUD.usfm", &usfm)), freshness: Freshness::Fetched, age_secs: 0, refresh_error: None, root: None }
             })
             .collect();
         std::future::ready(Acquisition { acquired, failed: Vec::new() })
@@ -387,4 +397,53 @@ async fn no_address_no_email_and_an_unreachable_relay_is_a_finding_not_a_failure
     assert!(docx_path(&Dirs::new(dir2.path().to_path_buf()), &key).exists());
     let findings: Vec<Value> = serde_json::from_slice(&std::fs::read(Dirs::new(dir2.path().to_path_buf()).findings_path(&key)).unwrap()).unwrap();
     assert!(findings.iter().any(|f| f["code"] == "email_not_sent"), "{findings:?}");
+}
+
+fn two_lang_payload(lang0: &str, lang1: &str) -> String {
+    let list: Vec<Value> = [lang0, lang1]
+        .iter()
+        .map(|lang| json!({"is_available": true, "reference": {"book_code": "jud", "book_name": "Jude", "end_chapter": null, "end_chapter_verse_ref": null, "lang_code": lang, "start_chapter": 1, "start_chapter_verse_ref": "1-2"}}))
+        .collect();
+    json!({"bible_references": list, "lang0_code": lang0, "lang0_name": lang0, "lang1_code": lang1, "lang1_name": lang1}).to_string()
+}
+
+fn cell_text(cell: &Value) -> String {
+    if cell.is_null() {
+        return String::new();
+    }
+    cell["paragraphs"].as_array().unwrap().iter().flat_map(|p| p["runs"].as_array().unwrap()).filter(|r| r["kind"] != "marker").map(|r| r["text"].as_str().unwrap().to_string()).collect::<Vec<_>>().join("")
+}
+
+/// gu offers ULB (no verse text in any book) and Regular (text); hi offers both with text. DOC's own choice is ULB for both. gu is read from Regular and its text is filled; hi stays on ULB.
+#[tokio::test]
+async fn a_ulb_with_no_verse_text_gives_way_to_the_regular_resource_and_a_ulb_with_text_is_kept() {
+    let dir = tempfile::tempdir().unwrap();
+    let h = handler(dir.path(), Compat::as_built(), FakeGit(Arc::new(AtomicUsize::new(0))));
+    let key = h.make(noop, &two_lang_payload("gu", "hi"), &run()).await.unwrap();
+    let dirs = Dirs::new(dir.path().to_path_buf());
+    let job: Value = serde_json::from_slice(&std::fs::read(job_path(&dirs, &key)).unwrap()).unwrap();
+    let rows = job["rows"].as_array().unwrap();
+    assert_eq!(rows.len(), 1, "{rows:?}");
+    assert!(cell_text(&rows[0]["cells"][0]).contains("gu-reg one"), "gu is filled from the regular resource: {}", cell_text(&rows[0]["cells"][0]));
+    assert!(cell_text(&rows[0]["cells"][1]).contains("hi-ulb one"), "hi has text in its ULB, so it is read from the ULB: {}", cell_text(&rows[0]["cells"][1]));
+    let findings: Vec<Value> = serde_json::from_slice(&std::fs::read(dirs.findings_path(&key)).unwrap()).unwrap();
+    let chosen = |lang: &str| findings.iter().find(|f| f["code"] == "resource_type_chosen" && f["lang"] == lang).unwrap_or_else(|| panic!("{findings:?}"))["message"].as_str().unwrap().to_string();
+    assert!(chosen("gu").contains("reg resource") && chosen("gu").contains("has none"), "{}", chosen("gu"));
+    assert!(chosen("hi").contains("ulb resource") && chosen("hi").contains("DOC's choice"), "{}", chosen("hi"));
+    assert!(!findings.iter().any(|f| f["code"] == "usfm_not_found"), "the abandoned type's reasons are not reported: {findings:?}");
+}
+
+/// The language whose first type has text is read once: no second acquisition for it.
+#[tokio::test]
+async fn a_language_whose_choice_has_text_is_acquired_once() {
+    let dir = tempfile::tempdir().unwrap();
+    let git = FakeGit(Arc::new(AtomicUsize::new(0)));
+    let h = handler(dir.path(), Compat::as_built(), git.clone());
+    // the types of each language are asked (the app clones to find them): count only the handler's own acquisition calls by comparing with a gu run
+    h.make(noop, &two_lang_payload("hi", "es-419"), &run()).await.unwrap();
+    let plain = git.0.load(Ordering::SeqCst);
+    let dir2 = tempfile::tempdir().unwrap();
+    let git2 = FakeGit(Arc::new(AtomicUsize::new(0)));
+    handler(dir2.path(), Compat::as_built(), git2.clone()).make(noop, &two_lang_payload("gu", "es-419"), &run()).await.unwrap();
+    assert_eq!(git2.0.load(Ordering::SeqCst), plain + 1, "only the language with no text costs one more acquisition");
 }

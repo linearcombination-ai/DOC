@@ -118,6 +118,12 @@ pub struct BookVerses {
 }
 
 impl BookVerses {
+    /// Whether any verse of the book has text (a book that is only `\\id`, `\\c` and empty `\\v` markers has none). The rule behind the choice between a language's USFM
+    /// resource types: a type whose requested books have no text at all is passed over for the next one.
+    pub fn has_text(&self) -> bool {
+        self.chapters.iter().any(|c| c.verses.iter().any(|v| v.lines.iter().any(|l| !l.text.trim().is_empty())))
+    }
+
     pub fn chapter(&self, number: u32) -> Option<&ChapterVerses> {
         self.chapters.iter().rev().find(|c| c.number == number)
     }

@@ -105,6 +105,40 @@ fn info_finding(code: &str, message: String, lang: Option<&str>) -> Value {
     json!({"code": code, "severity": "info", "message": message, "lang": lang})
 }
 
+/// The type a language ended with and why (the `resource_type_chosen` finding).
+struct Chosen {
+    usfm_type: String,
+    how: &'static str,
+}
+
+/// Read and parse the USFM book of each wanted (language, book, repository), in order. `findings` gets `usfm_not_found` for a book the repository lacks.
+fn parse_wanted(wanted: &[(String, String, RepoRef)], readers: &HashMap<String, Arc<dyn RepoReader>>, compat: &Compat, findings: &mut Vec<Value>) -> Result<Vec<(String, BookVerses)>, JobError> {
+    let mut out = Vec::new();
+    for (lang, book, repo) in wanted {
+        let Some(reader) = readers.get(&repo.segment) else { continue };
+        let ws = Workspace::new(vec![(repo.segment.clone(), reader.clone())]);
+        let source = match find_usfm(&ws, reader.as_ref(), &repo.segment, book)? {
+            UsfmFound::None => {
+                findings.push(json!({"code": "usfm_not_found", "severity": "warning", "lang": lang, "book": book, "message": doc_l10n::fmt("finding_usfm_not_found_passages", &[("repo", repo.url.to_string().as_str().into()), ("book", book.to_string().as_str().into())])}));
+                continue;
+            }
+            UsfmFound::Single(path) => match ws.read(&path) {
+                Ok(Some(s)) => s,
+                Ok(None) => return Err(JobError::transient("repo_unavailable", format!("{path} vanished from {}", repo.url))),
+                Err(e) => return Err(JobError::permanent("usfm_unreadable", format!("{path}: {e}"))),
+            },
+            UsfmFound::Writer(files) => doc_canon::stitch::stitch_writer_book(&files, book, ""),
+        };
+        let source = doc_lookup::pytext::remove_xml_incompatible_chars(&source);
+        let source = doc_canon::usfm_fixes::remove_chapter_labels(&source);
+        let source = doc_verse::source::for_compat(&source, &compat.verse()).into_owned();
+        let source = if doc_canon::usfm_fixes::needs_fixing(lang, &repo.resource_type, book, true) { doc_canon::usfm_fixes::fix_book(&source) } else { source };
+        let model = doc_usfm::usfm::parse_book(&source);
+        out.push((lang.clone(), BookVerses::from_usfm(&model)));
+    }
+    Ok(out)
+}
+
 /// One language of the request: its type decision and the USFM book of each book code it needs.
 struct Language {
     usfm_type: String,
@@ -180,6 +214,7 @@ impl<C: Catalog, A: Acquirer, S: JobStore> PassagesHandler<C, A, S> {
         findings.extend(doc_passages::DocLabels::resolve(&self.cfg.labeler, &req).findings());
         // per language: the type decision, then the repository of each of its books
         let mut plans = Vec::new();
+        let mut candidates_by_lang: HashMap<String, Vec<String>> = HashMap::new();
         let mut wanted: Vec<(String, String, RepoRef)> = Vec::new(); // (lang, book, repository)
         for lang in &langs {
             let refs: Vec<BibleReferenceWithAvailability> = req.bible_references.iter().filter(|b| b.reference.lang_code.as_deref() == Some(lang.as_str())).cloned().collect();
@@ -194,6 +229,7 @@ impl<C: Catalog, A: Acquirer, S: JobStore> PassagesHandler<C, A, S> {
                 .map(|t| t.0)
                 .collect();
             let plan = plan_language(lang, &refs, &types);
+            candidates_by_lang.insert(lang.clone(), doc_lookup::usfm_candidates(lang, &types));
             for f in &plan.findings {
                 findings.push(finding_json(f));
             }
@@ -227,28 +263,59 @@ impl<C: Catalog, A: Acquirer, S: JobStore> PassagesHandler<C, A, S> {
         for (lang, plan) in &plans {
             loaded.insert(lang.clone(), Language { usfm_type: plan.usfm_type.clone(), books: Vec::new() });
         }
-        for (lang, book, repo) in &wanted {
-            let Some(reader) = readers.get(&repo.segment) else { continue };
-            let ws = Workspace::new(vec![(repo.segment.clone(), reader.clone())]);
-            let source = match find_usfm(&ws, reader.as_ref(), &repo.segment, book)? {
-                UsfmFound::None => {
-                    findings.push(json!({"code": "usfm_not_found", "severity": "warning", "lang": lang, "book": book, "message": doc_l10n::fmt("finding_usfm_not_found_passages", &[("repo", repo.url.to_string().as_str().into()), ("book", book.to_string().as_str().into())])}));
-                    continue;
-                }
-                UsfmFound::Single(path) => match ws.read(&path) {
-                    Ok(Some(s)) => s,
-                    Ok(None) => return Err(JobError::transient("repo_unavailable", format!("{path} vanished from {}", repo.url))),
-                    Err(e) => return Err(JobError::permanent("usfm_unreadable", format!("{path}: {e}"))),
-                },
-                UsfmFound::Writer(files) => doc_canon::stitch::stitch_writer_book(&files, book, ""),
-            };
-            let source = doc_lookup::pytext::remove_xml_incompatible_chars(&source);
-            let source = doc_canon::usfm_fixes::remove_chapter_labels(&source);
-            let source = doc_verse::source::for_compat(&source, &compat.verse()).into_owned();
-            let source = if doc_canon::usfm_fixes::needs_fixing(lang, &repo.resource_type, book, true) { doc_canon::usfm_fixes::fix_book(&source) } else { source };
-            let model = doc_usfm::usfm::parse_book(&source);
+        for (lang, book) in parse_wanted(&wanted, &readers, compat, &mut findings)? {
+            if let Some(l) = loaded.get_mut(&lang) {
+                l.books.push(book);
+            }
+        }
+
+        // a type whose requested books have no verse text at all gives way to the next type the language offers (`usfm_candidates`); a type with text is kept as it is
+        for (lang, plan) in &plans {
             if let Some(l) = loaded.get_mut(lang) {
-                l.books.push(BookVerses::from_usfm(&model));
+                let mut chosen = Chosen { usfm_type: l.usfm_type.clone(), how: if l.usfm_type.is_empty() { "none" } else { "docs_choice" } };
+                if !l.usfm_type.is_empty() && !l.books.iter().any(BookVerses::has_text) {
+                    let candidates = candidates_by_lang.get(lang).cloned().unwrap_or_default();
+                    for next in candidates.iter().filter(|c| **c != l.usfm_type) {
+                        let mut wanted_next: Vec<(String, String, RepoRef)> = Vec::new();
+                        for b in &plan.books {
+                            if let Some(r) = locator::resource_lookup(lang, next, b, &rows) {
+                                wanted_next.push((lang.clone(), b.clone(), r));
+                            }
+                        }
+                        let mut unique_next: Vec<RepoRequest> = Vec::new();
+                        for (_, _, r) in &wanted_next {
+                            if !unique_next.iter().any(|u| u.url == r.url) {
+                                unique_next.push(RepoRequest { url: r.url.clone(), segment: r.segment.clone() });
+                            }
+                        }
+                        if unique_next.is_empty() {
+                            continue;
+                        }
+                        let acq_next = self.app.acquirer().acquire(&unique_next, Deadline::after(self.cfg.provision)).await;
+                        if !acq_next.failed.is_empty() {
+                            continue;
+                        }
+                        let readers_next: HashMap<String, Arc<dyn RepoReader>> = acq_next.acquired.iter().map(|a| (a.segment.clone(), a.reader.clone())).collect();
+                        let mut next_findings: Vec<Value> = Vec::new();
+                        let books_next: Vec<BookVerses> = parse_wanted(&wanted_next, &readers_next, compat, &mut next_findings)?.into_iter().map(|(_, b)| b).collect();
+                        if books_next.iter().any(BookVerses::has_text) {
+                            // the first attempt's reasons (no repository, no USFM file) are about a type no longer used
+                            findings.retain(|f| !(f["lang"] == lang.as_str() && matches!(f["code"].as_str(), Some("resource_not_in_catalog" | "usfm_not_found"))));
+                            findings.extend(next_findings);
+                            chosen = Chosen { usfm_type: next.clone(), how: "fell_back_no_verse_text" };
+                            l.usfm_type = next.clone();
+                            l.books = books_next;
+                            break;
+                        }
+                    }
+                }
+                if !chosen.usfm_type.is_empty() {
+                    let how = match chosen.how {
+                        "docs_choice" => "DOC's choice (the language's preferred type, else the first ULB-like type, else the first USFM type)",
+                        _ => "the next type the language offers that has verse text; the type DOC would pick has none for these books",
+                    };
+                    findings.push(info_finding("resource_type_chosen", doc_l10n::fmt("finding_resource_type_chosen", &[("lang", lang.as_str().into()), ("resource_type", chosen.usfm_type.as_str().into()), ("how", how.into())]), Some(lang)));
+                }
             }
         }
 

@@ -26,6 +26,31 @@ pub fn preferred_resource(lang_code: &str) -> Option<&'static str> {
     preferred_resources_gen::PREFERRED_RESOURCES.iter().find(|(l, _)| *l == lang_code).map(|(_, r)| *r)
 }
 
+/// The USFM resource types of a language in the order Passages and STET try them. `types` are the codes `resource_types()` returned, in its order.
+/// The first is DOC's own choice (`resolve_resource_type`, `plan_language`): the language's preferred type if it offers it, else the first type with `ulb` in its code,
+/// else the first USFM type. After it come the rest: the other ULB-like types, then the other USFM types, each in the order offered. A caller reads the books of the
+/// first; only when they have no verse text at all does it read the next (so a language that works today is read exactly as before).
+pub fn usfm_candidates(lang_code: &str, types: &[String]) -> Vec<String> {
+    let mut usfm: Vec<&str> = Vec::new();
+    for t in types {
+        if tables_gen::USFM_RESOURCE_TYPES.contains(&t.as_str()) && !usfm.contains(&t.as_str()) {
+            usfm.push(t);
+        }
+    }
+    let mut out: Vec<String> = Vec::new();
+    if let Some(p) = preferred_resource(lang_code).filter(|p| usfm.contains(p)) {
+        out.push(p.to_string());
+    }
+    for pass in [true, false] {
+        for t in &usfm {
+            if t.contains("ulb") == pass && !out.iter().any(|o| o == t) {
+                out.push((*t).to_string());
+            }
+        }
+    }
+    out
+}
+
 /// What a use case returns: the value and the findings (empty in `AsBuilt`).
 #[derive(Clone, Debug, Default)]
 pub struct Outcome<T> {
@@ -40,7 +65,22 @@ pub struct Abort(pub String);
 
 #[cfg(test)]
 mod preferred_tests {
-    use super::preferred_resource;
+    use super::{preferred_resource, usfm_candidates};
+
+    fn s(v: &[&str]) -> Vec<String> {
+        v.iter().map(|x| x.to_string()).collect()
+    }
+
+    #[test]
+    fn candidates_start_with_docs_choice_then_the_ulb_likes_then_the_rest() {
+        assert_eq!(usfm_candidates("gu", &s(&["reg", "ulb", "tw", "tn"])), s(&["ulb", "reg"]));
+        assert_eq!(usfm_candidates("xx", &s(&["reg"])), s(&["reg"]));
+        assert_eq!(usfm_candidates("xx", &s(&["tw", "tn"])), Vec::<String>::new());
+        assert_eq!(usfm_candidates("xx", &s(&["reg", "ulb", "ulb", "avd"])), s(&["ulb", "reg", "avd"]));
+        // a preferred type that is offered goes first; one that is not offered does not enter
+        assert_eq!(usfm_candidates("fr", &s(&["ulb", "f10"])), s(&["f10", "ulb"]));
+        assert_eq!(usfm_candidates("fr", &s(&["ulb", "reg"])), s(&["ulb", "reg"]));
+    }
 
     #[test]
     fn preferred_resources_come_from_the_generated_table() {
