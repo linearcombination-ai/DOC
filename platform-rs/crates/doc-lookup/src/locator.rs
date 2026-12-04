@@ -158,7 +158,7 @@ pub fn repos_to_clone(lang: &str, repos: &[RepoEntry], mode: Mode) -> (Vec<RepoR
                         Finding::new(
                             FindingCode::OwnerPrefixStripped,
                             Severity::Info,
-                            format!("components {raw:?} read as {updated:?}"),
+                            doc_l10n::fmt("finding_owner_prefix_stripped", &[("raw", format!("{raw:?}").as_str().into()), ("updated", format!("{updated:?}").as_str().into())]),
                         )
                         .lang(lang)
                         .repo(&repo.repo_url),

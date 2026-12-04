@@ -8,5 +8,8 @@ publish.workspace = true
 [lints]
 workspace = true
 [dependencies]
+doc-l10n.workspace = true
 serde = { version = "1", features = ["derive"] }
 unicode-general-category = "1"
+[dev-dependencies]
+serde_json = { workspace = true }

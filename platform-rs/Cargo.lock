@@ -560,6 +560,7 @@ dependencies = [
  "bttwriter",
  "canon",
  "doc-interleave",
+ "doc-l10n",
  "doc-model",
  "doc-usfm",
  "fancy-regex 0.14.0",
@@ -617,6 +618,7 @@ dependencies = [
 name = "doc-interleave"
 version = "0.0.4"
 dependencies = [
+ "doc-l10n",
  "doc-model",
  "doc-request",
  "serde",
@@ -668,6 +670,7 @@ dependencies = [
  "doc-contract",
  "doc-docx",
  "doc-interleave",
+ "doc-l10n",
  "doc-look",
  "doc-lookup",
  "doc-md",
@@ -716,6 +719,7 @@ dependencies = [
 name = "doc-look"
 version = "0.0.4"
 dependencies = [
+ "doc-l10n",
  "serde",
  "serde_json",
 ]
@@ -725,6 +729,7 @@ name = "doc-lookup"
 version = "0.0.4"
 dependencies = [
  "doc-contract",
+ "doc-l10n",
  "doc-model",
  "fancy-regex 0.20.2",
  "serde",
@@ -749,7 +754,9 @@ dependencies = [
 name = "doc-model"
 version = "0.0.4"
 dependencies = [
+ "doc-l10n",
  "serde",
+ "serde_json",
  "unicode-general-category",
 ]
 
@@ -759,6 +766,7 @@ version = "0.0.4"
 dependencies = [
  "doc-canon",
  "doc-contract",
+ "doc-l10n",
  "doc-lookup",
  "doc-model",
  "doc-request",
@@ -783,6 +791,7 @@ dependencies = [
  "doc-contract",
  "doc-docx",
  "doc-jobs",
+ "doc-l10n",
  "doc-lookup",
  "doc-model",
  "doc-passages",
@@ -828,6 +837,7 @@ name = "doc-ports"
 version = "0.0.4"
 dependencies = [
  "doc-contract",
+ "doc-l10n",
  "doc-lookup",
  "serde_json",
  "thiserror",
@@ -874,6 +884,7 @@ name = "doc-stet"
 version = "0.0.4"
 dependencies = [
  "doc-contract",
+ "doc-l10n",
  "doc-lookup",
  "doc-model",
  "doc-request",
@@ -897,6 +908,7 @@ dependencies = [
  "doc-contract",
  "doc-docx",
  "doc-jobs",
+ "doc-l10n",
  "doc-lookup",
  "doc-model",
  "doc-ports",

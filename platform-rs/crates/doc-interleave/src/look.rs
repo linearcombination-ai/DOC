@@ -235,11 +235,12 @@ pub fn restructure(parts: &mut Vec<Part>) {
     for p in parts.drain(..) {
         let c = p.content.trim();
         if let Some(title) = c.strip_prefix("<h1 class='book-name'>").and_then(|t| t.strip_suffix("</h1>")) {
-            res = match title {
-                "Translation Notes" => Res::Tn,
-                "Bible Commentary" => Res::Bc,
-                "Translation Words" => Res::Tw,
-                "Unlocked Literal Bible" => Res::Ulb,
+            // by the resource type's code, which the heading's part carries, and not by the words of the heading (they will be in the document's language)
+            res = match p.resource_type.as_deref() {
+                Some("tn") => Res::Tn,
+                Some("bc") => Res::Bc,
+                Some("tw") => Res::Tw,
+                Some("ulb") => Res::Ulb,
                 _ => Res::Other,
             };
             if res == Res::Ulb {
@@ -278,4 +279,43 @@ fn seen_scripture_or_chapter(_out: &[Part]) -> bool {
 /// A TN chapter intro starts with `<h2>… General Notes`; the book intro with `<h2>Introduction to …`.
 fn is_chapter_intro(content: &str) -> bool {
     elements(content).first().is_some_and(|e| e.tag == "h2" && strip_tags(e.inner).contains("General Notes"))
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    fn heading(title: &str, resource_type: Option<&str>) -> Part {
+        let mut p = Part::new(format!("<h1 class='book-name'>{title}</h1>"), false);
+        p.resource_type = resource_type.map(str::to_string);
+        p
+    }
+
+    fn notes_after(h: Part) -> Part {
+        let mut parts = vec![h, Part::new("<div><h4>Note</h4><p>text</p></div>", false)];
+        restructure(&mut parts);
+        parts.remove(parts.len() - 1)
+    }
+
+    /// The section is classified by the resource type's code the heading's part carries, not by the words of the heading: a heading in any language works, and the
+    /// English words without a code are no longer enough.
+    #[test]
+    fn a_heading_is_classified_by_its_resource_type_code_not_by_its_words() {
+        let plain = "<div><h4>Note</h4><p>text</p></div>";
+        let english = notes_after(heading("Translation Notes", Some("tn")));
+        let spanish = notes_after(heading("Notas de traducci\u{f3}n", Some("tn")));
+        let no_code = notes_after(heading("Translation Notes", None));
+        assert_ne!(english.content, plain, "a Translation Notes section is restructured");
+        assert_eq!(spanish.content, english.content, "the same section under a heading in Spanish");
+        assert_eq!(no_code.content, plain, "the words alone no longer classify (the code does)");
+        assert_eq!(notes_after(heading("Bible Commentary", Some("tq"))).content, plain, "a type the look does not restructure");
+    }
+
+    #[test]
+    fn the_heading_itself_is_written_as_before() {
+        let mut parts = vec![heading("Translation Notes", Some("tn")), heading("Bible Commentary", Some("bc"))];
+        restructure(&mut parts);
+        let contents: Vec<&str> = parts.iter().map(|p| p.content.as_str()).collect();
+        assert_eq!(contents, ["<h1 class=\"resource-title\">Translation Notes</h1>", "<p class=\"line-space\"></p>", "<h1 class=\"resource-title\">Bible Commentary</h1>"]);
+    }
 }

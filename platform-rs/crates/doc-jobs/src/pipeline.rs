@@ -13,7 +13,6 @@ use doc_lookup::booklist;
 use doc_lookup::locator::{self, RepoRef};
 use doc_lookup::pytext::remove_xml_incompatible_chars;
 use doc_lookup::reader::{RepoReader, Workspace};
-use doc_lookup::tables_gen::RESOURCE_TYPE_CODES_AND_NAMES;
 use doc_md::links::{ReaderCompat, Req};
 use doc_md::readers::{self, Dto, ReaderSettings};
 use doc_model::tree::{Tree, TreeData};
@@ -101,7 +100,7 @@ pub struct DocPipeline<C: Catalog, A: Acquirer, S: JobStore> {
 }
 
 fn resource_name(code: &str) -> String {
-    RESOURCE_TYPE_CODES_AND_NAMES.iter().find(|(c, _)| *c == code).map(|(_, n)| (*n).to_string()).unwrap_or_else(|| code.to_string())
+    doc_l10n::resource_type_name(code).map(str::to_string).unwrap_or_else(|| code.to_string())
 }
 
 fn is_text(path: &str) -> bool {
@@ -238,7 +237,7 @@ pub fn parse(p: &Prepared, infos: &[RepoInfo], readers_by_segment: &HashMap<Stri
             };
             let source = match find_usfm(&ws, reader.as_ref(), &repo.segment, book)? {
                 UsfmFound::None => {
-                    findings.push(json!({"code": "usfm_not_found", "severity": "warning", "lang": req.lang_code, "book": book, "repo": repo.url, "message": format!("{} has no USFM file for {book}; the book is empty in the document", repo.url)}));
+                    findings.push(json!({"code": "usfm_not_found", "severity": "warning", "lang": req.lang_code, "book": book, "repo": repo.url, "message": doc_l10n::fmt("finding_usfm_not_found_doc", &[("repo", repo.url.to_string().as_str().into()), ("book", book.to_string().as_str().into())])}));
                     empty_usfm += 1;
                     String::new()
                 }
@@ -256,7 +255,7 @@ pub fn parse(p: &Prepared, infos: &[RepoInfo], readers_by_segment: &HashMap<Stri
                 let labelled = if p.valid.options.use_chapter_labels { source.clone() } else { doc_canon::usfm_fixes::remove_chapter_labels(&source) };
                 let repaired = doc_canon::usfm_fixes::fix_book(&labelled);
                 if repaired != source {
-                    findings.push(json!({"code": "usfm_repaired", "severity": "info", "lang": req.lang_code, "book": book, "message": "this resource is known to have USFM defects; DOC's repair rules were applied before parsing"}));
+                    findings.push(json!({"code": "usfm_repaired", "severity": "info", "lang": req.lang_code, "book": book, "message": doc_l10n::text("finding_usfm_repaired")}));
                 }
                 repaired
             } else {
@@ -351,7 +350,7 @@ fn header_book_names(resources: &[doc_request::request::ResourceRequest], usfm_n
         let provided = if english { None } else { names.national_name(&r.lang_code, r.book) };
         let name = match provided {
             Some(n) if !n.is_fallback && !n.text.is_empty() => {
-                findings.push(json!({"code": "name_from_kitchen", "severity": "info", "lang": r.lang_code, "book": code, "message": format!("no resource of {} in this request names {code}; the running header shows kitchen's {:?} ({:?})", r.lang_code, n.text, n.locale)}));
+                findings.push(json!({"code": "name_from_kitchen", "severity": "info", "lang": r.lang_code, "book": code, "message": doc_l10n::fmt("finding_name_from_kitchen", &[("lang", r.lang_code.to_string().as_str().into()), ("book", code.to_string().as_str().into()), ("name", format!("{:?}", n.text).as_str().into()), ("locale", format!("{:?}", n.locale).as_str().into())])}));
                 n.text
             }
             _ => r.book.english_name().to_string(),
@@ -486,7 +485,7 @@ impl<C: Catalog, A: Acquirer, S: JobStore> DocPipeline<C, A, S> {
                 }
                 None => {
                     unresolved.push(i);
-                    findings.push(json!({"code": "resource_not_in_catalog", "severity": "warning", "lang": r.lang_code, "book": r.book.as_str(), "message": format!("{} has no repository in the catalog for {}; the document is built without it (DOC leaves it out too)", r.resource_type, r.lang_code)}));
+                    findings.push(json!({"code": "resource_not_in_catalog", "severity": "warning", "lang": r.lang_code, "book": r.book.as_str(), "message": doc_l10n::fmt("finding_resource_not_in_catalog_doc", &[("resource_type", r.resource_type.to_string().as_str().into()), ("lang", r.lang_code.to_string().as_str().into())])}));
                 }
             }
         }
@@ -541,7 +540,7 @@ impl<C: Catalog, A: Acquirer, S: JobStore> DocPipeline<C, A, S> {
             Delivery::Sent => ("sent", None),
             Delivery::AlreadySent => ("already_sent", None),
             Delivery::Skipped => ("skipped", None),
-            Delivery::InDoubt => ("in_doubt", Some(("email_in_doubt", "an earlier attempt may have sent the email; it was not sent again".to_string()))),
+            Delivery::InDoubt => ("in_doubt", Some(("email_in_doubt", doc_l10n::text("finding_email_in_doubt").to_string()))),
             Delivery::Failed(m) => ("failed", Some(("email_not_sent", m.clone()))),
             Delivery::RetryLater(_) => ("retry", None),
         };
@@ -679,7 +678,7 @@ impl<C: Catalog, A: Acquirer, S: JobStore> DocPipeline<C, A, S> {
                 let (c, replaced) = html::check_content_for_issues(content);
                 content = c;
                 if replaced {
-                    extra.push(json!({"code": "html_no_verses", "severity": "warning", "message": "no verses were found in the scripture text; DOC's notice replaces the content"}));
+                    extra.push(json!({"code": "html_no_verses", "severity": "warning", "message": doc_l10n::text("finding_html_no_verses")}));
                 }
             }
             let header = self.cfg.templates.header(false, &html::escape_html(&title1), &html::escape_html(&title2), "", &timestring, year)?;
@@ -750,8 +749,8 @@ impl<C: Catalog, A: Acquirer, S: JobStore> DocPipeline<C, A, S> {
     async fn pdf_fallback_finding(&self, key: &str, used: &str, why: Option<&str>) {
         let _ = self.store.metric_add(&[(metrics::counter("doc_pdf_engine_fallbacks_total", &[("engine", used)]), 1)]).await;
         let message = match why {
-            Some(w) => format!("the PDF was made with {used} because the requested engine could not be used for this document: {w}"),
-            None => format!("the PDF was made with {used} because the requested engine could not be used for this document"),
+            Some(w) => doc_l10n::fmt("finding_pdf_engine_fallback_reason", &[("engine", used.into()), ("reason", w.into())]),
+            None => doc_l10n::fmt("finding_pdf_engine_fallback", &[("engine", used.into())]),
         };
         self.append_findings(key, vec![json!({"code": "pdf_engine_fallback", "severity": "warning", "message": message})]).await;
     }

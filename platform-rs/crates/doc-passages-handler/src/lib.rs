@@ -125,7 +125,7 @@ impl<C: Catalog, A: Acquirer, S: JobStore> PassagesHandler<C, A, S> {
         let owner = format!("{}#a{}", run.task_id, run.attempt);
         match email::deliver(&*self.store, cfg, &run.task_id, &owner, &mail, run.attempt >= run.max_attempts).await {
             Delivery::RetryLater(m) => Err(JobError::transient("email_retry", m)),
-            Delivery::InDoubt => Ok(Some(json!({"code": "email_in_doubt", "severity": "warning", "message": "an earlier attempt may have sent the email; it was not sent again"}))),
+            Delivery::InDoubt => Ok(Some(json!({"code": "email_in_doubt", "severity": "warning", "message": doc_l10n::text("finding_email_in_doubt")}))),
             Delivery::Failed(m) => Ok(Some(json!({"code": "email_not_sent", "severity": "warning", "message": m}))),
             Delivery::Sent | Delivery::AlreadySent | Delivery::Skipped => Ok(None),
         }
@@ -173,7 +173,7 @@ impl<C: Catalog, A: Acquirer, S: JobStore> PassagesHandler<C, A, S> {
         let lang1_code = req.lang1_code.clone().filter(|c| !c.is_empty());
         let mut langs: Vec<String> = vec![req.lang0_code.clone()];
         langs.extend(lang1_code.iter().cloned());
-        let mut findings: Vec<Value> = vec![info_finding("compat_flags", format!("passages flag set: [{}] (differences from as_built)", compat.differences_from_as_built().join(", ")), None)];
+        let mut findings: Vec<Value> = vec![info_finding("compat_flags", doc_l10n::fmt("finding_compat_flags_passages", &[("flags", compat.differences_from_as_built().join(", ").as_str().into())]), None)];
         // per language: the type decision, then the repository of each of its books
         let mut plans = Vec::new();
         let mut wanted: Vec<(String, String, RepoRef)> = Vec::new(); // (lang, book, repository)
@@ -199,7 +199,7 @@ impl<C: Catalog, A: Acquirer, S: JobStore> PassagesHandler<C, A, S> {
                 }
                 match locator::resource_lookup(lang, &plan.usfm_type, b, &rows) {
                     Some(r) => wanted.push((lang.clone(), b.clone(), r)),
-                    None => findings.push(json!({"code": "resource_not_in_catalog", "severity": "warning", "lang": lang, "book": b, "message": format!("{} has no repository in the catalog for {lang}; its passages are empty", plan.usfm_type)})),
+                    None => findings.push(json!({"code": "resource_not_in_catalog", "severity": "warning", "lang": lang, "book": b, "message": doc_l10n::fmt("finding_resource_not_in_catalog_passages", &[("resource_type", plan.usfm_type.to_string().as_str().into()), ("lang", lang.to_string().as_str().into())])})),
                 }
             }
             plans.push((lang.clone(), plan));
@@ -228,7 +228,7 @@ impl<C: Catalog, A: Acquirer, S: JobStore> PassagesHandler<C, A, S> {
             let ws = Workspace::new(vec![(repo.segment.clone(), reader.clone())]);
             let source = match find_usfm(&ws, reader.as_ref(), &repo.segment, book)? {
                 UsfmFound::None => {
-                    findings.push(json!({"code": "usfm_not_found", "severity": "warning", "lang": lang, "book": book, "message": format!("{} has no USFM file for {book}; its passages are empty", repo.url)}));
+                    findings.push(json!({"code": "usfm_not_found", "severity": "warning", "lang": lang, "book": book, "message": doc_l10n::fmt("finding_usfm_not_found_passages", &[("repo", repo.url.to_string().as_str().into()), ("book", book.to_string().as_str().into())])}));
                     continue;
                 }
                 UsfmFound::Single(path) => match ws.read(&path) {

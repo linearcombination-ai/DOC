@@ -1,0 +1,10 @@
+{
+  "stet_header": "Инструмент оценки духовных терминов (STET)",
+  "stet_footer": "Создано",
+  "stet_date_format": "%d.%m.%Y %H:%M:%S",
+  "stet_column_source_reference": "Ссылка на исходный текст",
+  "stet_column_target_reference": "Ссылка на переведенный текст",
+  "stet_column_status": "Статус",
+  "stet_column_ok": "ОК",
+  "common_bridge_note": "Текст объединённых стихов {label}."
+}

@@ -50,6 +50,30 @@ pub fn fmt(id: &str, args: &[(&str, Arg<'_>)]) -> String {
     }
 }
 
+/// The type codes of the resources whose names the catalog holds (`doc_resource_name_<code>`, a hyphen in the code is an underscore in the id): the same 17 as
+/// the lookup table `RESOURCE_TYPE_CODES_AND_NAMES`, which a test holds equal. `udb` is not one of them, and so has no name, as before.
+pub const RESOURCE_TYPE_CODES: [&str; 17] = ["ayt", "bc", "blv", "bpb", "cuv", "f10", "nav", "reg", "rg", "tbi", "tn", "tn-condensed", "tq", "tw", "ugnt", "uhb", "ulb"];
+
+/// The display name of a resource type, from its code; `None` for a code that has none.
+pub fn resource_type_name(code: &str) -> Option<&'static str> {
+    if !RESOURCE_TYPE_CODES.contains(&code) {
+        return None;
+    }
+    store().english().get(&format!("doc_resource_name_{}", code.replace('-', "_"))).and_then(|e| e.message.plain())
+}
+
+/// The code of the resource type with this English display name: for the places that are given only the name (older inputs); the reverse of [`resource_type_name`].
+pub fn resource_type_code(name: &str) -> Option<&'static str> {
+    RESOURCE_TYPE_CODES.iter().copied().find(|c| resource_type_name(c) == Some(name))
+}
+
+/// The bridge note as a template with `{}` where the label goes ("Text of the bridge {}."), the form STET's writer takes: the catalog message
+/// `common_bridge_note` with its placeholder given as `{}`.
+pub fn bridge_note_template() -> &'static str {
+    static T: OnceLock<String> = OnceLock::new();
+    T.get_or_init(|| fmt("common_bridge_note", &[("label", Arg::Str("{}"))]))
+}
+
 /// `items` as a list in the pattern of `locale` ("a, b, and c" in English, "a, b y c" in Spanish, one item alone, two with "and"). Not what the documents
 /// use today for their lists (they join with a fixed separator, byte for byte as before); it is what a message takes a list in once a language's own
 /// list pattern is wanted.

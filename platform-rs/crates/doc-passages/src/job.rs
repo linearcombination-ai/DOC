@@ -148,13 +148,16 @@ pub fn build_job_on(page: Page, req: &PassagesRequest, built: &Built, now: &NowP
         .collect();
     // DOC's add_header tests only `if lang1_name:`, independent of whether a second column exists
     let header_text = match &req.lang1_name {
-        Some(n1) if !n1.is_empty() => format!("Passages: {}/{}", req.lang0_name, n1),
-        _ => format!("Passages: {}", req.lang0_name),
+        Some(n1) if !n1.is_empty() => doc_l10n::fmt("passages_header_pair", &[("first", req.lang0_name.as_str().into()), ("second", n1.as_str().into())]),
+        _ => doc_l10n::fmt("passages_header_single", &[("first", req.lang0_name.as_str().into())]),
     };
     PassagesDocJob {
         version: JOB_VERSION,
         header_text,
-        footer_text: format!("Generated on {:04}-{:02}-{:02} {:02}:{:02}:{:02}", now.year, now.month, now.day, now.hour, now.minute, now.second),
+        footer_text: doc_l10n::fmt(
+            "passages_generated_on",
+            &[("timestamp", format!("{:04}-{:02}-{:02} {:02}:{:02}:{:02}", now.year, now.month, now.day, now.hour, now.minute, now.second).as_str().into())],
+        ),
         now: *now,
         has_lang1: built.has_lang1,
         column_widths: widths,

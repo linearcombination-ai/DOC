@@ -38,11 +38,32 @@ pub static BRIDGE_NOTES: [(&str, &str); 13] = [
 #[error("KeyError: STET has no strings for the language `{0}`")]
 pub struct StringsError(pub String);
 
+/// The English strings, read from the catalog (`stet_*`, `common_bridge_note`); `tests/catalog_en.rs` holds them equal to the English row of the generated table.
+fn english() -> Strings {
+    Strings {
+        header: doc_l10n::text("stet_header"),
+        footer: doc_l10n::text("stet_footer"),
+        date_format: doc_l10n::text("stet_date_format"),
+        columns: [
+            doc_l10n::text("stet_column_source_reference"),
+            doc_l10n::text("stet_column_target_reference"),
+            doc_l10n::text("stet_column_status"),
+            doc_l10n::text("stet_column_ok"),
+        ],
+        bridge_note: doc_l10n::bridge_note_template(),
+    }
+}
+
+/// The strings of a language. English is read from the catalog. The other twelve languages are still the generated table and [`BRIDGE_NOTES`], as built: their
+/// entries in the catalog (`catalog/draft/`) are drafts, not read, and a test holds them equal to these tables; the captain approved only the English wording.
 pub fn strings_for(lang: &str) -> Result<Strings, StringsError> {
+    if lang == "en" {
+        return Ok(english());
+    }
     STET_STRINGS
         .iter()
         .find(|(l, ..)| *l == lang)
-        .map(|(l, header, footer, date_format, columns)| Strings { header, footer, date_format, columns: *columns, bridge_note: BRIDGE_NOTES.iter().find(|(n, _)| n == l).map_or("Text of the bridge {}.", |(_, t)| t) })
+        .map(|(l, header, footer, date_format, columns)| Strings { header, footer, date_format, columns: *columns, bridge_note: BRIDGE_NOTES.iter().find(|(n, _)| n == l).map_or(doc_l10n::bridge_note_template(), |(_, t)| t) })
         .ok_or_else(|| StringsError(lang.to_string()))
 }
 
@@ -54,6 +75,53 @@ pub fn languages() -> Vec<&'static str> {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    /// English is read from the catalog (`stet_*`, `common_bridge_note`); the generated table's English row (Python's) and the catalog say the same words.
+    #[test]
+    fn english_is_read_from_the_catalog_and_equals_the_generated_row() {
+        let row = STET_STRINGS.iter().find(|(l, ..)| *l == "en").map(|(_, h, f, d, c)| (*h, *f, *d, *c));
+        let en = strings_for("en").unwrap_or(Strings { header: "", footer: "", date_format: "", columns: [""; 4], bridge_note: "" });
+        assert_eq!(Some((en.header, en.footer, en.date_format, en.columns)), row);
+        assert_eq!(en.bridge_note, "Text of the bridge {}.");
+        assert_eq!(en.bridge_note, BRIDGE_NOTES.iter().find(|(l, _)| *l == "en").map(|(_, t)| *t).unwrap_or(""));
+        assert_eq!(en.header, doc_l10n::text("stet_header"));
+    }
+
+    /// The twelve other languages are still read from the generated table and `BRIDGE_NOTES`, as built. The catalog keeps their wording as drafts (`doc-l10n/catalog/draft/<lang>.json`),
+    /// which nothing reads: this holds the drafts equal to what is read, so they cannot drift, and so that approving one later is a visible change.
+    #[test]
+    fn the_drafts_in_the_catalog_equal_the_live_tables() {
+        let drafts: [(&str, &str); 12] = [
+            ("bg", include_str!("../../doc-l10n/catalog/draft/bg.json")),
+            ("ceb", include_str!("../../doc-l10n/catalog/draft/ceb.json")),
+            ("es-419", include_str!("../../doc-l10n/catalog/draft/es-419.json")),
+            ("fr", include_str!("../../doc-l10n/catalog/draft/fr.json")),
+            ("gu", include_str!("../../doc-l10n/catalog/draft/gu.json")),
+            ("id", include_str!("../../doc-l10n/catalog/draft/id.json")),
+            ("pt-br", include_str!("../../doc-l10n/catalog/draft/pt-br.json")),
+            ("ru", include_str!("../../doc-l10n/catalog/draft/ru.json")),
+            ("sw", include_str!("../../doc-l10n/catalog/draft/sw.json")),
+            ("tl", include_str!("../../doc-l10n/catalog/draft/tl.json")),
+            ("tpi", include_str!("../../doc-l10n/catalog/draft/tpi.json")),
+            ("vi", include_str!("../../doc-l10n/catalog/draft/vi.json")),
+        ];
+        let mut langs: Vec<&str> = languages().into_iter().filter(|l| *l != "en").collect();
+        langs.sort_unstable();
+        let mut have: Vec<&str> = drafts.iter().map(|(l, _)| *l).collect();
+        have.sort_unstable();
+        assert_eq!(langs, have, "one draft per language of the table (but English)");
+        for (lang, text) in drafts {
+            let d: std::collections::BTreeMap<String, String> = serde_json::from_str(text).unwrap_or_default();
+            let live = strings_for(lang).unwrap_or(Strings { header: "", footer: "", date_format: "", columns: [""; 4], bridge_note: "" });
+            let get = |k: &str| d.get(k).map(String::as_str).unwrap_or("<missing>");
+            assert_eq!(get("stet_header"), live.header, "{lang}");
+            assert_eq!(get("stet_footer"), live.footer, "{lang}");
+            assert_eq!(get("stet_date_format"), live.date_format, "{lang}");
+            assert_eq!([get("stet_column_source_reference"), get("stet_column_target_reference"), get("stet_column_status"), get("stet_column_ok")], live.columns, "{lang}");
+            assert_eq!(get("common_bridge_note").replace("{label}", "{}"), live.bridge_note, "{lang}");
+            assert_eq!(d.len(), 8, "{lang}: the eight STET strings and nothing else");
+        }
+    }
 
     #[test]
     fn thirteen_languages_each_with_four_columns() {

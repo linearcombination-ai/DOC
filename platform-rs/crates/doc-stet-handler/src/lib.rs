@@ -117,7 +117,7 @@ impl<C: Catalog, A: Acquirer, S: JobStore> StetHandler<C, A, S> {
         let owner = format!("{}#a{}", run.task_id, run.attempt);
         match email::deliver(&*self.store, cfg, &run.task_id, &owner, &mail, run.attempt >= run.max_attempts).await {
             Delivery::RetryLater(m) => Err(JobError::transient("email_retry", m)),
-            Delivery::InDoubt => Ok(Some(json!({"code": "email_in_doubt", "severity": "warning", "message": "an earlier attempt may have sent the email; it was not sent again"}))),
+            Delivery::InDoubt => Ok(Some(json!({"code": "email_in_doubt", "severity": "warning", "message": doc_l10n::text("finding_email_in_doubt")}))),
             Delivery::Failed(m) => Ok(Some(json!({"code": "email_not_sent", "severity": "warning", "message": m}))),
             Delivery::Sent | Delivery::AlreadySent | Delivery::Skipped => Ok(None),
         }
@@ -148,7 +148,7 @@ impl<C: Catalog, A: Acquirer, S: JobStore> StetHandler<C, A, S> {
         let out = self.app.book_codes_for_lang(lang, true, Mode::AsBuilt).await.map_err(|e| JobError::transient("catalog_unavailable", e.to_string()))?;
         findings.extend(out.findings.iter().map(|f| serde_json::to_value(f).unwrap_or(Value::Null)));
         if out.value.is_empty() {
-            findings.push(json!({"code": "book_list_empty", "severity": "warning", "lang": lang, "message": format!("{lang} has no USFM book list; its book names are not known and references in {lang} cannot be matched by name")}));
+            findings.push(json!({"code": "book_list_empty", "severity": "warning", "lang": lang, "message": doc_l10n::fmt("finding_book_list_empty", &[("lang", lang.to_string().as_str().into())])}));
         }
         Ok(out.value.into_iter().map(|b| (b.0, b.1)).collect())
     }
@@ -173,7 +173,7 @@ impl<C: Catalog, A: Acquirer, S: JobStore> StetHandler<C, A, S> {
         // fail at once, before any network, for a language with no STET strings (DOC: a KeyError at the end of the build)
         doc_stet::strings_for(&req.lang0_code).map_err(|e| JobError::permanent("invalid_request", e.to_string()))?;
 
-        let mut findings: Vec<Value> = vec![info_finding("compat_flags", format!("stet flag set: [{}] (differences from as_built)", compat.differences_from_as_built().join(", ")), None)];
+        let mut findings: Vec<Value> = vec![info_finding("compat_flags", doc_l10n::fmt("finding_compat_flags_stet", &[("flags", compat.differences_from_as_built().join(", ").as_str().into())]), None)];
 
         // the source file
         let file = self.cfg.stet_dir.join(format!("stet_{}.docx", req.lang0_code));
@@ -211,7 +211,7 @@ impl<C: Catalog, A: Acquirer, S: JobStore> StetHandler<C, A, S> {
                 }
                 match locator::resource_lookup(lang, usfm_type, book, &rows) {
                     Some(r) => wanted.push((lang.clone(), book.clone(), r)),
-                    None => findings.push(json!({"code": "resource_not_in_catalog", "severity": "warning", "lang": lang, "book": book, "message": format!("{usfm_type} has no repository in the catalog for {lang} {book}; its passages are empty")})),
+                    None => findings.push(json!({"code": "resource_not_in_catalog", "severity": "warning", "lang": lang, "book": book, "message": doc_l10n::fmt("finding_resource_not_in_catalog_stet", &[("resource_type", usfm_type.to_string().as_str().into()), ("lang", lang.to_string().as_str().into()), ("book", book.to_string().as_str().into())])})),
                 }
             }
         }
@@ -237,7 +237,7 @@ impl<C: Catalog, A: Acquirer, S: JobStore> StetHandler<C, A, S> {
             let ws = Workspace::new(vec![(repo.segment.clone(), reader.clone())]);
             let text = match find_usfm(&ws, reader.as_ref(), &repo.segment, book)? {
                 UsfmFound::None => {
-                    findings.push(json!({"code": "usfm_not_found", "severity": "warning", "lang": lang, "book": book, "message": format!("{} has no USFM file for {book}; its passages are empty", repo.url)}));
+                    findings.push(json!({"code": "usfm_not_found", "severity": "warning", "lang": lang, "book": book, "message": doc_l10n::fmt("finding_usfm_not_found_passages", &[("repo", repo.url.to_string().as_str().into()), ("book", book.to_string().as_str().into())])}));
                     continue;
                 }
                 UsfmFound::Single(path) => match ws.read(&path) {
@@ -257,7 +257,7 @@ impl<C: Catalog, A: Acquirer, S: JobStore> StetHandler<C, A, S> {
             let text = doc_verse::source::for_compat(&text, &compat.verse()).into_owned();
             let model = doc_usfm::usfm::parse_book(&text);
             let type_code = if *lang == req.lang0_code { &acquisition.lang0_type } else { &acquisition.lang1_type };
-            let resource_type_name = doc_lookup::tables_gen::RESOURCE_TYPE_CODES_AND_NAMES.iter().find(|(c, _)| *c == type_code.as_str()).map(|(_, n)| (*n).to_string()).unwrap_or_default();
+            let resource_type_name = doc_l10n::resource_type_name(type_code.as_str()).map(str::to_string).unwrap_or_default();
             let loaded = LoadedBook { lang: lang.clone(), resource_type_name, national_book_name, verses: BookVerses::from_usfm(&model) };
             if *lang == req.lang0_code {
                 source_books.push(loaded);

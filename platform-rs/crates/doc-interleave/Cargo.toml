@@ -8,6 +8,7 @@ publish.workspace = true
 [lints.rust]
 unsafe_code = "forbid"
 [dependencies]
+doc-l10n.workspace = true
 doc-model = { path = "../doc-model" }
 doc-request = { path = "../doc-request" }
 serde = { version = "1", features = ["derive"] }

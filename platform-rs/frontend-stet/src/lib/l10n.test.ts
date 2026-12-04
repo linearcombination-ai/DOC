@@ -5,6 +5,7 @@ import { describe, expect, it } from 'vitest'
 import { IntlMessageFormat } from 'intl-messageformat'
 import en from '../../../crates/doc-l10n/tests/fixtures/sefer_style/en.json'
 import es from '../../../crates/doc-l10n/tests/fixtures/sefer_style/es-419.json'
+import real from '../../../crates/doc-l10n/catalog/en.json'
 import esStates from '../../../crates/doc-l10n/tests/fixtures/sefer_style/es-419.states.json'
 
 type Catalog = Record<string, string>
@@ -63,5 +64,20 @@ describe('the catalog files of the Rust crate, read by the frontend toolchain', 
 			expect(['draft', 'proposed', 'approved']).toContain(entry.state)
 			expect(entry.en).toMatch(/^[0-9a-f]{8}$/)
 		}
+	})
+
+	it('reads every message of the real English catalog, and fills the title line the way the Rust side does', () => {
+		const catalog = real as Catalog
+		expect(Object.keys(catalog).length).toBeGreaterThan(40)
+		for (const [id, text] of Object.entries(catalog)) {
+			const names = [...text.matchAll(/\{(\w+)\}/g)].map((m) => m[1])
+			const values = Object.fromEntries(names.map((n) => [n, 'x']))
+			expect(() => new IntlMessageFormat(text, 'en').format(values), id).not.toThrow()
+		}
+		const title = format(catalog, 'en', 'doc_title_page_line', { language: 'French', own_name: 'Fran\u00e7ais', resources: 'Unlocked Literal Bible', books: 'Mark' })
+		expect(title).toBe('French (Fran\u00e7ais): Unlocked Literal Bible for Mark')
+		expect(format(catalog, 'en', 'doc_page_footer', { page: '1', pages: '2' })).toBe('Page 1 of 2')
+		expect(format(catalog, 'en', 'doc_resource_name_rg')).toBe("NT Survey Reviewers' Guide")
+		expect(format(catalog, 'en', 'doc_resource_name_ugnt')).toBe('unfoldingWord\u00ae Greek New Testament')
 	})
 })

@@ -84,7 +84,7 @@ pub fn content_parts(tw: &TwBook, content: &str, mode: TwMode, rule: &dyn WordRu
         })
         .collect();
     vec![
-        Part::new(h1(&tw.resource_type_name), rtl),
+        Part::resource_heading(h1(&tw.resource_type_name), &tw.resource_type, &tw.resource_type_name, rtl),
         Part::new(format!("<div>{}</div>", spans.join(", ")), rtl),
     ]
 }

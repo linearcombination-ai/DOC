@@ -14,6 +14,7 @@ unsafe_code = "forbid"
 #   canon = { git = "https://github.com/WycliffeAssociates/scripture-kitchen", tag = "v0.1.24" }
 # or a vendored subtree (the fork seam).
 [dependencies]
+doc-l10n.workspace = true
 canon = { path = "../../_exp/kitchen/canon" }
 doc-model = { path = "../doc-model" }
 doc-interleave = { path = "../doc-interleave" }

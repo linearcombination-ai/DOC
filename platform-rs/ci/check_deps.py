@@ -32,12 +32,13 @@ SHELLS = ("doc-shell", "doc-app", "doc-jobd", "doc-jobs", "doc-e2e", *SVC, *HAND
 # what the apps' logic crates (and the verse layer) must not reach for: DOC's interleaver, markdown engine, kitchen adapter and docx writer
 NOT_FOR_APPS = ("doc-interleave", "doc-md", "doc-canon", "doc-docx")
 # what a logic crate of an app may depend on (everything else in the workspace is refused)
-APP_ALLOWED = ("doc-model", "doc-contract", "doc-request", "doc-lookup", "doc-ports", "doc-usfm", "doc-verse", "doc-wordread", "doc-look")
+APP_ALLOWED = ("doc-l10n", "doc-model", "doc-contract", "doc-request", "doc-lookup", "doc-ports", "doc-usfm", "doc-verse", "doc-wordread", "doc-look")
+# doc-l10n (the catalog of the document words, docs/L10N.md) has no workspace dependency and sits below every crate that writes a word into a document.
 # the table-document writer (docs/WORDTABLE-HELPERS.md): the container and escaping of doc-docx and the look (styles table, page) of doc-look, nothing else of the
 # workspace. The apps do not
 # depend on it either (doc-wordtable reaches doc-docx, which the apps may not): the shell crates map a job to a document and call it.
 WORDTABLE = "doc-wordtable"
-WORDTABLE_ALLOWED = ("doc-docx", "doc-look")
+WORDTABLE_ALLOWED = ("doc-docx", "doc-look", "doc-l10n")
 # the lower crates of the new code: no shell, no DOC interleaver, no app
 LOWER = ("doc-usfm", "doc-verse", "doc-wordread")
 

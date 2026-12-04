@@ -158,23 +158,4 @@ pub const USFM_TYPES: &[&str] = &[
     "usfm",
 ];
 
-/// `RESOURCE_TYPE_CODES_AND_NAMES` (constants.py): type code to display name.
-pub const RESOURCE_TYPE_NAMES: &[(&str, &str)] = &[
-    ("ayt", "Alkitab Yang Terbuka (Easy-to-Read Indonesian Bible)"),
-    ("bc", "Bible Commentary"),
-    ("blv", "Portuguese Bíblia Livre"),
-    ("bpb", "Bulgarian Protestant Bible"),
-    ("cuv", "新标点和合本"),
-    ("f10", "French Louis Segond 1910 Bible"),
-    ("nav", "New Arabic Version (Ketab El Hayat)"),
-    ("reg", "Regular"),
-    ("rg", "NT Survey Reviewers' Guide"),
-    ("tbi", "Terjemahan Baru (Indonesian New Translation Bible)"),
-    ("tn", "Translation Notes"),
-    ("tn-condensed", "Condensed Translation Notes"),
-    ("tq", "Translation Questions"),
-    ("tw", "Translation Words"),
-    ("ugnt", "unfoldingWord® Greek New Testament"),
-    ("uhb", "unfoldingWord® Hebrew Bible"),
-    ("ulb", "Unlocked Literal Bible"),
-];
+// The display names of the resource types (`RESOURCE_TYPE_CODES_AND_NAMES` in constants.py) are messages of the catalog now: `doc_l10n::resource_type_name(code)`.

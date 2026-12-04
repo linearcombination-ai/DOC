@@ -84,7 +84,7 @@ pub struct StetDocJob {
 }
 
 fn default_bridge_note() -> String {
-    "Text of the bridge {}.".to_string()
+    doc_l10n::bridge_note_template().to_string()
 }
 
 pub fn heading(entry: &WordEntry, compat: &Compat) -> String {

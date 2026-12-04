@@ -125,7 +125,7 @@ pub fn passages_document(job: &PassagesDocJob) -> Document {
         ..Paragraph::default()
     }];
     Document {
-        title: "Passages".into(),
+        title: doc_l10n::text("passages_title").into(),
         look,
         char_styles: vec![
             CharStyle { id: AVAILABLE.into(), italic: false, color: None },

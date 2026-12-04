@@ -10,7 +10,7 @@ use crate::booklist::{find_usfm_files, is_usfm_type};
 use crate::locator::RepoRef;
 use crate::pytext::is_py_space;
 use crate::reader::Workspace;
-use crate::tables_gen::{BOOK_NAMES, RESOURCE_TYPE_CODES_AND_NAMES};
+use crate::tables_gen::BOOK_NAMES;
 use crate::{Abort, Outcome};
 
 /// `book_codes_str.split(",")`, with `all` as the first code meaning every book.
@@ -33,7 +33,7 @@ fn is_bc_asset_dir(name: &str) -> bool {
 }
 
 fn type_name(code: &str) -> &'static str {
-    RESOURCE_TYPE_CODES_AND_NAMES.iter().find(|(c, _)| *c == code).map(|(_, n)| *n).unwrap_or("")
+    doc_l10n::resource_type_name(code).unwrap_or("")
 }
 
 /// `get_resource_types(repo_clone_list, book_codes)`.

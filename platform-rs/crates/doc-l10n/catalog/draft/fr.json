@@ -1,0 +1,10 @@
+{
+  "stet_header": "Outil d’évaluation des termes spirituels (STET)",
+  "stet_footer": "Généré le",
+  "stet_date_format": "%d/%m/%Y %H:%M:%S",
+  "stet_column_source_reference": "Référence source",
+  "stet_column_target_reference": "Référence cible",
+  "stet_column_status": "Statut",
+  "stet_column_ok": "OK",
+  "common_bridge_note": "Texte des versets joints {label}."
+}

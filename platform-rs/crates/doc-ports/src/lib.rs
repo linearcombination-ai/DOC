@@ -112,7 +112,7 @@ impl CatalogSnapshot {
             Finding::new(
                 FindingCode::CatalogServedStale,
                 Severity::Warning,
-                format!("the data API could not be reached; the catalog from {} s ago was served", self.age_secs),
+                doc_l10n::fmt("finding_catalog_served_stale", &[("age", self.age_secs.to_string().as_str().into())]),
             )
         })
     }
@@ -195,7 +195,7 @@ impl Acquisition {
                 Finding::new(
                     FindingCode::RepoUnavailable,
                     Severity::Error,
-                    format!("{:?} after {} attempt(s): {}", f.kind, f.attempts, f.message),
+                    doc_l10n::fmt("finding_repo_unavailable", &[("kind", format!("{:?}", f.kind).as_str().into()), ("attempts", f.attempts.to_string().as_str().into()), ("message", f.message.as_str().into())]),
                 )
                 .repo(&f.url),
             );
@@ -206,7 +206,7 @@ impl Acquisition {
                     Finding::new(
                         FindingCode::RepoServedStale,
                         Severity::Warning,
-                        format!("refresh failed ({}); the copy from {} s ago was served", a.refresh_error.as_deref().unwrap_or("unknown"), a.age_secs),
+                        doc_l10n::fmt("finding_repo_served_stale", &[("error", a.refresh_error.as_deref().unwrap_or("unknown").into()), ("age", a.age_secs.to_string().as_str().into())]),
                     )
                     .repo(&a.url),
                 );

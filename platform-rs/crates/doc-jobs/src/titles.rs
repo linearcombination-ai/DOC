@@ -50,20 +50,25 @@ pub fn title_page_strings(dtos: &[TitleDto], usfm_names: &[(String, String, Stri
         let mut items: Vec<String> = Vec::new();
         let mut remaining: Vec<&(String, String)> = names.iter().collect();
         if full_ot && full_nt {
-            items.push("Old and New Testaments".into());
+            items.push(doc_l10n::text("doc_testament_both").into());
         } else {
             if full_ot {
-                items.push("Old Testament".into());
+                items.push(doc_l10n::text("doc_testament_old").into());
                 remaining.retain(|(c, _)| !ot.contains(&c.as_str()));
             }
             if full_nt {
-                items.push("New Testament".into());
+                items.push(doc_l10n::text("doc_testament_new").into());
                 remaining.retain(|(c, _)| !nt.contains(&c.as_str()));
             }
             remaining.sort_by_key(|(c, _)| BOOKS.iter().position(|(b, _, _)| b == c).unwrap_or(999));
             items.extend(remaining.iter().map(|(_, n)| n.clone()));
         }
-        format!("{} ({}): {} for {}", first.lang_name, first.localized_lang_name, resource_names.join(", "), items.join(", "))
+        let separator = doc_l10n::text("common_list_separator");
+        let (resources, books) = (resource_names.join(separator), items.join(separator));
+        doc_l10n::fmt(
+            "doc_title_page_line",
+            &[("language", first.lang_name.as_str().into()), ("own_name", first.localized_lang_name.as_str().into()), ("resources", resources.as_str().into()), ("books", books.as_str().into())],
+        )
     };
     (lang_codes.first().map(|l| details(l)).unwrap_or_default(), lang_codes.get(1).map(|l| details(l)).unwrap_or_default())
 }

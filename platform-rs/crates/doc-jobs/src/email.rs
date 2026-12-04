@@ -297,7 +297,7 @@ pub async fn smtp_send(cfg: &EmailConfig, m: &Mail<'_>) -> SendOutcome {
 }
 
 pub fn email_body(template_file: Option<&Path>, task_key: &str) -> String {
-    let t = template_file.and_then(|p| std::fs::read_to_string(p).ok()).unwrap_or_else(|| "Your document is attached. Reference: {{ data }}".to_string());
+    let t = template_file.and_then(|p| std::fs::read_to_string(p).ok()).unwrap_or_else(|| doc_l10n::fmt("email_default_body", &[("data", "{{ data }}".into())]));
     t.replace("{{ data }}", task_key).replace("{{data}}", task_key)
 }
 

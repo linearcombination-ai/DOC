@@ -11,6 +11,7 @@ workspace = true
 
 # Only the lower crates (`ci/check_deps.py`): no shell, no interleaver, no STET.
 [dependencies]
+doc-l10n.workspace = true
 doc-contract.workspace = true
 doc-model.workspace = true
 doc-lookup.workspace = true

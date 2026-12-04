@@ -173,6 +173,10 @@ pub struct UsfmBook {
     pub book_code: BookCode,
     pub national_book_name: String,
     pub resource_type_name: String,
+    /// The resource type's code (`tn`, `ulb`): what a section heading is classified by (the name is words, and will be in the document's language). Empty when the
+    /// producer of the book did not say; [`Part::resource_heading`] then finds the code from the English name. Never written out.
+    #[serde(default, skip_serializing)]
+    pub resource_type: String,
     #[serde(default)]
     pub lang_direction: Direction,
     pub chapters: Chapters<UsfmChapter>,
@@ -195,6 +199,10 @@ pub struct NoteBook {
     pub lang_name: String,
     pub book_code: BookCode,
     pub resource_type_name: String,
+    /// The resource type's code (`tn`, `ulb`): what a section heading is classified by (the name is words, and will be in the document's language). Empty when the
+    /// producer of the book did not say; [`Part::resource_heading`] then finds the code from the English name. Never written out.
+    #[serde(default, skip_serializing)]
+    pub resource_type: String,
     #[serde(default)]
     pub lang_direction: Direction,
     #[serde(default)]
@@ -215,6 +223,10 @@ pub struct TwBook {
     #[serde(default)]
     pub lang_name: String,
     pub resource_type_name: String,
+    /// The resource type's code (`tn`, `ulb`): what a section heading is classified by (the name is words, and will be in the document's language). Empty when the
+    /// producer of the book did not say; [`Part::resource_heading`] then finds the code from the English name. Never written out.
+    #[serde(default, skip_serializing)]
+    pub resource_type: String,
     #[serde(default)]
     pub lang_direction: Direction,
     pub name_content_pairs: Vec<TwEntry>,
@@ -232,6 +244,10 @@ pub struct BcBook {
     pub lang_name: String,
     pub book_code: BookCode,
     pub resource_type_name: String,
+    /// The resource type's code (`tn`, `ulb`): what a section heading is classified by (the name is words, and will be in the document's language). Empty when the
+    /// producer of the book did not say; [`Part::resource_heading`] then finds the code from the English name. Never written out.
+    #[serde(default, skip_serializing)]
+    pub resource_type: String,
     #[serde(default)]
     pub lang_direction: Direction,
     #[serde(default)]
@@ -269,6 +285,10 @@ pub struct Part {
     pub lang: Option<String>,
     #[serde(skip_serializing_if = "Option::is_none")]
     pub book: Option<String>,
+    /// For a resource's section heading (`<h1 class='book-name'>`): the code of the resource type it heads (`tn`, `bc`, `tw`, `ulb`), so the look classifies the
+    /// section by id and not by the words of the heading. In-process only: never written out.
+    #[serde(skip)]
+    pub resource_type: Option<String>,
 }
 
 impl Part {
@@ -280,7 +300,16 @@ impl Part {
             add_page_break: false,
             lang: None,
             book: None,
+            resource_type: None,
         }
+    }
+    /// The heading of a resource's section: `content` is the heading as written, `resource_type` the code of the type it heads (empty if the book
+    /// did not carry it: the code is then found from the English `name`, one place for the old inputs), `name` the heading's words.
+    pub fn resource_heading(content: impl Into<String>, resource_type: &str, name: &str, is_rtl: bool) -> Part {
+        let code = if resource_type.is_empty() { doc_l10n::resource_type_code(name).unwrap_or_default().to_string() } else { resource_type.to_string() };
+        let mut p = Part::new(content, is_rtl);
+        p.resource_type = (!code.is_empty()).then_some(code);
+        p
     }
     pub fn two_col(mut self, on: bool) -> Part {
         self.contained_in_two_column_section = on;
@@ -392,4 +421,26 @@ impl Finding {
 pub struct Output {
     pub parts: Vec<Part>,
     pub findings: Vec<Finding>,
+}
+
+#[cfg(test)]
+mod part_tests {
+    use super::*;
+
+    #[test]
+    fn a_resource_heading_carries_the_code_it_was_given_or_finds_it_from_the_english_name() {
+        assert_eq!(Part::resource_heading("<h1>x</h1>", "tn", "Anything", false).resource_type.as_deref(), Some("tn"));
+        assert_eq!(Part::resource_heading("<h1>x</h1>", "", "Translation Notes", false).resource_type.as_deref(), Some("tn"));
+        assert_eq!(Part::resource_heading("<h1>x</h1>", "", "Condensed Translation Notes", false).resource_type.as_deref(), Some("tn-condensed"));
+        assert_eq!(Part::resource_heading("<h1>x</h1>", "", "Notas de traducci\u{f3}n", false).resource_type, None);
+        assert_eq!(Part::new("x", false).resource_type, None);
+    }
+
+    /// The code is in-process only: a part is written out exactly as before.
+    #[test]
+    fn the_code_is_never_serialized() {
+        let p = Part::resource_heading("<h1>x</h1>", "tn", "Translation Notes", false);
+        let v = serde_json::to_value(&p).unwrap_or_default();
+        assert_eq!(v, serde_json::json!({"content": "<h1>x</h1>", "is_rtl": false, "contained_in_two_column_section": false, "add_page_break": false}));
+    }
 }

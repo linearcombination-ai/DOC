@@ -340,6 +340,7 @@ fn note_book(dto: &Dto, chapters: Chapters<NoteChapter>, book_intro: String) -> 
         lang_name: dto.lang_name.clone(),
         book_code: BookCode::parse(&dto.book_code).ok_or_else(|| PyError::new("KeyError", format!("'{}'", dto.book_code)))?,
         resource_type_name: dto.resource_type_name.clone(),
+        resource_type: dto.resource_type.clone(),
         lang_direction: dto.lang_direction,
         book_intro,
         chapters,
@@ -401,6 +402,7 @@ fn tw_book(cx: &Ctx<'_>, dto: &Dto) -> Res<TwBook> {
         lang_code: dto.lang_code.clone(),
         lang_name: dto.lang_name.clone(),
         resource_type_name: dto.resource_type_name.clone(),
+        resource_type: dto.resource_type.clone(),
         lang_direction: dto.lang_direction,
         name_content_pairs: pairs,
     })
@@ -493,6 +495,7 @@ fn bc_book(cx: &Ctx<'_>, dto: &Dto) -> Res<BcBook> {
         lang_name: dto.lang_name.clone(),
         book_code: BookCode::parse(book).ok_or_else(|| PyError::new("KeyError", format!("'{book}'")))?,
         resource_type_name: dto.resource_type_name.clone(),
+        resource_type: dto.resource_type.clone(),
         lang_direction: Direction::Ltr,
         book_intro,
         chapters: Chapters(chapters),

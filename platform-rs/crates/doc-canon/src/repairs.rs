@@ -133,7 +133,7 @@ pub fn d35_findings(model: &UsfmModel, lang: &str) -> Vec<Finding> {
                 Finding::new(FindingCode::UsfmVerseNumberGlued, Severity::Warning)
                     .lang(lang)
                     .chapter(c.number)
-                    .detail(format!("verse {}: the word `{rest}` was put back into the verse text", v.label_doc)),
+                    .detail(doc_l10n::fmt("finding_usfm_verse_number_glued", &[("verse", v.label_doc.to_string().as_str().into()), ("word", rest.to_string().as_str().into())])),
             );
         }
     }

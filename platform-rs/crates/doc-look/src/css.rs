@@ -98,6 +98,31 @@ pub fn css_string(text: &str) -> String {
     format!("\"{}\"", text.replace('\\', "\\\\").replace('"', "\\\"").replace('\n', " "))
 }
 
+/// The footer's CSS `content` value, made from the message `doc_page_footer` ("Page {page} of {pages}"): the two placeholders are given as private marks and
+/// become the CSS counters, the words between them CSS strings (`"Page " counter(page) " of " counter(pages)` for the English message).
+fn page_footer_content() -> String {
+    const PAGE: char = '\u{1}';
+    const PAGES: char = '\u{2}';
+    let text = doc_l10n::fmt("doc_page_footer", &[("page", "\u{1}".into()), ("pages", "\u{2}".into())]);
+    let mut out: Vec<String> = Vec::new();
+    let mut run = String::new();
+    for c in text.chars() {
+        if c == PAGE || c == PAGES {
+            if !run.is_empty() {
+                out.push(css_string(&run));
+                run.clear();
+            }
+            out.push(if c == PAGE { "counter(page)" } else { "counter(pages)" }.to_string());
+        } else {
+            run.push(c);
+        }
+    }
+    if !run.is_empty() {
+        out.push(css_string(&run));
+    }
+    out.join(" ")
+}
+
 /// Standard base64 with padding (the logo goes into the stylesheet as a data URL).
 pub fn base64(data: &[u8]) -> String {
     const T: &[u8; 64] = b"ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz0123456789+/";
@@ -133,7 +158,7 @@ pub fn page_css(book: &str) -> String {
         format!("  @top-center {{ content: string(resource, start); {head} }}"),
         format!("  @top-right {{ content: string(chapter, first); {head} }}"),
         format!("  @bottom-left {{ content: \"\"; width: 1.3in; background: url(\"data:image/png;base64,{logo}\") no-repeat 0 {logo_top:.1}pt / 1.2in auto; }}"),
-        format!("  @bottom-center {{ content: \"Page \" counter(page) \" of \" counter(pages); {foot} }}"),
+        format!("  @bottom-center {{ content: {}; {foot} }}", page_footer_content()),
         "  @bottom-right { content: \"\"; width: 1.3in; }".to_string(),
         "}".to_string(),
         // the front matter has no running header or footer text of its own (the docx's first section: an empty header, the logo footer)
@@ -141,4 +166,15 @@ pub fn page_css(book: &str) -> String {
         "div.front { page: front; }".to_string(),
     ]
     .join("\n")
+}
+
+#[cfg(test)]
+mod l10n_tests {
+    use super::page_footer_content;
+
+    /// The footer is made from the catalog message "Page {page} of {pages}": the words become CSS strings, the placeholders the two counters.
+    #[test]
+    fn the_footer_is_the_counters_between_the_catalog_words() {
+        assert_eq!(page_footer_content(), "\"Page \" counter(page) \" of \" counter(pages)");
+    }
 }

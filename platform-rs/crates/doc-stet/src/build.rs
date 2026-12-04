@@ -9,7 +9,7 @@
 use std::collections::{BTreeSet, HashMap};
 
 use doc_lookup::pytext::maybe_correct_book_name;
-use doc_lookup::tables_gen::{RESOURCE_TYPE_CODES_AND_NAMES, USFM_RESOURCE_TYPES};
+use doc_lookup::tables_gen::USFM_RESOURCE_TYPES;
 use doc_verse::BookVerses;
 
 use crate::compat::Compat;
@@ -103,7 +103,7 @@ fn type_name(code: &str) -> Result<&'static str, BuildError> {
     if code.is_empty() {
         return Err(BuildError::NoUsfmResource { lang: String::new() });
     }
-    RESOURCE_TYPE_CODES_AND_NAMES.iter().find(|(c, _)| *c == code).map(|(_, n)| *n).ok_or_else(|| BuildError::UnknownResourceType(code.to_string()))
+    doc_l10n::resource_type_name(code).ok_or_else(|| BuildError::UnknownResourceType(code.to_string()))
 }
 
 fn select<'a>(books: &'a [LoadedBook], lang: &str, code: &str, type_name: &str) -> Option<&'a LoadedBook> {
