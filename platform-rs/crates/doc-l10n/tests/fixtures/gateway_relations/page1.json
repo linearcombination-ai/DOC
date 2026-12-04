@@ -1,0 +1,244 @@
+{
+ "data": {
+  "gateway_language_to_dependent_language": [
+   {
+    "gateway_language_ietf": "ar",
+    "dependent_language_ietf": "aao",
+    "gateway_language": {
+     "ietf_code": "ar",
+     "english_name": "Arabic",
+     "iso6393": "ara"
+    },
+    "dependent_language": {
+     "ietf_code": "aao",
+     "english_name": "Arabic, Algerian Saharan Spoken",
+     "iso6393": "aao"
+    }
+   },
+   {
+    "gateway_language_ietf": "ar",
+    "dependent_language_ietf": "acm-x-baghdadi",
+    "gateway_language": {
+     "ietf_code": "ar",
+     "english_name": "Arabic",
+     "iso6393": "ara"
+    },
+    "dependent_language": {
+     "ietf_code": "acm-x-baghdadi",
+     "english_name": "Arabic, Baghdadi",
+     "iso6393": "acm"
+    }
+   },
+   {
+    "gateway_language_ietf": "ar",
+    "dependent_language_ietf": "cds",
+    "gateway_language": {
+     "ietf_code": "ar",
+     "english_name": "Arabic",
+     "iso6393": "ara"
+    },
+    "dependent_language": {
+     "ietf_code": "cds",
+     "english_name": "Chadian Sign Language",
+     "iso6393": "cds"
+    }
+   },
+   {
+    "gateway_language_ietf": "ar",
+    "dependent_language_ietf": "ckb",
+    "gateway_language": {
+     "ietf_code": "ar",
+     "english_name": "Arabic",
+     "iso6393": "ara"
+    },
+    "dependent_language": {
+     "ietf_code": "ckb",
+     "english_name": "Kurdish, Central",
+     "iso6393": "ckb"
+    }
+   },
+   {
+    "gateway_language_ietf": "ar",
+    "dependent_language_ietf": "kmr-SY-jazira",
+    "gateway_language": {
+     "ietf_code": "ar",
+     "english_name": "Arabic",
+     "iso6393": "ara"
+    },
+    "dependent_language": {
+     "ietf_code": "kmr-SY-jazira",
+     "english_name": "Kurmanci Jazira",
+     "iso6393": "kmr"
+    }
+   },
+   {
+    "gateway_language_ietf": "ar",
+    "dependent_language_ietf": "mey-MR-hassaniya",
+    "gateway_language": {
+     "ietf_code": "ar",
+     "english_name": "Arabic",
+     "iso6393": "ara"
+    },
+    "dependent_language": {
+     "ietf_code": "mey-MR-hassaniya",
+     "english_name": "Hassaniya (Mauritania)",
+     "iso6393": "mey"
+    }
+   },
+   {
+    "gateway_language_ietf": "arb",
+    "dependent_language_ietf": "aao",
+    "gateway_language": {
+     "ietf_code": "arb",
+     "english_name": "Arabic, Standard",
+     "iso6393": "arb"
+    },
+    "dependent_language": {
+     "ietf_code": "aao",
+     "english_name": "Arabic, Algerian Saharan Spoken",
+     "iso6393": "aao"
+    }
+   },
+   {
+    "gateway_language_ietf": "arb",
+    "dependent_language_ietf": "acm-x-baghdadi",
+    "gateway_language": {
+     "ietf_code": "arb",
+     "english_name": "Arabic, Standard",
+     "iso6393": "arb"
+    },
+    "dependent_language": {
+     "ietf_code": "acm-x-baghdadi",
+     "english_name": "Arabic, Baghdadi",
+     "iso6393": "acm"
+    }
+   },
+   {
+    "gateway_language_ietf": "arb",
+    "dependent_language_ietf": "cds",
+    "gateway_language": {
+     "ietf_code": "arb",
+     "english_name": "Arabic, Standard",
+     "iso6393": "arb"
+    },
+    "dependent_language": {
+     "ietf_code": "cds",
+     "english_name": "Chadian Sign Language",
+     "iso6393": "cds"
+    }
+   },
+   {
+    "gateway_language_ietf": "arb",
+    "dependent_language_ietf": "ckb",
+    "gateway_language": {
+     "ietf_code": "arb",
+     "english_name": "Arabic, Standard",
+     "iso6393": "arb"
+    },
+    "dependent_language": {
+     "ietf_code": "ckb",
+     "english_name": "Kurdish, Central",
+     "iso6393": "ckb"
+    }
+   },
+   {
+    "gateway_language_ietf": "arb",
+    "dependent_language_ietf": "kmr-SY-jazira",
+    "gateway_language": {
+     "ietf_code": "arb",
+     "english_name": "Arabic, Standard",
+     "iso6393": "arb"
+    },
+    "dependent_language": {
+     "ietf_code": "kmr-SY-jazira",
+     "english_name": "Kurmanci Jazira",
+     "iso6393": "kmr"
+    }
+   },
+   {
+    "gateway_language_ietf": "arb",
+    "dependent_language_ietf": "mey-MR-hassaniya",
+    "gateway_language": {
+     "ietf_code": "arb",
+     "english_name": "Arabic, Standard",
+     "iso6393": "arb"
+    },
+    "dependent_language": {
+     "ietf_code": "mey-MR-hassaniya",
+     "english_name": "Hassaniya (Mauritania)",
+     "iso6393": "mey"
+    }
+   },
+   {
+    "gateway_language_ietf": "bn",
+    "dependent_language_ietf": "sjp",
+    "gateway_language": {
+     "ietf_code": "bn",
+     "english_name": "Bengali, Bangla",
+     "iso6393": "ben"
+    },
+    "dependent_language": {
+     "ietf_code": "sjp",
+     "english_name": "Surjapuri",
+     "iso6393": "sjp"
+    }
+   },
+   {
+    "gateway_language_ietf": "en",
+    "dependent_language_ietf": "ach-SS-acholi",
+    "gateway_language": {
+     "ietf_code": "en",
+     "english_name": "English",
+     "iso6393": "eng"
+    },
+    "dependent_language": {
+     "ietf_code": "ach-SS-acholi",
+     "english_name": "Acholi",
+     "iso6393": "ach"
+    }
+   },
+   {
+    "gateway_language_ietf": "en",
+    "dependent_language_ietf": "ase",
+    "gateway_language": {
+     "ietf_code": "en",
+     "english_name": "English",
+     "iso6393": "eng"
+    },
+    "dependent_language": {
+     "ietf_code": "ase",
+     "english_name": "American Sign Language",
+     "iso6393": "ase"
+    }
+   },
+   {
+    "gateway_language_ietf": "en",
+    "dependent_language_ietf": "bem",
+    "gateway_language": {
+     "ietf_code": "en",
+     "english_name": "English",
+     "iso6393": "eng"
+    },
+    "dependent_language": {
+     "ietf_code": "bem",
+     "english_name": "Bemba",
+     "iso6393": "bem"
+    }
+   },
+   {
+    "gateway_language_ietf": "en",
+    "dependent_language_ietf": "es-419",
+    "gateway_language": {
+     "ietf_code": "en",
+     "english_name": "English",
+     "iso6393": "eng"
+    },
+    "dependent_language": {
+     "ietf_code": "es-419",
+     "english_name": "Latin American Spanish",
+     "iso6393": "spa"
+    }
+   }
+  ]
+ }
+}

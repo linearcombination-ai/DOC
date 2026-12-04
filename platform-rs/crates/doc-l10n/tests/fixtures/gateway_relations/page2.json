@@ -1,0 +1,244 @@
+{
+ "data": {
+  "gateway_language_to_dependent_language": [
+   {
+    "gateway_language_ietf": "en",
+    "dependent_language_ietf": "fr",
+    "gateway_language": {
+     "ietf_code": "en",
+     "english_name": "English",
+     "iso6393": "eng"
+    },
+    "dependent_language": {
+     "ietf_code": "fr",
+     "english_name": "French",
+     "iso6393": "fra"
+    }
+   },
+   {
+    "gateway_language_ietf": "en",
+    "dependent_language_ietf": "kmr-SY-jazira",
+    "gateway_language": {
+     "ietf_code": "en",
+     "english_name": "English",
+     "iso6393": "eng"
+    },
+    "dependent_language": {
+     "ietf_code": "kmr-SY-jazira",
+     "english_name": "Kurmanci Jazira",
+     "iso6393": "kmr"
+    }
+   },
+   {
+    "gateway_language_ietf": "en",
+    "dependent_language_ietf": "sw",
+    "gateway_language": {
+     "ietf_code": "en",
+     "english_name": "English",
+     "iso6393": "eng"
+    },
+    "dependent_language": {
+     "ietf_code": "sw",
+     "english_name": "Swahili",
+     "iso6393": "swa"
+    }
+   },
+   {
+    "gateway_language_ietf": "es",
+    "dependent_language_ietf": "bnm",
+    "gateway_language": {
+     "ietf_code": "es",
+     "english_name": "Spanish",
+     "iso6393": "spa"
+    },
+    "dependent_language": {
+     "ietf_code": "bnm",
+     "english_name": "Batanga",
+     "iso6393": "bnm"
+    }
+   },
+   {
+    "gateway_language_ietf": "es",
+    "dependent_language_ietf": "gl",
+    "gateway_language": {
+     "ietf_code": "es",
+     "english_name": "Spanish",
+     "iso6393": "spa"
+    },
+    "dependent_language": {
+     "ietf_code": "gl",
+     "english_name": "Galician",
+     "iso6393": "glg"
+    }
+   },
+   {
+    "gateway_language_ietf": "es-419",
+    "dependent_language_ietf": "gl",
+    "gateway_language": {
+     "ietf_code": "es-419",
+     "english_name": "Latin American Spanish",
+     "iso6393": "spa"
+    },
+    "dependent_language": {
+     "ietf_code": "gl",
+     "english_name": "Galician",
+     "iso6393": "glg"
+    }
+   },
+   {
+    "gateway_language_ietf": "fr",
+    "dependent_language_ietf": "bnm",
+    "gateway_language": {
+     "ietf_code": "fr",
+     "english_name": "French",
+     "iso6393": "fra"
+    },
+    "dependent_language": {
+     "ietf_code": "bnm",
+     "english_name": "Batanga",
+     "iso6393": "bnm"
+    }
+   },
+   {
+    "gateway_language_ietf": "fr",
+    "dependent_language_ietf": "cds",
+    "gateway_language": {
+     "ietf_code": "fr",
+     "english_name": "French",
+     "iso6393": "fra"
+    },
+    "dependent_language": {
+     "ietf_code": "cds",
+     "english_name": "Chadian Sign Language",
+     "iso6393": "cds"
+    }
+   },
+   {
+    "gateway_language_ietf": "hi",
+    "dependent_language_ietf": "sjp",
+    "gateway_language": {
+     "ietf_code": "hi",
+     "english_name": "Hindi",
+     "iso6393": "hin"
+    },
+    "dependent_language": {
+     "ietf_code": "sjp",
+     "english_name": "Surjapuri",
+     "iso6393": "sjp"
+    }
+   },
+   {
+    "gateway_language_ietf": "hi",
+    "dependent_language_ietf": "ur-deva",
+    "gateway_language": {
+     "ietf_code": "hi",
+     "english_name": "Hindi",
+     "iso6393": "hin"
+    },
+    "dependent_language": {
+     "ietf_code": "ur-deva",
+     "english_name": "Urdu Devanagari Script",
+     "iso6393": "urd"
+    }
+   },
+   {
+    "gateway_language_ietf": "id",
+    "dependent_language_ietf": "abz",
+    "gateway_language": {
+     "ietf_code": "id",
+     "english_name": "Indonesian",
+     "iso6393": "ind"
+    },
+    "dependent_language": {
+     "ietf_code": "abz",
+     "english_name": "Abui",
+     "iso6393": "abz"
+    }
+   },
+   {
+    "gateway_language_ietf": "ms",
+    "dependent_language_ietf": "zlm",
+    "gateway_language": {
+     "ietf_code": "ms",
+     "english_name": "Malay",
+     "iso6393": "msa"
+    },
+    "dependent_language": {
+     "ietf_code": "zlm",
+     "english_name": "Bahasa Malaysia",
+     "iso6393": "zlm"
+    }
+   },
+   {
+    "gateway_language_ietf": "pt",
+    "dependent_language_ietf": "aoa",
+    "gateway_language": {
+     "ietf_code": "pt",
+     "english_name": "Portuguese",
+     "iso6393": "por"
+    },
+    "dependent_language": {
+     "ietf_code": "aoa",
+     "english_name": "Angolar",
+     "iso6393": "aoa"
+    }
+   },
+   {
+    "gateway_language_ietf": "pt",
+    "dependent_language_ietf": "arr",
+    "gateway_language": {
+     "ietf_code": "pt",
+     "english_name": "Portuguese",
+     "iso6393": "por"
+    },
+    "dependent_language": {
+     "ietf_code": "arr",
+     "english_name": "Karo",
+     "iso6393": "arr"
+    }
+   },
+   {
+    "gateway_language_ietf": "pt-br",
+    "dependent_language_ietf": "aoa",
+    "gateway_language": {
+     "ietf_code": "pt-br",
+     "english_name": "Brazilian Portuguese",
+     "iso6393": "por"
+    },
+    "dependent_language": {
+     "ietf_code": "aoa",
+     "english_name": "Angolar",
+     "iso6393": "aoa"
+    }
+   },
+   {
+    "gateway_language_ietf": "pt-br",
+    "dependent_language_ietf": "arr",
+    "gateway_language": {
+     "ietf_code": "pt-br",
+     "english_name": "Brazilian Portuguese",
+     "iso6393": "por"
+    },
+    "dependent_language": {
+     "ietf_code": "arr",
+     "english_name": "Karo",
+     "iso6393": "arr"
+    }
+   },
+   {
+    "gateway_language_ietf": "zh",
+    "dependent_language_ietf": "hni-x-Bu4Du1 Hani",
+    "gateway_language": {
+     "ietf_code": "zh",
+     "english_name": "Chinese",
+     "iso6393": "zho"
+    },
+    "dependent_language": {
+     "ietf_code": "hni-x-Bu4Du1 Hani",
+     "english_name": "Budu Hani",
+     "iso6393": "hni"
+    }
+   }
+  ]
+ }
+}

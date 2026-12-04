@@ -18,12 +18,15 @@ use std::sync::OnceLock;
 pub use catalog::{source_hash, Catalog, Entry, State};
 pub use error::L10nError;
 pub use message::{Arg, Message};
-pub use store::{parent, Labels, Step, Store};
+pub use store::{no_relative_gateway, parent, GatewayRule, Labels, RelationsInfo, Step, Store};
 
 /// The English source catalog (`catalog/en.json`).
 pub const EN_JSON: &str = include_str!("../catalog/en.json");
 /// The language-to-gateway-language table (`catalog/gateways.json`).
 pub const GATEWAYS_JSON: &str = include_str!("../catalog/gateways.json");
+/// The dated snapshot of DOC's language API relations, language to its gateway languages (`catalog/gateway_relations.json`, written by
+/// `ci/refresh_gateway_relations.py`). Read by the store, used by the chain only through a rule the caller passes (default: none).
+pub const GATEWAY_RELATIONS_JSON: &str = include_str!("../catalog/gateway_relations.json");
 
 /// The approved translations the build carries: the 12 STET languages' header, footer, date format and column titles (captain, 2026-12-04; source: DLR's Word files),
 /// each with its states file. The bridge-note wording of those languages is still a draft, in the folder named draft, which nothing includes.
@@ -44,12 +47,14 @@ const TRANSLATIONS: [(&str, &str, &str); 12] = [
 
 static STORE: OnceLock<Store> = OnceLock::new();
 
-/// The catalogs the build carries: English, the gateway table (`catalog/gateways.json`, seeded from kitchen's GATEWAYS.tsv) and the approved STET translations.
+/// The catalogs the build carries: English, the gateway table (`catalog/gateways.json`, seeded from kitchen's GATEWAYS.tsv), the relation snapshot
+/// (`catalog/gateway_relations.json`, read but not used by the default chain) and the approved STET translations.
 pub fn store() -> &'static Store {
     STORE.get_or_init(|| {
         let en = Catalog::english(EN_JSON).unwrap_or_else(|_| Catalog::empty());
         let mut store = Store::new(en);
         let _ = store.set_gateways(GATEWAYS_JSON);
+        let _ = store.set_relations(GATEWAY_RELATIONS_JSON);
         for (lang, messages, states) in TRANSLATIONS {
             if let Ok(c) = Catalog::translation(lang, messages, Some(states)) {
                 store.add(c);

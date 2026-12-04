@@ -1,0 +1,32 @@
+{
+  "_source": "https://api.bibleineverylanguage.org/v1/graphql (table gateway_language_to_dependent_language; read only, no login)",
+  "_query": "query($l:Int!,$o:Int!){ gateway_language_to_dependent_language(order_by:[{gateway_language_ietf:asc},{dependent_language_ietf:asc}],limit:$l,offset:$o){gateway_language_ietf dependent_language_ietf gateway_language{ietf_code english_name iso6393} dependent_language{ietf_code english_name iso6393} } }",
+  "_date": "2026-12-04",
+  "_order": "placeholder, not a ranking: the gateways of a language are listed in ascending code order (byte order of the code); no rule for choosing among them is decided",
+  "_rows": 34,
+  "_dependents": 21,
+  "_gateways": 13,
+  "relations": {
+    "aao": ["ar", "arb"],
+    "abz": ["id"],
+    "ach-SS-acholi": ["en"],
+    "acm-x-baghdadi": ["ar", "arb"],
+    "aoa": ["pt", "pt-br"],
+    "arr": ["pt", "pt-br"],
+    "ase": ["en"],
+    "bem": ["en"],
+    "bnm": ["es", "fr"],
+    "cds": ["ar", "arb", "fr"],
+    "ckb": ["ar", "arb"],
+    "es-419": ["en"],
+    "fr": ["en"],
+    "gl": ["es", "es-419"],
+    "hni-x-Bu4Du1 Hani": ["zh"],
+    "kmr-SY-jazira": ["ar", "arb", "en"],
+    "mey-MR-hassaniya": ["ar", "arb"],
+    "sjp": ["bn", "hi"],
+    "sw": ["en"],
+    "ur-deva": ["hi"],
+    "zlm": ["ms"]
+  }
+}
