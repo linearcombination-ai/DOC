@@ -1,0 +1,8 @@
+{
+  "doc_title_page_line": "{language} ({own_name}): {resources} para {books}",
+  "doc_book_count": "{count, plural, one {# libro} other {# libros}} seleccionados",
+  "doc_testament_phrase": "{testament, select, ot {Antiguo Testamento} nt {Nuevo Testamento} both {Antiguo y Nuevo Testamento} other {{books}}}",
+  "doc_resources_list": "Recursos: {resources}",
+  "doc_quoted_brace": "Use '{'llaves'}' así; está bien",
+  "doc_page_label": "Página {page} de {pages}"
+}

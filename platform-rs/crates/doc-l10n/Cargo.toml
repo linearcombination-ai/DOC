@@ -1,0 +1,22 @@
+[package]
+name = "doc-l10n"
+description = "The message catalog of the generated documents: ICU MessageFormat in flat JSON (Sefer's style), a lookup with a fallback chain and approval states, a catalog version hash. English is the source and is read from the catalog; no other language is read yet."
+version.workspace = true
+edition.workspace = true
+rust-version.workspace = true
+publish.workspace = true
+
+[lints]
+workspace = true
+
+# No workspace crate below it: every crate that writes a word into a document may depend on it (`ci/check_deps.py`).
+[dependencies]
+# ICU MessageFormat (the syntax of Sefer's catalogs) on ICU4X plural rules; BSD-3-Clause (docs/L10N.md says why this one)
+formatjs_icu_messageformat = "0.3.4"
+# a list of items in a language's own pattern ("a, b, and c" / "a, b y c"), for the placeholder a message takes a list in
+icu_list = "2.4"
+icu_locale_core = "2.4"
+writeable = "0.6"
+serde_json = { workspace = true }
+sha2 = { workspace = true }
+thiserror = { workspace = true }

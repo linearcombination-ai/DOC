@@ -29,6 +29,7 @@
     "eslint": "^8.56.0",
     "eslint-config-prettier": "^9.1.0",
     "eslint-plugin-svelte": "^2.36.0-next.4",
+    "intl-messageformat": "^10.7.16",
     "openapi-typescript": "7.13.0",
     "postcss": "^8.4.38",
     "postcss-load-config": "^5.0.2",

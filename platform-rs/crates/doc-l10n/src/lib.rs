@@ -1,0 +1,63 @@
+//! The words of the generated documents, as a catalog.
+//!
+//! * Format: ICU MessageFormat in flat JSON, snake_case ids with the area first (`doc_chapter_label`, `stet_header`, `common_*` for words several areas
+//!   share), whole sentences with placeholders: Sefer's convention, so a file here is a file Sefer's tools and the Svelte side read unchanged.
+//! * [`english`] is the source, compiled in from `catalog/en.json`. The code asks for text by id: [`text`] for a message without placeholders, [`fmt`] for
+//!   one with. Both answer with the id itself if the id does not exist (a bug the tests in `tests/catalog.rs` make impossible to ship: they read every call
+//!   in the workspace and every id in the catalog).
+//! * [`Store`] holds the other languages and answers the questions of the localization plan (fallback chain, approval, whole label sets, version hash).
+//!   Nothing but English is read yet: the documents call [`text`] and [`fmt`], which are English. `docs/L10N.md` describes the whole design.
+
+mod catalog;
+mod error;
+mod message;
+mod store;
+
+use std::sync::OnceLock;
+
+pub use catalog::{source_hash, Catalog, Entry, State};
+pub use error::L10nError;
+pub use message::{Arg, Message};
+pub use store::{parent, Labels, Step, Store};
+
+/// The English source catalog (`catalog/en.json`).
+pub const EN_JSON: &str = include_str!("../catalog/en.json");
+/// The language-to-gateway-language table (`catalog/gateways.json`).
+pub const GATEWAYS_JSON: &str = include_str!("../catalog/gateways.json");
+
+static STORE: OnceLock<Store> = OnceLock::new();
+
+/// The catalogs the build carries: English, and the gateway table. (The translations are not compiled in: nothing reads them yet.)
+pub fn store() -> &'static Store {
+    STORE.get_or_init(|| {
+        let en = Catalog::english(EN_JSON).unwrap_or_else(|_| Catalog::empty());
+        let mut store = Store::new(en);
+        let _ = store.set_gateways(GATEWAYS_JSON);
+        store
+    })
+}
+
+/// The English text of a message that takes no placeholder; the id itself when there is no such message.
+pub fn text(id: &'static str) -> &'static str {
+    store().english().get(id).and_then(|e| e.message.plain()).unwrap_or(id)
+}
+
+/// The English text of a message with its placeholders filled; the id itself when there is no such message or it cannot be formatted.
+pub fn fmt(id: &str, args: &[(&str, Arg<'_>)]) -> String {
+    match store().english().get(id) {
+        Some(e) => e.message.format("en", args).unwrap_or_else(|_| id.to_string()),
+        None => id.to_string(),
+    }
+}
+
+/// `items` as a list in the pattern of `locale` ("a, b, and c" in English, "a, b y c" in Spanish, one item alone, two with "and"). Not what the documents
+/// use today for their lists (they join with a fixed separator, byte for byte as before); it is what a message takes a list in once a language's own
+/// list pattern is wanted.
+pub fn list(locale: &str, items: &[&str]) -> String {
+    use writeable::Writeable;
+    let prefs = icu_locale_core::Locale::try_from_str(locale).map(|l| icu_list::ListFormatterPreferences::from(&l)).unwrap_or_default();
+    match icu_list::ListFormatter::try_new_and(prefs, icu_list::options::ListFormatterOptions::default()) {
+        Ok(f) => f.format(items.iter()).write_to_string().into_owned(),
+        Err(_) => items.join(", "),
+    }
+}

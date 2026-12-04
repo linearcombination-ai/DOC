@@ -183,6 +183,9 @@ jobs:
           if npm run lint:fence >/dev/null 2>&1; then echo "the fence rule did not fire"; exit 1; fi
           rm src/lib/zz-fence-probe.ts
           npm run check
+      - name: "frontend-stet: the message catalog of the Rust crate doc-l10n is read by the frontend toolchain without a change (platform-rs/docs/L10N.md)"
+        working-directory: platform-rs/frontend-stet
+        run: npx vitest run src/lib/l10n.test.ts
       - name: BOOK_CHAPTER_VERSES and PREFERRED_RESOURCES are what DOC's Python source says (generated, never typed)
         working-directory: platform-rs
         run: python ci/gen_stet_tables.py --check
