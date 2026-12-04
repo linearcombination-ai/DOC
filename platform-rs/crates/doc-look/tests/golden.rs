@@ -100,3 +100,9 @@ fn documents_match() {
     same("html-pdf-1c.html", &pdf_document(&body, "luk", "Cebuano: ULB <1>", r#"Lucas & "Juan""#, 2026));
     same("html-pdf-1c-notitle.html", &pdf_document(&body, "", "", "", 2026));
 }
+
+/// The PDF's author is the app that made it: DOC (the only app with a PDF); the engines copy the meta tag into the Info dictionary's /Author.
+#[test]
+fn the_pdf_author_is_doc() {
+    assert!(pdf_document("", "luk", "", "", 2026).contains(r#"<meta name="author" content="DOC">"#));
+}

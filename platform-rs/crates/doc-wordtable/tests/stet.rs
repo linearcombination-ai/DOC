@@ -75,6 +75,8 @@ fn every_part_is_well_formed_the_content_types_name_the_parts_and_the_title_is_e
         assert!(ct.contains(&format!("/word/{n}.xml")), "{n}");
     }
     assert!(part(&zip, "docProps/core.xml").contains("T &amp; &lt;U&gt;"));
+    // the author is the app that made the file
+    assert!(part(&zip, "docProps/core.xml").contains("<dc:creator>STET</dc:creator>"));
 }
 
 #[test]

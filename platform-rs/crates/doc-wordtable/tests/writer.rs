@@ -54,6 +54,8 @@ fn every_part_is_well_formed_and_the_content_types_name_the_parts() {
     }
     // the title is escaped
     assert!(part(&zip, "docProps/core.xml").contains("T &amp; &lt;U&gt;"));
+    // the author is the app that made the file: Passages (the only app that writes through this module)
+    assert!(part(&zip, "docProps/core.xml").contains("<dc:creator>Passages</dc:creator>"));
     // the relationships the section refers to exist
     let rels = part(&zip, "word/_rels/document.xml.rels");
     let docxml = part(&zip, "word/document.xml");

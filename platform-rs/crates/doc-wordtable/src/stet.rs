@@ -393,7 +393,7 @@ fn root_rels() -> String {
 
 fn core(title: &str) -> String {
     format!(
-        r#"{DECL}<cp:coreProperties xmlns:cp="http://schemas.openxmlformats.org/package/2006/metadata/core-properties" xmlns:dc="http://purl.org/dc/elements/1.1/"><dc:title>{}</dc:title><dc:creator>DOC</dc:creator></cp:coreProperties>"#,
+        r#"{DECL}<cp:coreProperties xmlns:cp="http://schemas.openxmlformats.org/package/2006/metadata/core-properties" xmlns:dc="http://purl.org/dc/elements/1.1/"><dc:title>{}</dc:title><dc:creator>STET</dc:creator></cp:coreProperties>"#,
         escape(title)
     )
 }
