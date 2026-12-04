@@ -18,15 +18,17 @@ use std::sync::OnceLock;
 pub use catalog::{source_hash, Catalog, Entry, State};
 pub use error::L10nError;
 pub use message::{Arg, Message};
-pub use store::{no_relative_gateway, parent, GatewayRule, Labels, RelationsInfo, Step, Store};
+pub use store::{no_relative_gateway, parent, CurationInfo, GatewayRule, Labels, RelationsInfo, Step, Store};
 
 /// The English source catalog (`catalog/en.json`).
 pub const EN_JSON: &str = include_str!("../catalog/en.json");
 /// The language-to-gateway-language table (`catalog/gateways.json`).
 pub const GATEWAYS_JSON: &str = include_str!("../catalog/gateways.json");
 /// The dated snapshot of DOC's language API relations, language to its gateway languages (`catalog/gateway_relations.json`, written by
-/// `ci/refresh_gateway_relations.py`). Read by the store, used by the chain only through a rule the caller passes (default: none).
+/// `ci/refresh_gateway_relations.py`). Read by the store; the chain tries it through rule C (the default) or a rule the caller passes.
 pub const GATEWAY_RELATIONS_JSON: &str = include_str!("../catalog/gateway_relations.json");
+/// The curation list for languages with several gateways (`catalog/gateway_curation.json`): rule C's order. An UNREVIEWED DRAFT until a reviewer signs it.
+pub const GATEWAY_CURATION_JSON: &str = include_str!("../catalog/gateway_curation.json");
 
 /// The approved translations the build carries: the 12 STET languages' header, footer, date format and column titles (captain, 2026-12-04; source: DLR's Word files),
 /// each with its states file. The bridge-note wording of those languages is still a draft, in the folder named draft, which nothing includes.
@@ -55,6 +57,7 @@ pub fn store() -> &'static Store {
         let mut store = Store::new(en);
         let _ = store.set_gateways(GATEWAYS_JSON);
         let _ = store.set_relations(GATEWAY_RELATIONS_JSON);
+        let _ = store.set_curation(GATEWAY_CURATION_JSON);
         for (lang, messages, states) in TRANSLATIONS {
             if let Ok(c) = Catalog::translation(lang, messages, Some(states)) {
                 store.add(c);

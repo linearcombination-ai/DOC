@@ -8,12 +8,18 @@
 //! in `catalog/gateways.json`, and its parents), English. A tag with a script subtag (`ur-deva`) is not a child of the plain language (`ur`): the script
 //! decides how it is written.
 //!
-//! **Relative gateways (the snapshot, stage 3 not started).** `catalog/gateway_relations.json` is a dated snapshot of DOC's language API: for a language, the
-//! gateway languages it depends on, in a stored order (a placeholder order, not a ranking). [`Store::candidate_gateways`] reads that list. The chain uses it
-//! **only through a rule that the caller passes** ([`Store::chain_with`], [`Store::lookup_with`], [`Store::labels_with`]): a rule is a function from the
-//! language and its candidate gateways to the gateways the chain may try, after the exact tag, its parents and the explicit table, and before English. The
-//! default rule is [`no_relative_gateway`] (none), which is what [`Store::chain`], [`Store::lookup`] and [`Store::labels`] use, so nothing changes until a
-//! rule is chosen and a caller passes it. A rule cannot invent a gateway: what it returns that is not a candidate is dropped.
+//! **Relative gateways (rule C; stage 3 not started).** `catalog/gateway_relations.json` is a dated snapshot of DOC's language API: for a language, the
+//! gateway languages it depends on, in a stored order (a placeholder order, not a ranking). [`Store::candidate_gateways`] reads that list. The chain tries them
+//! through a **rule**, a function from the language and its candidate gateways to the gateways the chain may try, after the exact tag, its parents and the
+//! explicit table, and before English ([`Store::chain_with`], [`Store::lookup_with`], [`Store::labels_with`]). A rule cannot invent a gateway: what it returns
+//! that is not a candidate is dropped.
+//!
+//! **The default rule is C** (captain, 2026-12-04), [`Store::curated_gateways`]: a language with one gateway uses it; a language with several uses them all, in the
+//! order of `catalog/gateway_curation.json` (key: the sorted gateways joined with `+`, such as `ar+arb`), so the first of them that has a whole approved label set
+//! answers. The curation file is today an **UNREVIEWED DRAFT** (ordered by content count, seeded by machine; it names a place for a reviewer). A combination the
+//! file does not name (the snapshot was refreshed and the list was not) falls back to the snapshot's stored order. [`no_relative_gateway`] (none) is the rule that
+//! gives the chain as it was before the snapshot. Nothing outside this crate asks the store for a chain, labels or a lookup of a language other than STET's twelve
+//! (which are their own language, answered by the exact tag), so no document and no cache key changes (a test scans the workspace for it).
 //!
 //! **Labels, whole set or nothing.** A document's labels are a group of ids (every id with one of some prefixes, such as `doc_` and `common_`). A language's labels are used only
 //! when *every* id of the group is readable in it; otherwise the next language of the chain is tried for the whole group, and at the end English. A reader
@@ -42,10 +48,10 @@ pub enum Step {
 }
 
 /// A rule for relative gateways: from the language (lower case) and its candidate gateways (lower case, in the snapshot's stored order) to the gateways the
-/// chain may try, in order. See the module doc; no rule is chosen, [`no_relative_gateway`] is the default.
+/// chain may try, in order. See the module doc; the default is rule C, [`Store::curated_gateways`].
 pub type GatewayRule<'a> = &'a dyn Fn(&str, &[&str]) -> Vec<String>;
 
-/// The default rule: no relative gateway. The chain, lookups and labels behave exactly as they did before the snapshot existed.
+/// The rule "no relative gateway": the chain, lookups and labels as they were before the snapshot existed. Not the default any more (rule C is).
 pub fn no_relative_gateway(_lang: &str, _candidates: &[&str]) -> Vec<String> {
     Vec::new()
 }
@@ -68,6 +74,18 @@ pub struct Store {
     /// dependent language (lower case) to its gateway languages (lower case), in the order the snapshot lists them
     relations: BTreeMap<String, Vec<String>>,
     relations_info: Option<RelationsInfo>,
+    /// sorted gateways joined with `+` to the order to try them in (the curation file)
+    curation: BTreeMap<String, Vec<String>>,
+    curation_info: Option<CurationInfo>,
+}
+
+/// The curation file's status line: `status` is `UNREVIEWED DRAFT` until a reviewer says otherwise, with their name and the date once there is one.
+#[derive(Clone, Debug, PartialEq, Eq)]
+pub struct CurationInfo {
+    pub status: String,
+    pub reviewed_by: Option<String>,
+    pub reviewed_on: Option<String>,
+    pub combinations: usize,
 }
 
 /// The parent of a language tag, lower case, or `None` (a script subtag stands alone; a private-use `x` goes with what follows it).
@@ -95,7 +113,7 @@ fn normalize(tag: &str) -> String {
 
 impl Store {
     pub fn new(en: Catalog) -> Store {
-        Store { en, others: BTreeMap::new(), gateways: BTreeMap::new(), relations: BTreeMap::new(), relations_info: None }
+        Store { en, others: BTreeMap::new(), gateways: BTreeMap::new(), relations: BTreeMap::new(), relations_info: None, curation: BTreeMap::new(), curation_info: None }
     }
 
     pub fn add(&mut self, catalog: Catalog) {
@@ -166,6 +184,59 @@ impl Store {
         Ok(info)
     }
 
+    /// `catalog/gateway_curation.json`: `{"_status", "_reviewed_by", "_reviewed_on", "combinations": {"ar+arb": ["arb", "ar"], ...}}`. Each combination's list
+    /// must be the same set of gateways as its key (lower case), without repeats; `_status` must be a string (a draft says `UNREVIEWED DRAFT`).
+    pub fn set_curation(&mut self, json: &str) -> Result<CurationInfo, L10nError> {
+        let shape = |m: &str| L10nError::Shape(format!("gateway curation: {m}"));
+        let value: serde_json::Value = serde_json::from_str(json).map_err(|e| shape(&e.to_string()))?;
+        let serde_json::Value::Object(top) = value else { return Err(shape("not an object")) };
+        let status = top.get("_status").and_then(serde_json::Value::as_str).ok_or_else(|| shape("`_status` is missing or not a string"))?.to_string();
+        let opt = |k: &str| top.get(k).and_then(serde_json::Value::as_str).map(str::to_string);
+        let Some(serde_json::Value::Object(map)) = top.get("combinations") else { return Err(shape("`combinations` is missing or not an object")) };
+        let mut curation = BTreeMap::new();
+        for (key, list) in map {
+            let serde_json::Value::Array(items) = list else { return Err(shape(&format!("`{key}` is not a list"))) };
+            let mut order: Vec<String> = Vec::new();
+            for item in items {
+                let serde_json::Value::String(g) = item else { return Err(shape(&format!("`{key}`: a gateway is not a string"))) };
+                let g = normalize(g);
+                if order.contains(&g) {
+                    return Err(shape(&format!("`{key}`: `{g}` is repeated")));
+                }
+                order.push(g);
+            }
+            let mut sorted = order.clone();
+            sorted.sort();
+            if sorted.len() < 2 || sorted.join("+") != *key {
+                return Err(shape(&format!("`{key}`: the list is not the same set of gateways as the key")));
+            }
+            curation.insert(key.clone(), order);
+        }
+        let info = CurationInfo { status, reviewed_by: opt("_reviewed_by"), reviewed_on: opt("_reviewed_on"), combinations: curation.len() };
+        self.curation = curation;
+        self.curation_info = Some(info.clone());
+        Ok(info)
+    }
+
+    /// The curation file's status, when one was read.
+    pub fn curation_info(&self) -> Option<&CurationInfo> {
+        self.curation_info.as_ref()
+    }
+
+    /// Rule C, the default: one candidate is used as it is; several are used all, in the order the curation file gives for that exact set (the snapshot's
+    /// stored order when the file does not name the set). See the module doc.
+    pub fn curated_gateways(&self, _lang: &str, candidates: &[&str]) -> Vec<String> {
+        if candidates.len() < 2 {
+            return candidates.iter().map(|c| (*c).to_string()).collect();
+        }
+        let mut sorted: Vec<&str> = candidates.to_vec();
+        sorted.sort_unstable();
+        match self.curation.get(&sorted.join("+")) {
+            Some(order) => order.clone(),
+            None => candidates.iter().map(|c| (*c).to_string()).collect(),
+        }
+    }
+
     /// Where the relation snapshot came from, when one was read.
     pub fn relations_info(&self) -> Option<&RelationsInfo> {
         self.relations_info.as_ref()
@@ -211,9 +282,9 @@ impl Store {
         None
     }
 
-    /// The languages to try for `lang`, in order, each with the step that it is; always ends with English. No relative gateway ([`no_relative_gateway`]).
+    /// The languages to try for `lang`, in order, each with the step that it is; always ends with English. Relative gateways by rule C ([`Store::curated_gateways`]).
     pub fn chain(&self, lang: &str) -> Vec<(String, Step)> {
-        self.chain_with(lang, &no_relative_gateway)
+        self.chain_with(lang, &|l, c| self.curated_gateways(l, c))
     }
 
     /// [`Store::chain`] with a rule for relative gateways: after the explicit table's gateway, the gateways `rule` returns for the language's candidates (only
@@ -246,8 +317,8 @@ impl Store {
         if !candidates.is_empty() {
             for g in rule(&tag, &candidates) {
                 let g = normalize(&g);
-                if !candidates.contains(&g.as_str()) {
-                    continue; // a rule chooses among the candidates, it does not add languages
+                if g == "en" || !candidates.contains(&g.as_str()) {
+                    continue; // a rule chooses among the candidates, it does not add languages; English is always the last step, as itself
                 }
                 let mut c = Some(g);
                 while let Some(x) = c {
@@ -281,7 +352,7 @@ impl Store {
 
     /// Per string: the first language of the chain that has `id` readable, with the step.
     pub fn lookup(&self, lang: &str, id: &str) -> Option<(String, Step, &Entry)> {
-        self.lookup_with(lang, id, &no_relative_gateway)
+        self.lookup_with(lang, id, &|l, c| self.curated_gateways(l, c))
     }
 
     /// [`Store::lookup`] with a rule for relative gateways ([`Store::chain_with`]).
@@ -296,7 +367,7 @@ impl Store {
 
     /// The labels of a document in `lang`: the first language of the chain whose whole group is readable (English at the end, which always is).
     pub fn labels(&self, lang: &str, prefixes: &[&str]) -> Labels<'_> {
-        self.labels_with(lang, prefixes, &no_relative_gateway)
+        self.labels_with(lang, prefixes, &|l, c| self.curated_gateways(l, c))
     }
 
     /// [`Store::labels`] with a rule for relative gateways ([`Store::chain_with`]).

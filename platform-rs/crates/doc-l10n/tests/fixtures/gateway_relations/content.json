@@ -1,0 +1,86 @@
+{
+ "data": {
+  "language": [
+   {
+    "ietf_code": "ar",
+    "contents_aggregate": {
+     "aggregate": {
+      "count": 100
+     }
+    }
+   },
+   {
+    "ietf_code": "arb",
+    "contents_aggregate": {
+     "aggregate": {
+      "count": 235
+     }
+    }
+   },
+   {
+    "ietf_code": "bn",
+    "contents_aggregate": {
+     "aggregate": {
+      "count": 112
+     }
+    }
+   },
+   {
+    "ietf_code": "en",
+    "contents_aggregate": {
+     "aggregate": {
+      "count": 1147
+     }
+    }
+   },
+   {
+    "ietf_code": "es",
+    "contents_aggregate": {
+     "aggregate": {
+      "count": 23
+     }
+    }
+   },
+   {
+    "ietf_code": "es-419",
+    "contents_aggregate": {
+     "aggregate": {
+      "count": 489
+     }
+    }
+   },
+   {
+    "ietf_code": "fr",
+    "contents_aggregate": {
+     "aggregate": {
+      "count": 135
+     }
+    }
+   },
+   {
+    "ietf_code": "hi",
+    "contents_aggregate": {
+     "aggregate": {
+      "count": 272
+     }
+    }
+   },
+   {
+    "ietf_code": "pt",
+    "contents_aggregate": {
+     "aggregate": {
+      "count": 16
+     }
+    }
+   },
+   {
+    "ietf_code": "pt-br",
+    "contents_aggregate": {
+     "aggregate": {
+      "count": 333
+     }
+    }
+   }
+  ]
+ }
+}

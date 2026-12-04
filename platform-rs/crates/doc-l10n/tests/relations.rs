@@ -4,7 +4,7 @@
 
 #![allow(clippy::unwrap_used, clippy::expect_used, clippy::panic)]
 
-use doc_l10n::{no_relative_gateway, Catalog, Step, Store, EN_JSON, GATEWAYS_JSON, GATEWAY_RELATIONS_JSON};
+use doc_l10n::{no_relative_gateway, Catalog, Store, EN_JSON, GATEWAYS_JSON, GATEWAY_CURATION_JSON, GATEWAY_RELATIONS_JSON};
 
 /// What `ci/refresh_gateway_relations.py` makes from `tests/fixtures/gateway_relations/page{1,2}.json` (the python test holds the file equal to that).
 const FIXTURE: &str = include_str!("fixtures/gateway_relations/expected.json");
@@ -120,8 +120,8 @@ fn facts_of_the_data_that_the_report_states() {
 }
 
 #[test]
-fn the_default_chain_lookup_and_labels_are_what_they_were_before_the_snapshot_existed() {
-    // a store with everything the build has except the relation snapshot
+fn the_none_rule_is_the_chain_as_it_was_before_the_snapshot_and_the_stet_twelve_are_unchanged_by_the_default() {
+    // a store with everything the build has except the relation snapshot and the curation
     let mut before = Store::new(Catalog::english(EN_JSON).unwrap());
     before.set_gateways(GATEWAYS_JSON).unwrap();
     let after = real();
@@ -129,43 +129,153 @@ fn the_default_chain_lookup_and_labels_are_what_they_were_before_the_snapshot_ex
     let mut langs: Vec<String> = json["relations"].as_object().unwrap().keys().cloned().collect();
     langs.extend(["en", "", "es-419", "bg", "pt-br-x-nothing", "ur-deva"].map(String::from));
     for lang in &langs {
-        assert_eq!(chain(&before, lang), chain(after, lang), "chain of {lang:?}");
-        assert_eq!(after.chain(lang), after.chain_with(lang, &no_relative_gateway), "the default is the none rule: {lang:?}");
-        // the STET label group, and one string, resolve as before (before has no translations, so compare with the same translations: use `after` with a rule that adds nothing)
-        let a = after.labels(lang, &["stet_"]);
-        let b = after.labels_with(lang, &["stet_"], &no_relative_gateway);
-        assert_eq!((a.language(), a.step(), a.version()), (b.language(), b.step(), b.version()), "labels of {lang:?}");
-        assert_eq!(after.lookup(lang, "stet_header").map(|(l, st, _)| (l, st)), after.lookup_with(lang, "stet_header", &no_relative_gateway).map(|(l, st, _)| (l, st)));
+        let none: Vec<_> = after.chain_with(lang, &no_relative_gateway);
+        assert_eq!(chain(&before, lang), none.iter().map(|(t, st)| format!("{t}:{st:?}")).collect::<Vec<_>>(), "the none rule, {lang:?}");
+        // the default is rule C and is only ever longer by gateways, then English as before
+        let default = after.chain(lang);
+        assert_eq!(default, after.chain_with(lang, &|l, c| after.curated_gateways(l, c)), "{lang:?}");
+        assert_eq!(default.last().map(|(t, _)| t.as_str()), Some("en"));
+    }
+    // the twelve languages whose strings are approved, and English: the default chain, labels and lookups are identical to the none rule's (each is answered by its own tag)
+    for l in ["bg", "ceb", "es-419", "fr", "gu", "id", "pt-br", "ru", "sw", "tl", "tpi", "vi", "en"] {
+        assert_eq!(after.chain(l), after.chain_with(l, &no_relative_gateway), "{l}");
+        let (a, b) = (after.labels(l, &["stet_"]), after.labels_with(l, &["stet_"], &no_relative_gateway));
+        assert_eq!((a.language(), a.step(), a.version()), (b.language(), b.step(), b.version()), "{l}");
+        for id in ["stet_header", "stet_footer", "stet_date_format", "stet_column_status", "doc_chapter_label", "common_bridge_note"] {
+            assert_eq!(after.lookup(l, id).map(|(t, st, e)| (t, st, e.message.source().to_string())), after.lookup_with(l, id, &no_relative_gateway).map(|(t, st, e)| (t, st, e.message.source().to_string())), "{l} {id}");
+        }
+    }
+}
+
+fn rust_files(dir: &std::path::Path, out: &mut Vec<std::path::PathBuf>) {
+    let Ok(read) = std::fs::read_dir(dir) else { return };
+    for e in read.flatten() {
+        let p = e.path();
+        if p.is_dir() {
+            if p.file_name().is_some_and(|n| n != "target" && n != "node_modules") {
+                rust_files(&p, out);
+            }
+        } else if p.extension().is_some_and(|x| x == "rs") {
+            out.push(p);
+        }
     }
 }
 
 #[test]
-fn a_rule_is_the_only_way_a_relative_gateway_reaches_the_chain() {
+fn nothing_outside_this_crate_asks_the_store_for_a_chain_labels_or_lookup_except_stets_own_table_test() {
+    // rule C is the default, so a document that asked the store for a language's labels would change when a relative gateway is approved. None does: the documents read
+    // English through `text` / `fmt`. The one user of `store()` is a unit test of doc-stet that reads the twelve STET languages' own strings.
+    let crates = std::path::Path::new(env!("CARGO_MANIFEST_DIR")).join("..").canonicalize().unwrap();
+    let mut files = Vec::new();
+    rust_files(&crates, &mut files);
+    let mut users: Vec<String> = files
+        .iter()
+        .filter(|p| !p.components().any(|c| c.as_os_str() == "doc-l10n"))
+        .filter(|p| std::fs::read_to_string(p).is_ok_and(|s| s.contains("doc_l10n::store()") || s.contains("doc_l10n::Store")))
+        .map(|p| p.strip_prefix(&crates).unwrap().to_string_lossy().replace('\\', "/"))
+        .collect();
+    users.sort();
+    assert_eq!(users, ["doc-stet/src/strings.rs"], "a new user of the store must be checked against rule C (and this test updated on purpose)");
+}
+
+#[test]
+fn rule_c_is_the_default_one_gateway_as_it_is_several_in_the_curated_order() {
+    let s = real();
+    let c = |l: &str| chain(s, l);
+    // one gateway
+    assert_eq!(c("abz"), ["abz:Exact", "id:Gateway", "en:English"]);
+    // several: all of them, in the curated order (the draft: largest content first)
+    assert_eq!(c("aoa"), ["aoa:Exact", "pt-br:Gateway", "pt:Gateway", "en:English"]);
+    assert_eq!(c("aao"), ["aao:Exact", "arb:Gateway", "ar:Gateway", "en:English"]);
+    assert_eq!(c("cds"), ["cds:Exact", "arb:Gateway", "fr:Gateway", "ar:Gateway", "en:English"]);
+    // `en` among the gateways is English, the last step as itself
+    assert_eq!(c("arb"), ["arb:Exact", "ar:Gateway", "en:English"]);
+    // a language with none: as before
+    assert_eq!(c("zz"), ["zz:Exact", "en:English"]);
+    // labels follow: `abz` takes `id`'s approved STET set; `aoa` takes `pt-br`'s (pt has none, pt-br is first anyway)
+    assert_eq!(s.labels("abz", &["stet_"]).language(), "id");
+    assert_eq!(s.labels("aoa", &["stet_"]).language(), "pt-br");
+    assert_eq!(s.labels("cds", &["stet_"]).language(), "fr", "arb has no set, fr has");
+    // the none rule is still there
+    assert_eq!(s.labels_with("abz", &["stet_"], &no_relative_gateway).language(), "en");
+}
+
+#[test]
+fn a_rule_passed_by_the_caller_still_replaces_the_default() {
     let s = real();
     let first = |_: &str, c: &[&str]| c.iter().take(1).map(|x| x.to_string()).collect::<Vec<_>>();
     let all = |_: &str, c: &[&str]| c.iter().map(|x| x.to_string()).collect::<Vec<_>>();
-    let liar = |_: &str, _: &[&str]| vec!["zh".to_string(), "pt-br".to_string()];
+    let liar = |_: &str, _: &[&str]| vec!["zh".to_string(), "pt-br".to_string(), "en".to_string()];
     let with_rule = |l: &str, r: &dyn Fn(&str, &[&str]) -> Vec<String>| s.chain_with(l, r).into_iter().map(|(t, st)| format!("{t}:{st:?}")).collect::<Vec<_>>();
-    // by default: exact, then English
-    assert_eq!(chain(s, "abz"), ["abz:Exact", "en:English"]);
-    assert_eq!(with_rule("abz", &first), ["abz:Exact", "id:Gateway", "en:English"]);
-    // a language with two candidates: first, or all in order
-    assert_eq!(with_rule("aoa", &first), ["aoa:Exact", "pt:Gateway", "en:English"]);
-    assert_eq!(with_rule("aoa", &all), ["aoa:Exact", "pt:Gateway", "pt-br:Gateway", "en:English"]);
-    // a rule cannot add what is not a candidate, and a language without candidates gets nothing
-    // (a chosen gateway brings its parents, as the explicit table's gateway does: `pt-br`, then `pt`; `zh` is not a candidate of `aoa` and is dropped)
-    assert_eq!(with_rule("aoa", &liar), ["aoa:Exact", "pt-br:Gateway", "pt:Gateway", "en:English"]);
+    assert_eq!(with_rule("aoa", &first), ["aoa:Exact", "pt:Gateway", "en:English"], "stored order, first");
+    assert_eq!(with_rule("aoa", &all), ["aoa:Exact", "pt:Gateway", "pt-br:Gateway", "en:English"], "stored order, all");
+    assert_eq!(with_rule("aoa", &liar), ["aoa:Exact", "pt-br:Gateway", "pt:Gateway", "en:English"], "zh is not a candidate, en is the last step as itself");
     assert_eq!(with_rule("zz", &all), ["zz:Exact", "en:English"]);
-    // the chain ends with English whatever the rule does, and English asked for stays alone
     assert_eq!(with_rule("en", &all), ["en:Exact"]);
-    assert_eq!(s.chain_with("cds", &all).last().map(|(t, st)| (t.as_str(), *st)), Some(("en", Step::English)));
-    // labels: `abz` has no label set of its own; through its gateway `id` (approved, STET) it gets id's set when a rule allows it
-    assert_eq!(s.labels("abz", &["stet_"]).language(), "en");
-    let l = s.labels_with("abz", &["stet_"], &first);
-    assert_eq!((l.language(), l.step()), ("id", Step::Gateway));
-    // `aoa` has `pt` (no set) then `pt-br` (approved): "all in order" reaches pt-br, "first" does not
-    assert_eq!(s.labels_with("aoa", &["stet_"], &first).language(), "en");
+    assert_eq!(s.labels_with("aoa", &["stet_"], &first).language(), "en", "pt has no set");
     assert_eq!(s.labels_with("aoa", &["stet_"], &all).language(), "pt-br");
+}
+
+const CURATION: &str = include_str!("fixtures/gateway_relations/expected_curation.json");
+
+#[test]
+fn the_curation_reader_gives_the_order_and_the_status_and_refuses_what_does_not_match() {
+    let mut s = with(FIXTURE);
+    let info = s.set_curation(CURATION).unwrap();
+    assert_eq!((info.status.as_str(), info.reviewed_by, info.reviewed_on, info.combinations), ("UNREVIEWED DRAFT", None, None, 7));
+    let c = s.candidate_gateways("kmr-SY-jazira");
+    assert_eq!(s.curated_gateways("kmr-sy-jazira", &c), ["en", "arb", "ar"]);
+    let one = s.candidate_gateways("abz");
+    assert_eq!(s.curated_gateways("abz", &one), ["id"]);
+    // a set the file does not name falls back to the stored order
+    assert_eq!(s.curated_gateways("x", &["q", "p"]), ["q", "p"]);
+    for (what, bad) in [
+        ("status missing", r#"{"combinations":{}}"#.to_string()),
+        ("not the same set", r#"{"_status":"x","combinations":{"a+b":["a","c"]}}"#.to_string()),
+        ("repeat", r#"{"_status":"x","combinations":{"a+b":["a","a","b"]}}"#.to_string()),
+        ("one gateway", r#"{"_status":"x","combinations":{"a":["a"]}}"#.to_string()),
+        ("unsorted key", r#"{"_status":"x","combinations":{"b+a":["a","b"]}}"#.to_string()),
+        ("not a list", r#"{"_status":"x","combinations":{"a+b":"a"}}"#.to_string()),
+        ("not json", "{".to_string()),
+    ] {
+        assert!(Store::new(Catalog::english("{}").unwrap()).set_curation(&bad).is_err(), "{what}");
+    }
+    let signed = CURATION.replace("\"_reviewed_by\": null", "\"_reviewed_by\": \"A. Reviewer\"").replace("UNREVIEWED DRAFT", "REVIEWED");
+    assert_eq!(s.set_curation(&signed).unwrap().reviewed_by.as_deref(), Some("A. Reviewer"));
+}
+
+#[test]
+fn the_committed_curation_is_a_marked_unreviewed_draft_that_names_every_combination_of_the_snapshot() {
+    let info = real().curation_info().unwrap();
+    assert_eq!(info.status, "UNREVIEWED DRAFT", "when a reviewer signs the file, this test changes with it, on purpose");
+    assert_eq!((info.reviewed_by.as_deref(), info.reviewed_on.as_deref()), (None, None));
+    let json: serde_json::Value = serde_json::from_str(GATEWAY_CURATION_JSON).unwrap();
+    assert!(json.get("_reviewed_by").is_some() && json.get("_reviewed_on").is_some(), "the place for a reviewer's name and date exists");
+    // every set of two or more gateways that a language has in the snapshot is in the file (so rule C never falls back), and nothing else is
+    let rel: serde_json::Value = serde_json::from_str(GATEWAY_RELATIONS_JSON).unwrap();
+    let mut want: Vec<String> = rel["relations"]
+        .as_object()
+        .unwrap()
+        .values()
+        .filter_map(|v| {
+            let mut g: Vec<&str> = v.as_array().unwrap().iter().map(|x| x.as_str().unwrap()).collect();
+            g.sort_unstable();
+            (g.len() > 1).then(|| g.join("+"))
+        })
+        .collect();
+    want.sort();
+    want.dedup();
+    let have: Vec<String> = json["combinations"].as_object().unwrap().keys().cloned().collect();
+    assert_eq!(have, want);
+    assert_eq!(have.len(), 36);
+    // the draft order is largest content first, and the numbers it came from are in the file
+    let content = json["content"].as_object().unwrap();
+    for (k, order) in json["combinations"].as_object().unwrap() {
+        let o: Vec<(&str, u64)> = order.as_array().unwrap().iter().map(|g| (g.as_str().unwrap(), content[g.as_str().unwrap()].as_u64().unwrap())).collect();
+        assert!(o.windows(2).all(|w| w[0].1 > w[1].1 || (w[0].1 == w[1].1 && w[0].0 < w[1].0)), "{k}: {o:?}");
+    }
+    assert_eq!(real().curated_gateways("x", &["pt", "pt-br"]), ["pt-br", "pt"]);
+    assert_eq!(real().curated_gateways("x", &["ar", "arb"]), ["arb", "ar"]);
 }
 
 #[test]

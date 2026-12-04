@@ -1,0 +1,31 @@
+{
+  "_status": "UNREVIEWED DRAFT",
+  "_reviewed_by": null,
+  "_reviewed_on": null,
+  "_note": "Rule C (captain, 2026-12-04): which gateway a language with several gateways uses, tried in this order, first approved label set wins. Seeded by machine, NOT reviewed by anyone who knows the languages: a reviewer (the language approvers; still to be decided) edits `combinations`, writes their name and the date in `_reviewed_by` / `_reviewed_on`, and changes `_status`. `content` only records the numbers the draft order came from.",
+  "_basis": "draft order: largest content count first (ties by code), from the gateway's `contents_aggregate.count` in DOC's language API",
+  "_content_query": "query{language(where:{ietf_code:{_in:[<the gateways of the snapshot>]}}){ietf_code contents_aggregate{aggregate{count}}}}",
+  "_content_date": "2026-12-04",
+  "_relations_date": "2026-12-04",
+  "combinations": {
+    "ar+arb": ["arb", "ar"],
+    "ar+arb+en": ["en", "arb", "ar"],
+    "ar+arb+fr": ["arb", "fr", "ar"],
+    "bn+hi": ["hi", "bn"],
+    "es+es-419": ["es-419", "es"],
+    "es+fr": ["fr", "es"],
+    "pt+pt-br": ["pt-br", "pt"]
+  },
+  "content": {
+    "ar": 100,
+    "arb": 235,
+    "bn": 112,
+    "en": 1147,
+    "es": 23,
+    "es-419": 489,
+    "fr": 135,
+    "hi": 272,
+    "pt": 16,
+    "pt-br": 333
+  }
+}
