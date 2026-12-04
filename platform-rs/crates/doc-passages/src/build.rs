@@ -21,6 +21,11 @@ pub fn bridge_note(first: u32, last: u32) -> String {
     format!(" {}", doc_l10n::fmt("common_bridge_note", &[("label", format!("{first}-{last}").as_str().into())]))
 }
 
+/// [`bridge_note`] in the language of the cell it goes in: the wording of that language's label set (English for an English set, byte for byte [`bridge_note`]).
+pub fn bridge_note_with(labels: &doc_l10n::LabelSet, first: u32, last: u32) -> String {
+    format!(" {}", labels.fmt("common_bridge_note", &[("label", format!("{first}-{last}").as_str().into())]))
+}
+
 /// One verse of a passage: the marker as the reference asked for it, the verse's paragraphs, and, when the text is a bridge's, the bridge.
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub struct PassageVerse {

@@ -29,6 +29,9 @@ pub struct Job<'a> {
     /// The book name of each part (the running header's left text for the page it lands on), parallel to `parts`; an empty string or a missing entry
     /// keeps the name of the part before it, the first `book`. Empty slice: `book` throughout.
     pub books: &'a [&'a str],
+    /// The page footer's text with its two counters marked (`doc_look::css::marked_footer` of the document's label set): the words and the order of "Page n of N".
+    /// `None`: the English footer, as always before. The PDF in the docx's look is made from the same text, so the two match in every language.
+    pub page_footer: Option<&'a str>,
 }
 
 /// The finished package: its files in the order the Python writes them, and what the writer noticed.

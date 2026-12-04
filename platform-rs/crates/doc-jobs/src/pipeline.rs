@@ -3,12 +3,13 @@
 //! outage, a hung or crashed docx worker, a full disk) is transient; what cannot (an unknown resource,
 //! input the core rejects) is permanent.
 
-use std::collections::{HashMap, HashSet};
+use std::collections::{BTreeMap, HashMap, HashSet};
 use std::path::{Path, PathBuf};
 use std::sync::Arc;
 use std::time::{Duration, Instant};
 
 use doc_app::App;
+use doc_l10n::{key_suffix, Group, LabelSet, Labeler};
 use doc_lookup::booklist;
 use doc_lookup::locator::{self, RepoRef};
 use doc_lookup::pytext::remove_xml_incompatible_chars;
@@ -31,7 +32,7 @@ use crate::pdf::PdfConfig;
 use crate::runner::{Handler, JobCtx};
 use crate::seam::DocxJob;
 use crate::store::JobStore;
-use crate::titles::{title_page_strings, TitleDto};
+use crate::titles::{title_page_strings_with, TitleDto};
 
 pub const KIND_DOCX: &str = "docx";
 pub const KIND_HTML: &str = "html";
@@ -76,6 +77,8 @@ pub struct PipelineConfig {
     pub pdf: Option<PdfConfig>,
     /// The clock the generated documents read (the "generated on" time and the copyright year); tests inject a fixed time.
     pub clock: crate::clock::Clock,
+    /// What resolves the label language of each requested language: the shipped catalogs in every process; a test gives one with a fixture language.
+    pub labeler: Labeler,
 }
 
 /// A validated request, as the job stores it: the client's JSON, plus what validation derived.
@@ -88,8 +91,24 @@ pub struct Prepared {
 /// Validate a client request and compute its cache key (the same function as DOC's, pinned by the golden
 /// hashes in `tests/unit/test_document_generator.py`). The error is the list of violations for a 422.
 pub fn prepare(raw: &Value) -> Result<Prepared, Vec<doc_request::request::Violation>> {
+    prepare_with(&Labeler::shipped(), raw)
+}
+
+/// The label sets of a request's languages, by the tag as the request gives it (one per language, request order does not matter here).
+pub fn label_sets(labeler: &Labeler, valid: &doc_request::request::ValidRequest) -> BTreeMap<String, LabelSet> {
+    labeler.resolve_all(Group::Doc, valid.resources.iter().map(|r| r.lang_code.as_str()))
+}
+
+/// The cache-key suffix of a request's labels: `_l<8 hex>` for each distinct non-English label set of its languages, in request order; empty when every label is
+/// English, so the key is DOC's own (`request_key`) for every request whose labels are English.
+pub fn label_suffix(sets: &BTreeMap<String, LabelSet>, valid: &doc_request::request::ValidRequest) -> String {
+    key_suffix(valid.resources.iter().filter_map(|r| sets.get(r.lang_code.as_str())))
+}
+
+/// [`prepare`] with the labeler that resolves the label languages (tests give one with a fixture language; every process uses the shipped one).
+pub fn prepare_with(labeler: &Labeler, raw: &Value) -> Result<Prepared, Vec<doc_request::request::Violation>> {
     let valid = doc_request::request::validate(raw)?;
-    let key = doc_request::request::request_key(&valid);
+    let key = format!("{}{}", doc_request::request::request_key(&valid), label_suffix(&label_sets(labeler, &valid), &valid));
     Ok(Prepared { key, raw: raw.clone(), valid })
 }
 
@@ -99,8 +118,30 @@ pub struct DocPipeline<C: Catalog, A: Acquirer, S: JobStore> {
     pub store: Arc<S>,
 }
 
-fn resource_name(code: &str) -> String {
-    doc_l10n::resource_type_name(code).map(str::to_string).unwrap_or_else(|| code.to_string())
+/// The name of a resource type as the document shows it: in the label language of the section's language when the request has a set for it (English otherwise).
+pub fn resource_name(labels: &BTreeMap<String, LabelSet>, lang: &str, code: &str) -> String {
+    labels.get(lang).and_then(|l| l.resource_type_name(code)).or_else(|| doc_l10n::resource_type_name(code).map(str::to_string)).unwrap_or_else(|| code.to_string())
+}
+
+/// The info findings for the languages whose labels fell back (one per language, request order): code `labels_fell_back`, naming the language and the step.
+pub fn label_findings(sets: &BTreeMap<String, LabelSet>, valid: &doc_request::request::ValidRequest) -> Vec<Value> {
+    let mut seen: Vec<&str> = Vec::new();
+    let mut out = Vec::new();
+    for r in &valid.resources {
+        if seen.contains(&r.lang_code.as_str()) {
+            continue;
+        }
+        seen.push(&r.lang_code);
+        out.extend(sets.get(r.lang_code.as_str()).and_then(|set| set.finding(Group::Doc)));
+    }
+    out
+}
+
+/// The page footer of the whole document, which belongs to no one language's section: the first requested language's (the one the title page names first). `None`
+/// when those labels are English: the footer is then written as it always was.
+pub fn footer_of(sets: &BTreeMap<String, LabelSet>, valid: &doc_request::request::ValidRequest) -> Option<String> {
+    let set = sets.get(valid.resources.first()?.lang_code.as_str())?;
+    (!set.is_english()).then(|| doc_look::css::marked_footer(set))
 }
 
 fn is_text(path: &str) -> bool {
@@ -202,7 +243,7 @@ struct Provisioned {
 ///
 /// A book a repository has no file for is an empty book and a finding (DOC builds the document and goes on); only a request whose every
 /// resource is an absent USFM book is an error, because there is nothing to build a document from.
-pub fn parse(p: &Prepared, infos: &[RepoInfo], readers_by_segment: &HashMap<String, Arc<dyn RepoReader>>, generate_docx: bool, html_shapes: bool) -> Result<Parsed, JobError> {
+pub fn parse(p: &Prepared, infos: &[RepoInfo], readers_by_segment: &HashMap<String, Arc<dyn RepoReader>>, generate_docx: bool, html_shapes: bool, labels: &BTreeMap<String, LabelSet>) -> Result<Parsed, JobError> {
     let mut usfm_books: Vec<Value> = Vec::new();
     let mut dtos: Vec<Dto> = Vec::new();
     let mut tree = Tree::default();
@@ -226,7 +267,7 @@ pub fn parse(p: &Prepared, infos: &[RepoInfo], readers_by_segment: &HashMap<Stri
         let Some(reader) = readers_by_segment.get(&repo.segment) else {
             return Err(JobError::transient("repo_unavailable", format!("{} was not provisioned", repo.url)));
         };
-        let rt_name = resource_name(&req.resource_type);
+        let rt_name = resource_name(labels, &req.lang_code, &req.resource_type);
         if req.kind == doc_request::request::ResourceKind::Usfm {
             let ref_ = RepoRef {
                 url: repo.url.clone(),
@@ -281,7 +322,7 @@ pub fn parse(p: &Prepared, infos: &[RepoInfo], readers_by_segment: &HashMap<Stri
             usfm_names.push((req.lang_code.clone(), book.to_lowercase(), national.clone()));
             usfm_books.push(json!({
                 "lang_code": req.lang_code, "lang_name": repo.lang_name, "book_code": book,
-                "national_book_name": national, "resource_type_name": rt_name, "chapters": chapters
+                "national_book_name": national, "resource_type_name": rt_name, "resource_type": req.resource_type, "chapters": chapters
             }));
         } else {
             if seen.insert(repo.segment.clone()) {
@@ -322,14 +363,14 @@ pub fn parse(p: &Prepared, infos: &[RepoInfo], readers_by_segment: &HashMap<Stri
         .iter()
         .map(|i| {
             let r = &p.valid.resources[i.index];
-            TitleDto { lang_code: r.lang_code.clone(), lang_name: i.lang_name.clone(), localized_lang_name: i.localized_lang_name.clone(), resource_type_name: resource_name(&r.resource_type), book_code: r.book.as_str().to_string() }
+            TitleDto { lang_code: r.lang_code.clone(), lang_name: i.lang_name.clone(), localized_lang_name: i.localized_lang_name.clone(), resource_type_name: resource_name(labels, &r.lang_code, &r.resource_type), book_code: r.book.as_str().to_string() }
         })
         .collect();
     // The title page names its books with the same names the running header shows (the language's own scripture, else kitchen's name for the
     // language, else English): DOC's `get_languages_title_page_strings` only ever looked at the USFM books, so a request with no scripture for a
     // language (a Translation Notes, Questions or Words document alone) named the book in English there.
     let book_names = header_book_names(&p.valid.resources, usfm_names, &doc_canon::KitchenCanon::new(), &mut findings);
-    let (title1, title2) = title_page_strings(&titles, &book_names);
+    let (title1, title2) = title_page_strings_with(&titles, &book_names, labels);
     Ok(Parsed { books: json!({"tn": rb.tn, "tnc": rb.tnc, "tq": rb.tq, "tw": rb.tw, "bc": rb.bc, "usfm": usfm_books}), findings, title1, title2, book_names })
 }
 
@@ -403,12 +444,12 @@ pub fn document_book_name(parts: &Value, first_book_english: &str) -> String {
         .map_or_else(|| first_book_english.to_string(), str::to_string)
 }
 
-pub fn assemble(p: &Prepared, books: Value, structure: &str, unresolved: &[Value], parse_findings: Vec<Value>, book_names: &[(String, String, String)]) -> Result<(Value, Value), JobError> {
+pub fn assemble(p: &Prepared, books: Value, structure: &str, unresolved: &[Value], parse_findings: Vec<Value>, book_names: &[(String, String, String)], labels: &BTreeMap<String, LabelSet>) -> Result<(Value, Value), JobError> {
     let mut request = p.raw.clone();
     if let Some(o) = request.as_object_mut() {
         o.entry("tw_mode").or_insert(json!("link"));
     }
-    let input = json!({"request": request, "books": books, "bug_compat": "fixed", "structure": structure, "unresolved": unresolved, "tag_scope": structure == "proposed_look"}).to_string();
+    let input = json!({"request": request, "books": books, "bug_compat": "fixed", "structure": structure, "unresolved": unresolved, "tag_scope": structure == "proposed_look", "labels": labels}).to_string();
     let out = doc_canon::run_json(&input);
     let v: Value = serde_json::from_str(&out).map_err(|e| JobError::permanent("core_output", e.to_string()))?;
     if v["ok"] != json!(true) {
@@ -556,7 +597,8 @@ impl<C: Catalog, A: Acquirer, S: JobStore> DocPipeline<C, A, S> {
         }
     }
 
-    async fn core(&self, ctx: &JobCtx, p: &Prepared, located: &Located, prov: &Provisioned, structure: &str, generate_docx: bool, scratch: &Path) -> Result<CoreResult, JobError> {
+    #[allow(clippy::too_many_arguments)]
+    async fn core(&self, ctx: &JobCtx, p: &Prepared, located: &Located, prov: &Provisioned, structure: &str, generate_docx: bool, scratch: &Path, labels: &BTreeMap<String, LabelSet>) -> Result<CoreResult, JobError> {
         let infos: Vec<RepoInfo> = located
             .resolved
             .iter()
@@ -593,11 +635,11 @@ impl<C: Catalog, A: Acquirer, S: JobStore> DocPipeline<C, A, S> {
                     dir: prov.roots.get(&i.segment).cloned().unwrap_or_default(),
                 })
                 .collect();
-            let input = CoreInput { request: p.raw.clone(), items, unresolved, structure: structure.to_string(), generate_docx, html_shapes: !generate_docx };
+            let input = CoreInput { request: p.raw.clone(), items, unresolved, structure: structure.to_string(), generate_docx, html_shapes: !generate_docx, labels: labels.clone() };
             return run_core_child(&self.cfg.core, &input, scratch, Some(ctx)).await;
         }
-        let (request, readers, structure) = (p.raw.clone(), prov.readers.clone(), structure.to_string());
-        tokio::task::spawn_blocking(move || run_core_with_readers(&request, &infos, &unresolved, &readers, &structure, generate_docx, !generate_docx))
+        let (request, readers, structure, labels) = (p.raw.clone(), prov.readers.clone(), structure.to_string(), labels.clone());
+        tokio::task::spawn_blocking(move || run_core_with_readers(&request, &infos, &unresolved, &readers, &structure, generate_docx, !generate_docx, &labels))
             .await
             .map_err(|e| JobError::transient("internal_panic", e.to_string()))?
     }
@@ -608,6 +650,7 @@ impl<C: Catalog, A: Acquirer, S: JobStore> DocPipeline<C, A, S> {
     /// findings this step adds to the core's (a finding that belongs to the HTML wrapper, for instance).
     async fn build_main(&self, ctx: &JobCtx, p: &Prepared, kind: &str, doc_path: &Path, scratch: &Path, started: Instant) -> Result<(), JobError> {
         let key = p.key.clone();
+        let labels = label_sets(&self.cfg.labeler, &p.valid);
         let is_docx = kind == KIND_DOCX;
         let scratch_path: PathBuf = scratch.to_path_buf();
         ctx.progress(Progress::LocatingAssets).await;
@@ -624,11 +667,13 @@ impl<C: Catalog, A: Acquirer, S: JobStore> DocPipeline<C, A, S> {
         ctx.progress(Progress::ParsingAssetFiles).await;
         let structure = if is_docx { self.cfg.structure.clone() } else { "as_built".to_string() };
         let core_limit = self.cfg.stages.parse + self.cfg.stages.assemble;
-        let core_out = self.stage(ctx, &key, "core", core_limit, self.core(ctx, p, &located, &prov, &structure, is_docx, &scratch_path)).await?;
+        let core_out = self.stage(ctx, &key, "core", core_limit, self.core(ctx, p, &located, &prov, &structure, is_docx, &scratch_path, &labels)).await?;
         ctx.progress(Progress::AssemblingContent).await;
         let CoreResult { parts, mut findings, title1, title2 } = core_out;
         if let Some(list) = findings.as_array_mut() {
             list.extend(located.findings.iter().cloned());
+            // the labels of a language fell back (to a parent, a gateway or English): an info finding names the language and the step
+            list.extend(label_findings(&labels, &p.valid));
         }
         let findings_bytes = serde_json::to_vec_pretty(&findings).map_err(|e| JobError::permanent("findings_encode", e.to_string()))?;
         let mut extra: Vec<Value> = Vec::new();
@@ -647,7 +692,8 @@ impl<C: Catalog, A: Acquirer, S: JobStore> DocPipeline<C, A, S> {
                 title1: title1.clone(),
                 title2: title2.clone(),
                 year: self.cfg.clock.year(),
-                        parts,
+                page_footer: footer_of(&labels, &p.valid).unwrap_or_default(),
+                parts,
             };
             let report = self.stage(ctx, &key, "docx", Duration::from_secs(3600), crate::docx_core::run_core(&job, Some(ctx))).await?;
             if ctx.is_cancelled() {
@@ -701,10 +747,11 @@ impl<C: Catalog, A: Acquirer, S: JobStore> DocPipeline<C, A, S> {
         let located = self.stage(ctx, key, "locate", self.cfg.stages.locate, self.locate(p)).await?;
         let prov = self.stage(ctx, key, "provision", self.cfg.stages.provision, self.provision(&located)).await?;
         let core_limit = self.cfg.stages.parse + self.cfg.stages.assemble;
-        let out = self.stage(ctx, key, "core", core_limit, self.core(ctx, p, &located, &prov, "proposed_look", true, scratch)).await?;
+        let labels = label_sets(&self.cfg.labeler, &p.valid);
+        let out = self.stage(ctx, key, "core", core_limit, self.core(ctx, p, &located, &prov, "proposed_look", true, scratch, &labels)).await?;
         let first = &p.valid.resources[0];
         let book = document_book_name(&out.parts, &first_book_fallback(first));
-        Ok(LookData { parts: out.parts, book, title1: out.title1, title2: out.title2 })
+        Ok(LookData { parts: out.parts, book, title1: out.title1, title2: out.title2, footer: footer_of(&labels, &p.valid) })
     }
 
     /// HTML to PDF with Prince or WeasyPrint; the PDF is placed under the request key.
@@ -721,7 +768,7 @@ impl<C: Catalog, A: Acquirer, S: JobStore> DocPipeline<C, A, S> {
         let src = match &look {
             Some(l) => {
                 let body: String = l.parts.as_array().map(|a| a.iter().filter_map(|p| p.get("content").and_then(Value::as_str)).collect()).unwrap_or_default();
-                let doc = doc_look::html::pdf_document(&body, &l.book, &l.title1, &l.title2, year);
+                let doc = doc_look::html::pdf_document_with(&body, &l.book, &l.title1, &l.title2, year, l.footer.as_deref());
                 let path = scratch.join("out.pdf.look.html");
                 tokio::fs::write(&path, doc.as_bytes()).await.map_err(|e| JobError::transient("scratch_io", format!("{}: {e}", path.display())))?;
                 if self.cfg.dump_parts {
@@ -762,6 +809,8 @@ struct LookData {
     book: String,
     title1: String,
     title2: String,
+    /// The page footer's text, counters marked (`None`: English, as always).
+    footer: Option<String>,
 }
 
 impl<C: Catalog, A: Acquirer, S: JobStore> Handler for DocPipeline<C, A, S> {
@@ -770,7 +819,7 @@ impl<C: Catalog, A: Acquirer, S: JobStore> Handler for DocPipeline<C, A, S> {
         let kind = ctx.kind.clone();
         ctx.progress(Progress::ReceivingRequest).await;
         let raw: Value = serde_json::from_str(&ctx.payload).map_err(|e| JobError::permanent("invalid_request", e.to_string()))?;
-        let p = prepare(&raw).map_err(|v| JobError::permanent("invalid_request", v.iter().map(|x| x.message.clone()).collect::<Vec<_>>().join("; ")))?;
+        let p = prepare_with(&self.cfg.labeler, &raw).map_err(|v| JobError::permanent("invalid_request", v.iter().map(|x| x.message.clone()).collect::<Vec<_>>().join("; ")))?;
         let key = p.key.clone();
         metrics::observe_request_weight(&*self.store, &kind, p.valid.resources.len() as u64).await;
         let doc_path = self.cfg.dirs.path_for(&kind, &key);

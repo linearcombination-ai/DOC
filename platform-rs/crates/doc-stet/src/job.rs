@@ -8,7 +8,7 @@ use crate::build::BuildOutput;
 use crate::compat::Compat;
 use crate::markdown::Block;
 use crate::model::{StetRequest, WordEntry};
-use crate::strings::{strings_for, StringsError};
+use crate::strings::{label_language, labels_for, StringsError};
 
 pub const JOB_VERSION: u32 = 1;
 
@@ -99,20 +99,25 @@ pub fn heading(entry: &WordEntry, compat: &Compat) -> String {
 
 /// The job for a request. `Err` is DOC's `KeyError` for a source language STET has no strings for.
 pub fn build_job(req: &StetRequest, built: BuildOutput, now: &NowParts, compat: &Compat) -> Result<StetDocJob, StringsError> {
-    let s = strings_for(&req.lang0_code)?;
+    build_job_with(&doc_l10n::Labeler::shipped(), req, built, now, compat)
+}
+
+/// [`build_job`] with the labeler that resolves the label language (a STET document's words follow its source language: [`label_language`]).
+pub fn build_job_with(labeler: &doc_l10n::Labeler, req: &StetRequest, built: BuildOutput, now: &NowParts, compat: &Compat) -> Result<StetDocJob, StringsError> {
+    let s = labels_for(labeler, label_language(req))?;
     let entries = built.entries.into_iter().zip(built.definition_blocks).map(|(entry, definition_blocks)| JobEntry { heading: heading(&entry, compat), definition_blocks, entry }).collect();
     Ok(StetDocJob {
         version: JOB_VERSION,
         lang0_code: req.lang0_code.clone(),
         lang1_code: req.lang1_code.clone(),
         use_increased_line_spacing: req.use_increased_line_spacing,
-        header_phrase: s.header.to_string(),
-        footer_text: format!("{} {}", s.footer, strftime(s.date_format, now)),
-        footer_phrase: s.footer.to_string(),
-        date_format: s.date_format.to_string(),
+        header_phrase: s.header.clone(),
+        footer_text: format!("{} {}", s.footer, strftime(&s.date_format, now)),
+        footer_phrase: s.footer.clone(),
+        date_format: s.date_format.clone(),
         now: *now,
-        column_headers: s.columns.map(str::to_string),
-        bridge_note: s.bridge_note.to_string(),
+        column_headers: s.columns.clone(),
+        bridge_note: s.bridge_note.clone(),
         entries,
         compat: compat.on().into_iter().map(str::to_string).collect(),
     })

@@ -35,7 +35,8 @@ use crate::error::L10nError;
 use crate::message::Arg;
 
 /// Which step of the chain answered.
-#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+#[derive(Clone, Copy, Debug, PartialEq, Eq, serde::Serialize, serde::Deserialize)]
+#[serde(rename_all = "snake_case")]
 pub enum Step {
     /// The requested tag itself (including English asked for as English).
     Exact,
@@ -402,6 +403,11 @@ impl Labels<'_> {
     }
     pub fn step(&self) -> Step {
         self.step
+    }
+
+    /// The ICU source of the message `id` in the chosen language (`None` for an id outside the group): what a [`crate::LabelSet`] carries.
+    pub fn source(&self, id: &str) -> Option<&str> {
+        self.entry(id).map(|e| e.message.source())
     }
 
     fn entry(&self, id: &str) -> Option<&Entry> {

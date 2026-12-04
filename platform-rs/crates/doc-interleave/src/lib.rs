@@ -40,6 +40,10 @@ struct Input {
     /// parts are written as DOC's are, without them.
     #[serde(default)]
     tag_scope: bool,
+    /// option: the label set of each requested language (`doc_l10n::LabelSet`, by the language tag as the request gives it): each language's sections are written with
+    /// its own labels. Absent or a language without a set: English labels, as always before.
+    #[serde(default)]
+    labels: interleave::Labels,
 }
 
 #[derive(Deserialize)]
@@ -92,9 +96,9 @@ pub fn run_json_with(input: &str, rule: Option<&dyn doc_model::text::WordRule>) 
         Some(other) => return json!({"ok": false, "input_error": format!("unknown tw_word_rule {other}")}).to_string(),
     };
     let built = match (rule, named.as_deref()) {
-        (_, Some(n)) => interleave::build_with(&valid, &parsed.books, compat, n),
-        (Some(r), None) => interleave::build_with(&valid, &parsed.books, compat, r),
-        (None, None) => interleave::build(&valid, &parsed.books, compat),
+        (_, Some(n)) => interleave::build_with_labels(&valid, &parsed.books, compat, n, &parsed.labels),
+        (Some(r), None) => interleave::build_with_labels(&valid, &parsed.books, compat, r, &parsed.labels),
+        (None, None) => interleave::build_labeled(&valid, &parsed.books, compat, &parsed.labels),
     };
     match built {
         Ok(mut out) => {

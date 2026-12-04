@@ -4,13 +4,14 @@
 //! The child reads the repositories from the directories the acquirer put on disk; only the request, the
 //! directory list and the result cross the process boundary.
 
-use std::collections::HashMap;
+use std::collections::{BTreeMap, HashMap};
 use std::path::{Path, PathBuf};
 use std::process::Stdio;
 use std::sync::Arc;
 use std::time::{Duration, Instant};
 
 use doc_acquire::DiskRepo;
+use doc_l10n::LabelSet;
 use doc_lookup::reader::RepoReader;
 use nix::sys::signal::{killpg, Signal};
 use nix::unistd::Pid;
@@ -75,6 +76,10 @@ pub struct CoreInput {
     pub generate_docx: bool,
     #[serde(default)]
     pub html_shapes: bool,
+    /// The label set of each requested language (by the tag as requested; `doc_l10n::LabelSet`): resolved by the parent, which holds the catalogs. The child reads
+    /// no catalog for them. Absent: English labels.
+    #[serde(default)]
+    pub labels: BTreeMap<String, LabelSet>,
 }
 
 #[derive(Clone, Debug, Serialize, Deserialize)]
@@ -114,10 +119,20 @@ pub struct CoreResult {
 }
 
 /// Parse and assemble from readers (the same code in the child and inline).
-pub fn run_core_with_readers(request: &Value, infos: &[RepoInfo], unresolved: &[Value], readers: &HashMap<String, Arc<dyn RepoReader>>, structure: &str, generate_docx: bool, html_shapes: bool) -> Result<CoreResult, JobError> {
+#[allow(clippy::too_many_arguments)]
+pub fn run_core_with_readers(
+    request: &Value,
+    infos: &[RepoInfo],
+    unresolved: &[Value],
+    readers: &HashMap<String, Arc<dyn RepoReader>>,
+    structure: &str,
+    generate_docx: bool,
+    html_shapes: bool,
+    labels: &BTreeMap<String, LabelSet>,
+) -> Result<CoreResult, JobError> {
     let p = prepare(request).map_err(|v| JobError::permanent("invalid_request", v.iter().map(|x| x.message.clone()).collect::<Vec<_>>().join("; ")))?;
-    let parsed = parse(&p, infos, readers, generate_docx, html_shapes)?;
-    let (parts, findings) = assemble(&p, parsed.books, structure, unresolved, parsed.findings, &parsed.book_names)?;
+    let parsed = parse(&p, infos, readers, generate_docx, html_shapes, labels)?;
+    let (parts, findings) = assemble(&p, parsed.books, structure, unresolved, parsed.findings, &parsed.book_names, labels)?;
     Ok(CoreResult { parts, findings, title1: parsed.title1, title2: parsed.title2 })
 }
 
@@ -167,7 +182,7 @@ pub fn child_main(input: &Path, output: &Path) -> i32 {
             for i in &inp.items {
                 readers.entry(i.segment.clone()).or_insert_with(|| Arc::new(DiskRepo::new(i.dir.clone())));
             }
-            match run_core_with_readers(&inp.request, &infos, &inp.unresolved, &readers, &inp.structure, inp.generate_docx, inp.html_shapes) {
+            match run_core_with_readers(&inp.request, &infos, &inp.unresolved, &readers, &inp.structure, inp.generate_docx, inp.html_shapes, &inp.labels) {
                 Ok(r) => CoreOutput { ok: true, parts: r.parts, findings: r.findings, title1: r.title1, title2: r.title2, code: String::new(), message: String::new(), permanent: false },
                 Err(e) => CoreOutput::failure(&e),
             }

@@ -32,6 +32,7 @@
   "finding_compat_flags_stet": "stet flag set: [{flags}] (differences from as_built)",
   "finding_email_in_doubt": "an earlier attempt may have sent the email; it was not sent again",
   "finding_html_no_verses": "no verses were found in the scripture text; DOC's notice replaces the content",
+  "finding_labels_fell_back": "The {document} labels for {requested} are in {language} (answered by the {step} step of the label chain): {requested} has no complete approved label set.",
   "finding_name_from_kitchen": "no resource of {lang} in this request names {book}; the running header shows kitchen's {name} ({locale})",
   "finding_owner_prefix_stripped": "components {raw} read as {updated}",
   "finding_pdf_engine_fallback": "the PDF was made with {engine} because the requested engine could not be used for this document",

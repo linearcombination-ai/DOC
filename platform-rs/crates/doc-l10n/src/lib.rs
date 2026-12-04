@@ -6,10 +6,15 @@
 //!   one with. Both answer with the id itself if the id does not exist (a bug the tests in `tests/catalog.rs` make impossible to ship: they read every call
 //!   in the workspace and every id in the catalog).
 //! * [`Store`] holds the other languages and answers the questions of the localization plan (fallback chain, approval, whole label sets, version hash).
-//!   Nothing but English is read yet: the documents call [`text`] and [`fmt`], which are English. `docs/L10N.md` describes the whole design.
+//! * [`Labeler`] is what a document asks for the labels of a language ([`LabelSet`]): the chain, the approval gate, the whole-set rule, the catalog version for
+//!   the cache key ([`key_suffix`]) and a finding when the labels fell back. A label in English is still [`text`] and [`fmt`]. `docs/L10N.md` describes the design.
+
+// the finding built in `labeler.rs` is spelled `doc_l10n::fmt(...)`, as everywhere, so the catalog test's scan of the workspace reads it
+extern crate self as doc_l10n;
 
 mod catalog;
 mod error;
+mod labeler;
 mod message;
 mod store;
 
@@ -17,6 +22,7 @@ use std::sync::OnceLock;
 
 pub use catalog::{source_hash, Catalog, Entry, State};
 pub use error::L10nError;
+pub use labeler::{key_suffix, Group, LabelSet, Labeler};
 pub use message::{Arg, Message};
 pub use store::{no_relative_gateway, parent, CurationInfo, GatewayRule, Labels, RelationsInfo, Step, Store};
 

@@ -3,6 +3,9 @@
 //! "New Testament" or "Old and New Testaments" for a language whose books cover a whole testament. DOC's Playwright tests read these
 //! strings from the finished HTML.
 
+use std::collections::BTreeMap;
+
+use doc_l10n::LabelSet;
 use doc_model::tables::{BOOKS, BOOK_NUMBERS};
 
 /// What the title needs to know about one resolved resource request (DOC's `found_resource_lookup_dtos`, in request order).
@@ -17,6 +20,12 @@ pub struct TitleDto {
 
 /// `usfm_names` holds `(lang_code, lower-case book code, national book name)` of the parsed USFM books.
 pub fn title_page_strings(dtos: &[TitleDto], usfm_names: &[(String, String, String)]) -> (String, String) {
+    title_page_strings_with(dtos, usfm_names, &BTreeMap::new())
+}
+
+/// [`title_page_strings`] with the label sets of the request's languages: each language's line is written with its own labels (the line's frame, the testament
+/// phrases and the separator), as every other section of that language is. A language with no set has English labels.
+pub fn title_page_strings_with(dtos: &[TitleDto], usfm_names: &[(String, String, String)], labels: &BTreeMap<String, LabelSet>) -> (String, String) {
     let mut lang_codes: Vec<&str> = Vec::new();
     for d in dtos {
         if !lang_codes.contains(&d.lang_code.as_str()) {
@@ -27,6 +36,7 @@ pub fn title_page_strings(dtos: &[TitleDto], usfm_names: &[(String, String, Stri
     let details = |lang: &str| -> String {
         let own: Vec<&TitleDto> = dtos.iter().filter(|d| d.lang_code == lang).collect();
         let Some(first) = own.first() else { return String::new() };
+        let words = |id: &str, args: &[(&str, doc_l10n::Arg<'_>)]| labels.get(lang).map_or_else(|| doc_l10n::fmt(id, args), |set| set.fmt(id, args));
         let mut names: Vec<(String, String)> = Vec::new(); // (lower-case code, display name) in first-seen order
         let mut resource_names: Vec<&str> = Vec::new();
         for d in &own {
@@ -50,22 +60,22 @@ pub fn title_page_strings(dtos: &[TitleDto], usfm_names: &[(String, String, Stri
         let mut items: Vec<String> = Vec::new();
         let mut remaining: Vec<&(String, String)> = names.iter().collect();
         if full_ot && full_nt {
-            items.push(doc_l10n::text("doc_testament_both").into());
+            items.push(words("doc_testament_both", &[]));
         } else {
             if full_ot {
-                items.push(doc_l10n::text("doc_testament_old").into());
+                items.push(words("doc_testament_old", &[]));
                 remaining.retain(|(c, _)| !ot.contains(&c.as_str()));
             }
             if full_nt {
-                items.push(doc_l10n::text("doc_testament_new").into());
+                items.push(words("doc_testament_new", &[]));
                 remaining.retain(|(c, _)| !nt.contains(&c.as_str()));
             }
             remaining.sort_by_key(|(c, _)| BOOKS.iter().position(|(b, _, _)| b == c).unwrap_or(999));
             items.extend(remaining.iter().map(|(_, n)| n.clone()));
         }
-        let separator = doc_l10n::text("common_list_separator");
-        let (resources, books) = (resource_names.join(separator), items.join(separator));
-        doc_l10n::fmt(
+        let separator = words("common_list_separator", &[]);
+        let (resources, books) = (resource_names.join(&separator), items.join(&separator));
+        words(
             "doc_title_page_line",
             &[("language", first.lang_name.as_str().into()), ("own_name", first.localized_lang_name.as_str().into()), ("resources", resources.as_str().into()), ("books", books.as_str().into())],
         )

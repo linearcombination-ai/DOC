@@ -29,7 +29,7 @@ use doc_jobs::store::JobStore;
 use doc_lookup::locator::{self, RepoRef};
 use doc_lookup::reader::{RepoReader, Workspace};
 use doc_passages::model::BibleReferenceWithAvailability;
-use doc_passages::{build, build_job, passages_key, plan_language, Compat, Finding, LangInput, NowParts, PassagesRequest, Severity};
+use doc_passages::{build, build_job_with, passages_key_with, plan_language, Compat, Finding, LangInput, NowParts, PassagesRequest, Severity};
 use doc_ports::{Acquirer, Catalog, Deadline, RepoRequest};
 use doc_verse::BookVerses;
 use serde_json::{json, Value};
@@ -51,6 +51,8 @@ pub struct PassagesConfig {
     /// DOC's `SEND_EMAIL` and SMTP settings; `None` sends nothing.
     pub email: Option<EmailConfig>,
     pub email_body_template: Option<PathBuf>,
+    /// What resolves the label language of each language of a request: the shipped catalogs in every process; a test gives one with a fixture language.
+    pub labeler: doc_l10n::Labeler,
 }
 
 pub struct PassagesHandler<C: Catalog, A: Acquirer, S: JobStore> {
@@ -157,7 +159,7 @@ impl<C: Catalog, A: Acquirer, S: JobStore> PassagesHandler<C, A, S> {
         // the address is not part of the request model or of the cache key (DOC's `email_address` is a separate argument of the task)
         let email_to: Option<String> = serde_json::from_str::<Value>(payload).ok().and_then(|v| v.get("email_address").and_then(Value::as_str).map(str::to_string)).filter(|a| !a.is_empty());
         let compat = &self.cfg.compat;
-        let key = passages_key(&req, compat);
+        let key = passages_key_with(&self.cfg.labeler, &req, compat);
         if self.fresh(&key).await {
             info!(key = %key, "cache hit: a fresh document exists");
             if let Some(to) = &email_to {
@@ -174,6 +176,8 @@ impl<C: Catalog, A: Acquirer, S: JobStore> PassagesHandler<C, A, S> {
         let mut langs: Vec<String> = vec![req.lang0_code.clone()];
         langs.extend(lang1_code.iter().cloned());
         let mut findings: Vec<Value> = vec![info_finding("compat_flags", doc_l10n::fmt("finding_compat_flags_passages", &[("flags", compat.differences_from_as_built().join(", ").as_str().into())]), None)];
+        // the labels of a language fell back (to a parent, a gateway or English): an info finding names the language and the step
+        findings.extend(doc_passages::DocLabels::resolve(&self.cfg.labeler, &req).findings());
         // per language: the type decision, then the repository of each of its books
         let mut plans = Vec::new();
         let mut wanted: Vec<(String, String, RepoRef)> = Vec::new(); // (lang, book, repository)
@@ -255,7 +259,7 @@ impl<C: Catalog, A: Acquirer, S: JobStore> PassagesHandler<C, A, S> {
         let built = build(&req, &LangInput { usfm_type: &l0.usfm_type, books: &l0.books }, &LangInput { usfm_type: &l1.usfm_type, books: &l1.books }, compat).map_err(|e| JobError::permanent("invalid_request", format!("{e:?}")))?;
         findings.extend(built.findings.iter().map(finding_json));
         let (year, month, day, hour, minute, second) = self.cfg.clock.parts();
-        let job = build_job(&req, &built, &NowParts { year, month, day, hour, minute, second }, compat);
+        let job = build_job_with(&self.cfg.labeler, &req, &built, &NowParts { year, month, day, hour, minute, second }, compat);
 
         progress(Progress::ConvertingToDocx).await;
         let docx_bytes = docx::passages_docx(&job).map_err(|e| JobError::permanent("docx_render", e.to_string()))?;

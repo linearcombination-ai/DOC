@@ -36,13 +36,21 @@ pub fn python_key(req: &PassagesRequest) -> String {
 
 /// The key of the document: DOC's, plus `_c<8 hex>` of the flags that differ from `as_built()` when there are any.
 pub fn passages_key(req: &PassagesRequest, compat: &Compat) -> String {
-    let base = python_key(req);
+    passages_key_with(&doc_l10n::Labeler::shipped(), req, compat)
+}
+
+/// [`passages_key`] with the labeler that resolves the label languages: the flag suffix, then `_l<8 hex>` for each distinct non-English label set the document
+/// uses (the catalog version of its words after the fallback; see [`crate::labels`]). Nothing is added when every label is English, so the key of such a
+/// document is the one it always had.
+pub fn passages_key_with(labeler: &doc_l10n::Labeler, req: &PassagesRequest, compat: &Compat) -> String {
+    let mut key = python_key(req);
     let diff = compat.differences_from_as_built();
-    if diff.is_empty() {
-        return base;
+    if !diff.is_empty() {
+        let digest = Sha256::digest(diff.join(",").as_bytes());
+        key.push_str(&format!("_c{}", &hex(&digest)[..MODE_HASH_HEX_LENGTH]));
     }
-    let digest = Sha256::digest(diff.join(",").as_bytes());
-    format!("{base}_c{}", &hex(&digest)[..MODE_HASH_HEX_LENGTH])
+    key.push_str(&crate::labels::DocLabels::resolve(labeler, req).key_suffix());
+    key
 }
 
 #[cfg(test)]

@@ -30,7 +30,16 @@ pub fn front_matter(title1: &str, title2: &str, year: i32) -> String {
 
 /// The whole PDF source: front matter, then the parts. `body` is the core's own HTML (already escaped by the core).
 pub fn pdf_document(body: &str, book: &str, title1: &str, title2: &str, year: i32) -> String {
+    pdf_document_with(body, book, title1, title2, year, None)
+}
+
+/// [`pdf_document`] with the footer text of the document's label set ([`crate::css::marked_footer`]); `None`: the English footer, as always before.
+pub fn pdf_document_with(body: &str, book: &str, title1: &str, title2: &str, year: i32, footer: Option<&str>) -> String {
     let title = html_escape(py_strip(&format!("{title1} {title2}")));
-    let style = [style_css(&LOOK), look_css(), page_css(book)].join("\n");
+    let page = match footer {
+        Some(f) => crate::css::page_css_with(book, f),
+        None => page_css(book),
+    };
+    let style = [style_css(&LOOK), look_css(), page].join("\n");
     format!("<!doctype html>\n<html><head><meta charset=\"utf-8\"><meta name=\"author\" content=\"DOC\"><title>{title}</title><style>{style}</style></head><body>{}{body}</body></html>\n", front_matter(title1, title2, year))
 }

@@ -120,6 +120,11 @@ Python: `DOC_STET_MODE=as_built DOC_PASSAGES_MODE=as_built docker compose up -d 
 **Fonts of non-Latin text** (STET target languages, Passages): a run of Gujarati, Devanagari, Arabic, ... names a face Word has for the script in every font slot (`doc-docx`
 `script.rs`; `docs/STET-LOOK-AND-SCRIPTS.md`). The same mechanism is in DOC's own documents since stage 8.
 
+### Cache keys and label languages (l10n stage 3)
+
+A document whose labels are not English has `_l<8 hex>` appended to its cache key per distinct label set (the catalog version of the approved text used); English and unapproved languages have the key they always had.
+After approving or changing a label, the matching documents get a new key and are rebuilt once; nothing needs flushing. A fallback is an info finding `labels_fell_back` in the job's findings. See `docs/L10N.md`.
+
 ## 2. Configuration (validated at start)
 
 Every setting is read once, at start. A wrong value makes the process print **every** problem and exit with status 2

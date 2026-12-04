@@ -183,6 +183,7 @@ async fn run<S: JobStore>(store: Arc<S>, store_kind: &'static str, cfg: JobdConf
                 clock: pc.clock.clone(),
                 email: pc.email.clone(),
                 email_body_template: pc.email_body_template.clone(),
+                labeler: pc.labeler.clone(),
             },
         };
         let stet = doc_stet_handler::StetHandler {
@@ -198,6 +199,7 @@ async fn run<S: JobStore>(store: Arc<S>, store_kind: &'static str, cfg: JobdConf
                 clock: pc.clock.clone(),
                 email: pc.email.clone(),
                 email_body_template: pc.email_body_template.clone(),
+                labeler: pc.labeler.clone(),
             },
         };
         let handler = Arc::new(Dispatch {

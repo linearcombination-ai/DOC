@@ -26,9 +26,9 @@ mod strings_gen;
 
 pub use build::{build_entries, plan, resolve_resource_type, AcquisitionPlan, BuildError, BuildInput, BuildOutput, LoadedBook};
 pub use compat::{Compat, CompatError, FLAG_NAMES};
-pub use job::{build_job, JobEntry, NowParts, StetDocJob};
-pub use keys::{python_key, stet_key};
+pub use job::{build_job, build_job_with, JobEntry, NowParts, StetDocJob};
+pub use keys::{python_key, stet_key, stet_key_with};
 pub use model::{Finding, PassageEntry, PassageRefDto, Severity, StetRequest, WordEntry, WordEntryDto};
 pub use refs::{RefContext, MAX_RANGE_EXPANSION};
 pub use source::{read_source, reader_findings, ReadResult};
-pub use strings::{languages as string_languages, strings_for, Strings, StringsError};
+pub use strings::{label_language, labels_for, languages as string_languages, strings_for, StetLabels, Strings, StringsError};

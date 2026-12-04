@@ -16,6 +16,7 @@ pub mod build;
 pub mod compat;
 pub mod job;
 pub mod keys;
+pub mod labels;
 pub mod model;
 pub mod planner;
 pub mod pytext;
@@ -25,7 +26,8 @@ pub mod verse_list;
 
 pub use build::{build, get_passages, pair, plan_language, reference_suffix, BuildError, Built, LangInput, LangPlan, Passage, PassageVerse, Row};
 pub use compat::{Compat, CompatError, FLAG_NAMES};
-pub use job::{build_job, build_job_on, cell_paragraphs, JobCell, JobParagraph, JobRow, NowParts, PassagesDocJob, Run};
-pub use keys::{passages_key, python_key};
+pub use job::{build_job, build_job_on, build_job_with, cell_paragraphs, cell_paragraphs_with, JobCell, JobParagraph, JobRow, NowParts, PassagesDocJob, Run};
+pub use keys::{passages_key, passages_key_with, python_key};
+pub use labels::DocLabels;
 pub use model::{BibleReference, BibleReferenceWithAvailability, Finding, PassagesRequest, Severity};
 pub use planner::{Page, RowPlan};

@@ -99,7 +99,7 @@ fn handler_with(dir: &std::path::Path, compat: Compat, git: FakeGit, email: Opti
     StetHandler {
         app,
         store: Arc::new(MemStore::new()),
-        cfg: StetConfig { dirs: Dirs::new(dir.join("out")), stet_dir: stet_dir(dir), fresh_for: Duration::from_secs(3600), locate: Duration::from_secs(20), provision: Duration::from_secs(20), compat, clock: Clock::fixed(1_700_000_000), email, email_body_template: None },
+        cfg: StetConfig { dirs: Dirs::new(dir.join("out")), stet_dir: stet_dir(dir), fresh_for: Duration::from_secs(3600), locate: Duration::from_secs(20), provision: Duration::from_secs(20), compat, clock: Clock::fixed(1_700_000_000), email, email_body_template: None, labeler: doc_l10n::Labeler::shipped() },
     }
 }
 

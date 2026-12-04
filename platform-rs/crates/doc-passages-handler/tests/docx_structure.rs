@@ -58,6 +58,7 @@ fn job_of(rec: &Value) -> PassagesDocJob {
     let now = now(rec["clock"].as_str().unwrap());
     PassagesDocJob {
         version: 1,
+        title_text: None,
         header_text,
         footer_text: format!("Generated on {:04}-{:02}-{:02} {:02}:{:02}:{:02}", now.year, now.month, now.day, now.hour, now.minute, now.second),
         now,

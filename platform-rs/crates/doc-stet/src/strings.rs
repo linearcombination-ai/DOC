@@ -1,4 +1,11 @@
 //! STET's strings for its 13 languages (`stet/domain/strings.py`), generated into [`crate::strings_gen`] by `ci/gen_stet_tables.py` (a drift check runs in CI).
+//!
+//! **Where a document's words come from** (stage 3 of the localization): [`labels_for`] reads them from the catalog through the labeler: the exact tag, its parent, the
+//! approved related gateway language, English; only approved text; the header, footer, date format and column titles as one set (`doc_l10n::Group::Stet`). The twelve
+//! languages' approved text is in `doc-l10n/catalog/<lang>.json`, and a test holds it equal, word for word, to the generated table below, so the bytes of a STET document
+//! did not change. The generated table stays as the record of DOC's Python (the CI drift check) and for that equality; no document reads it.
+
+use doc_l10n::{Group, LabelSet, Labeler, Message};
 
 use crate::strings_gen::STET_STRINGS;
 
@@ -65,6 +72,56 @@ pub fn strings_for(lang: &str) -> Result<Strings, StringsError> {
         .find(|(l, ..)| *l == lang)
         .map(|(l, header, footer, date_format, columns)| Strings { header, footer, date_format, columns: *columns, bridge_note: BRIDGE_NOTES.iter().find(|(n, _)| n == l).map_or(doc_l10n::bridge_note_template(), |(_, t)| t) })
         .ok_or_else(|| StringsError(lang.to_string()))
+}
+
+/// The words of one STET document, from the catalog.
+#[derive(Clone, Debug, PartialEq, Eq)]
+pub struct StetLabels {
+    pub header: String,
+    pub footer: String,
+    /// A `strftime` format (`%d`, `%m`, `%Y`, `%H`, `%M`, `%S`).
+    pub date_format: String,
+    /// `[Source Reference, Target Reference, Status, OK]`.
+    pub columns: [String; 4],
+    /// The note a bridged cell carries, `{}` where the bridge's label goes.
+    pub bridge_note: String,
+    /// The label set the header, footer, date format and columns were read from: the language that answered, the chain step, the catalog version.
+    pub set: LabelSet,
+}
+
+/// The language whose labels a STET document is written in: **the source language** (`lang0`), as STET has always had it (captain, round 13: tentative). This is the one
+/// switch: to make STET follow the target language, return `lang1_code` here.
+pub fn label_language(req: &crate::model::StetRequest) -> &str {
+    &req.lang0_code
+}
+
+/// The words of a STET document in `lang`: the header, footer, date format and column titles of the set the labeler resolves (all approved, all of one language), and the
+/// bridge note. A language that has no approved set and is not English is a `StringsError`, as it always was (DOC's `KeyError`): STET needs a source Word file
+/// for it too.
+///
+/// **The bridge note** is not part of the set: it is a draft in the twelve languages (their approved text is the header, footer, date format and columns only). It is the
+/// approved catalog message of the label language when there is one; else the twelve languages' wording that has always been in [`BRIDGE_NOTES`] (today's bytes, not
+/// read from the catalog's draft folder, which nothing includes); else English.
+pub fn labels_for(labeler: &Labeler, lang: &str) -> Result<StetLabels, StringsError> {
+    let set = labeler.resolve(Group::Stet, lang);
+    if set.is_english() && lang != "en" {
+        return Err(StringsError(lang.to_string()));
+    }
+    let template = |source: &str| Message::new(source).format(&set.language, &[("label", "{}".into())]).ok();
+    let bridge_note = labeler
+        .store()
+        .readable(&set.language, "common_bridge_note")
+        .and_then(|e| template(e.message.source()))
+        .or_else(|| BRIDGE_NOTES.iter().find(|(l, _)| *l == set.language).map(|(_, t)| (*t).to_string()))
+        .unwrap_or_else(|| doc_l10n::bridge_note_template().to_string());
+    Ok(StetLabels {
+        header: set.text("stet_header"),
+        footer: set.text("stet_footer"),
+        date_format: set.text("stet_date_format"),
+        columns: [set.text("stet_column_source_reference"), set.text("stet_column_target_reference"), set.text("stet_column_status"), set.text("stet_column_ok")],
+        bridge_note,
+        set,
+    })
 }
 
 /// The languages STET has strings for, in the table's order.

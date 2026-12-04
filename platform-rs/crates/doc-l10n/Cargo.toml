@@ -1,6 +1,6 @@
 [package]
 name = "doc-l10n"
-description = "The message catalog of the generated documents: ICU MessageFormat in flat JSON (Sefer's style), a lookup with a fallback chain and approval states, a catalog version hash. English is the source and is read from the catalog; no other language is read yet."
+description = "The message catalog of the generated documents: ICU MessageFormat in flat JSON (Sefer's style), a lookup with a fallback chain and approval states, a catalog version hash. English is the source and is read from the catalog; a document asks the labeler (`Labeler`, `LabelSet`) for the labels of a language: the chain, the approval gate and the whole-set rule, with the catalog version for the cache key."
 version.workspace = true
 edition.workspace = true
 rust-version.workspace = true
@@ -17,6 +17,7 @@ formatjs_icu_messageformat = "0.3.4"
 icu_list = "2.4"
 icu_locale_core = "2.4"
 writeable = "0.6"
+serde = { workspace = true }
 serde_json = { workspace = true }
 sha2 = { workspace = true }
 thiserror = { workspace = true }

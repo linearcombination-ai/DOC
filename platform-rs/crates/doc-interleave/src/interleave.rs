@@ -101,21 +101,20 @@ struct Ctx<'a> {
     compat: BugCompat,
     findings: Vec<Finding>,
     rule: &'a dyn doc_model::text::WordRule,
+    /// The label set of each language of the request (by its tag as requested): the words of that language's sections. A language with no set here has English labels.
+    labels: &'a Labels,
 }
+
+/// The label sets of a request's languages, by the language tag as the request gives it.
+pub type Labels = std::collections::BTreeMap<String, doc_l10n::LabelSet>;
 
 // ------------------------------------------------------------------ lookups
 
-fn type_name(code: &str) -> &'static str {
-    doc_l10n::resource_type_name(code).unwrap_or("")
-}
-
-/// `order_usfm_resources`, operator precedence preserved: `(A and B) or C or (D and E) or (F and G)`.
+/// `order_usfm_resources`, operator precedence preserved: `(A and B) or C or (D and E) or (F and G)`. The resource is told by its code, not by its display name: the
+/// name is in the language of the section and the code is not. (`udb` has no display name: an empty name was how the old test found it, and still is one.)
 fn order_usfm<'a>(a: &'a UsfmBook, b: &'a UsfmBook) -> (&'a UsfmBook, &'a UsfmBook) {
-    let n = a.resource_type_name.as_str();
-    let swap = (a.lang_code == "fr" && n == type_name("ulb"))
-        || n == type_name("udb")
-        || (a.lang_code == "id" && n == type_name("ayt"))
-        || (a.lang_code == "pt-br" && n == type_name("blv"));
+    let n = a.resource_type.as_str();
+    let swap = (a.lang_code == "fr" && n == "ulb") || n == "udb" || a.resource_type_name.is_empty() || (a.lang_code == "id" && n == "ayt") || (a.lang_code == "pt-br" && n == "blv");
     if swap {
         (b, a)
     } else {
@@ -153,6 +152,15 @@ fn collect_lang_codes(
 }
 
 impl<'a> Ctx<'a> {
+    /// "Chapter N" in the language of the section (its label set when the request has one, else English as it always was).
+    fn chapter_label(&self, lang: &str, n: u32) -> String {
+        let number = n.to_string();
+        match self.labels.get(lang) {
+            Some(set) => set.fmt("doc_chapter_label", &[("number", number.as_str().into())]),
+            None => doc_l10n::fmt("doc_chapter_label", &[("number", number.as_str().into())]),
+        }
+    }
+
     fn all_usfm(&self) -> Vec<&'a UsfmBook> {
         self.books.usfm.iter().collect()
     }
@@ -910,7 +918,7 @@ fn tq_by_chapter(ctx: &mut Ctx, book: BookCode, sel: &BookSel) -> Vec<Part> {
         for lang in &lang_codes {
             let start = parts.len();
             let rtl = if ctx.compat.first_book_direction { group_rtl } else { lang_rtl(ctx, sel, lang) };
-            parts.push(Part::new(doc_l10n::fmt("doc_chapter_label", &[("number", n.to_string().as_str().into())]), rtl));
+            parts.push(Part::new(ctx.chapter_label(lang, n), rtl));
             for bc in sel.bc.iter().filter(|b| b.lang_code == *lang) {
                 parts.extend(ctx.commentary_parts(Some(bc), n, rtl));
             }
@@ -1046,10 +1054,21 @@ pub fn build(req: &ValidRequest, books: &Books, compat: BugCompat) -> Result<Out
     build_with(req, books, compat, rule.as_ref())
 }
 
+/// [`build`] with the label sets of the request's languages: each language's sections are written with its own labels ("Chapter N" in that language).
+pub fn build_labeled(req: &ValidRequest, books: &Books, compat: BugCompat, labels: &Labels) -> Result<Output, CoreError> {
+    let rule = tw::default_rule(compat.tw_python_word_boundary);
+    build_with_labels(req, books, compat, rule.as_ref(), labels)
+}
+
 /// [`build`] with the Translation Words word rule chosen by the caller (the shell may supply
 /// kitchen's `words/1` through `doc-canon`).
 pub fn build_with(req: &ValidRequest, books: &Books, compat: BugCompat, rule: &dyn doc_model::text::WordRule) -> Result<Output, CoreError> {
-    let mut ctx = Ctx { req, books, compat, findings: Vec::new(), rule };
+    build_with_labels(req, books, compat, rule, &Labels::new())
+}
+
+/// [`build_with`] and [`build_labeled`] together.
+pub fn build_with_labels(req: &ValidRequest, books: &Books, compat: BugCompat, rule: &dyn doc_model::text::WordRule, labels: &Labels) -> Result<Output, CoreError> {
+    let mut ctx = Ctx { req, books, compat, findings: Vec::new(), rule, labels };
     let mut parts = match req.strategy {
         Strategy::Lbo => by_book(&mut ctx, false)?,
         Strategy::Lvo => by_book(&mut ctx, true)?,

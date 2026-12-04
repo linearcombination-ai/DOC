@@ -77,6 +77,7 @@ pub fn job_on(page: Page, lang0: &[P], lang1: &[P]) -> PassagesDocJob {
         .collect();
     PassagesDocJob {
         version: 1,
+        title_text: None,
         header_text: if has_lang1 { "Passages: English/French".into() } else { "Passages: English".into() },
         footer_text: "Generated on 2026-11-26 12:00:00".into(),
         now: NowParts { year: 2026, month: 11, day: 26, hour: 12, minute: 0, second: 0 },

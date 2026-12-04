@@ -1,7 +1,8 @@
 //! The catalog and the code agree: every message of `catalog/en.json` parses, every id the workspace's code asks for exists, every id is asked for somewhere,
 //! the placeholders a call passes are the ones the message has, and the drafts of other languages are never read.
 //!
-//! The scan reads the source of every crate under `crates/` for the two spellings the code uses, `doc_l10n::text("id")` and `doc_l10n::fmt("id", &[("name", ...)])`.
+//! The scan reads the source of every crate under `crates/` for the spellings the code uses, `doc_l10n::text("id")` and `doc_l10n::fmt("id", &[("name", ...)])`, and the
+//! same two methods of a label set (`.text("id")`, `.fmt("id", ...)`).
 
 #![allow(clippy::unwrap_used, clippy::expect_used, clippy::panic)]
 
@@ -82,13 +83,15 @@ fn calls() -> Vec<(String, Option<BTreeSet<String>>, String)> {
     rust_files(&crates_dir(), &mut files);
     let mut out = Vec::new();
     for f in files {
-        if f.starts_with(Path::new(env!("CARGO_MANIFEST_DIR")).join("..").join("doc-l10n").join("src")) {
-            continue; // the crate's own definitions and doc examples
+        // the crate's own definitions and doc examples, except `labeler.rs`: it asks for `finding_labels_fell_back` the way every document does
+        if f.starts_with(Path::new(env!("CARGO_MANIFEST_DIR")).join("..").join("doc-l10n").join("src")) && f.file_name().and_then(|n| n.to_str()) != Some("labeler.rs") {
+            continue;
         }
         let Ok(src) = fs::read_to_string(&f) else { continue };
         // the part before the test module: `#[cfg(test)]` starts it, by the repository's convention
         let live = src.split("#[cfg(test)]").next().unwrap_or("");
-        for (kind, needle) in [("text", "doc_l10n::text("), ("fmt", "doc_l10n::fmt(")] {
+        // the English reads, and the reads through a label set (`set.fmt("id", ..)`, `labels.text("id")`, the title page's `words("id", ..)`): the same ids, the same placeholders
+        for (kind, needle) in [("text", "doc_l10n::text("), ("fmt", "doc_l10n::fmt("), ("text", ".text("), ("fmt", ".fmt("), ("fmt", "words(")] {
             let mut rest = live;
             while let Some(i) = rest.find(needle) {
                 let after = rest[i + needle.len()..].trim_start();

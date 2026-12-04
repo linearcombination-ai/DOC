@@ -5,7 +5,7 @@
 
 mod support;
 
-use doc_stet::{build_entries, build_job, plan, read_source, stet_key, BuildInput, Compat, NowParts, StetRequest, WordEntryDto};
+use doc_stet::{build_entries, build_job, plan, python_key, read_source, stet_key, BuildInput, Compat, NowParts, StetRequest, WordEntryDto};
 use doc_wordread::{read_stet, Column4, SourceTable};
 use serde_json::Value;
 use support::{bundled, crafted, ctx, english, fixture, loaded, pairs, typed_books};
@@ -97,10 +97,15 @@ fn f3_f4_the_11_documents_build_python_s_word_entries_and_keys() {
     let mut keys = 0;
     for (name, doc) in oracle["docs"].as_object().unwrap() {
         let req: StetRequest = serde_json::from_value(doc["request"].clone()).unwrap();
-        if stet_key(&req, &Compat::as_built()) == doc["key"].as_str().unwrap() {
+        // DOC's key is `python_key`; the key of the document adds `_l<8 hex>` (the catalog version of the labels) when the source language's labels are not English: the twelve
+        // approved STET languages (stage 3). English leaves it as it was, so Python's key is the document's key for the English documents.
+        let (python, ours) = (python_key(&req), stet_key(&req, &Compat::as_built()));
+        let suffix = ours.strip_prefix(python.as_str());
+        let expected_suffix = suffix.is_some_and(|s| if req.lang0_code == "en" { s.is_empty() } else { s.len() == 10 && s.starts_with("_l") });
+        if python == doc["key"].as_str().unwrap() && expected_suffix {
             keys += 1;
         } else {
-            eprintln!("{name}: key {} want {}", stet_key(&req, &Compat::as_built()), doc["key"]);
+            eprintln!("{name}: key {ours} (DOC's {python}) want {}", doc["key"]);
         }
         let dtos_value = match doc["dtos_in_f1"].as_str() {
             Some(l) => &oracle["f1"][l]["dtos"],

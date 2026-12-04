@@ -140,18 +140,19 @@ pub fn header_part(index: usize) -> String {
 
 /// The base parts in the order the Python writes them (name, bytes).
 /// `resource_books` is the book of the running header written for each resource title (parallel to `resource_titles`; a missing entry: `book`).
-pub fn build_base(look: &Look, title1: &str, title2: &str, title3: &str, book: &str, resource_titles: &[String], resource_books: &[String], year: i32) -> Vec<(String, Vec<u8>)> {
-    let page_x_of_y = para(
-        "Footer",
-        "",
-        r#"<w:jc w:val="center"/>"#,
-        Some(&format!(
-            r#"{}<w:r><w:t xml:space="preserve">Page </w:t></w:r>{}<w:r><w:t xml:space="preserve"> of </w:t></w:r>{}"#,
-            anchored_logo("rIdI2", 2),
-            field(r"PAGE  \* Arabic  \* MERGEFORMAT", "1", "<w:b/><w:bCs/>"),
-            field(r"NUMPAGES  \* Arabic  \* MERGEFORMAT", "1", "<w:b/><w:bCs/>")
-        )),
-    );
+pub fn build_base(look: &Look, title1: &str, title2: &str, title3: &str, book: &str, resource_titles: &[String], resource_books: &[String], year: i32, page_footer: Option<&str>) -> Vec<(String, Vec<u8>)> {
+    // "Page n of N" from the footer text (the catalog message, its counters marked): the words as script-aware runs, the counters as fields. The English text gives the
+    // runs this writer has always written ("Page ", the field, " of ", the field).
+    let footer_text = page_footer.map_or_else(doc_look::css::english_footer, str::to_string);
+    let footer_runs: String = doc_look::css::footer_parts(&footer_text)
+        .into_iter()
+        .map(|part| match part {
+            doc_look::css::FooterPart::Text(t) => plain_runs(&t),
+            doc_look::css::FooterPart::Page => field(r"PAGE  \* Arabic  \* MERGEFORMAT", "1", "<w:b/><w:bCs/>"),
+            doc_look::css::FooterPart::Pages => field(r"NUMPAGES  \* Arabic  \* MERGEFORMAT", "1", "<w:b/><w:bCs/>"),
+        })
+        .collect();
+    let page_x_of_y = para("Footer", "", r#"<w:jc w:val="center"/>"#, Some(&format!("{}{footer_runs}", anchored_logo("rIdI2", 2))));
     let x = |s: String| s.into_bytes();
     let header_overrides: String = (0..resource_titles.len()).map(|i| format!(r#"<Override PartName="/word/{}" ContentType="{CT}.header+xml"/>"#, header_part(i))).collect();
     let header_rels: String = (0..resource_titles.len()).map(|i| format!(r#"<Relationship Id="rIdHR{i}" Type="{REL}/header" Target="{}"/>"#, header_part(i))).collect();

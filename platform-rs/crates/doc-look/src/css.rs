@@ -98,29 +98,62 @@ pub fn css_string(text: &str) -> String {
     format!("\"{}\"", text.replace('\\', "\\\\").replace('"', "\\\"").replace('\n', " "))
 }
 
-/// The footer's CSS `content` value, made from the message `doc_page_footer` ("Page {page} of {pages}"): the two placeholders are given as private marks and
-/// become the CSS counters, the words between them CSS strings (`"Page " counter(page) " of " counter(pages)` for the English message).
-fn page_footer_content() -> String {
-    const PAGE: char = '\u{1}';
-    const PAGES: char = '\u{2}';
-    let text = doc_l10n::fmt("doc_page_footer", &[("page", "\u{1}".into()), ("pages", "\u{2}".into())]);
-    let mut out: Vec<String> = Vec::new();
+/// The mark of the page-number counter in a footer text (the message `doc_page_footer` is formatted with the marks as its two placeholders).
+pub const FOOTER_PAGE: char = '\u{1}';
+/// The mark of the page-count counter in a footer text.
+pub const FOOTER_PAGES: char = '\u{2}';
+
+/// A piece of the footer: words, the page number or the page count.
+#[derive(Clone, Debug, PartialEq, Eq)]
+pub enum FooterPart {
+    Text(String),
+    Page,
+    Pages,
+}
+
+/// The footer text split at its two counters (`"Page " <page> " of " <pages>` for the English message).
+pub fn footer_parts(marked: &str) -> Vec<FooterPart> {
+    let mut out: Vec<FooterPart> = Vec::new();
     let mut run = String::new();
-    for c in text.chars() {
-        if c == PAGE || c == PAGES {
+    for c in marked.chars() {
+        if c == FOOTER_PAGE || c == FOOTER_PAGES {
             if !run.is_empty() {
-                out.push(css_string(&run));
-                run.clear();
+                out.push(FooterPart::Text(std::mem::take(&mut run)));
             }
-            out.push(if c == PAGE { "counter(page)" } else { "counter(pages)" }.to_string());
+            out.push(if c == FOOTER_PAGE { FooterPart::Page } else { FooterPart::Pages });
         } else {
             run.push(c);
         }
     }
     if !run.is_empty() {
-        out.push(css_string(&run));
+        out.push(FooterPart::Text(run));
     }
-    out.join(" ")
+    out
+}
+
+/// The footer message of a label set with its two placeholders given as the marks ([`FOOTER_PAGE`], [`FOOTER_PAGES`]): the one text the PDF's stylesheet
+/// ([`page_css_with`]) and the docx's footer (`doc-docx`) are both made from, so the two match in every language.
+pub fn marked_footer(labels: &doc_l10n::LabelSet) -> String {
+    labels.fmt("doc_page_footer", &[("page", "\u{1}".into()), ("pages", "\u{2}".into())])
+}
+
+/// The English footer text with the marks: what a document with English labels has.
+pub fn english_footer() -> String {
+    marked_footer(&doc_l10n::LabelSet::english(doc_l10n::Group::Doc))
+}
+
+/// The footer's CSS `content` value, made from the message `doc_page_footer` ("Page {page} of {pages}") marked by [`marked_footer`]: the placeholders become the
+/// CSS counters, the words between them CSS strings (`"Page " counter(page) " of " counter(pages)` for the English message).
+fn page_footer_content(marked: &str) -> String {
+    footer_parts(marked)
+        .into_iter()
+        .map(|p| match p {
+            FooterPart::Text(t) => css_string(&t),
+            FooterPart::Page => "counter(page)".to_string(),
+            FooterPart::Pages => "counter(pages)".to_string(),
+        })
+        .collect::<Vec<_>>()
+        .join(" ")
 }
 
 /// Standard base64 with padding (the logo goes into the stylesheet as a data URL).
@@ -142,6 +175,11 @@ pub fn base64(data: &[u8]) -> String {
 /// the docx's per-resource header parts), the chapter is the first chapter number on the page, else the last before it (Word's STYLEREF). Footer: the logo
 /// at the left and "Page n of N" centred, 0.5 in from the bottom edge (`w:footer`).
 pub fn page_css(book: &str) -> String {
+    page_css_with(book, &english_footer())
+}
+
+/// [`page_css`] with the footer text given ([`marked_footer`] of the document's label set).
+pub fn page_css_with(book: &str, footer: &str) -> String {
     let pg = &LOOK.page;
     let logo = base64(IMAGE2_PNG);
     // the logo is anchored in the footer paragraph (wp:anchor, 1100667 x 266223 EMU = 1.2 x 0.29 in, 0.03 in below the paragraph's top), behind the text
@@ -158,7 +196,7 @@ pub fn page_css(book: &str) -> String {
         format!("  @top-center {{ content: string(resource, start); {head} }}"),
         format!("  @top-right {{ content: string(chapter, first); {head} }}"),
         format!("  @bottom-left {{ content: \"\"; width: 1.3in; background: url(\"data:image/png;base64,{logo}\") no-repeat 0 {logo_top:.1}pt / 1.2in auto; }}"),
-        format!("  @bottom-center {{ content: {}; {foot} }}", page_footer_content()),
+        format!("  @bottom-center {{ content: {}; {foot} }}", page_footer_content(footer)),
         "  @bottom-right { content: \"\"; width: 1.3in; }".to_string(),
         "}".to_string(),
         // the front matter has no running header or footer text of its own (the docx's first section: an empty header, the logo footer)
@@ -170,11 +208,23 @@ pub fn page_css(book: &str) -> String {
 
 #[cfg(test)]
 mod l10n_tests {
-    use super::page_footer_content;
+    use super::*;
+
+    fn english() -> String {
+        marked_footer(&doc_l10n::LabelSet::english(doc_l10n::Group::Doc))
+    }
 
     /// The footer is made from the catalog message "Page {page} of {pages}": the words become CSS strings, the placeholders the two counters.
     #[test]
     fn the_footer_is_the_counters_between_the_catalog_words() {
-        assert_eq!(page_footer_content(), "\"Page \" counter(page) \" of \" counter(pages)");
+        assert_eq!(page_footer_content(&english()), "\"Page \" counter(page) \" of \" counter(pages)");
+    }
+
+    #[test]
+    fn a_footer_is_split_at_its_counters_in_any_order() {
+        assert_eq!(footer_parts(&english()), vec![FooterPart::Text("Page ".into()), FooterPart::Page, FooterPart::Text(" of ".into()), FooterPart::Pages]);
+        assert_eq!(footer_parts("\u{2}/\u{1}"), vec![FooterPart::Pages, FooterPart::Text("/".into()), FooterPart::Page]);
+        assert_eq!(page_footer_content("\u{1} / \u{2}"), "counter(page) \" / \" counter(pages)");
+        assert_eq!(footer_parts(""), Vec::<FooterPart>::new());
     }
 }

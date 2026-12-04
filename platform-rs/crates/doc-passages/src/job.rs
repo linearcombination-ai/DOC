@@ -4,7 +4,8 @@
 
 use serde::{Deserialize, Serialize};
 
-use crate::build::{bridge_note, Built, Passage, Row};
+use crate::build::{bridge_note_with, Built, Passage, Row};
+use crate::labels::DocLabels;
 use crate::compat::Compat;
 use crate::model::PassagesRequest;
 use crate::planner::{column_widths_on, plan_row_on, Page, RowPlan};
@@ -73,6 +74,9 @@ pub struct JobRow {
 #[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize)]
 pub struct PassagesDocJob {
     pub version: u32,
+    /// The document's title (the file's properties) when its labels are not English; `None` is "Passages", as it always was (not written to the job file then).
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub title_text: Option<String>,
     pub header_text: String,
     /// `Generated on %Y-%m-%d %H:%M:%S` (English only, as built, register P19).
     pub footer_text: String,
@@ -89,6 +93,11 @@ pub struct PassagesDocJob {
 /// the text is in, its first paragraph continues that paragraph, and each further paragraph (a poetry line, a continuation) opens a new one; the next verse
 /// carries on in the last paragraph.
 pub fn cell_paragraphs(p: &Passage) -> Vec<JobParagraph> {
+    cell_paragraphs_with(p, &doc_l10n::LabelSet::english(doc_l10n::Group::Passages))
+}
+
+/// [`cell_paragraphs`] with the label set of the cell's language: a bridge's note is in that language.
+pub fn cell_paragraphs_with(p: &Passage, labels: &doc_l10n::LabelSet) -> Vec<JobParagraph> {
     let mut out: Vec<JobParagraph> = Vec::new();
     let mut cur = JobParagraph { runs: Vec::new() };
     for v in &p.verses {
@@ -101,7 +110,7 @@ pub fn cell_paragraphs(p: &Passage) -> Vec<JobParagraph> {
             }
         }
         if let Some((a, b)) = v.bridge {
-            cur.runs.push(Run::Note(bridge_note(a, b)));
+            cur.runs.push(Run::Note(bridge_note_with(labels, a, b)));
         }
     }
     if !cur.is_empty() {
@@ -110,25 +119,35 @@ pub fn cell_paragraphs(p: &Passage) -> Vec<JobParagraph> {
     out
 }
 
-fn job_cell(p: &Passage) -> JobCell {
-    JobCell { reference_text: p.localized_reference.clone(), is_available: p.is_available, paragraphs: if p.is_available { cell_paragraphs(p) } else { Vec::new() } }
+fn job_cell(p: &Passage, labels: &doc_l10n::LabelSet) -> JobCell {
+    JobCell { reference_text: p.localized_reference.clone(), is_available: p.is_available, paragraphs: if p.is_available { cell_paragraphs_with(p, labels) } else { Vec::new() } }
 }
 
 pub fn build_job(req: &PassagesRequest, built: &Built, now: &NowParts, compat: &Compat) -> PassagesDocJob {
     build_job_on(Page::DOC_LOOK, req, built, now, compat)
 }
 
+/// [`build_job`] with the labeler that resolves the label languages (the document's words follow the request's languages: see [`crate::labels`]).
+pub fn build_job_with(labeler: &doc_l10n::Labeler, req: &PassagesRequest, built: &Built, now: &NowParts, compat: &Compat) -> PassagesDocJob {
+    build_job_labeled(Page::DOC_LOOK, &DocLabels::resolve(labeler, req), req, built, now, compat)
+}
+
 /// [`build_job`] planned on `page` (the Python oracle's decisions are those of [`Page::PYTHON`]).
 pub fn build_job_on(page: Page, req: &PassagesRequest, built: &Built, now: &NowParts, compat: &Compat) -> PassagesDocJob {
+    build_job_labeled(page, &DocLabels::resolve(&doc_l10n::Labeler::shipped(), req), req, built, now, compat)
+}
+
+/// [`build_job_on`] with the label sets of the request resolved.
+pub fn build_job_labeled(page: Page, labels: &DocLabels, req: &PassagesRequest, built: &Built, now: &NowParts, compat: &Compat) -> PassagesDocJob {
     let widths = column_widths_on(page, built.has_lang1);
     let rows: Vec<JobRow> = built
         .rows
         .iter()
         .enumerate()
         .map(|(i, Row { lang0, lang1 })| {
-            let mut cells = vec![lang0.as_ref().map(job_cell)];
+            let mut cells = vec![lang0.as_ref().map(|p| job_cell(p, labels.column(0)))];
             if built.has_lang1 {
-                cells.push(lang1.as_ref().map(job_cell));
+                cells.push(lang1.as_ref().map(|p| job_cell(p, labels.column(1))));
             }
             // the lengths the planner sees: the reference line, then the passage's paragraphs
             let lengths: Vec<(usize, Vec<usize>)> = cells
@@ -148,13 +167,14 @@ pub fn build_job_on(page: Page, req: &PassagesRequest, built: &Built, now: &NowP
         .collect();
     // DOC's add_header tests only `if lang1_name:`, independent of whether a second column exists
     let header_text = match &req.lang1_name {
-        Some(n1) if !n1.is_empty() => doc_l10n::fmt("passages_header_pair", &[("first", req.lang0_name.as_str().into()), ("second", n1.as_str().into())]),
-        _ => doc_l10n::fmt("passages_header_single", &[("first", req.lang0_name.as_str().into())]),
+        Some(n1) if !n1.is_empty() => labels.first.fmt("passages_header_pair", &[("first", req.lang0_name.as_str().into()), ("second", n1.as_str().into())]),
+        _ => labels.first.fmt("passages_header_single", &[("first", req.lang0_name.as_str().into())]),
     };
     PassagesDocJob {
         version: JOB_VERSION,
+        title_text: (!labels.first.is_english()).then(|| labels.first.text("passages_title")),
         header_text,
-        footer_text: doc_l10n::fmt(
+        footer_text: labels.first.fmt(
             "passages_generated_on",
             &[("timestamp", format!("{:04}-{:02}-{:02} {:02}:{:02}:{:02}", now.year, now.month, now.day, now.hour, now.minute, now.second).as_str().into())],
         ),

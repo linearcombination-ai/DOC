@@ -107,7 +107,7 @@ fn check(name: &str) {
     let text = |k: &str| job[k].as_str().unwrap_or("").to_string();
     let (book, t1, t2) = (text("book"), text("title1"), text("title2"));
     let year = i32::try_from(job["year"].as_i64().expect("fixture year")).expect("year");
-    let (zip, built) = build_docx(&Job { book: &book, title1: &t1, title2: &t2, year, parts: &parts, books: &books }).expect("build");
+    let (zip, built) = build_docx(&Job { book: &book, title1: &t1, title2: &t2, year, parts: &parts, books: &books, page_footer: None }).expect("build");
     let want = parts_of(&read(&format!("golden/{name}.docx")));
     let (got, script_markup) = without_script_fonts(parts_of(&zip));
     // both sides with adjacent plain runs joined (the writer splits a run at a script boundary: Latin letters beside Gujarati keep the default font)
@@ -162,7 +162,7 @@ fn each_languages_section_names_its_own_book_in_the_header() {
     let with_content: Vec<&Value> = job["parts"].as_array().expect("parts").iter().filter(|p| p["content"].is_string()).collect();
     let parts: Vec<&str> = with_content.iter().filter_map(|p| p["content"].as_str()).collect();
     let books: Vec<&str> = with_content.iter().map(|p| p["book_name"].as_str().unwrap_or("")).collect();
-    let (zip, built) = build_docx(&Job { book: "Lucas", title1: "One", title2: "Two", year: 2026, parts: &parts, books: &books }).unwrap();
+    let (zip, built) = build_docx(&Job { book: "Lucas", title1: "One", title2: "Two", year: 2026, parts: &parts, books: &books, page_footer: None }).unwrap();
     assert_eq!(built.header_parts, 4, "ULB and TN, in each of the two books");
     let all = parts_of(&zip);
     let left_text = |name: &str| {
@@ -201,7 +201,7 @@ fn character_references_are_pythons() {
 #[test]
 fn the_package_has_one_header_part_per_resource_title_and_a_cover() {
     let parts = [r#"<h1 class="resource-title">ULB</h1><p class="ulb-text">a</p>"#, r#"<h1 class="resource-title">TN</h1><p>b</p>"#, r#"<h1 class="resource-title">ULB</h1><p>c</p>"#];
-    let (zip, built) = build_docx(&Job { book: "Jude", title1: "One", title2: "", year: 2026, parts: &parts, books: &[] }).unwrap();
+    let (zip, built) = build_docx(&Job { book: "Jude", title1: "One", title2: "", year: 2026, parts: &parts, books: &[], page_footer: None }).unwrap();
     assert_eq!(built.header_parts, 2, "two distinct titles");
     assert_eq!(built.sections, 3);
     let names: Vec<String> = parts_of(&zip).into_iter().map(|p| p.0).collect();
@@ -220,7 +220,7 @@ fn bookmark_names_are_the_pythons() {
 #[test]
 fn the_copyright_year_is_the_one_given_and_the_author_is_doc() {
     for year in [2026, 2027, 2099] {
-        let (zip, _) = build_docx(&Job { book: "Jude", title1: "One", title2: "Two", year, parts: &["<p>x</p>"], books: &[] }).unwrap();
+        let (zip, _) = build_docx(&Job { book: "Jude", title1: "One", title2: "Two", year, parts: &["<p>x</p>"], books: &[], page_footer: None }).unwrap();
         let parts = parts_of(&zip);
         let get = |name: &str| String::from_utf8(parts.iter().find(|p| p.0 == name).unwrap().1.clone()).unwrap();
         assert!(get("word/document.xml").contains(&format!("©{year} Wycliffe Associates")));
@@ -235,7 +235,7 @@ fn the_copyright_year_is_the_one_given_and_the_author_is_doc() {
 #[test]
 fn text_of_a_script_the_latin_face_lacks_names_a_face_for_it() {
     let parts = [r#"<h1 class="resource-title">ULB</h1><p class="ulb-text">Luke ગુજરાતી text, العربية, 日本語. Plain text.</p>"#];
-    let (zip, _) = build_docx(&Job { book: "લૂક", title1: "ગુજરાતી", title2: "English", year: 2026, parts: &parts, books: &[] }).unwrap();
+    let (zip, _) = build_docx(&Job { book: "લૂક", title1: "ગુજરાતી", title2: "English", year: 2026, parts: &parts, books: &[], page_footer: None }).unwrap();
     let all = parts_of(&zip);
     let xml = |name: &str| String::from_utf8(all.iter().find(|p| p.0 == name).unwrap_or_else(|| panic!("{name}")).1.clone()).unwrap();
     let body = xml("word/document.xml");
@@ -252,7 +252,34 @@ fn text_of_a_script_the_latin_face_lacks_names_a_face_for_it() {
     }
     assert!(xml("[Content_Types].xml").contains("/word/fontTable.xml") && xml("word/_rels/document.xml.rels").contains(r#"Id="rIdFT""#));
     // a Latin document has no font table and no script markup
-    let (zip, _) = build_docx(&Job { book: "Luke", title1: "One", title2: "", year: 2026, parts: &[r#"<p class="ulb-text">Привет, Ελληνικά, café</p>"#], books: &[] }).unwrap();
+    let (zip, _) = build_docx(&Job { book: "Luke", title1: "One", title2: "", year: 2026, parts: &[r#"<p class="ulb-text">Привет, Ελληνικά, café</p>"#], books: &[], page_footer: None }).unwrap();
     let names: Vec<String> = parts_of(&zip).into_iter().map(|p| p.0).collect();
     assert!(!names.contains(&"word/fontTable.xml".to_string()));
+}
+
+/// The footer follows the document's labels, and the PDF's stylesheet from the same text matches it: English (no footer given, or the English footer given) is the bytes
+/// the writer always wrote ("Page ", the page field, " of ", the page-count field); another language's footer has its words and its order, and a script-aware run for words
+/// the Latin face lacks. The PDF's `@bottom-center` content is made from the same marked text.
+#[test]
+fn the_footer_has_the_words_and_order_of_the_documents_labels_and_the_pdf_matches() {
+    let footer_of = |page_footer: Option<&str>| {
+        let (zip, _) = build_docx(&Job { book: "Jude", title1: "One", title2: "", year: 2026, parts: &["<p>x</p>"], books: &[], page_footer }).unwrap();
+        let parts = parts_of(&zip);
+        String::from_utf8(parts.iter().find(|p| p.0 == "word/footer2.xml").unwrap().1.clone()).unwrap()
+    };
+    let english = footer_of(None);
+    assert_eq!(english, footer_of(Some(&doc_look::css::english_footer())), "the English footer given is the footer not given");
+    assert!(english.contains(r#"<w:t xml:space="preserve">Page </w:t>"#) && english.contains(r#"<w:t xml:space="preserve"> of </w:t>"#), "{english}");
+    // another language: its words around the two fields, in its order
+    let other = footer_of(Some("\u{2} / \u{1} Qaa"));
+    assert!(!other.contains("Page ") && other.contains(r#"<w:t xml:space="preserve"> / </w:t>"#) && other.contains(r#"<w:t xml:space="preserve"> Qaa</w:t>"#), "{other}");
+    assert!(other.find("NUMPAGES").unwrap() < other.find(r"PAGE  \* Arabic").unwrap(), "the page count comes first in this footer: {other}");
+    // a script the Latin face lacks gets its own face for the words of the footer
+    let gujarati = footer_of(Some("\u{0a97}\u{0ac1}\u{0a9c}\u{0ab0}\u{0abe}\u{0aa4}\u{0ac0} \u{1} / \u{2}"));
+    assert!(gujarati.contains("w:cs=") || gujarati.contains("<w:rFonts"), "{gujarati}");
+    // the PDF's footer is made from the same text
+    let css = doc_look::css::page_css_with("Jude", "\u{2} / \u{1} Qaa");
+    assert!(css.contains("counter(pages) \" / \" counter(page) \" Qaa\""), "{css}");
+    assert_eq!(doc_look::css::page_css("Jude"), doc_look::css::page_css_with("Jude", &doc_look::css::english_footer()));
+    assert!(doc_look::css::page_css("Jude").contains("\"Page \" counter(page) \" of \" counter(pages)"));
 }

@@ -315,6 +315,7 @@ impl JobdConfig {
             email_body_template,
             pdf,
             // test hook: a fixed time (seconds since the epoch) for the "generated on" time and the copyright year; unset in production
+            labeler: doc_l10n::Labeler::shipped(),
             clock: match e.get("DOC_JOBD_FIXED_CLOCK_UNIX").map(str::parse::<u64>) {
                 Some(Ok(secs)) => crate::clock::Clock::fixed(secs),
                 Some(Err(_)) => {

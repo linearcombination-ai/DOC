@@ -40,13 +40,13 @@ async fn build(job: &DocxJob) -> Result<(Vec<u8>, Vec<String>, usize), JobError>
 
 /// [`build`] with the writer given (the tests put a panicking one in).
 async fn build_with(job: &DocxJob, writer: fn(&Job) -> Result<(Vec<u8>, doc_docx::Built), DocxError>) -> Result<(Vec<u8>, Vec<String>, usize), JobError> {
-    let (book, t1, t2, year) = (job.book_name.clone(), job.title1.clone(), job.title2.clone(), job.year);
+    let (book, t1, t2, year, footer) = (job.book_name.clone(), job.title1.clone(), job.title2.clone(), job.year, job.page_footer.clone());
     // owned copies cross into the blocking thread; the writer itself borrows
     let (owned, owned_books): (Vec<String>, Vec<String>) = contents(job)?.into_iter().map(|(c, b)| (c.to_string(), b.to_string())).unzip();
     let built = tokio::task::spawn_blocking(move || {
         let parts: Vec<&str> = owned.iter().map(String::as_str).collect();
         let books: Vec<&str> = owned_books.iter().map(String::as_str).collect();
-        writer(&Job { book: &book, title1: &t1, title2: &t2, year, parts: &parts, books: &books }).map(|(bytes, b)| (bytes, b.warnings, b.paragraphs))
+        writer(&Job { book: &book, title1: &t1, title2: &t2, year, parts: &parts, books: &books, page_footer: (!footer.is_empty()).then_some(footer.as_str()) }).map(|(bytes, b)| (bytes, b.warnings, b.paragraphs))
     })
     .await
     .map_err(|e| JobError::transient("docx_render_failed", format!("the docx writer panicked or was cancelled: {e}")))?;
@@ -88,7 +88,7 @@ mod tests {
     use serde_json::json;
 
     fn job(parts: Value) -> DocxJob {
-        DocxJob { version: 2, job_id: "t".into(), request_id: "r".into(), request_key: "k".into(), output_path: std::env::temp_dir().join("docx-core-unit.docx"), book_name: "Luke".into(), title1: "A".into(), title2: "B".into(), year: 2026, parts }
+        DocxJob { version: 2, job_id: "t".into(), request_id: "r".into(), request_key: "k".into(), output_path: std::env::temp_dir().join("docx-core-unit.docx"), book_name: "Luke".into(), title1: "A".into(), title2: "B".into(), year: 2026, parts, page_footer: String::new() }
     }
 
     #[tokio::test]

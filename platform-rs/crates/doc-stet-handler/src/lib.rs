@@ -36,7 +36,7 @@ use doc_lookup::booklist;
 use doc_lookup::locator::{self, RepoRef};
 use doc_lookup::reader::{RepoReader, Workspace};
 use doc_ports::{Acquirer, Catalog, Deadline, RepoRequest};
-use doc_stet::{build_entries, build_job, plan, read_source, reader_findings, stet_key, BuildInput, BuildError, Compat, Finding, LoadedBook, NowParts, RefContext, Severity, StetRequest};
+use doc_stet::{build_entries, build_job_with, labels_for, plan, read_source, reader_findings, stet_key_with, BuildInput, BuildError, Compat, Finding, LoadedBook, NowParts, RefContext, Severity, StetRequest};
 use doc_verse::BookVerses;
 use serde_json::{json, Value};
 use tracing::info;
@@ -59,6 +59,8 @@ pub struct StetConfig {
     /// DOC's `SEND_EMAIL` and SMTP settings; `None` sends nothing.
     pub email: Option<EmailConfig>,
     pub email_body_template: Option<PathBuf>,
+    /// What resolves the label language of a document: the shipped catalogs in every process; a test gives one with a fixture language.
+    pub labeler: doc_l10n::Labeler,
 }
 
 pub struct StetHandler<C: Catalog, A: Acquirer, S: JobStore> {
@@ -160,7 +162,7 @@ impl<C: Catalog, A: Acquirer, S: JobStore> StetHandler<C, A, S> {
         // the address is not part of the request model or of the cache key (DOC's `email_address` is a separate argument of the task)
         let email_to: Option<String> = serde_json::from_str::<Value>(payload).ok().and_then(|v| v.get("email_address").and_then(Value::as_str).map(str::to_string)).filter(|a| !a.is_empty());
         let compat = &self.cfg.compat;
-        let key = stet_key(&req, compat);
+        let key = stet_key_with(&self.cfg.labeler, &req, compat);
         if self.fresh(&key).await {
             info!(key = %key, "cache hit: a fresh document exists");
             if let Some(to) = &email_to {
@@ -171,9 +173,11 @@ impl<C: Catalog, A: Acquirer, S: JobStore> StetHandler<C, A, S> {
         }
         tokio::fs::create_dir_all(&self.cfg.dirs.output).await.map_err(|e| JobError::transient("output_io", e.to_string()))?;
         // fail at once, before any network, for a language with no STET strings (DOC: a KeyError at the end of the build)
-        doc_stet::strings_for(&req.lang0_code).map_err(|e| JobError::permanent("invalid_request", e.to_string()))?;
+        let labels = labels_for(&self.cfg.labeler, doc_stet::label_language(&req)).map_err(|e| JobError::permanent("invalid_request", e.to_string()))?;
 
         let mut findings: Vec<Value> = vec![info_finding("compat_flags", doc_l10n::fmt("finding_compat_flags_stet", &[("flags", compat.differences_from_as_built().join(", ").as_str().into())]), None)];
+        // the labels fell back (to a parent, a gateway or English): an info finding names the language and the step
+        findings.extend(labels.set.finding(doc_l10n::Group::Stet));
 
         // the source file
         let file = self.cfg.stet_dir.join(format!("stet_{}.docx", req.lang0_code));
@@ -277,7 +281,7 @@ impl<C: Catalog, A: Acquirer, S: JobStore> StetHandler<C, A, S> {
         let errors = built.findings.iter().filter(|f| f.severity == Severity::Error).count();
         let (year, month, day, hour, minute, second) = self.cfg.clock.parts();
         let entries = built.entries.len();
-        let job = build_job(&req, built, &NowParts { year, month, day, hour, minute, second }, compat).map_err(|e| JobError::permanent("invalid_request", e.to_string()))?;
+        let job = build_job_with(&self.cfg.labeler, &req, built, &NowParts { year, month, day, hour, minute, second }, compat).map_err(|e| JobError::permanent("invalid_request", e.to_string()))?;
 
         progress(Progress::ConvertingToDocx).await;
         let docx_bytes = docx::stet_docx(&job).map_err(|e| JobError::permanent("docx_render", e.to_string()))?;

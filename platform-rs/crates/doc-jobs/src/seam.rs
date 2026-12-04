@@ -33,6 +33,9 @@ pub struct DocxJob {
     pub year: i32,
     /// The interleaver's parts, exactly as the core returned them.
     pub parts: Value,
+    /// The page footer's text with its counters marked (`doc_look::css::marked_footer`): empty for the English footer, which the writer then writes as it always did.
+    #[serde(default, skip_serializing_if = "String::is_empty")]
+    pub page_footer: String,
 }
 
 /// What the writer reports.
