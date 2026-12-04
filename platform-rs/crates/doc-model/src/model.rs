@@ -174,8 +174,10 @@ pub struct UsfmBook {
     pub national_book_name: String,
     pub resource_type_name: String,
     /// The resource type's code (`tn`, `ulb`): what a section heading is classified by (the name is words, and will be in the document's language). Empty when the
-    /// producer of the book did not say; [`Part::resource_heading`] then finds the code from the English name. Never written out.
-    #[serde(default, skip_serializing)]
+    /// producer of the book did not say; [`Part::resource_heading`] then finds the code from the English name. Written out with the book: the books reach the core as
+    /// JSON the pipeline makes by serialising them, and a code left out there is found again only for the English names (a heading in another language then
+    /// classifies nothing, and its Translation Words list or notes are left without the look).
+    #[serde(default)]
     pub resource_type: String,
     #[serde(default)]
     pub lang_direction: Direction,
@@ -200,8 +202,10 @@ pub struct NoteBook {
     pub book_code: BookCode,
     pub resource_type_name: String,
     /// The resource type's code (`tn`, `ulb`): what a section heading is classified by (the name is words, and will be in the document's language). Empty when the
-    /// producer of the book did not say; [`Part::resource_heading`] then finds the code from the English name. Never written out.
-    #[serde(default, skip_serializing)]
+    /// producer of the book did not say; [`Part::resource_heading`] then finds the code from the English name. Written out with the book: the books reach the core as
+    /// JSON the pipeline makes by serialising them, and a code left out there is found again only for the English names (a heading in another language then
+    /// classifies nothing, and its Translation Words list or notes are left without the look).
+    #[serde(default)]
     pub resource_type: String,
     #[serde(default)]
     pub lang_direction: Direction,
@@ -224,8 +228,10 @@ pub struct TwBook {
     pub lang_name: String,
     pub resource_type_name: String,
     /// The resource type's code (`tn`, `ulb`): what a section heading is classified by (the name is words, and will be in the document's language). Empty when the
-    /// producer of the book did not say; [`Part::resource_heading`] then finds the code from the English name. Never written out.
-    #[serde(default, skip_serializing)]
+    /// producer of the book did not say; [`Part::resource_heading`] then finds the code from the English name. Written out with the book: the books reach the core as
+    /// JSON the pipeline makes by serialising them, and a code left out there is found again only for the English names (a heading in another language then
+    /// classifies nothing, and its Translation Words list or notes are left without the look).
+    #[serde(default)]
     pub resource_type: String,
     #[serde(default)]
     pub lang_direction: Direction,
@@ -245,8 +251,10 @@ pub struct BcBook {
     pub book_code: BookCode,
     pub resource_type_name: String,
     /// The resource type's code (`tn`, `ulb`): what a section heading is classified by (the name is words, and will be in the document's language). Empty when the
-    /// producer of the book did not say; [`Part::resource_heading`] then finds the code from the English name. Never written out.
-    #[serde(default, skip_serializing)]
+    /// producer of the book did not say; [`Part::resource_heading`] then finds the code from the English name. Written out with the book: the books reach the core as
+    /// JSON the pipeline makes by serialising them, and a code left out there is found again only for the English names (a heading in another language then
+    /// classifies nothing, and its Translation Words list or notes are left without the look).
+    #[serde(default)]
     pub resource_type: String,
     #[serde(default)]
     pub lang_direction: Direction,
@@ -442,5 +450,19 @@ mod part_tests {
         let p = Part::resource_heading("<h1>x</h1>", "tn", "Translation Notes", false);
         let v = serde_json::to_value(&p).unwrap_or_default();
         assert_eq!(v, serde_json::json!({"content": "<h1>x</h1>", "is_rtl": false, "contained_in_two_column_section": false, "add_page_break": false}));
+    }
+
+    /// The books go to the core as the JSON the pipeline makes by serialising them: the code must be in it, or a section whose heading is not in English
+    /// (Mots de traduction) is classified as nothing and its word list is dropped (regression of the l10n stage 2 change; fr and id Matthew, 2026-12-04).
+    #[test]
+    fn a_book_is_written_out_with_the_code_of_its_resource_type() {
+        let tw = TwBook { lang_code: "fr".into(), lang_name: String::new(), resource_type_name: "Mots de traduction".into(), resource_type: "tw".into(), lang_direction: Direction::default(), name_content_pairs: vec![] };
+        assert_eq!(serde_json::to_value(&tw).unwrap_or_default()["resource_type"], "tw");
+        let back: TwBook = serde_json::from_value(serde_json::to_value(&tw).unwrap_or_default()).unwrap_or_else(|_| tw.clone());
+        assert_eq!(back, tw);
+        let note = NoteBook { lang_code: "fr".into(), lang_name: String::new(), book_code: BookCode::parse("mat").unwrap(), resource_type_name: "Notes de traduction".into(), resource_type: "tn".into(), lang_direction: Direction::default(), book_intro: String::new(), chapters: Chapters::default() };
+        assert_eq!(serde_json::to_value(&note).unwrap_or_default()["resource_type"], "tn");
+        let bc = BcBook { lang_code: "fr".into(), lang_name: String::new(), book_code: BookCode::parse("mat").unwrap(), resource_type_name: "Commentaire biblique".into(), resource_type: "bc".into(), lang_direction: Direction::default(), book_intro: String::new(), chapters: Chapters::default() };
+        assert_eq!(serde_json::to_value(&bc).unwrap_or_default()["resource_type"], "bc");
     }
 }
