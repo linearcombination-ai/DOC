@@ -41,7 +41,6 @@ fn poetry_level(marker: &str) -> Option<u32> {
 fn runs_html(runs: &[Run], tab_after_first_verse: bool) -> String {
     let mut out = String::new();
     let mut first = true;
-    let mut prev_text = false;
     for r in runs {
         match r {
             Run::Verse(l) => {
@@ -53,13 +52,8 @@ fn runs_html(runs: &[Run], tab_after_first_verse: bool) -> String {
             Run::Text(t) => {
                 let t: String = t.split_whitespace().collect::<Vec<_>>().join(" ");
                 if !t.is_empty() {
-                    // A text run that follows another text run is a piece of the same line cut by a character marker
-                    // (`\w word|strong="G976"\w*` in fr f10, `\nd`, `\add`): the space the source has between the two
-                    // belongs to the text, or the words run together (`Généalogiede`). After a verse number or a note
-                    // the leading space stays dropped, as it always was.
-                    if prev_text && raw_starts_with_space(r) && !out.ends_with(' ') {
-                        out.push(' ');
-                    }
+                    let lead = if first && tab_after_first_verse { "" } else { " " };
+                    let _ = lead;
                     out.push_str(&esc(&t));
                 }
                 // keep the single space USFM puts between a text run and the next verse number
@@ -69,14 +63,9 @@ fn runs_html(runs: &[Run], tab_after_first_verse: bool) -> String {
             }
             Run::Note(_) => {}
         }
-        prev_text = matches!(r, Run::Text(_));
         first = false;
     }
     out
-}
-
-fn raw_starts_with_space(r: &Run) -> bool {
-    matches!(r, Run::Text(raw) if raw.starts_with(char::is_whitespace))
 }
 
 /// The chapter as semantic HTML. Section headings are objects of their own in the model and are not part of

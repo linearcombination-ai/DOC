@@ -207,6 +207,52 @@ pub fn parse_book(source: &str) -> UsfmModel {
     parse_book_with(source, &Gaps::default())
 }
 
+/// onion's USJ drops a whitespace-only run between two character markers (`\\w a\\w* \\w b\\w*` is `a`, `b`: no space between), so the
+/// runs of a verse written with a `\\w` word entry on nearly every word (fr f10) would read `AbrahamengendraIsaac`. A group of two or
+/// more text runs in a row is put back as the mask reads the same piece of the verse (the spaces as the source has them: the text
+/// DOC's Python leaves after `clean_chapter_html` unwraps the word entries): the group is replaced by the verse segment whose words
+/// are exactly the group's, and left alone when there is none. A verse whose text is one run is never touched.
+fn respace_runs(blocks: &mut [Block], verses: &[VerseModel]) {
+    fn squeeze(s: &str) -> String {
+        s.chars().filter(|c| !c.is_whitespace()).collect()
+    }
+    let mut current: Option<&VerseModel> = None;
+    for b in blocks {
+        let Block::Para { runs, .. } = b else { continue };
+        let mut out: Vec<Run> = Vec::with_capacity(runs.len());
+        let mut i = 0;
+        while i < runs.len() {
+            if let Run::Verse(l) = &runs[i] {
+                current = verses.iter().find(|v| v.label == *l).or(current);
+                out.push(runs[i].clone());
+                i += 1;
+                continue;
+            }
+            let mut j = i;
+            while j < runs.len() && matches!(runs[j], Run::Text(_)) {
+                j += 1;
+            }
+            if j - i < 2 {
+                out.push(runs[i].clone());
+                i += 1;
+                continue;
+            }
+            let group: Vec<&str> = runs[i..j].iter().filter_map(|r| if let Run::Text(t) = r { Some(t.as_str()) } else { None }).collect();
+            let words = squeeze(&group.concat());
+            let found = current.and_then(|v| v.segments.iter().find(|s| squeeze(&s.text) == words));
+            match found {
+                Some(seg) => {
+                    let trailing = group.last().is_some_and(|t| t.ends_with(char::is_whitespace));
+                    out.push(Run::Text(if trailing { format!("{} ", seg.text) } else { seg.text.clone() }));
+                }
+                None => out.extend(runs[i..j].iter().cloned()),
+            }
+            i = j;
+        }
+        *runs = out;
+    }
+}
+
 /// The chapter blocks from onion's USJ, one entry per `\c` in source order.
 fn usj_blocks(bytes: &[u8], tokens: &[usfm_onion::Token], tree: &usfm_onion::cst::Cst) -> Vec<Vec<Block>> {
     use serde_json::Value;
@@ -362,7 +408,8 @@ pub fn parse_book_with(source: &str, gaps: &Gaps) -> UsfmModel {
             let t = l.trim_start();
             t.starts_with("\\p") && t[2..].chars().next().is_none_or(char::is_whitespace)
         });
-        let blocks = blocks_by_chapter.next().unwrap_or_default();
+        let mut blocks = blocks_by_chapter.next().unwrap_or_default();
+        respace_runs(&mut blocks, &verses);
         // headings stay separate objects; remember which verse each follows (D34's as-built glue)
         let mut vi: Option<usize> = None;
         // a heading with no verse after it in the chapter (`\s` just before the next `\c`) belongs to the next
