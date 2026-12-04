@@ -319,6 +319,11 @@ jobs:
           mkdir -p ../ci-out
           DOC_VERSE_PINS="$RUNNER_TEMP/pins" DOC_VERSE_REPORT="$PWD/../ci-out/verse-report.txt" DOC_VERSE_DUMP="$PWD/../ci-out/verse-differences.jsonl" \
             cargo test -p doc-verse --locked --test corpus -- --nocapture 2>&1 | tee ../ci-out/verse-test.log | tail -40
+      - name: "fr f10 (real repository, 27 New Testament books): the text of DOC's docx chapter against the verse maps DOC's Python left"
+        run: |
+          mkdir -p ../ci-out
+          set -o pipefail
+          DOC_VERSE_PINS="$RUNNER_TEMP/pins" DOC_F10_REPORT="$PWD/../ci-out/f10-report.txt" cargo test -p doc-verse --locked --test f10_docx -- --nocapture 2>&1 | tee ../ci-out/f10-test.log | tail -60
       - name: Passages against DOC's Python (18 requests from the oracle and from the pinned USFM, 290 parser cases, 93 planner rows, keys, pairing)
         run: |
           mkdir -p ../ci-out
