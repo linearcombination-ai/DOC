@@ -109,6 +109,7 @@
           >
             <div>
               {#if passage.endChapter && passage.endChapter > 0 && passage.endChapterVerseRef}
+                ({passage.langCode})
                 <span
                   >{passage.bookName}
                   {passage.startChapter}:{passage.startChapterVerseRef}-{passage.endChapter}:{passage.endChapterVerseRef}
@@ -172,6 +173,7 @@
               >
                 <div>
                   {#if passage.endChapter && passage.endChapter > 0 && passage.endChapterVerseRef}
+                    ({passage.langCode})
                     <span
                       >{passage.bookName}
                       {passage.startChapter}:{passage.startChapterVerseRef}-{passage.endChapter}:{passage.endChapterVerseRef}
