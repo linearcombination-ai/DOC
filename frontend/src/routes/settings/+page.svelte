@@ -100,6 +100,18 @@
   }
   $: console.log(`resourceTypesStore: ${$resourceTypesStore}`)
 
+  // The Optional Settings control, and the options it reveals, are rendered
+  // only when at least one of the options below would be rendered for the
+  // chosen resources (same conditions as the options themselves).
+  $: isVersification = $assemblyStrategyKindStore === 'lvo' || $assemblyStrategyKindStore === 'bvo'
+  $: hasOptionalSettings =
+    (twoColumnTnNotesFeatureFlag && !isVersification && showTnTwoColAsOption) ||
+    (twoColumnTqNotesFeatureFlag && !isVersification && showTqTwoColAsOption) ||
+    showTnBookIntroAsOption ||
+    showBcBookIntroAsOption ||
+    showTnChapterIntroAsOption ||
+    (showBcChapterCommentaryAsOption && isVersification)
+
   // This variable is used to track user interacting with optional
   // settings that would impact versification output.
   let userInteracted = false
@@ -329,6 +341,7 @@
           </div>
         {/if}
       </div>
+      {#if hasOptionalSettings}
       <button
         class="mb-4 mt-2 w-1/2 rounded-md
                     border border-[#E5E8EB] bg-[#F2F3F5] p-4
@@ -473,6 +486,7 @@
             </div>
           {/if}
         </div>
+      {/if}
       {/if}
       {#if $settingsUpdatedStore || !$documentReadyStore}
         <h3 class="mb-2 mt-4 text-2xl text-[#33445C]">Notification</h3>

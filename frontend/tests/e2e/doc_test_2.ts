@@ -69,8 +69,8 @@ test('optional settings', async ({ page }) => {
   await page.getByText('Regular').click()
   await page.getByRole('button', { name: 'Next' }).click()
   await page.getByRole('radio', { name: 'PDF' }).click()
-  await expect(page.getByRole('main')).toContainText('▶ Show Optional Settings')
-  await page.getByRole('button', { name: '▶ Show Optional Settings' }).click()
+  // USFM only ("Regular"): no resource offers options, so the control is not rendered
+  await expect(page.getByRole('main')).not.toContainText('Show Optional Settings')
   // the "use chapter labels" option was removed from the settings page (it is not a requirement)
   await expect(page.getByRole('main')).not.toContainText('Use chapter labels')
 })
