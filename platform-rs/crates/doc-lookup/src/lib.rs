@@ -17,6 +17,7 @@ pub mod pytext;
 pub mod reader;
 pub mod restypes;
 pub mod tables_gen;
+pub mod verse_text;
 
 pub use doc_contract::Mode;
 

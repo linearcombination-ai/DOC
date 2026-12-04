@@ -112,6 +112,7 @@ fn the_model_against_the_verse_maps_does_python_left() {
     let (mut books, mut books_missing, mut chapters_total, mut chapters_missing, mut chapters_label_diff) = (0u64, 0u64, 0u64, 0u64, 0u64);
     let mut label_examples: Vec<String> = Vec::new();
     let mut missing: Vec<String> = Vec::new();
+    let mut scan_disagreements: Vec<String> = Vec::new();
     let mut dump = String::new();
     let (mut oracle_verses, mut verses_missing) = (0u64, 0u64);
     let mut missing_verses: Vec<String> = Vec::new();
@@ -125,6 +126,10 @@ fn the_model_against_the_verse_maps_does_python_left() {
         };
         let model = doc_usfm::usfm::parse_book(&source);
         let bv = BookVerses::from_usfm(&model);
+        // the offer list's plain scan (doc-lookup, which may not depend on this crate) must give the model's answer on every real book
+        if doc_lookup::verse_text::has_verse_text(&source) != bv.has_text() {
+            scan_disagreements.push(format!("{} {} (model: {})", ob.repo, ob.book, bv.has_text()));
+        }
         for (num, rows) in &ob.chapters {
             chapters_total += 1;
             let Some(ch) = bv.chapter(*num) else {
@@ -210,6 +215,7 @@ fn the_model_against_the_verse_maps_does_python_left() {
     }
     // the ratchet: what the measurement showed on 2026-12-01 (see docs/STET-PASSAGES-SEAMS.md, section 4); a change that makes it worse fails here
     let as_built = &tallies[0];
+    assert!(scan_disagreements.is_empty(), "the offer list's verse-text scan disagrees with BookVerses::has_text on {} books: {scan_disagreements:?}", scan_disagreements.len());
     assert_eq!(books_missing + chapters_missing, 0, "every typed book and chapter of the oracle must be found in the model");
     assert!(as_built.exact >= 63_291, "paragraph lists exact: {} (was 63291 of 63293)", as_built.exact);
     assert!(as_built.different <= 2 && as_built.same_text_other_split == 0, "text differences: {} different, {} split elsewhere", as_built.different, as_built.same_text_other_split);

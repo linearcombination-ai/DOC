@@ -17,7 +17,7 @@ use std::sync::{Arc, Mutex};
 use std::time::{Duration, Instant};
 
 use doc_contract::wire::{BookEntry, ChaptersInBooks, LanguageEntry, ResourceTypeEntry};
-use doc_contract::{Finding, Mode};
+use doc_contract::{Finding, FindingCode, Mode};
 use doc_lookup::booklist;
 use doc_lookup::catalog::{AsBuilt, Query, RepoEntry};
 use doc_lookup::locator::{self, RepoRef};
@@ -79,6 +79,8 @@ pub struct App<C: Catalog, A: Acquirer> {
     names: Arc<dyn NameProvider + Send + Sync>,
     cfg: AppConfig,
     state: Mutex<AsBuiltState>,
+    /// What reading a cloned version's USFM files for verse text found, by the version's directory (the offer list's check).
+    text_probes: Mutex<HashMap<String, restypes::Probe>>,
 }
 
 /// A catalog as a use case sees it.
@@ -90,7 +92,7 @@ struct Repos {
 
 impl<C: Catalog, A: Acquirer> App<C, A> {
     pub fn new(catalog: C, acquirer: A, names: Arc<dyn NameProvider + Send + Sync>, cfg: AppConfig) -> App<C, A> {
-        App { catalog, acquirer, names, cfg, state: Mutex::new(AsBuiltState::default()) }
+        App { catalog, acquirer, names, cfg, state: Mutex::new(AsBuiltState::default()), text_probes: Mutex::new(HashMap::new()) }
     }
 
     pub fn config(&self) -> &AppConfig {
@@ -303,7 +305,7 @@ impl<C: Catalog, A: Acquirer> App<C, A> {
         &self.acquirer
     }
 
-    async fn workspace(&self, refs: &[RepoRef], deadline: Deadline, findings: &mut Vec<Finding>) -> Workspace {
+    async fn workspace(&self, refs: &[RepoRef], deadline: Deadline, findings: &mut Vec<Finding>) -> (Workspace, HashMap<String, String>) {
         let requests: Vec<RepoRequest> = refs
             .iter()
             .filter(|r| r.resource_type != "rg")
@@ -317,12 +319,17 @@ impl<C: Catalog, A: Acquirer> App<C, A> {
         findings.extend(report);
         // keep the catalog order, as DOC iterates `repo_clone_list`
         let mut entries = Vec::with_capacity(acquisition.acquired.len());
+        // the directory of the cloned version, by segment: a new revision is a new directory, which is what the verse-text probes are cached by
+        let mut versions: HashMap<String, String> = HashMap::new();
         for r in refs {
             if let Some(a) = acquisition.acquired.iter().find(|a| a.url == r.url) {
                 entries.push((r.segment.clone(), a.reader.clone()));
+                if let Some(root) = &a.root {
+                    versions.entry(r.segment.clone()).or_insert_with(|| root.display().to_string());
+                }
             }
         }
-        Workspace::new(entries)
+        (Workspace::new(entries), versions)
     }
 
     pub async fn book_codes_for_lang(&self, lang: &str, usfm_only: bool, mode: Mode) -> Result<Outcome<Vec<BookEntry>>, AppError> {
@@ -331,7 +338,7 @@ impl<C: Catalog, A: Acquirer> App<C, A> {
         let Some((refs, mut findings)) = self.locate(lang, mode, deadline, true, false).await? else {
             return Ok(Outcome::default());
         };
-        let ws = self.workspace(&refs, deadline, &mut findings).await;
+        let (ws, _) = self.workspace(&refs, deadline, &mut findings).await;
         let (lang_s, names, rule) = (lang.to_string(), self.names.clone(), self.cfg.name_rule);
         let joined = tokio::task::spawn_blocking(move || booklist::book_codes_for_lang(&lang_s, &refs, &ws, usfm_only, mode, names.as_ref(), rule)).await;
         let result = joined.map_err(|e| AppError::Internal(format!("book list task: {e}")))?;
@@ -365,13 +372,43 @@ impl<C: Catalog, A: Acquirer> App<C, A> {
         let Some((refs, mut findings)) = self.locate(lang, mode, deadline, false, true).await? else {
             return Ok(Outcome::default());
         };
-        let ws = self.workspace(&refs, deadline, &mut findings).await;
+        let (ws, versions) = self.workspace(&refs, deadline, &mut findings).await;
+        // the offer hides a USFM type whose cloned files have no verse text (a deliberate difference from DOC; `restypes::TextCheck`); probes are remembered per cloned version
+        let mut check = restypes::TextCheck::default();
+        {
+            let cache = self.text_probes.lock().unwrap_or_else(|e| e.into_inner());
+            for (segment, version) in &versions {
+                if let Some(p) = cache.get(version) {
+                    check.known.insert(segment.clone(), p.clone());
+                }
+            }
+        }
         let (refs_c, mode_c) = (refs.clone(), mode);
-        let joined = tokio::task::spawn_blocking(move || restypes::get_resource_types(&refs_c, &codes, &ws, mode_c)).await;
+        let started = Instant::now();
+        let joined = tokio::task::spawn_blocking(move || restypes::get_resource_types_checked(&refs_c, &codes, &ws, mode_c, Some(&check))).await;
         let result = joined.map_err(|e| AppError::Internal(format!("resource types task: {e}")))?;
         match result {
-            Ok(mut o) => {
-                findings.append(&mut o.findings);
+            Ok(checked) => {
+                {
+                    let mut cache = self.text_probes.lock().unwrap_or_else(|e| e.into_inner());
+                    if cache.len() > 4096 {
+                        cache.clear();
+                    }
+                    for (segment, probe) in &checked.probed {
+                        if let (Some(version), false) = (versions.get(segment), matches!(probe, restypes::Probe::Unchecked(_))) {
+                            cache.insert(version.clone(), probe.clone());
+                        }
+                    }
+                }
+                for f in checked.outcome.findings.iter().filter(|f| f.code == FindingCode::RepoUnreadable) {
+                    warn!(lang, repo = ?f.repo, detail = %f.detail, "offer list: verse-text check not made, type stays offered");
+                }
+                info!(lang, hidden = ?checked.hidden, probes = checked.probed.len(), files_read = checked.files_read, bytes_read = checked.bytes_read, elapsed_ms = started.elapsed().as_millis() as u64, "resource types: verse-text check");
+                let mut o = checked.outcome;
+                if mode == Mode::Fixed {
+                    // as_built answers without findings (the log line above still says it)
+                    findings.append(&mut o.findings);
+                }
                 Ok(Outcome { value: o.value, findings })
             }
             Err(Abort(reason)) => {
