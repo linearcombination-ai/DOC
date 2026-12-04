@@ -49,7 +49,7 @@ const TRANSLATIONS: [(&str, &str, &str); 12] = [
 
 static STORE: OnceLock<Store> = OnceLock::new();
 
-/// The catalogs the build carries: English, the gateway table (`catalog/gateways.json`, seeded from kitchen's GATEWAYS.tsv), the relation snapshot
+/// The catalogs the build carries: English, the gateway table (`catalog/gateways.json`: DOC's own `GATEWAY_LANGUAGES` plus two API-only gateways, written by `ci/gen_gateways.py`), the relation snapshot
 /// (`catalog/gateway_relations.json`, read but not used by the default chain) and the approved STET translations.
 pub fn store() -> &'static Store {
     STORE.get_or_init(|| {

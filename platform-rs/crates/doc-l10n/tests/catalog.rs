@@ -240,17 +240,34 @@ fn the_12_stet_languages_strings_are_approved_and_readable() {
 }
 
 #[test]
-fn gateways_json_is_kitchens_gateway_list_at_the_pinned_commit() {
-    let dir = Path::new(env!("CARGO_MANIFEST_DIR")).join("catalog");
-    let tsv = fs::read_to_string(dir.join("gateways.source.tsv")).unwrap_or_default();
-    let want: std::collections::BTreeSet<String> = tsv.lines().filter(|l| !l.trim().is_empty() && !l.starts_with('#')).filter_map(|l| l.split('\t').next()).map(str::to_string).collect();
-    assert_eq!(want.len(), 35);
+fn gateways_json_is_docs_own_gateway_list_plus_the_two_api_only_gateways() {
     let json: serde_json::Value = serde_json::from_str(doc_l10n::GATEWAYS_JSON).unwrap();
     let obj = json.as_object().unwrap();
-    let got: std::collections::BTreeSet<String> = obj.keys().filter(|k| !k.starts_with('_')).cloned().collect();
-    assert_eq!(got, want, "gateways.json has one entry per locale of the TSV");
-    assert!(obj["_pin"].as_str().unwrap().starts_with("0090c0be"), "the pin is recorded in the file");
-    assert!(obj["_source"].as_str().unwrap().contains("GATEWAYS.tsv"));
+    let got: std::collections::BTreeSet<&str> = obj.keys().filter(|k| !k.starts_with('_')).map(String::as_str).collect();
+    assert_eq!(got.len(), 98, "DOC's 96 codes and the 2 API-only gateways");
+    for (k, v) in obj.iter().filter(|(k, _)| !k.starts_with('_')) {
+        assert_eq!(v.as_str(), Some(k.as_str()), "{k} maps to itself: the relations come from the API snapshot");
+    }
+    assert_eq!(obj["_api_only"], serde_json::json!(["arb", "hy"]));
+    assert_eq!(obj["_not_in_api"], serde_json::json!(["aju"]));
+    assert!(obj["_source"].as_str().unwrap().contains("GATEWAY_LANGUAGES"));
+    // every gateway of the API snapshot is in the set, and `aju` (DOC's, not the API's) is not a gateway there
+    let rel: serde_json::Value = serde_json::from_str(doc_l10n::GATEWAY_RELATIONS_JSON).unwrap();
+    let api: std::collections::BTreeSet<&str> = rel["relations"].as_object().unwrap().values().flat_map(|v| v.as_array().unwrap().iter().map(|g| g.as_str().unwrap())).collect();
+    assert!(api.is_subset(&got), "API gateways missing from the set: {:?}", api.difference(&got).collect::<Vec<_>>());
+    assert!(!api.contains("aju") && got.contains("aju"));
+    // when the Python source is at hand (a full checkout), the set is its list; CI's static job also holds this with `ci/gen_gateways.py --check`
+    let py = Path::new(env!("CARGO_MANIFEST_DIR")).join("../../../backend/doc/domain/constants.py");
+    if let Ok(src) = fs::read_to_string(py) {
+        let start = src.find("GATEWAY_LANGUAGES: Final").unwrap();
+        let start = start + src[start..].find("frozenset(").unwrap();
+        let block = &src[src[start..].find('[').unwrap() + start..];
+        let block = &block[..block.find(']').unwrap()];
+        let doc: std::collections::BTreeSet<&str> = block.split('"').skip(1).step_by(2).collect();
+        let want: std::collections::BTreeSet<&str> = doc.iter().copied().chain(["arb", "hy"]).collect();
+        assert_eq!(doc.len(), 96);
+        assert_eq!(got, want);
+    }
     // the chain of a gateway language lists it once; a comment key is not a language
     let chain = store().chain("es-419");
     assert_eq!(chain.iter().filter(|(l, _)| l == "es-419").count(), 1);

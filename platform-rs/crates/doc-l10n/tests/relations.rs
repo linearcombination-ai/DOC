@@ -288,3 +288,19 @@ fn the_snapshot_is_deterministic_to_read() {
         assert_eq!(a.candidate_gateways(l), real().candidate_gateways(l));
     }
 }
+
+#[test]
+fn the_explicit_gateway_table_adds_nothing_to_any_chain_today() {
+    // each member maps to itself, so a store with an empty table gives the same chain as the build's, for every language of the snapshot and every member
+    let mut bare = Store::new(Catalog::english(EN_JSON).unwrap());
+    bare.set_relations(GATEWAY_RELATIONS_JSON).unwrap();
+    bare.set_curation(GATEWAY_CURATION_JSON).unwrap();
+    let rel: serde_json::Value = serde_json::from_str(GATEWAY_RELATIONS_JSON).unwrap();
+    let table: serde_json::Value = serde_json::from_str(GATEWAYS_JSON).unwrap();
+    let mut langs: Vec<String> = rel["relations"].as_object().unwrap().keys().cloned().collect();
+    langs.extend(table.as_object().unwrap().keys().filter(|k| !k.starts_with('_')).cloned());
+    langs.extend(["en", "", "ar-x-anything", "es-419-x-foo", "pt-br-x-foo"].map(String::from));
+    for l in &langs {
+        assert_eq!(bare.chain(l), real().chain(l), "{l:?}");
+    }
+}
