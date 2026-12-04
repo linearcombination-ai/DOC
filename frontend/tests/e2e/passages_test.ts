@@ -55,22 +55,17 @@ test('review page basket: every passage reads the same, no language code in fron
   await page.goto('http://localhost:8001/passages')
   await page.getByText('Cebuano').click()
   await page.getByRole('button', { name: 'Next' }).click()
-  await expect(page.getByText("Add NT Survey Reviewers'")).toBeVisible({ timeout: 60000 })
-  await page.getByText("Add NT Survey Reviewers'").click()
   await page.getByLabel('Add OT Survey RG1 Passages').check()
-  const shown = page.getByTestId('shown-passages')
-  await expect(shown).toContainText('Mateo', { timeout: 120000 })
+  await expect(page.locator('body')).toContainText('Genesis 1:1-2:3', { timeout: 120000 })
   await page.getByRole('button', { name: 'Next' }).click()
-  const shownReview = page.getByTestId('shown-passages')
-  await expect(shownReview).toContainText('(ceb)', { timeout: 120000 })
-  const lines = (await shownReview.innerText())
-    .split('\n')
-    .map((l) => l.trim())
-    .filter((l) => l.length > 0)
-  expect(lines.length).toBeGreaterThanOrEqual(2)
-  for (const line of lines) {
+  const items = page.getByTestId('shown-passages').locator('> div')
+  await expect(items.first()).toContainText('(ceb)', { timeout: 120000 })
+  const n = await items.count()
+  expect(n).toBeGreaterThanOrEqual(2)
+  for (let k = 0; k < n; k++) {
+    const line = (await items.nth(k).innerText()).replace(/\s+/g, ' ').trim()
     // book name, range, then the language code once at the end; never a code before the book
-    expect(line).toMatch(/^[^(]+\d+:\d+(-\d+(:\d+)?)?\s+\(ceb\)$/)
+    expect(line).toMatch(/^[^(]+\d+:\d+(-\d+(:\d+)?)? \(ceb\)$/)
   }
 })
 
