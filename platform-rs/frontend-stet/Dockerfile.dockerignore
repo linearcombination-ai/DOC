@@ -3,6 +3,8 @@
 !frontend-stet
 !frontend-kit
 !contract/stet-openapi.json
+!crates/doc-l10n/catalog/en.json
+!crates/doc-l10n/tests/fixtures/sefer_style
 frontend-stet/node_modules
 frontend-stet/.svelte-kit
 frontend-stet/build

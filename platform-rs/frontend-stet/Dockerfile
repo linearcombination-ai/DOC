@@ -9,6 +9,9 @@ RUN npm ci
 COPY frontend-stet/ ./
 COPY frontend-kit/ /app/frontend-kit/
 COPY contract/stet-openapi.json /app/contract/stet-openapi.json
+# the message catalog of doc-l10n, read by src/lib/l10n.test.ts (svelte-check types the JSON imports)
+COPY crates/doc-l10n/catalog/en.json /app/crates/doc-l10n/catalog/en.json
+COPY crates/doc-l10n/tests/fixtures/sefer_style /app/crates/doc-l10n/tests/fixtures/sefer_style
 RUN npm run check
 RUN npm run build
 
