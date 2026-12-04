@@ -31,6 +31,9 @@ fn tight(s: &str) -> String {
         if *c == ' ' && i > 0 && matches!(cs[i - 1], '\'' | '(' | '-' | ',') {
             continue;
         }
+        if *c == ' ' && i > 1 && cs[i - 1] == '.' && cs[i - 2] == '.' {
+            continue; // after an ellipsis (`Alléluia!... et`)
+        }
         out.push(*c);
     }
     out
