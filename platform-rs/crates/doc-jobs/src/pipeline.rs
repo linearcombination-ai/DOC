@@ -228,6 +228,41 @@ pub struct Parsed {
     pub title2: String,
     /// `(lang_code, lower-case book code, national book name)` of the parsed USFM books: what the docx's running header names per language.
     pub book_names: Vec<(String, String, String)>,
+    /// The languages that were asked for verse text (a USFM resource) and have none anywhere in the document: `(code, English name or "")`, request order.
+    pub empty_verse_langs: Vec<(String, String)>,
+}
+
+/// The languages that were asked for scripture and whose verses are all empty in every book of the document: no resource found, a book the repository does not
+/// have, or a book whose verses carry no text. `usfm_books` is the parse stage's list of books (`chapters`: `[number, {content, verses: [[label, html]]}]`). A
+/// language with verse text in any of its books, however few verses, is not named; a request with no scripture names no language.
+pub fn empty_verse_languages(resources: &[doc_request::request::ResourceRequest], infos: &[RepoInfo], usfm_books: &[Value]) -> Vec<(String, String)> {
+    /// Whether `html` has a visible character outside its tags.
+    fn has_text(html: &str) -> bool {
+        let mut in_tag = false;
+        for c in html.replace("&nbsp;", " ").chars() {
+            match c {
+                '<' => in_tag = true,
+                '>' => in_tag = false,
+                c if !in_tag && !c.is_whitespace() && c != '\u{a0}' => return true,
+                _ => {}
+            }
+        }
+        false
+    }
+    let lang_has_text = |lang: &str| {
+        usfm_books.iter().filter(|b| b["lang_code"] == lang).any(|b| b["chapters"].as_array().is_some_and(|cs| cs.iter().any(|c| c[1]["verses"].as_array().is_some_and(|vs| vs.iter().any(|v| v[1].as_str().is_some_and(has_text))))))
+    };
+    let mut out: Vec<(String, String)> = Vec::new();
+    for r in resources.iter().filter(|r| r.kind == doc_request::request::ResourceKind::Usfm) {
+        let lang = r.lang_code.as_str();
+        if out.iter().any(|(l, _)| l == lang) || lang_has_text(lang) {
+            continue;
+        }
+        // the English name the catalog gave the language, when any of its requests resolved to a repository
+        let name = infos.iter().find(|n| resources.get(n.index).is_some_and(|x| x.lang_code == r.lang_code)).map(|n| n.lang_name.clone()).unwrap_or_default();
+        out.push((lang.to_string(), name));
+    }
+    out
 }
 
 struct Provisioned {
@@ -371,7 +406,8 @@ pub fn parse(p: &Prepared, infos: &[RepoInfo], readers_by_segment: &HashMap<Stri
     // language (a Translation Notes, Questions or Words document alone) named the book in English there.
     let book_names = header_book_names(&p.valid.resources, usfm_names, &doc_canon::KitchenCanon::new(), &mut findings);
     let (title1, title2) = title_page_strings_with(&titles, &book_names, labels);
-    Ok(Parsed { books: json!({"tn": rb.tn, "tnc": rb.tnc, "tq": rb.tq, "tw": rb.tw, "bc": rb.bc, "usfm": usfm_books}), findings, title1, title2, book_names })
+    let empty_verse_langs = empty_verse_languages(&p.valid.resources, infos, &usfm_books);
+    Ok(Parsed { books: json!({"tn": rb.tn, "tnc": rb.tnc, "tq": rb.tq, "tw": rb.tw, "bc": rb.bc, "usfm": usfm_books}), findings, title1, title2, book_names, empty_verse_langs })
 }
 
 /// The names the running header can show: the USFM books' own (`usfm_names`), then, for each requested resource of a language the scripture of
@@ -476,6 +512,30 @@ pub fn assemble(p: &Prepared, books: Value, structure: &str, unresolved: &[Value
     Ok((parts, findings))
 }
 
+/// The notice of each language with no verse text, in the label set of the document's first language (English unless an approved translation exists).
+pub fn verse_notices(labels: &BTreeMap<String, LabelSet>, valid: &doc_request::request::ValidRequest, empty: &[(String, String)]) -> Vec<String> {
+    let label_language = valid.resources.first().and_then(|r| labels.get(&r.lang_code)).map(|s| s.language.clone()).unwrap_or_else(|| "en".to_string());
+    empty.iter().map(|(code, name)| doc_l10n::no_verse_text_notice(&label_language, &doc_l10n::language_shown((!name.is_empty()).then_some(name.as_str()), code))).collect()
+}
+
+/// Put the notices into the document's parts: one quiet paragraph each (`p.verse-notice`), in one part right after the first part (the first title of the document,
+/// so the notice sits near the top and in the section of that title, not on a page of its own). The docx and the PDF in its look are made from these same parts.
+pub fn insert_verse_notices(parts: &mut Value, notices: &[String]) {
+    let Some(list) = parts.as_array_mut() else { return };
+    if notices.is_empty() {
+        return;
+    }
+    let content: String = notices.iter().map(|n| format!("<p class=\"{}\">{}</p>", doc_look::html::VERSE_NOTICE_CLASS, html::escape_html(n))).collect();
+    let at = list.len().min(1);
+    list.insert(at, json!({"content": content, "is_rtl": false, "contained_in_two_column_section": false, "add_page_break": false}));
+}
+
+/// The findings file's record that the notices were shown: one info finding per language (a DOC document has no cells to count; the reasons are the findings
+/// next to it: resource_not_in_catalog, usfm_not_found, ...).
+pub fn verse_notice_findings(empty: &[(String, String)]) -> Vec<Value> {
+    empty.iter().map(|(code, _)| json!({"code": "no_verse_text_notice", "severity": "info", "lang": code, "message": doc_l10n::fmt("finding_no_verse_text_notice_doc", &[("language", code.as_str().into())])})).collect()
+}
+
 /// Which text files of a markdown resource repository the readers may need for `book`: the files at the top level,
 /// the book's own directory (`jud`, or Bible Commentary's `66-jud`), the shared article directories of the
 /// commentary and Translation Words repositories (`articles/`, `bible/`), and nothing else (a Translation Notes
@@ -558,6 +618,21 @@ impl<C: Catalog, A: Acquirer, S: JobStore> DocPipeline<C, A, S> {
         }
         let path = self.cfg.dirs.findings_path(key);
         let mut all: Vec<Value> = tokio::fs::read(&path).await.ok().and_then(|b| serde_json::from_slice(&b).ok()).unwrap_or_default();
+        all.extend(extra);
+        if let Ok(bytes) = serde_json::to_vec_pretty(&all) {
+            let _ = write_atomic(&path, &bytes).await;
+        }
+    }
+
+    /// The findings of `code` in the findings file replaced by `extra` (a PDF made again must not say it twice).
+    async fn replace_findings(&self, key: &str, code: &str, extra: Vec<Value>) {
+        let path = self.cfg.dirs.findings_path(key);
+        let Some(mut all) = tokio::fs::read(&path).await.ok().and_then(|b| serde_json::from_slice::<Vec<Value>>(&b).ok()) else { return };
+        let before = all.len();
+        all.retain(|f| f["code"] != code);
+        if all.len() == before && extra.is_empty() {
+            return;
+        }
         all.extend(extra);
         if let Ok(bytes) = serde_json::to_vec_pretty(&all) {
             let _ = write_atomic(&path, &bytes).await;
@@ -669,8 +744,15 @@ impl<C: Catalog, A: Acquirer, S: JobStore> DocPipeline<C, A, S> {
         let core_limit = self.cfg.stages.parse + self.cfg.stages.assemble;
         let core_out = self.stage(ctx, &key, "core", core_limit, self.core(ctx, p, &located, &prov, &structure, is_docx, &scratch_path, &labels)).await?;
         ctx.progress(Progress::AssemblingContent).await;
-        let CoreResult { parts, mut findings, title1, title2 } = core_out;
+        let CoreResult { mut parts, mut findings, title1, title2, empty_verse_langs } = core_out;
+        // a language with no verse text in the whole document: the docx says so in a note near its top (the PDF in the docx's look, below, the same); DOC's own HTML is as it was
+        if is_docx {
+            insert_verse_notices(&mut parts, &verse_notices(&labels, &p.valid, &empty_verse_langs));
+        }
         if let Some(list) = findings.as_array_mut() {
+            if is_docx {
+                list.extend(verse_notice_findings(&empty_verse_langs));
+            }
             list.extend(located.findings.iter().cloned());
             // the labels of a language fell back (to a parent, a gateway or English): an info finding names the language and the step
             list.extend(label_findings(&labels, &p.valid));
@@ -750,8 +832,10 @@ impl<C: Catalog, A: Acquirer, S: JobStore> DocPipeline<C, A, S> {
         let labels = label_sets(&self.cfg.labeler, &p.valid);
         let out = self.stage(ctx, key, "core", core_limit, self.core(ctx, p, &located, &prov, "proposed_look", true, scratch, &labels)).await?;
         let first = &p.valid.resources[0];
-        let book = document_book_name(&out.parts, &first_book_fallback(first));
-        Ok(LookData { parts: out.parts, book, title1: out.title1, title2: out.title2, footer: footer_of(&labels, &p.valid) })
+        let mut parts = out.parts;
+        let book = document_book_name(&parts, &first_book_fallback(first));
+        insert_verse_notices(&mut parts, &verse_notices(&labels, &p.valid, &out.empty_verse_langs));
+        Ok(LookData { parts, book, title1: out.title1, title2: out.title2, footer: footer_of(&labels, &p.valid), empty_verse_langs: out.empty_verse_langs })
     }
 
     /// HTML to PDF with Prince or WeasyPrint; the PDF is placed under the request key.
@@ -811,6 +895,8 @@ struct LookData {
     title2: String,
     /// The page footer's text, counters marked (`None`: English, as always).
     footer: Option<String>,
+    /// The languages the notice names (the findings file says so).
+    empty_verse_langs: Vec<(String, String)>,
 }
 
 impl<C: Catalog, A: Acquirer, S: JobStore> Handler for DocPipeline<C, A, S> {
@@ -853,7 +939,9 @@ impl<C: Catalog, A: Acquirer, S: JobStore> Handler for DocPipeline<C, A, S> {
         let mut attach: Option<(PathBuf, &'static str)> = if is_docx { Some((doc_path.clone(), DOCX_MIME)) } else { None };
         if want_pdf {
             let look = if self.cfg.pdf_look == "docx" { Some(self.pdf_look_parts(&ctx, &p, &scratch.path).await?) } else { None };
+            let notices = look.as_ref().map(|l| verse_notice_findings(&l.empty_verse_langs)).unwrap_or_default();
             let pdf = self.convert_pdf(&ctx, &key, &doc_path, look, &scratch.path, p.valid.options.use_prince).await?;
+            self.replace_findings(&key, "no_verse_text_notice", notices).await;
             attach = Some((pdf, PDF_MIME));
         }
         if let Some((path, mime)) = attach {

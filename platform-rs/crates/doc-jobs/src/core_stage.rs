@@ -100,12 +100,15 @@ pub struct CoreOutput {
     pub message: String,
     #[serde(default)]
     pub permanent: bool,
+    /// The languages asked for scripture whose verses are all empty in the document: `(code, English name or "")`. Absent from the answer of a document that has none.
+    #[serde(default, skip_serializing_if = "Vec::is_empty")]
+    pub empty_verse_langs: Vec<(String, String)>,
 }
 
 impl CoreOutput {
     fn failure(e: &JobError) -> CoreOutput {
         let f = e.failure();
-        CoreOutput { ok: false, parts: Value::Null, findings: Value::Null, title1: String::new(), title2: String::new(), code: f.code, message: f.message, permanent: !f.retryable }
+        CoreOutput { ok: false, parts: Value::Null, findings: Value::Null, title1: String::new(), title2: String::new(), code: f.code, message: f.message, permanent: !f.retryable, empty_verse_langs: Vec::new() }
     }
 }
 
@@ -116,6 +119,8 @@ pub struct CoreResult {
     pub findings: Value,
     pub title1: String,
     pub title2: String,
+    /// The languages asked for scripture whose verses are all empty in the document (see [`CoreOutput::empty_verse_langs`]).
+    pub empty_verse_langs: Vec<(String, String)>,
 }
 
 /// Parse and assemble from readers (the same code in the child and inline).
@@ -133,7 +138,7 @@ pub fn run_core_with_readers(
     let p = prepare(request).map_err(|v| JobError::permanent("invalid_request", v.iter().map(|x| x.message.clone()).collect::<Vec<_>>().join("; ")))?;
     let parsed = parse(&p, infos, readers, generate_docx, html_shapes, labels)?;
     let (parts, findings) = assemble(&p, parsed.books, structure, unresolved, parsed.findings, &parsed.book_names, labels)?;
-    Ok(CoreResult { parts, findings, title1: parsed.title1, title2: parsed.title2 })
+    Ok(CoreResult { parts, findings, title1: parsed.title1, title2: parsed.title2, empty_verse_langs: parsed.empty_verse_langs })
 }
 
 /// Test hook, never set in production: make the core hang, crash or run slowly (`slow:SECONDS`) for the first N runs.
@@ -183,7 +188,7 @@ pub fn child_main(input: &Path, output: &Path) -> i32 {
                 readers.entry(i.segment.clone()).or_insert_with(|| Arc::new(DiskRepo::new(i.dir.clone())));
             }
             match run_core_with_readers(&inp.request, &infos, &inp.unresolved, &readers, &inp.structure, inp.generate_docx, inp.html_shapes, &inp.labels) {
-                Ok(r) => CoreOutput { ok: true, parts: r.parts, findings: r.findings, title1: r.title1, title2: r.title2, code: String::new(), message: String::new(), permanent: false },
+                Ok(r) => CoreOutput { ok: true, parts: r.parts, findings: r.findings, title1: r.title1, title2: r.title2, code: String::new(), message: String::new(), permanent: false, empty_verse_langs: r.empty_verse_langs },
                 Err(e) => CoreOutput::failure(&e),
             }
         }
@@ -258,7 +263,7 @@ pub async fn run_core_child(cfg: &CoreConfig, input: &CoreInput, dir: &Path, ctx
     let out: CoreOutput = serde_json::from_slice(&data).map_err(|e| JobError::transient("core_protocol", format!("unreadable core answer: {e}")))?;
     tracing::debug!(pid, ms = started.elapsed().as_millis() as u64, "core stage finished");
     if out.ok {
-        Ok(CoreResult { parts: out.parts, findings: out.findings, title1: out.title1, title2: out.title2 })
+        Ok(CoreResult { parts: out.parts, findings: out.findings, title1: out.title1, title2: out.title2, empty_verse_langs: out.empty_verse_langs })
     } else if out.permanent {
         Err(JobError::permanent(leak_code(&out.code), out.message))
     } else {

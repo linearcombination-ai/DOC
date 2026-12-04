@@ -102,3 +102,27 @@ fn the_unavailable_reference_style_is_still_italic_light_grey() {
     let styles = part(&make(&[unavailable("Jude 1:3")], &[passage("Judas 1:3", verse(3))]), "word/styles.xml");
     assert!(styles.contains(r#"w:styleId="UnavailableReference"><w:name w:val="UnavailableReference"/><w:basedOn w:val="DefaultParagraphFont"/><w:rPr><w:i/><w:color w:val="C8C8C8"/></w:rPr>"#), "{styles}");
 }
+
+/// The notice above the table for a language with no verse text: one paragraph per language, before the table, in the bridge note's quiet look and italic; a job
+/// with no notice is the document the writer made before (byte for byte).
+#[test]
+fn the_notice_is_a_quiet_italic_paragraph_above_the_table_and_a_document_without_one_is_unchanged() {
+    let plain = support::job(&[support::passage("Jude 1:3", support::verse(3))], &[support::passage("Jude 1:3", Vec::new())]);
+    let mut noticed = plain.clone();
+    noticed.empty_verse_languages = vec!["gu".into()];
+    noticed.verse_notices = vec!["No verse text was found for Gujarati (gu), so its verse cells are empty.".into()];
+    let before = doc_passages_handler::docx::passages_docx(&plain).unwrap();
+    let after = doc_passages_handler::docx::passages_docx(&noticed).unwrap();
+    assert_ne!(before, after);
+    let xml = support::part(&after, "word/document.xml");
+    let body_start = xml.find("<w:body>").unwrap();
+    let tbl = xml.find("<w:tbl>").unwrap();
+    let note = xml.find("No verse text was found for Gujarati (gu)").unwrap();
+    assert!(body_start < note && note < tbl, "the notice is the first thing in the body, above the table");
+    let run = &xml[xml[..note].rfind("<w:r>").unwrap()..note];
+    assert!(run.contains("<w:i/>") && run.contains("767676") && run.contains(r#"<w:sz w:val="18"/>"#), "{run}");
+    // nothing else changed: the document without the notice paragraph is the plain one
+    let strip = |s: &str| s.replacen(&xml[body_start + 8..tbl], "", 1);
+    assert_eq!(strip(&xml), support::part(&before, "word/document.xml"));
+    assert_eq!(support::part(&after, "word/styles.xml"), support::part(&before, "word/styles.xml"));
+}

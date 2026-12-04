@@ -115,5 +115,9 @@ def front_matter(title1: str, title2: str, year: int) -> str:
 def pdf_document(body: str, book: str, title1: str, title2: str, year: int) -> str:
     """The whole PDF source: front matter, then the parts. `body` is the core's own HTML (already escaped by the core)."""
     title = html.escape(f"{title1} {title2}".strip())
-    style = "\n".join([style_css(LOOK), look_css(), page_css(book)])
+    sheets = [style_css(LOOK), look_css(), page_css(book)]
+    if 'class="verse-notice"' in body:
+        # the notice for a language with no verse text: the bridge note's quiet look in italic (a document without it has no such rule)
+        sheets.append("p.verse-notice { font-style: italic; font-size: 9pt; color: #767676; }")
+    style = "\n".join(sheets)
     return f'<!doctype html>\n<html><head><meta charset="utf-8"><meta name="author" content="DOC"><title>{title}</title><style>{style}</style></head><body>{front_matter(title1, title2, year)}{body}</body></html>\n'

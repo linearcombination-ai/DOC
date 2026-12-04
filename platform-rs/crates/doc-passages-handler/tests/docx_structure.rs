@@ -65,6 +65,8 @@ fn job_of(rec: &Value) -> PassagesDocJob {
         has_lang1,
         column_widths: column_widths(has_lang1),
         rows,
+        empty_verse_languages: Vec::new(),
+        verse_notices: Vec::new(),
         compat: Vec::new(),
     }
 }

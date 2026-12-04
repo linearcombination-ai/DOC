@@ -106,3 +106,12 @@ fn documents_match() {
 fn the_pdf_author_is_doc() {
     assert!(pdf_document("", "luk", "", "", 2026).contains(r#"<meta name="author" content="DOC">"#));
 }
+
+/// The notice for a language with no verse text has its CSS rule only in a document that has the notice; every other document's source is as it was.
+#[test]
+fn the_notice_rule_is_in_the_pdf_source_only_when_the_body_has_the_notice() {
+    let with = pdf_document(r#"<h1 class="resource-title">T</h1><p class="verse-notice">No verse text was found for gu, so its verse cells are empty.</p>"#, "luk", "", "", 2026);
+    assert!(with.contains("p.verse-notice { font-style: italic; font-size: 9pt; color: #767676; }"));
+    let without = pdf_document(r#"<h1 class="resource-title">T</h1>"#, "luk", "", "", 2026);
+    assert!(!without.contains("verse-notice"));
+}

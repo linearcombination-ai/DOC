@@ -41,6 +41,7 @@ STYLE_FOR: dict[tuple[str, str], str] = {
     ("h4", ""): "Heading4", ("h4", "tn-note"): "Heading4", ("h4", "bc-question"): "Heading4",
     ("h5", ""): "Heading5",
     ("p", ""): "Normal", ("p", "indented"): "IndentedDefinitionText", ("p", "tw-list"): "Normal", ("p", "line-space"): "LineSpace",
+    ("p", "verse-notice"): "Normal",
     ("p", "ulb-text"): "UlbText", ("p", "ulb-poetry-1"): "UlbPoetry1", ("p", "ulb-poetry-2"): "UlbPoetry2",
     ("p", "ulb-chapter-num"): "UlbChapterNumber",
     ("li", "num-2"): "ListNumber2", ("li", "num-3"): "ListNumber3", ("li", "bullet-3"): "ListBullet3",
@@ -180,6 +181,9 @@ class Body(HTMLParser):
                     rpr += '<w:rStyle w:val="VerseNumber"/>'
                 elif self.link_start >= 0 and self.link_target:
                     rpr += LINK_RPR
+                if self.cur == ("p", "verse-notice"):
+                    # the notice for a language with no verse text: Normal, with the quiet look on its runs (no style of its own, so no other document changes)
+                    rpr += '<w:i/><w:color w:val="767676"/><w:sz w:val="18"/>'
                 rpr = f"<w:rPr>{rpr}</w:rPr>" if rpr else ""
                 self.runs.append(f'<w:r>{rpr}<w:t xml:space="preserve">{escape(text)}</w:t></w:r>')
                 self.cur_text.append(text)

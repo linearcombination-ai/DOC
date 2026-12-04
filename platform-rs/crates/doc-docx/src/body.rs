@@ -33,6 +33,8 @@ fn style_for(tag: &str, cls: &str) -> Option<&'static str> {
         ("p", "") | ("p", "tw-list") => "Normal",
         ("p", "indented") => "IndentedDefinitionText",
         ("p", "line-space") => "LineSpace",
+        // the notice for a language with no verse text: Normal, with the quiet look written on its runs (no style of its own, so no other document changes)
+        ("p", doc_look::html::VERSE_NOTICE_CLASS) => "Normal",
         ("p", "ulb-text") => "UlbText",
         ("p", "ulb-poetry-1") => "UlbPoetry1",
         ("p", "ulb-poetry-2") => "UlbPoetry2",
@@ -268,12 +270,21 @@ impl Body {
             } else {
                 ""
             };
+            let notice = self.cur.as_ref().is_some_and(|(t, c)| t == "p" && c == doc_look::html::VERSE_NOTICE_CLASS);
             // text of a script the Latin face lacks (Gujarati, Arabic, ...) is a run that names a face Word has for it; Latin, Greek and Cyrillic text is one run as before
             for seg in script::segments(&text) {
                 if let Some(s) = seg.script {
                     self.fonts.insert(s.font);
                 }
-                let inner = script::rpr_inner(style, "", seg.script);
+                // the notice's quiet look: italic, grey, 9 pt, after `w:rFonts` in the schema's order (the complex-script twins only for text of a complex script, as `doc-wordtable` does)
+                let after = if notice {
+                    let complex = seg.script.is_some_and(|s| s.slot == script::Slot::ComplexScript);
+                    let h = doc_look::html::NOTICE_HALF_POINTS;
+                    format!(r#"<w:i/>{}<w:color w:val="{}"/><w:sz w:val="{h}"/>{}"#, if complex { "<w:iCs/>" } else { "" }, doc_look::html::NOTICE_COLOR, if complex { format!(r#"<w:szCs w:val="{h}"/>"#) } else { String::new() })
+                } else {
+                    String::new()
+                };
+                let inner = script::rpr_inner(style, &after, seg.script);
                 let rpr = if inner.is_empty() { String::new() } else { format!("<w:rPr>{inner}</w:rPr>") };
                 self.runs.push(format!(r#"<w:r>{rpr}<w:t xml:space="preserve">{}</w:t></w:r>"#, escape(seg.text)));
             }

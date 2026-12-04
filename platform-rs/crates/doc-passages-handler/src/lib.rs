@@ -328,6 +328,17 @@ impl<C: Catalog, A: Acquirer, S: JobStore> PassagesHandler<C, A, S> {
         let (year, month, day, hour, minute, second) = self.cfg.clock.parts();
         let job = build_job_with(&self.cfg.labeler, &req, &built, &NowParts { year, month, day, hour, minute, second }, compat);
 
+        // a column with no verse text anywhere: the document says so above its table; the findings file records that the notice was shown (the cells it covers; the
+        // reasons are the findings above: resource_not_in_catalog, usfm_not_found, verse_text_empty, ...)
+        let mut named: Vec<&str> = Vec::new();
+        for (col, cells) in doc_passages::empty_verse_columns(&job.rows, if job.has_lang1 { 2 } else { 1 }) {
+            let lang = if col == 0 { req.lang0_code.as_str() } else { lang1_code.as_deref().unwrap_or("") };
+            if !named.contains(&lang) {
+                named.push(lang);
+                findings.push(json!({"code": "no_verse_text_notice", "severity": "info", "lang": lang, "cells": cells, "message": doc_l10n::fmt("finding_no_verse_text_notice", &[("language", lang.into()), ("cells", cells.to_string().as_str().into())])}));
+            }
+        }
+
         progress(Progress::ConvertingToDocx).await;
         let docx_bytes = docx::passages_docx(&job).map_err(|e| JobError::permanent("docx_render", e.to_string()))?;
         let job_bytes = serde_json::to_vec_pretty(&job).map_err(|e| JobError::permanent("job_serialize", e.to_string()))?;

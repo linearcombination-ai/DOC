@@ -104,6 +104,18 @@ fn row(r: &JobRow, widths: &[u32]) -> Row {
     Row { cells, cant_split: r.plan.cant_split }
 }
 
+/// The notice above the table for a language with no verse text: the bridge note's quiet look (9 pt, grey) in italic, one paragraph each (as the STET document's).
+fn notice_paragraph(text: &str) -> Paragraph {
+    Paragraph {
+        inlines: vec![Inline::Text(text.to_string(), run_props(|p| {
+            p.italic = true;
+            p.color = Some(doc_wordtable::BRIDGE_NOTE_COLOR.to_string());
+            p.size_half_points = Some(doc_wordtable::BRIDGE_NOTE_HALF_POINTS);
+        }))],
+        ..Paragraph::default()
+    }
+}
+
 /// The document of a job.
 pub fn passages_document(job: &PassagesDocJob) -> Document {
     let look = Look::Doc;
@@ -133,6 +145,7 @@ pub fn passages_document(job: &PassagesDocJob) -> Document {
         ],
         header,
         footer,
+        notices: job.verse_notices.iter().map(|n| notice_paragraph(n)).collect(),
         table: Table { grid: widths.clone(), rows: job.rows.iter().map(|r| row(r, &widths)).collect() },
     }
 }

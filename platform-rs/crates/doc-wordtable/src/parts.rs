@@ -45,7 +45,8 @@ fn document_rels(look: &Look, fonts: bool) -> String {
 fn document(doc: &Document) -> String {
     let p = doc.page();
     format!(
-        r#"{DECL}<w:document {W}><w:body>{}<w:sectPr><w:footerReference w:type="default" r:id="rIdF1"/><w:headerReference w:type="default" r:id="rIdH1"/><w:pgSz w:w="{}" w:h="{}"/><w:pgMar w:top="{}" w:right="{}" w:bottom="{}" w:left="{}" w:header="{}" w:footer="{}" w:gutter="0"/><w:cols w:space="720"/><w:docGrid w:linePitch="360"/></w:sectPr></w:body></w:document>"#,
+        r#"{DECL}<w:document {W}><w:body>{}{}<w:sectPr><w:footerReference w:type="default" r:id="rIdF1"/><w:headerReference w:type="default" r:id="rIdH1"/><w:pgSz w:w="{}" w:h="{}"/><w:pgMar w:top="{}" w:right="{}" w:bottom="{}" w:left="{}" w:header="{}" w:footer="{}" w:gutter="0"/><w:cols w:space="720"/><w:docGrid w:linePitch="360"/></w:sectPr></w:body></w:document>"#,
+        doc.notices.iter().map(crate::body::paragraph).collect::<String>(),
         table(&doc.table),
         p.width,
         p.height,
@@ -132,7 +133,7 @@ fn hdr(tag: &str, content: &str) -> String {
 
 /// The faces the document's text needs for its non-Latin scripts (`script.rs`), for the font table.
 fn used_fonts(doc: &Document) -> BTreeSet<&'static str> {
-    let paragraphs = doc.header.iter().chain(doc.footer.iter()).chain(doc.table.rows.iter().flat_map(|r| r.cells.iter().flat_map(|c| c.paragraphs.iter())));
+    let paragraphs = doc.header.iter().chain(doc.footer.iter()).chain(doc.notices.iter()).chain(doc.table.rows.iter().flat_map(|r| r.cells.iter().flat_map(|c| c.paragraphs.iter())));
     let mut used = BTreeSet::new();
     for i in paragraphs.flat_map(|p| p.inlines.iter()) {
         if let Inline::Text(t, _) = i {

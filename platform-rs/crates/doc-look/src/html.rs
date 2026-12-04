@@ -34,12 +34,28 @@ pub fn pdf_document(body: &str, book: &str, title1: &str, title2: &str, year: i3
 }
 
 /// [`pdf_document`] with the footer text of the document's label set ([`crate::css::marked_footer`]); `None`: the English footer, as always before.
+/// The class of the notice paragraph a document carries for a language with no verse text (`<p class="verse-notice">`): the bridge note's quiet look (9 pt, grey)
+/// in italic. It has no style of the style table (a document without the notice is then byte for byte what it was): the docx writer gives its runs these properties
+/// directly, and the PDF gets [`notice_css`] only when the body has the class.
+pub const VERSE_NOTICE_CLASS: &str = "verse-notice";
+pub const NOTICE_COLOR: &str = "767676";
+pub const NOTICE_HALF_POINTS: u32 = 18;
+
+/// The CSS rule of the notice paragraph.
+pub fn notice_css() -> String {
+    format!("p.{VERSE_NOTICE_CLASS} {{ font-style: italic; font-size: {}pt; color: #{NOTICE_COLOR}; }}", NOTICE_HALF_POINTS / 2)
+}
+
 pub fn pdf_document_with(body: &str, book: &str, title1: &str, title2: &str, year: i32, footer: Option<&str>) -> String {
     let title = html_escape(py_strip(&format!("{title1} {title2}")));
     let page = match footer {
         Some(f) => crate::css::page_css_with(book, f),
         None => page_css(book),
     };
-    let style = [style_css(&LOOK), look_css(), page].join("\n");
+    let mut sheets = vec![style_css(&LOOK), look_css(), page];
+    if body.contains(&format!("class=\"{VERSE_NOTICE_CLASS}\"")) {
+        sheets.push(notice_css());
+    }
+    let style = sheets.join("\n");
     format!("<!doctype html>\n<html><head><meta charset=\"utf-8\"><meta name=\"author\" content=\"DOC\"><title>{title}</title><style>{style}</style></head><body>{}{body}</body></html>\n", front_matter(title1, title2, year))
 }

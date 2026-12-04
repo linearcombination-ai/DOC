@@ -21,6 +21,7 @@ fn doc(rows: Vec<Row>) -> Document {
             inlines: vec![Inline::Tab(RunProps::default()), Inline::Field { instr: "PAGE".into(), cached: "1".into(), props: RunProps::default() }],
             ..Paragraph::default()
         }],
+        notices: Vec::new(),
         table: Table { grid: vec![4873, 4873], rows },
     }
 }

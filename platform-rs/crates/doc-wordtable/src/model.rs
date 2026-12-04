@@ -156,6 +156,9 @@ pub struct Document {
     pub char_styles: Vec<CharStyle>,
     pub header: Vec<Paragraph>,
     pub footer: Vec<Paragraph>,
+    /// Paragraphs above the table, in the body (Passages: the notice for a language with no verse text). Empty for a document that has none, which is then
+    /// written as it always was.
+    pub notices: Vec<Paragraph>,
     pub table: Table,
 }
 

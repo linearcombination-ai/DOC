@@ -36,6 +36,7 @@
   "finding_labels_fell_back": "The {document} labels for {requested} are in {language} (answered by the {step} step of the label chain): {requested} has no complete approved label set.",
   "finding_name_from_kitchen": "no resource of {lang} in this request names {book}; the running header shows kitchen's {name} ({locale})",
   "finding_no_verse_text_notice": "No verse text was found for {language} ({cells} verse cells are empty); the document says so in a note under its header",
+  "finding_no_verse_text_notice_doc": "No verse text was found for {language}; the document says so in a note near its top",
   "finding_owner_prefix_stripped": "components {raw} read as {updated}",
   "finding_pdf_engine_fallback": "the PDF was made with {engine} because the requested engine could not be used for this document",
   "finding_pdf_engine_fallback_reason": "the PDF was made with {engine} because the requested engine could not be used for this document: {reason}",

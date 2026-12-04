@@ -85,8 +85,29 @@ pub struct PassagesDocJob {
     /// Column widths in EMU.
     pub column_widths: Vec<i64>,
     pub rows: Vec<JobRow>,
+    /// The languages (codes, first column first) with no verse text in any cell of their column in the whole document. Empty (and left out of the JSON) for a
+    /// document with verse text in every column, which is then the job it always was.
+    #[serde(default, skip_serializing_if = "Vec::is_empty")]
+    pub empty_verse_languages: Vec<String>,
+    /// The notice the writer puts above the table, one sentence per language of [`PassagesDocJob::empty_verse_languages`], in that language's label set (English
+    /// unless an approved translation exists). Empty for a document with verse text in every column.
+    #[serde(default, skip_serializing_if = "Vec::is_empty")]
+    pub verse_notices: Vec<String>,
     /// The flags that were on when the job was made (as the findings file says too).
     pub compat: Vec<String>,
+}
+
+/// The columns of `rows` with no verse text at all: `(column, number of cells)`. A column is empty when it has cells and none of them has a text run (a verse number
+/// or a bridge's note is not text; a passage that is not available has no paragraphs); a column with no cell at all (no passage of that language) has nothing to
+/// say. A column with some empty cells and some text is not empty.
+pub fn empty_verse_columns(rows: &[JobRow], columns: usize) -> Vec<(usize, usize)> {
+    (0..columns)
+        .filter_map(|col| {
+            let cells: Vec<&JobCell> = rows.iter().filter_map(|r| r.cells.get(col).and_then(Option::as_ref)).collect();
+            let has_text = cells.iter().any(|c| c.paragraphs.iter().any(|p| p.runs.iter().any(|r| matches!(r, Run::Text(t) if !t.trim().is_empty()))));
+            (!cells.is_empty() && !has_text).then_some((col, cells.len()))
+        })
+        .collect()
 }
 
 /// The paragraphs of a passage's cell, the way `html4docx` lays out DOC's concatenated verse spans: every verse starts with its marker in the paragraph
@@ -170,6 +191,17 @@ pub fn build_job_labeled(page: Page, labels: &DocLabels, req: &PassagesRequest, 
         Some(n1) if !n1.is_empty() => labels.first.fmt("passages_header_pair", &[("first", req.lang0_name.as_str().into()), ("second", n1.as_str().into())]),
         _ => labels.first.fmt("passages_header_single", &[("first", req.lang0_name.as_str().into())]),
     };
+    // a language with no verse text in its column: named once (one language in both columns), its notice in its own label set
+    let columns = if built.has_lang1 { 2 } else { 1 };
+    let mut empty_verse_languages: Vec<String> = Vec::new();
+    let mut verse_notices: Vec<String> = Vec::new();
+    for (col, _cells) in empty_verse_columns(&rows, columns) {
+        let (code, name, set) = if col == 0 { (req.lang0_code.as_str(), Some(req.lang0_name.as_str()), &labels.first) } else { (req.lang1_code.as_deref().unwrap_or(""), req.lang1_name.as_deref(), labels.second.as_ref().unwrap_or(&labels.first)) };
+        if !empty_verse_languages.iter().any(|c| c == code) {
+            empty_verse_languages.push(code.to_string());
+            verse_notices.push(doc_l10n::no_verse_text_notice(&set.language, &doc_l10n::language_shown(name, code)));
+        }
+    }
     PassagesDocJob {
         version: JOB_VERSION,
         title_text: (!labels.first.is_english()).then(|| labels.first.text("passages_title")),
@@ -182,6 +214,8 @@ pub fn build_job_labeled(page: Page, labels: &DocLabels, req: &PassagesRequest, 
         has_lang1: built.has_lang1,
         column_widths: widths,
         rows,
+        empty_verse_languages,
+        verse_notices,
         compat: compat.on().into_iter().map(str::to_string).collect(),
     }
 }

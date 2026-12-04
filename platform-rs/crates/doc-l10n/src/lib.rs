@@ -86,6 +86,23 @@ pub fn fmt(id: &str, args: &[(&str, Arg<'_>)]) -> String {
     }
 }
 
+/// How a document names a language in the notice for a language with no verse text: `Gujarati (gu)` when a name is known and is not the code itself, else the code.
+pub fn language_shown(name: Option<&str>, code: &str) -> String {
+    match name {
+        Some(n) if !n.is_empty() && n != code => format!("{n} ({code})"),
+        _ => code.to_string(),
+    }
+}
+
+/// The notice a document carries for a language with no verse text at all (`common_stet_no_verse_text`, the one message of the STET, DOC and Passages documents):
+/// the approved message of `label_language` when the catalog has one (none is yet), else English. `shown` is [`language_shown`].
+pub fn no_verse_text_notice(label_language: &str, shown: &str) -> String {
+    store()
+        .readable(label_language, "common_stet_no_verse_text")
+        .and_then(|e| Message::new(e.message.source()).format(label_language, &[("language", shown.into())]).ok())
+        .unwrap_or_else(|| fmt("common_stet_no_verse_text", &[("language", shown.into())]))
+}
+
 /// The type codes of the resources whose names the catalog holds (`doc_resource_name_<code>`, a hyphen in the code is an underscore in the id): the same 17 as
 /// the lookup table `RESOURCE_TYPE_CODES_AND_NAMES`, which a test holds equal. `udb` is not one of them, and so has no name, as before.
 pub const RESOURCE_TYPE_CODES: [&str; 17] = ["ayt", "bc", "blv", "bpb", "cuv", "f10", "nav", "reg", "rg", "tbi", "tn", "tn-condensed", "tq", "tw", "ugnt", "uhb", "ulb"];
