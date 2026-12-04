@@ -1,10 +1,3 @@
 {
-  "stet_header": "Kagamitan sa Pagsusi sa Espirituhanong mga Termino (STET)",
-  "stet_footer": "Gihimo sa",
-  "stet_date_format": "%d/%m/%Y %H:%M:%S",
-  "stet_column_source_reference": "Gikanan nga Reperensya",
-  "stet_column_target_reference": "Target nga Reperensya",
-  "stet_column_status": "Kahimtang",
-  "stet_column_ok": "OK",
   "common_bridge_note": "Teksto sa gihiusa nga bersikulo {label}."
 }

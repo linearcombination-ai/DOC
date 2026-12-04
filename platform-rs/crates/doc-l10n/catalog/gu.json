@@ -1,0 +1,9 @@
+{
+  "stet_header": "આધ્યાત્મિક શબ્દો મૂલ્યાંકન સાધન (STET)",
+  "stet_footer": "તૈયાર કરેલ તારીખ",
+  "stet_date_format": "%d/%m/%Y %H:%M:%S",
+  "stet_column_source_reference": "સ્ત્રોત લખાણનો સંદર્ભ",
+  "stet_column_target_reference": "લક્ષ્ય લખાણનો સંદર્ભ",
+  "stet_column_status": "સ્થિતિ",
+  "stet_column_ok": "OK"
+}

@@ -1,10 +1,3 @@
 {
-  "stet_header": "Herramienta de evaluación de términos espirituales (STET)",
-  "stet_footer": "Generado el",
-  "stet_date_format": "%d/%m/%Y %H:%M:%S",
-  "stet_column_source_reference": "Referencia de origen",
-  "stet_column_target_reference": "Referencia de destino",
-  "stet_column_status": "Estado",
-  "stet_column_ok": "OK",
   "common_bridge_note": "Texto de los versículos unidos {label}."
 }

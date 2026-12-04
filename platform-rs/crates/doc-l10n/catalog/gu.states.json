@@ -1,0 +1,30 @@
+{
+  "stet_header": {
+    "state": "approved",
+    "en": "079c6316"
+  },
+  "stet_footer": {
+    "state": "approved",
+    "en": "d7b07d09"
+  },
+  "stet_date_format": {
+    "state": "approved",
+    "en": "1d5b025e"
+  },
+  "stet_column_source_reference": {
+    "state": "approved",
+    "en": "56d07776"
+  },
+  "stet_column_target_reference": {
+    "state": "approved",
+    "en": "0549b92a"
+  },
+  "stet_column_status": {
+    "state": "approved",
+    "en": "920e413c"
+  },
+  "stet_column_ok": {
+    "state": "approved",
+    "en": "565339bc"
+  }
+}

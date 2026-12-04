@@ -73,11 +73,14 @@ impl Store {
         self.others.insert(normalize(catalog.lang()), catalog);
     }
 
-    /// `{"tl": "en", ...}`: language to its related gateway language, flat JSON; an entry whose value is not a string is an error.
+    /// `{"tl": "en", ...}`: language to its related gateway language, flat JSON; an entry whose value is not a string is an error. A key that starts with `_` is a comment (source, pin) and is skipped.
     pub fn set_gateways(&mut self, json: &str) -> Result<(), L10nError> {
         let value: serde_json::Value = serde_json::from_str(json).map_err(|e| L10nError::Shape(e.to_string()))?;
         let serde_json::Value::Object(map) = value else { return Err(L10nError::Shape("gateways: not an object".into())) };
         for (k, v) in map {
+            if k.starts_with('_') {
+                continue; // `_source`, `_pin`, `_note`: where the table came from, not a language
+            }
             let serde_json::Value::String(g) = v else { return Err(L10nError::Shape(format!("gateways: `{k}` is not a string"))) };
             self.gateways.insert(normalize(&k), normalize(&g));
         }

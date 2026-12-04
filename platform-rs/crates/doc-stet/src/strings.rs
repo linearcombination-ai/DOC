@@ -54,8 +54,8 @@ fn english() -> Strings {
     }
 }
 
-/// The strings of a language. English is read from the catalog. The other twelve languages are still the generated table and [`BRIDGE_NOTES`], as built: their
-/// entries in the catalog (`catalog/draft/`) are drafts, not read, and a test holds them equal to these tables; the captain approved only the English wording.
+/// The strings of a language. English is read from the catalog. The other twelve languages' bytes still come from the generated table and [`BRIDGE_NOTES`], as built:
+/// their header, footer, date format and column titles are approved in the catalog and a test holds the catalog equal to the table; the bridge notes are drafts (not read).
 pub fn strings_for(lang: &str) -> Result<Strings, StringsError> {
     if lang == "en" {
         return Ok(english());
@@ -87,10 +87,11 @@ mod tests {
         assert_eq!(en.header, doc_l10n::text("stet_header"));
     }
 
-    /// The twelve other languages are still read from the generated table and `BRIDGE_NOTES`, as built. The catalog keeps their wording as drafts (`doc-l10n/catalog/draft/<lang>.json`),
-    /// which nothing reads: this holds the drafts equal to what is read, so they cannot drift, and so that approving one later is a visible change.
+    /// The twelve other languages' header, footer, date format and column titles are approved in the catalog (`doc-l10n/catalog/<lang>.json` with its states file; captain,
+    /// 2026-12-04; source: DLR's Word files) and are read through the store; their bridge notes are drafts (`catalog/draft/<lang>.json`), not read. The generated table and
+    /// `BRIDGE_NOTES` still supply the bytes: this holds the approved text and the drafts equal to them, so output is unchanged and the two cannot drift.
     #[test]
-    fn the_drafts_in_the_catalog_equal_the_live_tables() {
+    fn the_approved_catalog_text_and_the_bridge_drafts_equal_the_live_tables() {
         let drafts: [(&str, &str); 12] = [
             ("bg", include_str!("../../doc-l10n/catalog/draft/bg.json")),
             ("ceb", include_str!("../../doc-l10n/catalog/draft/ceb.json")),
@@ -109,17 +110,17 @@ mod tests {
         langs.sort_unstable();
         let mut have: Vec<&str> = drafts.iter().map(|(l, _)| *l).collect();
         have.sort_unstable();
-        assert_eq!(langs, have, "one draft per language of the table (but English)");
+        assert_eq!(langs, have, "one entry per language of the table (but English)");
         for (lang, text) in drafts {
             let d: std::collections::BTreeMap<String, String> = serde_json::from_str(text).unwrap_or_default();
             let live = strings_for(lang).unwrap_or(Strings { header: "", footer: "", date_format: "", columns: [""; 4], bridge_note: "" });
-            let get = |k: &str| d.get(k).map(String::as_str).unwrap_or("<missing>");
-            assert_eq!(get("stet_header"), live.header, "{lang}");
-            assert_eq!(get("stet_footer"), live.footer, "{lang}");
-            assert_eq!(get("stet_date_format"), live.date_format, "{lang}");
-            assert_eq!([get("stet_column_source_reference"), get("stet_column_target_reference"), get("stet_column_status"), get("stet_column_ok")], live.columns, "{lang}");
-            assert_eq!(get("common_bridge_note").replace("{label}", "{}"), live.bridge_note, "{lang}");
-            assert_eq!(d.len(), 8, "{lang}: the eight STET strings and nothing else");
+            let read = |id: &str| doc_l10n::store().lookup(lang, id).and_then(|(_, _, e)| e.message.plain().map(str::to_string)).unwrap_or_else(|| "<missing>".to_string());
+            assert_eq!(read("stet_header"), live.header, "{lang}");
+            assert_eq!(read("stet_footer"), live.footer, "{lang}");
+            assert_eq!(read("stet_date_format"), live.date_format, "{lang}");
+            assert_eq!([read("stet_column_source_reference"), read("stet_column_target_reference"), read("stet_column_status"), read("stet_column_ok")], live.columns.map(str::to_string), "{lang}");
+            assert_eq!(d.get("common_bridge_note").map(|t| t.replace("{label}", "{}")).unwrap_or_default(), live.bridge_note, "{lang}");
+            assert_eq!(d.len(), 1, "{lang}: the bridge note and nothing else is a draft");
         }
     }
 

@@ -176,10 +176,10 @@ fn the_resource_type_names_are_the_tables_and_every_code_has_one() {
 
 #[test]
 fn drafts_are_files_in_their_own_folder_and_are_never_compiled_in() {
-    // the only catalogs the build reads: en.json and gateways.json; `catalog/draft/` holds drafts, which nothing includes
+    // the build reads en.json, gateways.json and the approved STET translations; `catalog/draft/` holds drafts (the bridge notes), which nothing includes
     let src = fs::read_to_string(Path::new(env!("CARGO_MANIFEST_DIR")).join("src/lib.rs")).unwrap_or_default();
     assert!(!src.contains("catalog/draft"), "nothing may include a draft file");
-    assert!(store().languages().is_empty(), "no language but English is loaded");
+    assert_eq!(store().languages().len(), 12, "English and the 12 approved STET languages are loaded");
     // every draft file parses as a catalog and uses only ids of the English catalog
     let draft = Path::new(env!("CARGO_MANIFEST_DIR")).join("catalog/draft");
     let mut checked = 0;
@@ -201,7 +201,7 @@ fn drafts_are_files_in_their_own_folder_and_are_never_compiled_in() {
             checked += 1;
         }
     }
-    assert!(checked >= 12, "the 12 STET languages' existing wording is kept as drafts ({checked} found)");
+    assert!(checked >= 12, "the 12 STET languages' bridge-note wording is kept as drafts ({checked} found)");
 }
 
 #[test]
@@ -220,4 +220,38 @@ fn the_catalog_has_one_message_per_id_even_in_the_raw_file() {
     let dup: Vec<&&str> = seen.iter().filter(|(_, n)| **n > 1).map(|(k, _)| k).collect();
     assert!(dup.is_empty(), "duplicate ids in en.json: {dup:?}");
     assert_eq!(seen.len(), store().english().len(), "one id per line, as the file is written");
+}
+
+#[test]
+fn the_12_stet_languages_strings_are_approved_and_readable() {
+    // captain, 2026-12-04: header, footer, date format and column titles approved (DLR's Word files); only the bridge notes stay draft
+    let ids = ["stet_header", "stet_footer", "stet_date_format", "stet_column_source_reference", "stet_column_target_reference", "stet_column_status", "stet_column_ok"];
+    let langs = ["bg", "ceb", "es-419", "fr", "gu", "id", "pt-br", "ru", "sw", "tl", "tpi", "vi"];
+    for lang in langs {
+        for id in ids {
+            let (answered, step, _) = store().lookup(lang, id).unwrap_or_else(|| panic!("{lang} {id}"));
+            assert_eq!((answered.as_str(), step), (lang, doc_l10n::Step::Exact), "{lang} {id} is read from its own approved text");
+        }
+        // the bridge note is not approved: it falls to English
+        let (answered, _, _) = store().lookup(lang, "common_bridge_note").unwrap();
+        assert_eq!(answered, "en", "{lang}: the bridge note is still a draft");
+        assert_eq!(store().catalog(lang).map(|c| c.len()), Some(7), "{lang}: the seven approved strings and nothing else");
+    }
+}
+
+#[test]
+fn gateways_json_is_kitchens_gateway_list_at_the_pinned_commit() {
+    let dir = Path::new(env!("CARGO_MANIFEST_DIR")).join("catalog");
+    let tsv = fs::read_to_string(dir.join("gateways.source.tsv")).unwrap_or_default();
+    let want: std::collections::BTreeSet<String> = tsv.lines().filter(|l| !l.trim().is_empty() && !l.starts_with('#')).filter_map(|l| l.split('\t').next()).map(str::to_string).collect();
+    assert_eq!(want.len(), 35);
+    let json: serde_json::Value = serde_json::from_str(doc_l10n::GATEWAYS_JSON).unwrap();
+    let obj = json.as_object().unwrap();
+    let got: std::collections::BTreeSet<String> = obj.keys().filter(|k| !k.starts_with('_')).cloned().collect();
+    assert_eq!(got, want, "gateways.json has one entry per locale of the TSV");
+    assert!(obj["_pin"].as_str().unwrap().starts_with("0090c0be"), "the pin is recorded in the file");
+    assert!(obj["_source"].as_str().unwrap().contains("GATEWAYS.tsv"));
+    // the chain of a gateway language lists it once; a comment key is not a language
+    let chain = store().chain("es-419");
+    assert_eq!(chain.iter().filter(|(l, _)| l == "es-419").count(), 1);
 }

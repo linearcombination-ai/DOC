@@ -25,14 +25,36 @@ pub const EN_JSON: &str = include_str!("../catalog/en.json");
 /// The language-to-gateway-language table (`catalog/gateways.json`).
 pub const GATEWAYS_JSON: &str = include_str!("../catalog/gateways.json");
 
+/// The approved translations the build carries: the 12 STET languages' header, footer, date format and column titles (captain, 2026-12-04; source: DLR's Word files),
+/// each with its states file. The bridge-note wording of those languages is still a draft, in the folder named draft, which nothing includes.
+const TRANSLATIONS: [(&str, &str, &str); 12] = [
+    ("bg", include_str!("../catalog/bg.json"), include_str!("../catalog/bg.states.json")),
+    ("ceb", include_str!("../catalog/ceb.json"), include_str!("../catalog/ceb.states.json")),
+    ("es-419", include_str!("../catalog/es-419.json"), include_str!("../catalog/es-419.states.json")),
+    ("fr", include_str!("../catalog/fr.json"), include_str!("../catalog/fr.states.json")),
+    ("gu", include_str!("../catalog/gu.json"), include_str!("../catalog/gu.states.json")),
+    ("id", include_str!("../catalog/id.json"), include_str!("../catalog/id.states.json")),
+    ("pt-br", include_str!("../catalog/pt-br.json"), include_str!("../catalog/pt-br.states.json")),
+    ("ru", include_str!("../catalog/ru.json"), include_str!("../catalog/ru.states.json")),
+    ("sw", include_str!("../catalog/sw.json"), include_str!("../catalog/sw.states.json")),
+    ("tl", include_str!("../catalog/tl.json"), include_str!("../catalog/tl.states.json")),
+    ("tpi", include_str!("../catalog/tpi.json"), include_str!("../catalog/tpi.states.json")),
+    ("vi", include_str!("../catalog/vi.json"), include_str!("../catalog/vi.states.json")),
+];
+
 static STORE: OnceLock<Store> = OnceLock::new();
 
-/// The catalogs the build carries: English, and the gateway table. (The translations are not compiled in: nothing reads them yet.)
+/// The catalogs the build carries: English, the gateway table (`catalog/gateways.json`, seeded from kitchen's GATEWAYS.tsv) and the approved STET translations.
 pub fn store() -> &'static Store {
     STORE.get_or_init(|| {
         let en = Catalog::english(EN_JSON).unwrap_or_else(|_| Catalog::empty());
         let mut store = Store::new(en);
         let _ = store.set_gateways(GATEWAYS_JSON);
+        for (lang, messages, states) in TRANSLATIONS {
+            if let Ok(c) = Catalog::translation(lang, messages, Some(states)) {
+                store.add(c);
+            }
+        }
         store
     })
 }

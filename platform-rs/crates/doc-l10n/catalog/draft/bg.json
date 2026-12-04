@@ -1,10 +1,3 @@
 {
-  "stet_header": "Инструмент за оценка  проверка на духовни термини (STET)",
-  "stet_footer": "Генерирано на дата",
-  "stet_date_format": "%d.%m.%Y %H:%M:%S",
-  "stet_column_source_reference": "Препратка към изходния текст",
-  "stet_column_target_reference": "Препратка към целевия преведения текст",
-  "stet_column_status": "Текущо състояние",
-  "stet_column_ok": "OK",
   "common_bridge_note": "Текст на обединените стихове {label}."
 }

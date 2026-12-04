@@ -1,0 +1,9 @@
+{
+  "stet_header": "Alat Evaluasi Istilah Spiritual (STET)",
+  "stet_footer": "Dibuat pada",
+  "stet_date_format": "%d/%m/%Y %H:%M:%S",
+  "stet_column_source_reference": "Referensi Sumber",
+  "stet_column_target_reference": "Referensi Target",
+  "stet_column_status": "Status",
+  "stet_column_ok": "OK"
+}
