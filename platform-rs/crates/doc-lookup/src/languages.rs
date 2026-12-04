@@ -20,23 +20,23 @@ fn entry(repo: &RepoEntry, gateway: &HashSet<&str>) -> LanguageEntry {
 
 /// The language list.
 ///
-/// `AsBuilt`: an empty primary catalog gives `[]`, and so does an empty non-primary catalog even
-/// when the primary one is full (DOC's second `return []`, so one data-API hiccup on the second
-/// query empties the whole list). `Fixed`: each catalog contributes what it has.
+/// `AsBuilt`: an empty primary catalog gives `[]`. DOC's second `return []` (an empty non-primary answer empties the whole list) is **not** reproduced, a deliberate
+/// difference: `extra` are the augmented language rows (`augment::language_rows`, never empty because the snapshot stands in for a failed query). `Fixed`: each
+/// catalog contributes what it has.
 /// Order: DOC's `unique_tuples` (first occurrence kept) then a stable sort by the display name.
 pub fn lang_codes_and_names(
     primary: &[RepoEntry],
-    non_primary: &[RepoEntry],
+    extra: &[RepoEntry],
     gateway: &[&str],
     mode: Mode,
 ) -> Vec<LanguageEntry> {
     let gateway: HashSet<&str> = gateway.iter().copied().collect();
-    if mode == Mode::AsBuilt && (primary.is_empty() || non_primary.is_empty()) {
+    if mode == Mode::AsBuilt && primary.is_empty() {
         return Vec::new();
     }
     let mut seen: HashSet<(String, String, bool)> = HashSet::new();
     let mut values: Vec<LanguageEntry> = Vec::new();
-    for repo in primary.iter().chain(non_primary.iter()) {
+    for repo in primary.iter().chain(extra.iter()) {
         let e = entry(repo, &gateway);
         if seen.insert((e.0.clone(), e.1.clone(), e.2)) {
             values.push(e);
@@ -60,14 +60,16 @@ mod tests {
     }
 
     #[test]
-    fn display_name_and_empty_second_catalog() {
+    fn display_name_and_empty_extra_rows() {
         let p = vec![repo("sw", "Swahili", "Kiswahili"), repo("en", "English", "English"), repo("sw", "Swahili", "Kiswahili")];
         let np = vec![repo("bg", "Bulgarian", "български език")];
         let got = lang_codes_and_names(&p, &np, &["en", "sw"], Mode::AsBuilt);
         assert_eq!(got.len(), 3);
         assert_eq!(got[0], LanguageEntry("en".into(), "English".into(), true));
         assert_eq!(got[1].1, "Kiswahili (Swahili)");
-        assert!(lang_codes_and_names(&p, &[], &["en"], Mode::AsBuilt).is_empty());
+        // an empty extra list does not blank the main list (deliberate difference from DOC); an empty primary one still does
+        assert_eq!(lang_codes_and_names(&p, &[], &["en"], Mode::AsBuilt).len(), 2);
+        assert!(lang_codes_and_names(&[], &np, &["en"], Mode::AsBuilt).is_empty());
         assert_eq!(lang_codes_and_names(&p, &[], &["en"], Mode::Fixed).len(), 2);
     }
 }

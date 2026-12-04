@@ -38,13 +38,13 @@ fn rows(list: &[(&str, &str)]) -> String {
     format!(r#"{{"data":{{"git_repo":[{}]}}}}"#, rows.join(","))
 }
 
-/// en, es-419 and ru in the primary catalogue, sw in the other (DOC's list is empty when either is).
+/// en, es-419, ru and sw in the primary catalogue; the augmented query answers nothing, so the committed snapshot stands in and adds `bg` (DOC's `bg` row).
 struct FakeCatalog;
 impl Catalog for FakeCatalog {
     fn snapshot(&self, query: Query, _deadline: Deadline) -> impl Future<Output = Result<Arc<CatalogSnapshot>, CatalogError>> + Send {
         let body = match query {
-            Query::Primary => rows(&[("en", "English"), ("es-419", "Spanish"), ("ru", "Russian")]),
-            Query::NonPrimary => rows(&[("sw", "Swahili")]),
+            Query::Primary => rows(&[("en", "English"), ("es-419", "Spanish"), ("ru", "Russian"), ("sw", "Swahili")]),
+            Query::Augmented => rows(&[]),
         };
         std::future::ready(Ok(Arc::new(CatalogSnapshot::new(1, query, Arc::new(body.into_bytes()), false, 0))))
     }
@@ -169,7 +169,7 @@ async fn the_target_languages_leave_out_the_source_and_russian_which_has_no_new_
     let s = serve().await;
     let v: Value = get(&s, "/stet/target_languages/en", false).await.json().await.unwrap();
     let c = codes(&v);
-    assert_eq!(c, ["es-419", "sw"], "{c:?}");
+    assert_eq!(c, ["es-419", "sw", "bg"], "{c:?} (bg is DOC's extra language row, sorted after the Latin names)");
     assert_eq!(v[0].as_array().unwrap().len(), 3);
 }
 

@@ -7,6 +7,7 @@
 //! (including the swallowed-KeyError empty list), `Fixed` isolates failures per repository and
 //! returns [`Finding`](doc_contract::Finding)s.
 
+pub mod augment;
 pub mod booklist;
 pub mod catalog;
 pub mod languages;

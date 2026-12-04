@@ -41,7 +41,7 @@ impl Catalog for FakeCatalog {
                 let row = |url: &str, rt: &str, lang: &str, name: &str| format!(r#"{{"repo_url":"{url}","content":{{"resource_type":"{rt}","language":{{"english_name":"{name}","ietf_code":"{lang}","national_name":"{name}","direction":"ltr"}}}}}}"#);
                 format!(r#"{{"data":{{"git_repo":[{}]}}}}"#, row("https://content.example.org/WycliffeAssociates/es-419_ulb", "ulb", "es-419", "Spanish"))
             }
-            Query::NonPrimary => r#"{"data":{"git_repo":[]}}"#.to_string(),
+            Query::Augmented => r#"{"data":{"git_repo":[]}}"#.to_string(),
         };
         std::future::ready(Ok(Arc::new(CatalogSnapshot::new(1, query, Arc::new(body.into_bytes()), false, 0))))
     }

@@ -1,0 +1,30 @@
+{
+ "data": {
+  "git_repo": [
+   {
+    "repo_url": "https://content.bibletranslationtools.org/WA-Catalog/bg_bpb",
+    "content": {
+     "resource_type": "bpb",
+     "language": {
+      "english_name": "Bulgarian",
+      "ietf_code": "bg",
+      "national_name": "български език",
+      "direction": "ltr"
+     }
+    }
+   },
+   {
+    "repo_url": "https://content.bibletranslationtools.org/Tech_Advance/bul_bpb",
+    "content": {
+     "resource_type": "bpb",
+     "language": {
+      "english_name": "Bulgarian",
+      "ietf_code": "bg",
+      "national_name": "български език",
+      "direction": "ltr"
+     }
+    }
+   }
+  ]
+ }
+}

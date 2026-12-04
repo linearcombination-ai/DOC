@@ -7,6 +7,10 @@
 //!   so a transient failure is served as `[]` for three minutes;
 //! * every book-list request appends DOC's six augmentation entries to the *cached* catalog list,
 //!   so the language list changes after the first book-list request within a TTL window.
+//!
+//! The augmentation itself (the six repositories and the `bg` language row) comes from `doc_lookup::augment`: a query by repository URL for DOC's short wanted list, the
+//! committed snapshot standing in (with a finding) when that query fails. Two deliberate differences from DOC hold in both modes: a failed small query never empties the
+//! language list, and Indonesian's national name is the API's ("Bahasa Indonesia"), not DOC's literal "Bahasa Indonesian".
 
 use std::collections::HashMap;
 use std::sync::{Arc, Mutex};
@@ -35,13 +39,17 @@ pub struct AppConfig {
     pub request_deadline: Duration,
     /// How long as_built remembers a data-API failure (DOC: the 180 s TTL cache).
     pub as_built_failure_memory: Duration,
+    /// The most a request waits for the augmented-repositories query before the committed snapshot stands in (the query keeps running for the next request).
+    pub augmented_wait: Duration,
+    /// How long a failed augmented query is remembered (the snapshot is served meanwhile, so a broken small query costs a request no waiting).
+    pub augmented_failure_memory: Duration,
     /// How `Fixed` mode treats the book names translators wrote: kept as written (default) or normalised the way DOC does.
     pub name_rule: booklist::NameRule,
 }
 
 impl Default for AppConfig {
     fn default() -> Self {
-        AppConfig { default_mode: Mode::AsBuilt, request_deadline: Duration::from_secs(300), as_built_failure_memory: Duration::from_secs(180), name_rule: booklist::NameRule::Written }
+        AppConfig { default_mode: Mode::AsBuilt, request_deadline: Duration::from_secs(300), as_built_failure_memory: Duration::from_secs(180), augmented_wait: Duration::from_secs(20), augmented_failure_memory: Duration::from_secs(60), name_rule: booklist::NameRule::Written }
     }
 }
 
@@ -61,6 +69,8 @@ struct AsBuiltState {
     failed_until: HashMap<Query, Instant>,
     /// The augmentation DOC appended to the cached primary list: (snapshot id, extras).
     polluted: Option<(u64, Vec<RepoEntry>)>,
+    /// Until when a failed augmented query is remembered (both modes).
+    augmented_failed_until: Option<Instant>,
 }
 
 pub struct App<C: Catalog, A: Acquirer> {
@@ -149,6 +159,48 @@ impl<C: Catalog, A: Acquirer> App<C, A> {
         }
     }
 
+    /// DOC's augmented rows (`doc_lookup::augment`): one per wanted URL, the API's metadata, or the committed snapshot where the query failed or the API
+    /// was silent (never an error, never fewer rows). The findings say which; `AsBuilt` callers log them and leave them out of the response.
+    async fn augmented(&self, deadline: Deadline) -> (Vec<RepoEntry>, Vec<Finding>) {
+        let remembered = self.lock().augmented_failed_until.is_some_and(|until| Instant::now() < until);
+        let (rows, findings) = if remembered {
+            doc_lookup::augment::fallback("a recent attempt failed")
+        } else {
+            let wait = Deadline::after(self.cfg.augmented_wait.min(deadline.remaining()));
+            match self.catalog.snapshot(Query::Augmented, wait).await {
+                Ok(snapshot) => {
+                    let age_finding = snapshot.stale_finding();
+                    let id = snapshot.id;
+                    match tokio::task::spawn_blocking(move || match snapshot.fixed() {
+                        Ok((rows, f)) => Ok((doc_lookup::augment::resolve(rows), f.clone())),
+                        Err(m) => Err(m.to_string()),
+                    })
+                    .await
+                    {
+                        Ok(Ok(((rows, mut findings), mut row_findings))) => {
+                            findings.append(&mut row_findings);
+                            findings.extend(age_finding);
+                            debug!(snapshot = id, rows = rows.len(), "augmented repositories resolved");
+                            (rows, findings)
+                        }
+                        Ok(Err(reason)) => self.augmented_failed(&reason),
+                        Err(e) => self.augmented_failed(&format!("normalisation task failed: {e}")),
+                    }
+                }
+                Err(e) => self.augmented_failed(&e.to_string()),
+            }
+        };
+        for f in &findings {
+            warn!(code = ?f.code, detail = %f.detail, "augmented repositories finding");
+        }
+        (rows, findings)
+    }
+
+    fn augmented_failed(&self, reason: &str) -> (Vec<RepoEntry>, Vec<Finding>) {
+        self.lock().augmented_failed_until = Some(Instant::now() + self.cfg.augmented_failure_memory);
+        doc_lookup::augment::fallback(reason)
+    }
+
     pub fn chapters_in_books(&self) -> ChaptersInBooks {
         ChaptersInBooks(
             doc_model::tables::BOOKS.iter().map(|(code, _, n)| ((*code).to_string(), (1..=*n).collect())).collect(),
@@ -157,11 +209,13 @@ impl<C: Catalog, A: Acquirer> App<C, A> {
 
     pub async fn languages(&self, mode: Mode) -> Result<Outcome<Vec<LanguageEntry>>, AppError> {
         let deadline = self.deadline();
-        let (primary, non_primary) = tokio::join!(self.repos(Query::Primary, mode, deadline), self.repos(Query::NonPrimary, mode, deadline));
-        let (primary, non_primary) = (primary?, non_primary?);
+        let (primary, (augmented, augmented_findings)) = tokio::join!(self.repos(Query::Primary, mode, deadline), self.augmented(deadline));
+        let primary = primary?;
         let mut findings = Vec::new();
+        if mode == Mode::Fixed {
+            findings.extend(augmented_findings);
+        }
         let mut p: Vec<RepoEntry> = Vec::new();
-        let mut np: Vec<RepoEntry> = Vec::new();
         if let Some(r) = primary {
             findings.extend(r.findings.clone());
             p = r.repos;
@@ -174,10 +228,7 @@ impl<C: Catalog, A: Acquirer> App<C, A> {
                 }
             }
         }
-        if let Some(r) = non_primary {
-            findings.extend(r.findings);
-            np = r.repos;
-        }
+        let np = doc_lookup::augment::language_rows(&augmented);
         let value = doc_lookup::languages::lang_codes_and_names(&p, &np, GATEWAY_LANGUAGES, mode);
         Ok(Outcome { value, findings })
     }
@@ -188,6 +239,10 @@ impl<C: Catalog, A: Acquirer> App<C, A> {
             return Ok(None);
         };
         let mut findings = r.findings;
+        let (extras, extra_findings) = self.augmented(deadline).await;
+        if mode == Mode::Fixed {
+            findings.extend(extra_findings);
+        }
         let mut repos = r.repos;
         if filter_excluded {
             repos = locator::filter_excluded(repos);
@@ -196,30 +251,30 @@ impl<C: Catalog, A: Acquirer> App<C, A> {
             Mode::AsBuilt if mutate_cache => {
                 // `add_data_not_supplied_by_data_api(data.git_repo)` appends to the cached list
                 let mut st = self.lock();
-                let extras = match &st.polluted {
-                    Some((id, extras)) if *id == r.snapshot_id => extras.clone(),
+                let appended = match &st.polluted {
+                    Some((id, earlier)) if *id == r.snapshot_id => earlier.clone(),
                     _ => {
-                        let extras = locator::augmentation(&repos);
-                        st.polluted = Some((r.snapshot_id, extras.clone()));
-                        extras
+                        let added = locator::augmentation(&repos, &extras);
+                        st.polluted = Some((r.snapshot_id, added.clone()));
+                        added
                     }
                 };
-                repos.extend(extras);
+                repos.extend(appended);
             }
             Mode::AsBuilt => {
                 // resource_types works on a filtered copy: the cached list is not touched, but a
                 // pollution an earlier book-list request left is visible
                 let st = self.lock();
-                if let Some((id, extras)) = &st.polluted {
+                if let Some((id, earlier)) = &st.polluted {
                     if *id == r.snapshot_id {
-                        repos.extend(extras.iter().cloned());
+                        repos.extend(earlier.iter().cloned());
                     }
                 }
                 drop(st);
-                let more = locator::augmentation(&repos);
+                let more = locator::augmentation(&repos, &extras);
                 repos.extend(more);
             }
-            Mode::Fixed => repos = locator::augmented(&repos),
+            Mode::Fixed => repos = locator::augmented(&repos, &extras),
         }
         let (refs, f) = locator::repos_to_clone(lang, &repos, mode);
         findings.extend(f);
@@ -235,7 +290,10 @@ impl<C: Catalog, A: Acquirer> App<C, A> {
     /// The primary catalog rows plus DOC's augmentation, in catalog order: what DOC's `resource_lookup_dto` walks (fixed mode).
     pub async fn catalog_rows(&self, deadline: Deadline) -> Result<Vec<RepoEntry>, AppError> {
         match self.repos(Query::Primary, Mode::Fixed, deadline).await? {
-            Some(r) => Ok(locator::augmented(&r.repos)),
+            Some(r) => {
+                let (extras, _) = self.augmented(deadline).await;
+                Ok(locator::augmented(&r.repos, &extras))
+            }
             None => Ok(Vec::new()),
         }
     }

@@ -82,38 +82,26 @@ pub fn update_repo_components(components: &[String]) -> Vec<String> {
     }
 }
 
-/// The six repositories DOC adds when the data API does not list that (language, type) pair
-/// (`add_data_not_supplied_by_data_api`). Returns only the entries that would be appended.
-pub fn augmentation(existing: &[RepoEntry]) -> Vec<RepoEntry> {
-    let mk = |url: &str, rt: &str, en: &str, code: &str, nat: &str| RepoEntry {
-        repo_url: url.to_string(),
-        resource_type: rt.to_string(),
-        language: Language { english_name: en.into(), ietf_code: code.into(), national_name: nat.into(), direction: "ltr".into() },
-    };
-    let extras = [
-        mk("https://content.bibletranslationtools.org/WA-Catalog/bg_bpb", "bpb", "Bulgarian", "bg", "български език"),
-        mk("https://content.bibletranslationtools.org/WycliffeAssociates/en_tn_condensed", "tn-condensed", "English", "en", "English"),
-        mk("https://content.bibletranslationtools.org/WA-Catalog/id_tbi", "tbi", "Indonesian", "id", "Bahasa Indonesian"),
-        mk("https://content.bibletranslationtools.org/WA-Catalog/id_ayt", "ayt", "Indonesian", "id", "Bahasa Indonesian"),
-        mk("https://content.bibletranslationtools.org/WA-Catalog/id_tq", "tq", "Indonesian", "id", "Bahasa Indonesian"),
-        mk("https://content.bibletranslationtools.org/WA-Catalog/id_tw", "tw", "Indonesian", "id", "Bahasa Indonesian"),
-    ];
+/// The repositories DOC adds when the data API does not list that (language, type) pair (`add_data_not_supplied_by_data_api`). `extras` are DOC's
+/// augmented rows as `augment::resolve` gives them (the API's metadata for the wanted URLs, the committed snapshot where the API is silent), in the
+/// order of the wanted list. Returns only the entries that would be appended.
+pub fn augmentation(existing: &[RepoEntry], extras: &[RepoEntry]) -> Vec<RepoEntry> {
     let mut pairs: HashSet<(String, String)> =
         existing.iter().map(|e| (e.language.ietf_code.clone(), e.resource_type.clone())).collect();
     let mut out = Vec::new();
     for e in extras {
         let key = (e.language.ietf_code.clone(), e.resource_type.clone());
         if pairs.insert(key) {
-            out.push(e);
+            out.push(e.clone());
         }
     }
     out
 }
 
-/// `augmented = existing + augmentation(existing)`, without mutating `existing`.
-pub fn augmented(existing: &[RepoEntry]) -> Vec<RepoEntry> {
+/// `augmented = existing + augmentation(existing, extras)`, without mutating `existing`.
+pub fn augmented(existing: &[RepoEntry], extras: &[RepoEntry]) -> Vec<RepoEntry> {
     let mut all = existing.to_vec();
-    all.extend(augmentation(existing));
+    all.extend(augmentation(existing, extras));
     all
 }
 
@@ -304,7 +292,12 @@ mod tests {
 
     #[test]
     fn augmentation_only_missing_pairs() {
-        let extras = augmentation(&[]);
-        assert_eq!(extras.len(), 6);
+        let snapshot = &crate::augment::snapshot().rows;
+        assert_eq!(augmentation(&[], snapshot).len(), 6);
+        // a (language, type) pair the catalog already has is not added again: with Primary id/tbi, id/tq, id/tw only three are new
+        let primary: Vec<RepoEntry> = snapshot.iter().filter(|r| ["tbi", "tq", "tw"].contains(&r.resource_type.as_str())).cloned().collect();
+        let added = augmentation(&primary, snapshot);
+        assert_eq!(added.iter().map(|e| e.resource_type.as_str()).collect::<Vec<_>>(), vec!["bpb", "tn-condensed", "ayt"]);
+        assert_eq!(augmented(&primary, snapshot).len(), 6);
     }
 }

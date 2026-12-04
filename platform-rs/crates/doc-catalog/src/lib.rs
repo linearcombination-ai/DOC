@@ -24,9 +24,9 @@ use doc_lookup::catalog::Query;
 use doc_ports::{Catalog, CatalogError, CatalogSnapshot, Deadline};
 use tracing::{debug, info, warn};
 
-/// DOC's two GraphQL queries, verbatim (`resource_lookup.py:68-83`, `:147-165`).
+/// DOC's Primary GraphQL query, verbatim (`resource_lookup.py:68-83`). The second one, by repository URL for DOC's augmented repositories, is `doc_lookup::augment::query_text`
+/// (DOC's own `bg` query is replaced by it).
 const PRIMARY_QUERY: &str = "\nquery MyQuery {\n  git_repo(\n    where: {content: {wa_content_metadata: {status: {_eq: \"Primary\"}}}}\n  ) {\n    repo_url\n    content {\n      resource_type\n      language {\n        english_name\n        ietf_code\n        national_name\n        direction\n      }\n    }\n  }\n}\n    ";
-const NON_PRIMARY_QUERY: &str = "\nquery MyQuery {\n  git_repo(\n    where: {content: {language: {ietf_code: {_eq: \"bg\"}}}}\n  ) {\n    repo_url\n    content {\n      resource_type\n      language {\n        english_name\n        ietf_code\n        national_name\n        direction\n      }\n    }\n  }\n}\n    ";
 
 #[derive(Clone, Debug)]
 pub struct CatalogConfig {
@@ -90,14 +90,14 @@ pub struct HttpCatalog {
 fn query_text(q: Query) -> &'static str {
     match q {
         Query::Primary => PRIMARY_QUERY,
-        Query::NonPrimary => NON_PRIMARY_QUERY,
+        Query::Augmented => doc_lookup::augment::query_text(),
     }
 }
 
 fn query_name(q: Query) -> &'static str {
     match q {
         Query::Primary => "primary",
-        Query::NonPrimary => "non_primary",
+        Query::Augmented => "augmented",
     }
 }
 

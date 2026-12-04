@@ -1,0 +1,78 @@
+{
+ "data": {
+  "git_repo": [
+   {
+    "repo_url": "https://content.bibletranslationtools.org/WA-Catalog/bg_bpb",
+    "content": {
+     "resource_type": "bpb",
+     "language": {
+      "english_name": "Bulgarian",
+      "ietf_code": "bg",
+      "national_name": "български език",
+      "direction": "ltr"
+     }
+    }
+   },
+   {
+    "repo_url": "https://content.bibletranslationtools.org/WycliffeAssociates/en_tn_condensed",
+    "content": {
+     "resource_type": "tn",
+     "language": {
+      "english_name": "English",
+      "ietf_code": "en",
+      "national_name": "English",
+      "direction": "ltr"
+     }
+    }
+   },
+   {
+    "repo_url": "https://content.bibletranslationtools.org/WA-Catalog/id_tbi",
+    "content": {
+     "resource_type": "tbi",
+     "language": {
+      "english_name": "Indonesian",
+      "ietf_code": "id",
+      "national_name": "Bahasa Indonesia",
+      "direction": "ltr"
+     }
+    }
+   },
+   {
+    "repo_url": "https://content.bibletranslationtools.org/WA-Catalog/id_ayt",
+    "content": {
+     "resource_type": "ayt",
+     "language": {
+      "english_name": "Indonesian",
+      "ietf_code": "id",
+      "national_name": "Bahasa Indonesia",
+      "direction": "ltr"
+     }
+    }
+   },
+   {
+    "repo_url": "https://content.bibletranslationtools.org/WA-Catalog/id_tq",
+    "content": {
+     "resource_type": "tq",
+     "language": {
+      "english_name": "Indonesian",
+      "ietf_code": "id",
+      "national_name": "Bahasa Indonesia",
+      "direction": "ltr"
+     }
+    }
+   },
+   {
+    "repo_url": "https://content.bibletranslationtools.org/WA-Catalog/id_tw",
+    "content": {
+     "resource_type": "tw",
+     "language": {
+      "english_name": "Indonesian",
+      "ietf_code": "id",
+      "national_name": "Bahasa Indonesia",
+      "direction": "ltr"
+     }
+    }
+   }
+  ]
+ }
+}

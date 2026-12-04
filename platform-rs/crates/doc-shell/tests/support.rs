@@ -51,7 +51,7 @@ struct ApiState {
 }
 
 async fn handle(State(st): State<ApiState>, body: String) -> Response {
-    if body.contains("_eq: \\\"bg\\\"") || body.contains("_eq: \"bg\"") {
+    if body.contains("repo_url: {_in:") {
         st.non_primary.fetch_add(1, Ordering::SeqCst);
         return (StatusCode::OK, [("content-type", "application/json")], (*st.non_primary_body).clone()).into_response();
     }
@@ -107,8 +107,22 @@ pub fn catalog_body(rows: &[String]) -> String {
     format!(r#"{{"data":{{"git_repo":[{}]}}}}"#, rows.join(","))
 }
 
+/// What the data API answers to the augmented-repositories query: DOC's wanted rows, as the committed snapshot has them.
 fn non_primary_body() -> String {
-    catalog_body(&[row("https://content.example.org/WA-Catalog/bg_bpb", "bpb", "bg")])
+    let rows: Vec<String> = doc_lookup::augment::snapshot()
+        .rows
+        .iter()
+        .map(|r| {
+            let l = &r.language;
+            format!(
+                r#"{{"repo_url":"{}","content":{{"resource_type":"{}","language":{{"english_name":"{}","ietf_code":"{}","national_name":"{}","direction":"{}"}}}}}}"#,
+                r.repo_url,
+                if r.resource_type == "tn-condensed" { "tn" } else { &r.resource_type },
+                l.english_name, l.ietf_code, l.national_name, l.direction
+            )
+        })
+        .collect();
+    catalog_body(&rows)
 }
 
 /// Two per-book Writer repositories of language `xx`: Matthew and Luke.

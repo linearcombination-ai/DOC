@@ -121,6 +121,7 @@ impl Config {
             request_deadline: e.secs("DOC_SHELL_REQUEST_DEADLINE_SECS", 300),
             as_built_failure_memory: catalog.ttl,
             name_rule,
+            ..AppConfig::default()
         };
         let addr = e.get("DOC_SHELL_ADDR").unwrap_or("127.0.0.1:8081").to_string();
         let log_json = e.get("DOC_SHELL_LOG_FORMAT").is_some_and(|v| v.eq_ignore_ascii_case("json"));

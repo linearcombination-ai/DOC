@@ -31,8 +31,8 @@ pub struct RepoEntry {
 pub enum Query {
     /// `status = "Primary"` rows.
     Primary,
-    /// the `bg` rows; only repositories under `WA-Catalog` are kept (`"WA-Catalog" in repo_url`).
-    NonPrimary,
+    /// DOC's augmented repositories, asked by URL (`augment::query_text`): the answer is not filtered by owner; `augment::resolve` keeps only the wanted URLs.
+    Augmented,
 }
 
 /// What the as-built parse did.
@@ -104,8 +104,8 @@ fn type_name(v: &Value) -> &'static str {
 }
 
 /// DOC's `valid_repos` comprehension: rows whose `content.resource_type` and `content.language`
-/// are not null (and, for the non-primary query, whose URL mentions `WA-Catalog`).
-fn doc_filter(rows: Vec<Value>, query: Query) -> Result<Vec<Value>, AsBuilt> {
+/// are not null.
+fn doc_filter(rows: Vec<Value>) -> Result<Vec<Value>, AsBuilt> {
     let mut kept = Vec::new();
     for row in rows {
         let content = match row.get("content") {
@@ -116,11 +116,7 @@ fn doc_filter(rows: Vec<Value>, query: Query) -> Result<Vec<Value>, AsBuilt> {
         };
         let has_type = content.get("resource_type").is_some_and(|v| !v.is_null());
         let has_lang = content.get("language").is_some_and(|v| !v.is_null());
-        let mut keep = has_type && has_lang;
-        if keep && query == Query::NonPrimary {
-            keep = row.get("repo_url").and_then(as_str).is_some_and(|u| u.contains("WA-Catalog"));
-        }
-        if keep {
+        if has_type && has_lang {
             kept.push(row);
         }
     }
@@ -137,12 +133,12 @@ fn doc_filter(rows: Vec<Value>, query: Query) -> Result<Vec<Value>, AsBuilt> {
 }
 
 /// `fetch_source_data` semantics for a 200 response body.
-pub fn parse_as_built(body: &[u8], query: Query) -> AsBuilt {
+pub fn parse_as_built(body: &[u8], _query: Query) -> AsBuilt {
     let rows = match rows_of(body) {
         Ok(r) => r,
         Err(outcome) => return outcome,
     };
-    let rows = match doc_filter(rows, query) {
+    let rows = match doc_filter(rows) {
         Ok(r) => r,
         Err(outcome) => return outcome,
     };
@@ -178,7 +174,7 @@ impl std::fmt::Display for Malformed {
 /// The fixed parse: structure errors are typed (the adapter retries them), bad rows are skipped
 /// with a finding. An empty `git_repo` is a valid, empty catalog (the data API says so), not an
 /// error; the adapter decides whether an empty primary catalog is plausible.
-pub fn parse_fixed(body: &[u8], query: Query) -> Result<(Vec<RepoEntry>, Vec<Finding>), Malformed> {
+pub fn parse_fixed(body: &[u8], _query: Query) -> Result<(Vec<RepoEntry>, Vec<Finding>), Malformed> {
     let json: Value = serde_json::from_slice(body).map_err(|e| Malformed::NotJson(e.to_string()))?;
     if let Some(errors) = json.get("errors") {
         if json.get("data").is_none_or(Value::is_null) {
@@ -201,10 +197,6 @@ pub fn parse_fixed(body: &[u8], query: Query) -> Result<(Vec<RepoEntry>, Vec<Fin
         if null_part {
             // DOC drops these too (100 rows with a null language in the recorded catalog)
             skipped += 1;
-            continue;
-        }
-        let url_ok = row.get("repo_url").and_then(as_str);
-        if query == Query::NonPrimary && !url_ok.is_some_and(|u| u.contains("WA-Catalog")) {
             continue;
         }
         match valid_row(row) {
