@@ -1,0 +1,10 @@
+{
+  "stet_increase_line_spacing": "Increase line spacing to double so that there is space to write between lines",
+  "stet_optional_settings": "Optional Settings",
+  "stet_select_source_language": "Select the source language",
+  "stet_select_target_language": "Select the target language",
+  "stet_selections_empty_source": "Selections will appear here once a source language is selected",
+  "stet_selections_empty_target": "Selections will appear here once a target language is selected",
+  "stet_source_language": "Source Language",
+  "stet_target_language": "Target Language"
+}

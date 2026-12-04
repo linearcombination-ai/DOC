@@ -1,4 +1,5 @@
 <script lang="ts">
+  import { t } from '$lib/l10n'
   import { goto } from '$app/navigation'
   import { page } from '$app/stores'
   import { langCodesStore } from '$lib/passages/stores/LanguagesStore'
@@ -51,13 +52,13 @@
 {#if passagesRegExp.test($page.url.pathname)}
   <div class="my-2 flex items-center">
     <BookIcon />
-    <h2 class="ml-2 text-xl font-semibold text-[#33445C]">Passages</h2>
+    <h2 class="ml-2 text-xl font-semibold text-[#33445C]">{$t('passages_passages')}</h2>
   </div>
 {:else}
   <div class="my-2 flex items-center justify-between">
     <div class="flex items-center justify-between">
       <BookIcon />
-      <h2 class="ml-2 text-xl font-semibold text-[#33445C]">Passages</h2>
+      <h2 class="ml-2 text-xl font-semibold text-[#33445C]">{$t('passages_passages')}</h2>
     </div>
     <button
       class="flex rounded bg-white px-4 py-2 text-xl text-[#33445c] hover:bg-[#efefef]"
@@ -65,7 +66,7 @@
       disabled={!$langCodesStore}
     >
       <EditIcon />
-      <span class="ml-2"> Edit </span>
+      <span class="ml-2"> {$t('common_edit')} </span>
     </button>
   </div>
 {/if}
@@ -134,7 +135,7 @@
       >
         <input type="checkbox" />
         <div class="collapse-title">
-          ({hiddenPassages.length}) items hidden
+          {$t('passages_items_hidden', { count: hiddenPassages.length })}
         </div>
         <div class="collapse-content">
           {#each hiddenPassages as { passage, available }}
@@ -193,6 +194,6 @@
   </section>
 {:else}
   <div class="rounded-lg bg-[#e5e8eb] p-6 text-xl text-[#66768b]">
-    Selections will appear here once a passage is added
+    {$t('passages_selections_empty_passage')}
   </div>
 {/if}

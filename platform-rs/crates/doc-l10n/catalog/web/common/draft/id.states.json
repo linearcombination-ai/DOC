@@ -1,0 +1,206 @@
+{
+  "common_back": {
+    "en": "76900f1b",
+    "state": "draft"
+  },
+  "common_close": {
+    "en": "7d9eb7ac",
+    "state": "draft"
+  },
+  "common_complete": {
+    "en": "d0957425",
+    "state": "draft"
+  },
+  "common_download": {
+    "en": "d6eafe82",
+    "state": "draft"
+  },
+  "common_download_docx": {
+    "en": "b33cb38f",
+    "state": "draft"
+  },
+  "common_edit": {
+    "en": "464c4ffd",
+    "state": "draft"
+  },
+  "common_email_address": {
+    "en": "f2488fd4",
+    "state": "draft"
+  },
+  "common_email_me_copy": {
+    "en": "269efba0",
+    "state": "draft"
+  },
+  "common_email_placeholder": {
+    "en": "4ed50908",
+    "state": "draft"
+  },
+  "common_email_will_be_sent": {
+    "en": "8ce205d2",
+    "state": "draft"
+  },
+  "common_error_failed": {
+    "en": "16f1f025",
+    "state": "draft"
+  },
+  "common_error_generic": {
+    "en": "2a03b982",
+    "state": "draft"
+  },
+  "common_error_title": {
+    "en": "4eae98d7",
+    "state": "draft"
+  },
+  "common_filter": {
+    "en": "638e249f",
+    "state": "draft"
+  },
+  "common_fonts_link": {
+    "en": "8d50c2fe",
+    "state": "draft"
+  },
+  "common_gateway": {
+    "en": "41ed5292",
+    "state": "draft"
+  },
+  "common_gateway_languages": {
+    "en": "98f80e7b",
+    "state": "draft"
+  },
+  "common_generate_document": {
+    "en": "900695c1",
+    "state": "draft"
+  },
+  "common_generate_file": {
+    "en": "9271b3e2",
+    "state": "draft"
+  },
+  "common_heart": {
+    "en": "770af9d1",
+    "state": "draft"
+  },
+  "common_heart_languages": {
+    "en": "ea8d34de",
+    "state": "draft"
+  },
+  "common_interface_language": {
+    "en": "8027f432",
+    "state": "draft"
+  },
+  "common_language_name": {
+    "en": "ba118bf7",
+    "state": "draft"
+  },
+  "common_loading": {
+    "en": "dc380888",
+    "state": "draft"
+  },
+  "common_missing_fonts_help": {
+    "en": "01739a82",
+    "state": "draft"
+  },
+  "common_missing_fonts_intro": {
+    "en": "51b05867",
+    "state": "draft"
+  },
+  "common_next": {
+    "en": "1ff57a29",
+    "state": "draft"
+  },
+  "common_notification": {
+    "en": "7d31b833",
+    "state": "draft"
+  },
+  "common_patience": {
+    "en": "5ef64a53",
+    "state": "draft"
+  },
+  "common_released_on": {
+    "en": "94310879",
+    "state": "draft"
+  },
+  "common_review": {
+    "en": "aff0766a",
+    "state": "draft"
+  },
+  "common_search_gateway_languages": {
+    "en": "f34f36a9",
+    "state": "draft"
+  },
+  "common_search_heart_languages": {
+    "en": "d8a9ef99",
+    "state": "draft"
+  },
+  "common_sending_request": {
+    "en": "f42bc9a0",
+    "state": "draft"
+  },
+  "common_step_of": {
+    "en": "dc1249de",
+    "state": "draft"
+  },
+  "common_submit": {
+    "en": "155f816c",
+    "state": "draft"
+  },
+  "common_system_version": {
+    "en": "68bd7977",
+    "state": "draft"
+  },
+  "common_task_assembling_content": {
+    "en": "dd46f624",
+    "state": "draft"
+  },
+  "common_task_converting_docx": {
+    "en": "073771d2",
+    "state": "draft"
+  },
+  "common_task_converting_epub": {
+    "en": "d597029d",
+    "state": "draft"
+  },
+  "common_task_converting_pdf": {
+    "en": "458a6dde",
+    "state": "draft"
+  },
+  "common_task_limiting_tw_words": {
+    "en": "3eeb085f",
+    "state": "draft"
+  },
+  "common_task_locating_assets": {
+    "en": "4ce09280",
+    "state": "draft"
+  },
+  "common_task_parsing_asset_files": {
+    "en": "63a6fc3f",
+    "state": "draft"
+  },
+  "common_task_parsing_usfm_tw": {
+    "en": "c9fc565c",
+    "state": "draft"
+  },
+  "common_task_provisioning_asset_files": {
+    "en": "d76b5aef",
+    "state": "draft"
+  },
+  "common_task_provisioning_usfm_tw": {
+    "en": "1f004496",
+    "state": "draft"
+  },
+  "common_task_receiving_request": {
+    "en": "65a8fd93",
+    "state": "draft"
+  },
+  "common_task_sending_email": {
+    "en": "c2bfbc97",
+    "state": "draft"
+  },
+  "common_your_selections": {
+    "en": "93324ac4",
+    "state": "draft"
+  },
+  "common_your_selections_heading": {
+    "en": "6ebf8c22",
+    "state": "draft"
+  }
+}

@@ -1,4 +1,5 @@
 <script lang="ts">
+  import { t } from '$lib/l10n'
   import BibleReferenceSelector from './BibleReferenceSelector.svelte'
   import { handleError } from '$lib/utils'
   import { onMount } from 'svelte'
@@ -57,7 +58,7 @@
   let windowWidth: number = typeof window !== 'undefined' ? window.innerWidth : 0
   let TAILWIND_SM_MIN_WIDTH: number = PUBLIC_TAILWIND_SM_MIN_WIDTH as unknown as number
 
-  $: labelString = `Acquiring and analyzing books available for language${$langCountStore > 1 ? 's' : ''} chosen, please be patient`
+  $: labelString = $t('passages_loading_books', { count: $langCountStore })
 
   $: console.log(`$langCountStore: ${$langCountStore}`)
   $: console.log(`bookCodesAndNamesLang0: ${bookCodesAndNamesLang0}`)
@@ -73,7 +74,7 @@
 
 <div class="flex flex-grow flex-row overflow-y-auto overflow-x-hidden">
   <main class="flex flex-1 flex-col bg-white sm:w-2/3">
-    <h3 class="mb-4 ml-4 text-4xl font-normal leading-[48px] text-[#33445C]">Add Passages</h3>
+    <h3 class="mb-4 ml-4 text-4xl font-normal leading-[48px] text-[#33445C]">{$t('passages_add_passages')}</h3>
     <div class="ml-4 mt-2 flex items-center bg-white px-2 py-2">
       {#if !bookCodesAndNamesLang0 || bookCodesAndNamesLang0.length === 0}
         <div class="ml-4">
@@ -109,7 +110,7 @@
 
   <!-- if isMobile -->
   {#if showWizardBasketModal}
-    <WizardBasketModal title="Your selections" bind:showWizardBasketModal>
+    <WizardBasketModal title={$t('common_your_selections')} bind:showWizardBasketModal>
       <svelte:fragment slot="body">
         <WizardBasket />
       </svelte:fragment>

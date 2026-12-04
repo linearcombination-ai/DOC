@@ -4,7 +4,7 @@
     window.open(url, '_blank')
   }
   export let url: string
-  export let buttonText: string = 'Download PDF'
+  export let buttonText: string
   export let buttonClass: string = 'text-center p-4 blue-gradient w-1/2 rounded-md text-white'
 </script>
 

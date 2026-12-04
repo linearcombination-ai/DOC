@@ -1,4 +1,5 @@
 <script lang="ts">
+  import { t } from '$lib/l10n'
   import type { Writable } from 'svelte/store'
   import { onMount } from 'svelte'
   import type { ComponentType } from 'svelte'
@@ -125,7 +126,7 @@
 
   <!-- if isMobile -->
   {#if showWizardBasketModal}
-    <WizardBasketModal title="Your selections" bind:showWizardBasketModal>
+    <WizardBasketModal title={$t('common_your_selections')} bind:showWizardBasketModal>
       <svelte:fragment slot="body">
         <svelte:component this={WizardBasket} />
       </svelte:fragment>

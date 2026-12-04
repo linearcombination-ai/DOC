@@ -17,6 +17,7 @@ mod error;
 mod labeler;
 mod message;
 mod store;
+mod web;
 
 use std::sync::OnceLock;
 
@@ -24,6 +25,7 @@ pub use catalog::{source_hash, Catalog, Entry, State};
 pub use error::L10nError;
 pub use labeler::{key_suffix, Group, LabelSet, Labeler};
 pub use message::{Arg, Message};
+pub use web::{web_drafts, web_store, Served, WebLanguage, WebStore, WEB_AREAS, WEB_EN};
 pub use store::{no_relative_gateway, parent, CurationInfo, GatewayRule, Labels, RelationsInfo, Step, Store};
 
 /// The English source catalog (`catalog/en.json`).

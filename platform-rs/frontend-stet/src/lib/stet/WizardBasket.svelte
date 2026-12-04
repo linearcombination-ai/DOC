@@ -1,4 +1,5 @@
 <script lang="ts">
+  import { t } from '$lib/l10n'
   import { goto } from '$app/navigation'
   import { page, navigating } from '$app/stores'
   import {
@@ -55,18 +56,18 @@
 </script>
 
 <div class="w-full flex-shrink-0 overflow-y-auto bg-[#f2f3f5] p-4">
-  <h1 class="hidden py-4 pl-0 text-xl font-semibold text-[#33445C] sm:block">Your Selections</h1>
+  <h1 class="hidden py-4 pl-0 text-xl font-semibold text-[#33445C] sm:block">{$t('common_your_selections_heading')}</h1>
   <SourceLanguageBasket />
   {#if targetLangRegExp.test($page.url.pathname)}
     <div class="my-2 flex items-center">
       <GlobeIcon />
-      <h2 class="ml-2 text-xl font-semibold text-[#33445C]">Target Language</h2>
+      <h2 class="ml-2 text-xl font-semibold text-[#33445C]">{$t('stet_target_language')}</h2>
     </div>
   {:else}
     <div class="my-2 flex items-center justify-between">
       <div class="flex items-center justify-between">
         <GlobeIcon />
-        <h2 class="ml-2 text-xl font-semibold text-[#33445C]">Target Language</h2>
+        <h2 class="ml-2 text-xl font-semibold text-[#33445C]">{$t('stet_target_language')}</h2>
       </div>
       <button
         class="flex rounded bg-white px-4 py-2 text-xl text-[#33445c] hover:bg-[#efefef]"
@@ -76,7 +77,7 @@
         disabled={!$lang0CodeAndNameStore}
       >
         <EditIcon />
-        <span class="ml-2"> Edit </span>
+        <span class="ml-2"> {$t('common_edit')} </span>
       </button>
     </div>
   {/if}
@@ -114,7 +115,7 @@
     {/if}
   {:else}
     <div class="rounded-lg bg-[#e5e8eb] p-6 text-xl text-[#66768b]">
-      Selections will appear here once a target language is selected
+      {$t('stet_selections_empty_target')}
     </div>
   {/if}
 </div>

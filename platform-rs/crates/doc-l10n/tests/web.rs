@@ -1,0 +1,316 @@
+//! The web catalogs (`catalog/web/<area>/`): the files are well formed, the code of the frontends and the catalog agree, and the gate (approved text first, drafts
+//! only under the draft switch, the hash of the English text, the placeholders) is the one of the documents.
+
+#![allow(clippy::unwrap_used, clippy::expect_used, clippy::panic)]
+
+use std::collections::{BTreeMap, BTreeSet};
+use std::fs;
+use std::path::{Path, PathBuf};
+
+use doc_l10n::{source_hash, web_drafts, Approval, Message, WebStore, EN_JSON, WEB_AREAS, WEB_EN};
+
+const DRAFT_LANGUAGES: [&str; 6] = ["es-419", "fr", "hi", "id", "ne", "nl"];
+
+fn flat(json: &str) -> BTreeMap<String, String> {
+    serde_json::from_str(json).expect("a flat JSON object of strings")
+}
+
+fn english() -> BTreeMap<String, String> {
+    let mut all = BTreeMap::new();
+    for (area, json) in WEB_EN {
+        for (id, text) in flat(json) {
+            assert!(id.starts_with(&format!("{area}_")), "`{id}` is in the area `{area}` and must start with `{area}_`");
+            assert!(all.insert(id.clone(), text).is_none(), "`{id}` is in two areas");
+        }
+    }
+    all
+}
+
+fn root() -> PathBuf {
+    Path::new(env!("CARGO_MANIFEST_DIR")).join("..").join("..")
+}
+
+#[test]
+fn the_english_files_are_snake_case_parse_and_do_not_collide_with_the_document_ids() {
+    assert_eq!(WEB_EN.map(|(a, _)| a), WEB_AREAS, "WEB_EN and WEB_AREAS name the same areas in the same order");
+    let en = english();
+    assert!(en.len() >= 80, "the web English catalog is not empty: {}", en.len());
+    let doc = flat(EN_JSON);
+    for (id, text) in &en {
+        let parts: Vec<&str> = id.split('_').collect();
+        assert!(parts.len() >= 2 && parts.iter().all(|p| !p.is_empty() && p.chars().all(|c| c.is_ascii_lowercase() || c.is_ascii_digit())) && parts[0].chars().all(|c| c.is_ascii_lowercase()), "`{id}` is not snake_case");
+        Message::new(text.clone()).check().unwrap_or_else(|e| panic!("`{id}` does not parse: {e}"));
+        assert!(!doc.contains_key(id), "`{id}` is also a document id");
+    }
+}
+
+#[test]
+fn every_draft_is_readable_under_the_draft_switch_and_nothing_is_read_under_required() {
+    let en = english();
+    let draft = WebStore::new(Approval::Draft);
+    let required = WebStore::new(Approval::Required);
+    for lang in DRAFT_LANGUAGES {
+        let served = draft.served(lang);
+        let missing: Vec<&String> = en.keys().filter(|id| !served.messages.contains_key(*id)).collect();
+        assert!(missing.is_empty(), "{lang}: not readable as a draft (stale hash, bad placeholders or missing): {missing:?}");
+        assert_eq!(served.language, lang);
+        assert_eq!(served.approval, "draft");
+        let none = required.served(lang);
+        assert!(none.messages.is_empty(), "{lang}: a draft was served under `required`");
+        assert_eq!(none.language, "en");
+        assert_eq!(none.approval, "required");
+    }
+    // the picker: English alone under `required`; English and the six under `draft`, each with its own name
+    let names: Vec<(String, String)> = draft.languages().into_iter().map(|l| (l.code, l.name)).collect();
+    let codes: Vec<&str> = names.iter().map(|(c, _)| c.as_str()).collect();
+    assert_eq!(codes, ["en", "es-419", "fr", "hi", "id", "ne", "nl"]);
+    assert_eq!(names[0].1, "English");
+    assert!(names.iter().all(|(_, n)| !n.is_empty()));
+    assert_eq!(required.languages().len(), 1);
+}
+
+#[test]
+fn the_draft_files_are_all_draft_with_the_english_hash_and_the_english_placeholders() {
+    let en = english();
+    let mut count = 0;
+    for (area, lang, messages, states) in web_drafts() {
+        let (messages, states): (BTreeMap<String, String>, serde_json::Value) = (flat(messages), serde_json::from_str(states).unwrap());
+        assert_eq!(messages.len(), states.as_object().unwrap().len(), "{area}/{lang}: a states entry for every message and no other");
+        for (id, text) in &messages {
+            let english = en.get(id).unwrap_or_else(|| panic!("{area}/{lang}: `{id}` is not an English id"));
+            assert!(id.starts_with(&format!("{area}_")), "{area}/{lang}: `{id}` is in the wrong area file");
+            let entry = &states[id];
+            assert_eq!(entry["state"], "draft", "{area}/{lang}: `{id}` must be a draft, never approved");
+            assert_eq!(entry["en"], source_hash(english).as_str(), "{area}/{lang}: `{id}` was drafted from other English text than the source has");
+            let (a, b) = (Message::new(text.clone()), Message::new(english.clone()));
+            a.check().unwrap_or_else(|e| panic!("{area}/{lang}: `{id}` does not parse: {e}"));
+            let (mut pa, mut pb) = (a.placeholders().unwrap(), b.placeholders().unwrap());
+            pa.sort();
+            pb.sort();
+            assert_eq!(pa, pb, "{area}/{lang}: `{id}` must use the English placeholders");
+            count += 1;
+        }
+        // an area's draft has every id of that area
+        let area_ids: BTreeSet<&String> = en.keys().filter(|i| i.starts_with(&format!("{area}_"))).collect();
+        assert_eq!(messages.keys().collect::<BTreeSet<_>>(), area_ids, "{area}/{lang}: the draft covers every id of the area");
+    }
+    assert_eq!(count, en.len() * DRAFT_LANGUAGES.len());
+    // no draft file for a language that is not listed above, and no approved web file (nothing is approved yet)
+    for area in WEB_AREAS {
+        let dir = root().join("crates/doc-l10n/catalog/web").join(area);
+        let mut files: Vec<String> = fs::read_dir(dir.join("draft")).unwrap().flatten().map(|e| e.file_name().to_string_lossy().to_string()).filter(|n| !n.ends_with(".states.json")).collect();
+        files.sort();
+        assert_eq!(files, DRAFT_LANGUAGES.map(|l| format!("{l}.json")), "{area}: the draft files");
+        let approved: Vec<String> = fs::read_dir(&dir).unwrap().flatten().map(|e| e.file_name().to_string_lossy().to_string()).filter(|n| n != "en.json" && n != "draft").collect();
+        assert!(approved.is_empty(), "{area}: approved web files are not wired into the build yet: {approved:?}");
+    }
+}
+
+// ---------------------------------------------------------------- the gate, on fixtures
+
+const FX_EN: &str = r#"{"x_a":"Back","x_b":"{n, plural, one {# item} other {# items}} selected","x_c":"Hello {name}","common_language_name":"English"}"#;
+
+fn fixture(approved: &[(&str, &str, &str)], drafts: &[(&str, &str, &str)], approval: Approval) -> WebStore {
+    let a: Vec<(&str, &str, &str, &str)> = approved.iter().map(|(l, m, s)| ("x", *l, *m, *s)).collect();
+    let d: Vec<(&str, &str, &str, &str)> = drafts.iter().map(|(l, m, s)| ("x", *l, *m, *s)).collect();
+    WebStore::from_parts(&[("x", FX_EN)], &a, &d, approval)
+}
+
+fn h(id: &str) -> String {
+    source_hash(&flat(FX_EN)[id])
+}
+
+fn states(state: &str, ids: &[&str]) -> String {
+    let entries: Vec<String> = ids.iter().map(|i| format!("\"{i}\":{{\"state\":\"{state}\",\"en\":\"{}\"}}", h(i))).collect();
+    format!("{{{}}}", entries.join(","))
+}
+
+#[test]
+fn a_page_is_served_per_string_and_approved_text_wins_over_a_draft() {
+    let approved = r#"{"x_a":"Retour approuvé","common_language_name":"Français"}"#;
+    let draft = r#"{"x_a":"Retour brouillon","x_c":"Bonjour {name}","common_language_name":"Français (brouillon)"}"#;
+    let (sa, sd) = (states("approved", &["x_a", "common_language_name"]), states("draft", &["x_a", "x_c", "common_language_name"]));
+    let draft_store = fixture(&[("fr", approved, &sa)], &[("fr", draft, &sd)], Approval::Draft);
+    let served = draft_store.served("fr");
+    assert_eq!(served.messages["x_a"], "Retour approuvé", "approved text wins");
+    assert_eq!(served.messages["x_c"], "Bonjour {name}", "a draft fills what the approved catalog lacks");
+    assert!(!served.messages.contains_key("x_b"), "an id that no catalog has is left to English");
+    assert_eq!(draft_store.languages().iter().find(|l| l.code == "fr").unwrap().name, "Français", "the approved name wins in the picker too");
+    let required_store = fixture(&[("fr", approved, &sa)], &[("fr", draft, &sd)], Approval::Required);
+    let served = required_store.served("fr");
+    assert_eq!(served.messages.len(), 2, "only the approved messages under `required`");
+    assert!(!served.messages.contains_key("x_c"));
+    assert_ne!(served.version, draft_store.served("fr").version, "the version follows the text and the switch");
+}
+
+#[test]
+fn a_stale_hash_a_wrong_placeholder_and_a_missing_state_are_never_served() {
+    // x_a: hash of other English text; x_c: placeholder renamed; x_b: no state at all (a message with no state is a draft with no hash)
+    let draft = r#"{"x_a":"Retour","x_b":"{n, plural, one {# élément} other {# éléments}}","x_c":"Bonjour {nom}","common_language_name":"Français"}"#;
+    let st = format!(
+        "{{\"x_a\":{{\"state\":\"draft\",\"en\":\"00000000\"}},\"x_c\":{{\"state\":\"draft\",\"en\":\"{}\"}},\"common_language_name\":{{\"state\":\"draft\",\"en\":\"{}\"}}}}",
+        h("x_c"),
+        h("common_language_name")
+    );
+    let store = fixture(&[], &[("fr", draft, &st)], Approval::Draft);
+    let served = store.served("fr");
+    assert_eq!(served.messages.keys().map(String::as_str).collect::<Vec<_>>(), ["common_language_name"]);
+    // a draft marked approved in a drafts file is still not read as approved text (the draft store reads state draft only)
+    let sneaky = states("approved", &["x_a"]);
+    let store = fixture(&[], &[("fr", r#"{"x_a":"Retour"}"#, &sneaky)], Approval::Draft);
+    assert!(store.served("fr").messages.is_empty());
+}
+
+#[test]
+fn a_regional_tag_reads_its_parent_and_an_unknown_language_is_all_english() {
+    let draft = r#"{"x_a":"Atrás","common_language_name":"Español"}"#;
+    let st = states("draft", &["x_a", "common_language_name"]);
+    let store = fixture(&[], &[("es", draft, &st)], Approval::Draft);
+    let served = store.served("es-419");
+    assert_eq!((served.requested.as_str(), served.language.as_str(), served.messages["x_a"].as_str()), ("es-419", "es", "Atrás"));
+    let served = store.served("xx");
+    assert_eq!((served.language.as_str(), served.messages.len()), ("en", 0));
+    let served = store.served("en");
+    assert_eq!((served.language.as_str(), served.messages.len()), ("en", 0));
+}
+
+// ---------------------------------------------------------------- the code and the catalog agree
+
+fn source_files(dir: &Path, out: &mut Vec<PathBuf>) {
+    let Ok(read) = fs::read_dir(dir) else { return };
+    for e in read.flatten() {
+        let p = e.path();
+        let name = p.file_name().and_then(|n| n.to_str()).unwrap_or("").to_string();
+        if p.is_dir() {
+            if name != "node_modules" && name != ".svelte-kit" && name != "build" && !name.starts_with('.') {
+                source_files(&p, out);
+            }
+        } else if matches!(p.extension().and_then(|x| x.to_str()), Some("svelte" | "ts" | "js")) && !name.ends_with(".d.ts") && !name.contains(".test.") && !name.contains(".spec.") {
+            out.push(p);
+        }
+    }
+}
+
+/// The keys of the object literal that follows an id in `t('id', { a: 1, b })`: the names at the object's top level.
+fn passed_keys(rest: &str) -> BTreeSet<String> {
+    let rest = rest.trim_start();
+    let Some(rest) = rest.strip_prefix(',') else { return BTreeSet::new() };
+    let Some(rest) = rest.trim_start().strip_prefix('{') else { return BTreeSet::new() };
+    let (mut depth, mut keys, mut word, mut expect_key) = (1i32, BTreeSet::new(), String::new(), true);
+    let mut chars = rest.chars().peekable();
+    while let Some(c) = chars.next() {
+        match c {
+            '{' | '(' | '[' => {
+                depth += 1;
+                word.clear();
+            }
+            '}' | ')' | ']' => {
+                if depth == 1 && c == '}' {
+                    if expect_key && !word.is_empty() {
+                        keys.insert(word.clone());
+                    }
+                    break;
+                }
+                depth -= 1;
+                word.clear();
+            }
+            ',' if depth == 1 => {
+                if expect_key && !word.is_empty() {
+                    keys.insert(word.clone());
+                }
+                word.clear();
+                expect_key = true;
+            }
+            ':' if depth == 1 => {
+                if expect_key && !word.is_empty() {
+                    keys.insert(word.clone());
+                }
+                word.clear();
+                expect_key = false;
+            }
+            '\'' | '"' | '`' => {
+                // skip a string literal
+                while let Some(d) = chars.next() {
+                    if d == '\\' {
+                        chars.next();
+                    } else if d == c {
+                        break;
+                    }
+                }
+            }
+            c if c.is_alphanumeric() || c == '_' => {
+                if depth == 1 && expect_key {
+                    word.push(c);
+                }
+            }
+            c if c.is_whitespace() => {}
+            _ => word.clear(),
+        }
+    }
+    keys
+}
+
+#[test]
+fn every_id_the_frontends_ask_for_exists_every_id_is_used_and_the_placeholders_passed_are_the_messages() {
+    let en = english();
+    let mut files = Vec::new();
+    for dir in ["frontend-kit/src", "frontend-passages/src", "frontend-stet/src"] {
+        source_files(&root().join(dir), &mut files);
+    }
+    assert!(files.len() > 30, "the scan found the frontends' sources: {}", files.len());
+    let call = regex_lite_calls();
+    let mut asked: BTreeSet<String> = BTreeSet::new();
+    let mut literals: BTreeSet<String> = BTreeSet::new();
+    let mut problems = Vec::new();
+    for f in &files {
+        let src = fs::read_to_string(f).unwrap();
+        let name = f.strip_prefix(root()).unwrap().display().to_string();
+        // every quoted string that is an id of the catalog counts as a use (the task states are looked up through a table of ids)
+        for id in en.keys() {
+            if src.contains(&format!("'{id}'")) || src.contains(&format!("\"{id}\"")) {
+                literals.insert(id.clone());
+            }
+        }
+        for (at, id) in call(&src) {
+            asked.insert(id.clone());
+            let Some(english) = en.get(&id) else {
+                problems.push(format!("{name}: t('{id}') is not in the catalog"));
+                continue;
+            };
+            let has: BTreeSet<String> = Message::new(english.clone()).placeholders().unwrap().into_iter().collect();
+            let got = passed_keys(&src[at..]);
+            if got != has {
+                problems.push(format!("{name}: t('{id}') passes {got:?} and the message has {has:?}"));
+            }
+        }
+    }
+    // `common_language_name` is read by the server, for the picker (`WebStore::languages`), not by a page
+    let unused: Vec<&String> = en.keys().filter(|id| id.as_str() != "common_language_name" && !asked.contains(*id) && !literals.contains(*id)).collect();
+    assert!(problems.is_empty(), "{problems:#?}");
+    assert!(unused.is_empty(), "in the web catalog but used by no frontend: {unused:?}");
+}
+
+/// Finds `t('id'` (also `$t('id'` and `.t('id'`): the position just after the id's closing quote, and the id.
+fn regex_lite_calls() -> impl Fn(&str) -> Vec<(usize, String)> {
+    |src: &str| {
+        let bytes = src.as_bytes();
+        let mut out = Vec::new();
+        let mut i = 0;
+        while i + 3 < bytes.len() {
+            if bytes[i] == b't' && bytes[i + 1] == b'(' && (i == 0 || !(bytes[i - 1].is_ascii_alphanumeric() || bytes[i - 1] == b'_')) {
+                let tail = src[i + 2..].trim_start();
+                let offset = src.len() - tail.len();
+                if let Some(q) = tail.chars().next().filter(|c| *c == '\'' || *c == '"') {
+                    if let Some(end) = tail[1..].find(q) {
+                        let id = &tail[1..1 + end];
+                        if id.chars().all(|c| c.is_ascii_lowercase() || c.is_ascii_digit() || c == '_') && id.contains('_') {
+                            out.push((offset + 1 + end + 1, id.to_string()));
+                        }
+                    }
+                }
+            }
+            i += 1;
+        }
+        out
+    }
+}

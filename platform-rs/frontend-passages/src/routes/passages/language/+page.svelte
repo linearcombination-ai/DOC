@@ -1,4 +1,5 @@
 <script lang="ts">
+  import { t } from '$lib/l10n'
   import MobileLanguageDisplay from './MobileLanguageDisplay.svelte'
   import DesktopLanguageDisplay from './DesktopLanguageDisplay.svelte'
 
@@ -43,7 +44,7 @@
 </script>
 
 <Languages
-  message="Select up to 2 languages"
+  message={$t('passages_select_languages')}
   {handleLangChange}
   {WizardBreadcrumb}
   {WizardBasket}

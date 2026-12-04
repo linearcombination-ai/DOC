@@ -1,4 +1,5 @@
 <script lang="ts">
+  import { t } from '$lib/l10n'
   import { onMount } from 'svelte'
   import ProgressIndicator from '$kit/ProgressIndicator.svelte'
   import {
@@ -160,7 +161,7 @@
       lang0NtBibleReferences.length > 0 &&
       lang1NtBibleReferences.length > 0)
 
-  $: labelString = 'Acquiring and loading NT survey RG passages, please be patient'
+  $: labelString = $t('passages_loading_nt')
 </script>
 
 {#if showNT}
@@ -176,7 +177,7 @@
       for="add-nt-survey-passages-checkbox"
       class="pl-1 text-xl font-bold text-[#33445C] {isLoadingNTSurvey || ntSurveySuccessMessage
         ? 'text-gray-400'
-        : ''}">Add NT Survey Reviewers' Guide (RG) Passages</label
+        : ''}">{$t('passages_add_nt_rg')}</label
     >
     <div class="loader-container">
       {#if isLoadingNTSurvey}

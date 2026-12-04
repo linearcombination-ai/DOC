@@ -1,7 +1,10 @@
 <script lang="ts">
   import { onMount } from 'svelte'
+  import { getT } from './l10n/context'
+  const t = getT()
   let text: string = ''
-  export let labelString: string = 'Loading'
+  // the words "Loading" in the reader's language unless the caller gives a text
+  export let labelString: string | undefined = undefined
   export let parClass: string = ''
 
   async function loop() {
@@ -16,4 +19,4 @@
   })
 </script>
 
-<p class={parClass}>{labelString}{text}</p>
+<p class={parClass}>{labelString ?? $t('common_loading')}{text}</p>

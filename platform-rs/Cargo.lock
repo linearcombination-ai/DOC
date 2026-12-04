@@ -638,6 +638,7 @@ dependencies = [
  "doc-docx",
  "doc-jobs",
  "doc-kitchen",
+ "doc-l10n-svc",
  "doc-passages",
  "doc-passages-handler",
  "doc-passages-svc",
@@ -714,6 +715,17 @@ dependencies = [
  "sha2 0.11.1",
  "thiserror",
  "writeable",
+]
+
+[[package]]
+name = "doc-l10n-svc"
+version = "0.0.4"
+dependencies = [
+ "axum",
+ "doc-l10n",
+ "reqwest",
+ "serde_json",
+ "tokio",
 ]
 
 [[package]]

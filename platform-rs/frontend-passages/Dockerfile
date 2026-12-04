@@ -9,6 +9,8 @@ RUN npm ci
 COPY frontend-passages/ ./
 COPY frontend-kit/ /app/frontend-kit/
 COPY contract/passages-openapi.json /app/contract/passages-openapi.json
+# the web message catalog of doc-l10n (the English of the `common` and `passages` areas is compiled into the pages through the $catalog alias; the drafts are read by the kit's unit tests)
+COPY crates/doc-l10n/catalog/web /app/crates/doc-l10n/catalog/web
 RUN npm run check
 RUN npm run build
 

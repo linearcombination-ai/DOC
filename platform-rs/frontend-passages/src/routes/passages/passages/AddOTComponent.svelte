@@ -1,4 +1,5 @@
 <script lang="ts">
+  import { t } from '$lib/l10n'
   import { onMount } from 'svelte'
   import ProgressIndicator from '$kit/ProgressIndicator.svelte'
   import { getSurvey } from '$lib/api/api'
@@ -611,10 +612,10 @@
       lang0Rg4BibleReferences?.length > 0 &&
       lang1Rg4BibleReferences?.length > 0)
 
-  $: labelStringRg1 = 'Acquiring and loading OT survey RG1 passages, please be patient'
-  $: labelStringRg2 = 'Acquiring and loading OT survey RG2 passages, please be patient'
-  $: labelStringRg3 = 'Acquiring and loading OT survey RG3 passages, please be patient'
-  $: labelStringRg4 = 'Acquiring and loading OT survey RG4 passages, please be patient'
+  $: labelStringRg1 = $t('passages_loading_ot_rg', { group: 'RG1' })
+  $: labelStringRg2 = $t('passages_loading_ot_rg', { group: 'RG2' })
+  $: labelStringRg3 = $t('passages_loading_ot_rg', { group: 'RG3' })
+  $: labelStringRg4 = $t('passages_loading_ot_rg', { group: 'RG4' })
 </script>
 
 {#if [showRG1, showRG2, showRG3, showRG4].filter(Boolean).length > 1}
@@ -627,7 +628,7 @@
       on:click={handleSelectAllClick}
     />
     <label for="add-all-ot-survey-passages-checkbox" class="pl-1 text-xl font-bold text-[#33445C]"
-      >Add all OT Survey Reviewers' Guide (RG) Passages</label
+      >{$t('passages_add_ot_rg_all')}</label
     >
   </div>
 {/if}
@@ -644,7 +645,7 @@
       for="add-ot-survey-passages-rg1-checkbox"
       class="pl-1 text-xl text-[#33445C] {isLoadingOTSurveyRG1 || otSurveyRG1SuccessMessage
         ? 'text-gray-400'
-        : ''}">Add OT Survey RG1 Passages only (Genesis to Deuteronomy)</label
+        : ''}">{$t('passages_add_ot_rg1')}</label
     >
     <div class="loader-container">
       {#if isLoadingOTSurveyRG1}
@@ -672,7 +673,7 @@
       for="add-ot-survey-passages-rg2-checkbox"
       class="pl-1 text-xl text-[#33445C] {isLoadingOTSurveyRG2 || otSurveyRG2SuccessMessage
         ? 'text-gray-400'
-        : ''}">Add OT Survey RG2 Passages only (Joshua to Esther)</label
+        : ''}">{$t('passages_add_ot_rg2')}</label
     >
     <div class="loader-container">
       {#if isLoadingOTSurveyRG2}
@@ -700,7 +701,7 @@
       for="add-ot-survey-passages-rg3-checkbox"
       class="pl-1 text-xl text-[#33445C] {isLoadingOTSurveyRG3 || otSurveyRG3SuccessMessage
         ? 'text-gray-400'
-        : ''}">Add OT Survey RG3 Passages only (Job to Song of Songs)</label
+        : ''}">{$t('passages_add_ot_rg3')}</label
     >
     <div class="loader-container">
       {#if isLoadingOTSurveyRG3}
@@ -728,7 +729,7 @@
       for="add-ot-survey-passages-rg4-checkbox"
       class="pl-1 text-xl text-[#33445C] {isLoadingOTSurveyRG4 || otSurveyRG4SuccessMessage
         ? 'text-gray-400'
-        : ''}">Add OT Survey RG4 Passages only (Isaiah to Malachi)</label
+        : ''}">{$t('passages_add_ot_rg4')}</label
     >
     <div class="loader-container">
       {#if isLoadingOTSurveyRG4}

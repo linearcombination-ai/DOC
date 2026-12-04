@@ -1,4 +1,5 @@
 <script lang="ts">
+  import { t } from '$lib/l10n'
   import type { PageData } from './$types'
   import {
     PUBLIC_STET_TARGET_LANG_CODES_NAMES_URL,
@@ -110,7 +111,7 @@
   <!-- center -->
   <div class="flex flex-1 flex-col bg-white sm:w-2/3">
     <h3 class="ml-4 text-4xl font-normal leading-[48px] text-[#33445C]">
-      Select the target language
+      {$t('stet_select_target_language')}
     </h3>
     <LanguageSearch
       {langCodeNameAndTypes}
@@ -143,7 +144,7 @@
 
   <!-- if isMobile -->
   {#if showWizardBasketModal}
-    <WizardBasketModal title="Your selections" bind:showWizardBasketModal>
+    <WizardBasketModal title={$t('common_your_selections')} bind:showWizardBasketModal>
       <svelte:fragment slot="body">
         <WizardBasket />
       </svelte:fragment>

@@ -275,7 +275,8 @@ async fn run<S: JobStore>(store: Arc<S>, store_kind: &'static str, cfg: JobdConf
                 min_free_bytes: cfg.pipeline.limits.min_free_bytes,
             },
         ));
-        let extra = routes(api.clone()).merge(doc_passages_svc::routes(passages_svc)).merge(doc_stet_svc::routes(stet_svc));
+        // the words of the web pages per language (doc-l10n-svc): platform plumbing for the three frontends, not part of any OpenAPI document; the approval switch is the documents' (DOC_L10N_APPROVAL)
+        let extra = routes(api.clone()).merge(doc_passages_svc::routes(passages_svc)).merge(doc_stet_svc::routes(stet_svc)).merge(doc_l10n_svc::routes_from_env());
         let (router, _openapi) = build_with(shared, &config.cors_origins, Some(extra), Some(<doc_contract::jobs::JobsApiDoc as utoipa::OpenApi>::openapi()));
         let router = router.layer(axum::middleware::from_fn(request_id_mw));
         match serve(router, &config.addr, sd_rx.clone(), "api").await {

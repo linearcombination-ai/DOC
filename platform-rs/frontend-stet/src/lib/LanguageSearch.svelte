@@ -1,4 +1,5 @@
 <script lang="ts">
+  import { t } from '$lib/l10n'
   import Modal from '$kit/Modal.svelte'
   import ProgressIndicator from '$kit/ProgressIndicator.svelte'
   import { langCountStore } from '$lib/stores/LanguagesStore'
@@ -35,7 +36,7 @@
             id="filter-gl-langs"
             type="search"
             bind:value={gatewaySearchTerm}
-            placeholder="Search Gateway Languages"
+            placeholder={$t('common_search_gateway_languages')}
             class="search-style"
           />
         </label>
@@ -45,14 +46,14 @@
                     border-t-2 border-[#015ad9] bg-[#015ad9] text-xl font-medium leading-tight text-white transition duration-150 ease-in-out hover:bg-[#015ad9] focus:bg-[#015ad9] focus:outline-none focus:ring-0 active:bg-[#015ad9]"
             on:click={selectGatewayTab}
           >
-            Gateway
+            {$t('common_gateway')}
           </button>
           <button
             class="h-10 w-36 rounded-r-md border-b-2 border-r-2
                     border-t-2 border-[#015ad9] bg-white text-xl font-medium leading-tight text-[#33445C] transition duration-150 ease-in-out hover:bg-white focus:bg-white focus:outline-none focus:ring-0 active:bg-white"
             on:click={selectHeartTab}
           >
-            Heart
+            {$t('common_heart')}
           </button>
         </div>
         <div class="ml-2 flex sm:hidden">
@@ -82,7 +83,7 @@
           </button>
         </div>
         {#if showFilterMenu}
-          <Modal title="Filter" bind:showFilterMenu>
+          <Modal title={$t('common_filter')} bind:showFilterMenu>
             <svelte:fragment slot="body">
               <label for="show-gateway-radio-button">
                 <div
@@ -96,7 +97,7 @@
                     bind:group={showGatewayLanguages}
                     class="radio-style"
                   />
-                  <span class="pl-1 text-xl text-[#33445C]">Gateway languages</span>
+                  <span class="pl-1 text-xl text-[#33445C]">{$t('common_gateway_languages')}</span>
                 </div>
               </label>
               <label for="show-heart-radio-button">
@@ -111,7 +112,7 @@
                     bind:group={showGatewayLanguages}
                     class="radio-style"
                   />
-                  <span class="pl-1 text-xl text-[#33445C]">Heart languages</span>
+                  <span class="pl-1 text-xl text-[#33445C]">{$t('common_heart_languages')}</span>
                 </div>
               </label>
             </svelte:fragment>
@@ -124,7 +125,7 @@
             type="search"
             bind:value={heartSearchTerm}
             class="search-style"
-            placeholder="Search Heart Languages"
+            placeholder={$t('common_search_heart_languages')}
           />
         </label>
         <div class="ml-2 hidden sm:flex" role="group">
@@ -133,14 +134,14 @@
                     border-t-2 border-[#015ad9] bg-white text-xl font-medium leading-tight text-[#33445c] transition duration-150 ease-in-out hover:bg-white focus:bg-white focus:outline-none focus:ring-0 active:bg-white"
             on:click={selectGatewayTab}
           >
-            Gateway
+            {$t('common_gateway')}
           </button>
           <button
             class="h-10 w-36 rounded-r-md border-b-2
                     border-r-2 border-t-2 border-[#015ad9] bg-[#015ad9] text-xl font-medium leading-tight text-white transition duration-150 ease-in-out hover:bg-[#015ad9] focus:bg-[#015ad9] focus:outline-none focus:ring-0 active:bg-[#feeed8]"
             on:click={selectHeartTab}
           >
-            Heart
+            {$t('common_heart')}
           </button>
         </div>
         <div class="ml-2 flex sm:hidden">
@@ -170,7 +171,7 @@
           </button>
         </div>
         {#if showFilterMenu}
-          <Modal title="Filter" bind:showFilterMenu>
+          <Modal title={$t('common_filter')} bind:showFilterMenu>
             <svelte:fragment slot="body">
               <label for="show-gateway-radio-button">
                 <div
@@ -184,7 +185,7 @@
                     bind:group={showGatewayLanguages}
                     class="radio-style"
                   />
-                  <span class="pl-1 text-xl text-[#33445C]">Gateway languages</span>
+                  <span class="pl-1 text-xl text-[#33445C]">{$t('common_gateway_languages')}</span>
                 </div>
               </label>
               <label for="show-heart-radio-button">
@@ -199,7 +200,7 @@
                     bind:group={showGatewayLanguages}
                     class="radio-style"
                   />
-                  <span class="pl-1 text-xl text-[#33445C]">Heart languages</span>
+                  <span class="pl-1 text-xl text-[#33445C]">{$t('common_heart_languages')}</span>
                 </div>
               </label>
             </svelte:fragment>

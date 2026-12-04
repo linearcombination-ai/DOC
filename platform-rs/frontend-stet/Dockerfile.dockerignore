@@ -2,6 +2,7 @@
 *
 !frontend-stet
 !frontend-kit
+!crates/doc-l10n/catalog/web
 !contract/stet-openapi.json
 !crates/doc-l10n/catalog/en.json
 !crates/doc-l10n/tests/fixtures/sefer_style

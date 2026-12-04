@@ -1,4 +1,5 @@
 <script lang="ts">
+  import { t } from '$lib/l10n'
   import { PUBLIC_MAX_LANGUAGES } from '$env/static/public'
   import { page, navigating } from '$app/stores'
   import BackButton from '$kit/BackButton.svelte'
@@ -32,7 +33,7 @@
       disabled
     >
       <LeftArrowIcon />
-      <span class="hidden sm:inline">Back</span>
+      <span class="hidden sm:inline">{$t('common_back')}</span>
     </button>
   {/if}
   <!-- breadcrumb link logic -->
@@ -52,10 +53,10 @@
     {#if turnLangStepOn}
       <span
         class="ml-2 text-xl
-                   text-[#015ad9]"><a href="/passages/language">Language</a></span
+                   text-[#015ad9]"><a href="/passages/language">{$t('passages_language')}</a></span
       >
     {:else}
-      <span class="ml-2 text-xl text-[#b3b9c2]">Language</span>
+      <span class="ml-2 text-xl text-[#b3b9c2]">{$t('passages_language')}</span>
     {/if}
   </div>
   <div class="hidden items-center sm:inline-flex">
@@ -74,10 +75,10 @@
     {#if turnPassagesStepOn}
       <span
         class="ml-2 text-xl
-                   text-[#015ad9]"><a href={`/passages/passages`}>Passages</a></span
+                   text-[#015ad9]"><a href={`/passages/passages`}>{$t('passages_passages')}</a></span
       >
     {:else}
-      <span class="ml-2 text-xl text-[#b3b9c2]">Passages</span>
+      <span class="ml-2 text-xl text-[#b3b9c2]">{$t('passages_passages')}</span>
     {/if}
   </div>
   <div class="hidden items-center sm:inline-flex">
@@ -94,9 +95,9 @@
       </div>
     {/if}
     {#if turnSettingsStepOn}
-      <span class="ml-2 text-xl text-[#015ad9]">Review</span>
+      <span class="ml-2 text-xl text-[#015ad9]">{$t('common_review')}</span>
     {:else}
-      <span class="ml-2 text-xl text-[#b3b9c2]">Review</span>
+      <span class="ml-2 text-xl text-[#b3b9c2]">{$t('common_review')}</span>
     {/if}
   </div>
   <!-- next button logic -->
@@ -111,7 +112,7 @@
                text-xl text-[#33445c]"
       disabled
     >
-      <span class="hidden sm:inline">Next</span>
+      <span class="hidden sm:inline">{$t('common_next')}</span>
       <RightArrowIcon />
     </button>
   {/if}

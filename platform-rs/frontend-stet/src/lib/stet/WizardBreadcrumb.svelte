@@ -1,4 +1,5 @@
 <script lang="ts">
+  import { t } from '$lib/l10n'
   import { goto } from '$app/navigation'
   import { page, navigating } from '$app/stores'
   import { langCodesStore } from '$lib/stet/stores/LanguagesStore'
@@ -28,25 +29,25 @@
   let turnSettingsStepOn: boolean = false
   // Title and label for breadcrumb for mobile (mobile = anything
   // under sm size according to our use of tailwindcss)
-  let title: string = 'Source Language'
-  let stepLabel: string = '1 of 3'
+  let title: string = $t('stet_source_language')
+  let step: number = 1
   $: {
     if (sourceLangRegExp.test($page.url.pathname)) {
       turnSourceLangStepOn = true
-      title = 'Source Language'
-      stepLabel = '1 of 3'
+      title = $t('stet_source_language')
+      step = 1
     } else if (targetLangRegExp.test($page.url.pathname)) {
       turnSourceLangStepOn = true
       turnTargetLangStepOn = true
       turnSettingsStepOn = false
-      title = 'Target Language'
-      stepLabel = '2 of 3'
+      title = $t('stet_target_language')
+      step = 2
     } else if (settingsRegExp.test($page.url.pathname)) {
       turnSourceLangStepOn = true
       turnTargetLangStepOn = true
       turnSettingsStepOn = true
-      title = 'Review'
-      stepLabel = '3 of 3'
+      title = $t('common_review')
+      step = 3
     }
   }
 </script>
@@ -56,7 +57,7 @@
   <!-- if isMobile -->
   <MobileBreadcrumb
     {title}
-    {stepLabel}
+    {step}
     {turnSourceLangStepOn}
     {turnTargetLangStepOn}
     {turnSettingsStepOn}

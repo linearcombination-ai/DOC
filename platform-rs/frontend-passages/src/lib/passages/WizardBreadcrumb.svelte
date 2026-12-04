@@ -1,4 +1,5 @@
 <script lang="ts">
+  import { t } from '$lib/l10n'
   import { goto } from '$app/navigation'
   import { page, navigating } from '$app/stores'
   import { resetStores, langRegExp, passagesRegExp, settingsRegExp } from '$lib/passages/utils'
@@ -21,25 +22,25 @@
   let turnSettingsStepOn: boolean = false
   // Title and label for breadcrumb for mobile (mobile = anything
   // under sm size according to our use of tailwindcss)
-  let title: string = 'Language'
-  let stepLabel: string = '1 of 3'
+  let title: string = $t('passages_language')
+  let step: number = 1
   $: {
     if (langRegExp.test($page.url.pathname)) {
       turnLangStepOn = true
-      title = 'Language'
-      stepLabel = '1 of 3'
+      title = $t('passages_language')
+      step = 1
     } else if (passagesRegExp.test($page.url.pathname)) {
       turnLangStepOn = true
       turnPassagesStepOn = true
       turnSettingsStepOn = false
-      title = 'Passages'
-      stepLabel = '2 of 3'
+      title = $t('passages_passages')
+      step = 2
     } else if (settingsRegExp.test($page.url.pathname)) {
       turnLangStepOn = true
       turnPassagesStepOn = true
       turnSettingsStepOn = true
-      title = 'Review'
-      stepLabel = '3 of 3'
+      title = $t('common_review')
+      step = 3
     }
   }
 </script>
@@ -49,7 +50,7 @@
   <!-- if isMobile -->
   <MobileBreadcrumb
     {title}
-    {stepLabel}
+    {step}
     {turnLangStepOn}
     {turnPassagesStepOn}
     {turnSettingsStepOn}

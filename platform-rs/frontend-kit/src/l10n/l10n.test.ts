@@ -1,0 +1,284 @@
+// The message loader of the kit (run by `npm run test:unit` in frontend-stet, whose vitest config includes the kit): per-string fallback, ICU plurals and
+// placeholders, the real catalog files of the Rust crate doc-l10n, the choice of a language, the stored choice, <html lang dir>, a change without a reload.
+import { describe, expect, it } from 'vitest'
+import { get } from 'svelte/store'
+import { createL10n } from './createL10n'
+import { directionOf, formatMessage, matchLanguage, readStored, STORAGE_KEY, translator, writeStored } from './messages'
+import { TASK_STATE_IDS, taskStateText } from './taskStates'
+import common from '$catalog/common/en.json'
+import passages from '$catalog/passages/en.json'
+import stet from '$catalog/stet/en.json'
+import commonFr from '$catalog/common/draft/fr.json'
+import passagesFr from '$catalog/passages/draft/fr.json'
+import stetFr from '$catalog/stet/draft/fr.json'
+
+const en = { a_one: 'Back', a_two: '{n, plural, =0 {no items} one {# item} other {# items}} selected', a_three: 'Hello {name}', a_four: "Reviewers' Guide, {x} 'quoted'" }
+
+describe('per string, English is the fallback', () => {
+  it('uses the language\'s message when there is one, English when there is not', () => {
+    const t = translator(en, { a_one: 'Retour' }, 'fr')
+    expect(t('a_one')).toBe('Retour')
+    expect(t('a_three', { name: 'Ann' })).toBe('Hello Ann')
+  })
+
+  it('falls back to English for a message that does not parse or cannot be filled, and to the id for an unknown id', () => {
+    const t = translator(en, { a_one: '{broken', a_three: 'Bonjour {nom}' }, 'fr')
+    expect(t('a_one')).toBe('Back')
+    expect(t('a_three', { name: 'Ann' })).toBe('Hello Ann') // the translation asks for `nom`, which is not passed
+    expect(t('nope' as 'a_one')).toBe('nope')
+  })
+
+  it('English alone (no served catalog) is the English text', () => {
+    const t = translator(en, null, 'en')
+    expect(t('a_one')).toBe('Back')
+  })
+
+  it('reads ICU the way the Rust engine does: plural by the language\'s rules, =0, #, quotes', () => {
+    const t = translator(en, null, 'en')
+    expect([0, 1, 2].map((n) => t('a_two', { n }))).toEqual(['no items selected', '1 item selected', '2 items selected'])
+    expect(t('a_four', { x: 'y' })).toBe("Reviewers' Guide, y 'quoted'")
+    const ru = '{n, plural, one {# книга} few {# книги} many {# книг} other {# книги}}'
+    expect([1, 2, 5, 21].map((n) => formatMessage(ru, 'ru', { n }))).toEqual(['1 книга', '2 книги', '5 книг', '21 книга'])
+    const hi = translator(en, { a_two: '{n, plural, one {# आइटम} other {# आइटम}}' }, 'hi')
+    expect(hi('a_two', { n: 2 })).toBe('2 आइटम')
+  })
+
+  it('a bad language tag never throws', () => {
+    expect(translator(en, { a_one: 'x' }, 'not a tag!!')('a_one')).toBe('x')
+  })
+})
+
+describe('the real catalog files', () => {
+  const english = { ...common, ...passages, ...stet } as Record<string, string>
+  const french = { ...commonFr, ...passagesFr, ...stetFr } as Record<string, string>
+  // the arguments of a message (a plural's branches hold words, not placeholders)
+  const names = (s: string) => [...s.matchAll(/plural/.test(s) ? /\{(\w+), plural/g : /\{(\w+)\}/g)].map((m) => m[1]).filter((n): n is string => !!n)
+
+  it('formats every English message with the values its placeholders ask for', () => {
+    const t = translator(english, null, 'en')
+    for (const [id, text] of Object.entries(english)) {
+      const values = Object.fromEntries(names(text).map((n) => [n, n === 'count' || n === 'current' || n === 'total' ? 2 : 'x']))
+      expect(() => t(id, values), id).not.toThrow()
+      expect(t(id, values), id).not.toBe(id)
+    }
+  })
+
+  it('formats every French draft: the same ids, the same placeholders', () => {
+    expect(Object.keys(french).sort()).toEqual(Object.keys(english).sort())
+    const t = translator(english, french, 'fr')
+    for (const [id, text] of Object.entries(french)) {
+      expect(new Set(names(text)), id).toEqual(new Set(names(english[id] ?? '')))
+      const values = Object.fromEntries(names(text).map((n) => [n, n === 'count' ? 2 : 'x']))
+      expect(formatMessage(text, 'fr', values), id).not.toBeNull()
+      expect(t(id, values), id).toBe(formatMessage(text, 'fr', values)) // the draft is what is shown (a cognate may equal the English)
+    }
+  })
+
+  it('writes the English the pages showed before the catalog existed', () => {
+    const t = translator(english, null, 'en')
+    expect(t('common_step_of', { current: 2, total: 3 })).toBe('Step 2 of 3')
+    expect(t('passages_items_hidden', { count: 4 })).toBe('(4) items hidden')
+    expect([0, 1, 2].map((count) => t('passages_loading_books', { count }))).toEqual([
+      'Acquiring and analyzing books available for language chosen, please be patient',
+      'Acquiring and analyzing books available for language chosen, please be patient',
+      'Acquiring and analyzing books available for languages chosen, please be patient'
+    ])
+    expect(t('passages_loading_ot_rg', { group: 'RG3' })).toBe('Acquiring and loading OT survey RG3 passages, please be patient')
+    expect(t('common_email_will_be_sent', { email: 'a@b.c' })).toBe('A copy of your file will be sent to a@b.c when it is ready.')
+    expect(t('passages_add_nt_rg')).toBe("Add NT Survey Reviewers' Guide (RG) Passages")
+    expect(t('common_error_failed')).toBe(
+      "We're sorry. An error occurred. The document you requested may not yet be supported or we may have experienced an internal problem which we'll investigate. Please try another document request."
+    )
+  })
+
+  it('knows every phrase of a job state, and shows an unknown one as it came', () => {
+    const t = translator(english, null, 'en')
+    for (const [phrase, id] of Object.entries(TASK_STATE_IDS)) expect(taskStateText(phrase, t), id).toBe(phrase)
+    expect(taskStateText('SOMETHING NEW', t)).toBe('SOMETHING NEW')
+    expect(taskStateText('Locating assets', translator(english, french, 'fr'))).toBe('Recherche des ressources')
+  })
+})
+
+describe('which language', () => {
+  const offered = ['en', 'es-419', 'fr', 'hi', 'id', 'ne', 'nl']
+  it('matches the full tag, then the language, then any tag of the language', () => {
+    expect(matchLanguage(['fr-CA', 'en'], offered)).toBe('fr')
+    expect(matchLanguage(['es-MX'], offered)).toBe('es-419')
+    expect(matchLanguage(['es-419'], offered)).toBe('es-419')
+    expect(matchLanguage(['de', 'nl-BE'], offered)).toBe('nl')
+    expect(matchLanguage(['de', 'pt'], offered)).toBeNull()
+    expect(matchLanguage([], offered)).toBeNull()
+  })
+  it('stays English when English comes first among the reader\'s languages', () => {
+    expect(matchLanguage(['en-GB', 'fr'], offered)).toBeNull()
+  })
+  it('reads the direction of the language, or of its script', () => {
+    expect(['en', 'es-419', 'fr', 'hi', 'id', 'ne', 'nl'].map(directionOf)).toEqual(Array(7).fill('ltr'))
+    expect(['ar', 'fa', 'he', 'ur', 'ps-AF', 'pa-Arab', 'ku-Arab'].map(directionOf)).toEqual(Array(7).fill('rtl'))
+    expect(directionOf('ur-Latn')).toBe('ltr')
+  })
+})
+
+describe('the stored choice', () => {
+  it('is read and written, and a blocked storage never throws', () => {
+    const memory = new Map<string, string>()
+    const storage = { getItem: (k: string) => memory.get(k) ?? null, setItem: (k: string, v: string) => void memory.set(k, v) }
+    expect(readStored(storage)).toBeNull()
+    writeStored(storage, 'fr')
+    expect(readStored(storage)).toBe('fr')
+    expect(memory.get(STORAGE_KEY)).toBe('fr')
+    const blocked = {
+      getItem: () => {
+        throw new Error('blocked')
+      },
+      setItem: () => {
+        throw new Error('quota')
+      }
+    }
+    expect(readStored(blocked)).toBeNull()
+    expect(() => writeStored(blocked, 'fr')).not.toThrow()
+    expect(readStored(null)).toBeNull()
+  })
+})
+
+// ---------------------------------------------------------------- the app's instance, with a fake server
+
+type Served = { requested: string; language: string; approval: string; version: string; messages: Record<string, string> }
+
+function fakeServer(languages: { code: string; name: string }[], catalogs: Record<string, Record<string, string>>, calls: string[] = []) {
+  const fetchImpl = (async (input: string | URL | Request) => {
+    const url = String(input)
+    calls.push(url)
+    const json = (body: unknown, ok = true) => ({ ok, json: async () => body }) as Response
+    if (url.endsWith('/l10n/web/languages')) return json({ approval: 'draft', languages })
+    const code = decodeURIComponent(url.split('/l10n/web/catalog/')[1] ?? '')
+    const messages = catalogs[code]
+    if (!messages) return json({ requested: code, language: 'en', approval: 'draft', version: '00000000', messages: {} } satisfies Served)
+    return json({ requested: code, language: code, approval: 'draft', version: 'abcdef12', messages } satisfies Served)
+  }) as typeof fetch
+  return fetchImpl
+}
+
+const LANGS = [
+  { code: 'en', name: 'English' },
+  { code: 'fr', name: 'Français' },
+  { code: 'nl', name: 'Nederlands' }
+]
+
+function app(over: Partial<Parameters<typeof createL10n<'a_one' | 'a_three'>>[0]> = {}) {
+  const memory = new Map<string, string>()
+  const storage = { getItem: (k: string) => memory.get(k) ?? null, setItem: (k: string, v: string) => void memory.set(k, v) } as Storage
+  const documentElement = { lang: 'en', dir: 'ltr' }
+  const l10n = createL10n({
+    english: { a_one: 'Back', a_three: 'Hello {name}' },
+    apiBase: 'http://api.test/',
+    fetch: fakeServer(LANGS, { fr: { a_one: 'Retour' }, nl: { a_one: 'Terug', a_three: 'Hallo {name}' } }),
+    storage,
+    document: { documentElement } as unknown as Document,
+    navigatorLanguages: ['en'],
+    ...over
+  })
+  return { l10n, memory, storage, documentElement }
+}
+
+describe('the language of an app', () => {
+  it('is English before anything is asked, with just English offered', () => {
+    const { l10n } = app()
+    expect(get(l10n.language)).toBe('en')
+    expect(get(l10n.t)('a_one')).toBe('Back')
+    expect(get(l10n.languages)).toEqual([{ code: 'en', name: 'English' }])
+  })
+
+  it('follows the browser\'s language when nothing is stored, per string, and sets <html lang dir>', async () => {
+    const { l10n, documentElement } = app({ navigatorLanguages: ['fr-CA'] })
+    await l10n.init()
+    expect(get(l10n.languages).map((l) => l.code)).toEqual(['en', 'fr', 'nl'])
+    expect(get(l10n.language)).toBe('fr')
+    expect(get(l10n.t)('a_one')).toBe('Retour')
+    expect(get(l10n.t)('a_three', { name: 'Ann' })).toBe('Hello Ann') // missing in the fr catalog: English
+    expect(documentElement).toEqual({ lang: 'fr', dir: 'ltr' })
+  })
+
+  it('stays English for a browser language the server does not offer', async () => {
+    const { l10n, documentElement } = app({ navigatorLanguages: ['de'] })
+    await l10n.init()
+    expect(get(l10n.language)).toBe('en')
+    expect(documentElement.lang).toBe('en')
+  })
+
+  it('prefers the stored choice, changes language without a reload and stores the new choice', async () => {
+    const { l10n, memory, documentElement } = app({ navigatorLanguages: ['fr'] })
+    memory.set(STORAGE_KEY, 'nl')
+    await l10n.init()
+    expect(get(l10n.t)('a_three', { name: 'Ann' })).toBe('Hallo Ann')
+    let seen = ''
+    const stop = l10n.t.subscribe((t) => (seen = t('a_one')))
+    await l10n.setLanguage('fr')
+    expect(seen).toBe('Retour') // the same subscription saw it: no new page
+    expect(memory.get(STORAGE_KEY)).toBe('fr')
+    expect(documentElement.lang).toBe('fr')
+    await l10n.setLanguage('en')
+    expect(seen).toBe('Back')
+    expect(memory.get(STORAGE_KEY)).toBe('en')
+    stop()
+  })
+
+  it('an explicit choice of English is kept over the browser\'s language', async () => {
+    const { l10n, memory } = app({ navigatorLanguages: ['fr'] })
+    memory.set(STORAGE_KEY, 'en')
+    await l10n.init()
+    expect(get(l10n.language)).toBe('en')
+  })
+
+  it('ignores a stored language the server no longer offers (the approval switch was turned back)', async () => {
+    const { l10n, memory } = app({ navigatorLanguages: ['en'] })
+    memory.set(STORAGE_KEY, 'hi')
+    await l10n.init()
+    expect(get(l10n.language)).toBe('en')
+    expect(memory.get(STORAGE_KEY)).toBe('hi') // not erased: it applies again when the server offers it
+  })
+
+  it('is English when the server cannot be reached, and when it has nothing for the language', async () => {
+    const down = (async () => {
+      throw new Error('offline')
+    }) as typeof fetch
+    const { l10n } = app({ fetch: down, navigatorLanguages: ['fr'] })
+    await l10n.init()
+    expect(get(l10n.language)).toBe('en')
+    expect(get(l10n.languages)).toEqual([{ code: 'en', name: 'English' }])
+    const { l10n: b } = app({ fetch: fakeServer(LANGS, {}) })
+    await b.setLanguage('fr')
+    expect(get(b.language)).toBe('en')
+  })
+
+  it('a later choice wins over an earlier one that is still on its way', async () => {
+    let release: () => void = () => {}
+    const gate = new Promise<void>((r) => (release = r))
+    const inner = fakeServer(LANGS, { fr: { a_one: 'Retour' }, nl: { a_one: 'Terug' } })
+    const slowFr = (async (input: string | URL | Request) => {
+      if (String(input).endsWith('/fr')) await gate
+      return inner(input)
+    }) as typeof fetch
+    const { l10n } = app({ fetch: slowFr })
+    const first = l10n.setLanguage('fr')
+    await l10n.setLanguage('nl')
+    release()
+    await first
+    expect(get(l10n.language)).toBe('nl')
+    expect(get(l10n.t)('a_one')).toBe('Terug')
+  })
+
+  it('asks the API at the address it was given, once for the list and once for the stored language, in parallel', async () => {
+    const calls: string[] = []
+    const { l10n, memory } = app({ fetch: fakeServer(LANGS, { fr: { a_one: 'Retour' } }, calls) })
+    memory.set(STORAGE_KEY, 'fr')
+    await l10n.init()
+    expect(calls.sort()).toEqual(['http://api.test/l10n/web/catalog/fr', 'http://api.test/l10n/web/languages'])
+  })
+
+  it('works with no storage and no document (server-side rendering, a blocked browser)', async () => {
+    const { l10n } = app({ storage: null, document: null, navigatorLanguages: ['nl'] })
+    await l10n.init()
+    expect(get(l10n.t)('a_one')).toBe('Terug')
+  })
+})

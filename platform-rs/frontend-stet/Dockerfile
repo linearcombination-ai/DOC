@@ -11,6 +11,8 @@ COPY frontend-kit/ /app/frontend-kit/
 COPY contract/stet-openapi.json /app/contract/stet-openapi.json
 # the message catalog of doc-l10n, read by src/lib/l10n.test.ts (svelte-check types the JSON imports)
 COPY crates/doc-l10n/catalog/en.json /app/crates/doc-l10n/catalog/en.json
+# the web message catalog of doc-l10n (the English of the `common` and `stet` areas is compiled into the pages through the $catalog alias; the drafts are read by the kit's unit tests)
+COPY crates/doc-l10n/catalog/web /app/crates/doc-l10n/catalog/web
 COPY crates/doc-l10n/tests/fixtures/sefer_style /app/crates/doc-l10n/tests/fixtures/sefer_style
 RUN npm run check
 RUN npm run build

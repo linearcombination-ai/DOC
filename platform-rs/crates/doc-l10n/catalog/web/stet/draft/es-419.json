@@ -1,0 +1,10 @@
+{
+  "stet_increase_line_spacing": "Duplicar el interlineado para dejar espacio para escribir entre las líneas",
+  "stet_optional_settings": "Ajustes opcionales",
+  "stet_select_source_language": "Selecciona el idioma de origen",
+  "stet_select_target_language": "Selecciona el idioma de destino",
+  "stet_selections_empty_source": "Tus selecciones aparecerán aquí cuando elijas un idioma de origen",
+  "stet_selections_empty_target": "Tus selecciones aparecerán aquí cuando elijas un idioma de destino",
+  "stet_source_language": "Idioma de origen",
+  "stet_target_language": "Idioma de destino"
+}

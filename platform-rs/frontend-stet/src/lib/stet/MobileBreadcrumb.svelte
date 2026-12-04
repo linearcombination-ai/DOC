@@ -1,4 +1,5 @@
 <script lang="ts">
+  import { t } from '$lib/l10n'
   import { PUBLIC_MAX_LANGUAGES } from '$env/static/public'
   import { page, navigating } from '$app/stores'
   import BackButton from '$kit/BackButton.svelte'
@@ -13,7 +14,7 @@
   import RightArrowIcon from '$kit/RightArrowIcon.svelte'
 
   export let title: string
-  export let stepLabel: string
+  export let step: number
   export let turnSourceLangStepOn: boolean
   export let turnTargetLangStepOn: boolean
   export let turnSettingsStepOn: boolean
@@ -30,7 +31,7 @@
   <!-- mobile only page title -->
   <div>
     <h3 class="text-xl text-[#015AD9]">{title}</h3>
-    <h4 class="text-xl text-[#33445C]">Step {stepLabel}</h4>
+    <h4 class="text-xl text-[#33445C]">{$t('common_step_of', { current: step, total: 3 })}</h4>
   </div>
   <div class="flex items-center">
     <!-- back button logic -->

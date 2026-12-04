@@ -1,0 +1,10 @@
+{
+  "stet_increase_line_spacing": "Gandakan spasi baris agar ada ruang untuk menulis di antara baris",
+  "stet_optional_settings": "Pengaturan opsional",
+  "stet_select_source_language": "Pilih bahasa sumber",
+  "stet_select_target_language": "Pilih bahasa sasaran",
+  "stet_selections_empty_source": "Pilihan Anda akan muncul di sini setelah bahasa sumber dipilih",
+  "stet_selections_empty_target": "Pilihan Anda akan muncul di sini setelah bahasa sasaran dipilih",
+  "stet_source_language": "Bahasa sumber",
+  "stet_target_language": "Bahasa sasaran"
+}

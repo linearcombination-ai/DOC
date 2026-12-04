@@ -12,7 +12,11 @@ const config = {
     appDir: '_stet_app',
     alias: {
       // the thin kit shared with DOC's look (presentational components only: props and slots, no store, no fetch)
-      $kit: '../frontend-kit/src'
+      $kit: '../frontend-kit/src',
+      // the English message files of the platform's web catalog (docs/L10N.md): the same files the Rust crate doc-l10n serves the translations of
+      $catalog: '../crates/doc-l10n/catalog/web',
+      // the kit sits outside this package, so a bare import in the kit would be looked for beside the kit, where there is no node_modules: point it at ours
+      'intl-messageformat': './node_modules/intl-messageformat'
     }
   }
 }

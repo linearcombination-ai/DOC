@@ -1,4 +1,5 @@
 <script lang="ts">
+  import { t } from '$lib/l10n'
   import { onMount } from 'svelte'
   import { addBibleReference, removeBibleReference } from '$lib/passages/stores/PassagesStore'
   import { langCodesStore } from '$lib/passages/stores/LanguagesStore'
@@ -124,7 +125,7 @@
       for="add-stet-passages-checkbox"
       class="pl-1 text-xl text-[#33445C] {isLoadingStetPassages || stetSuccessMessage
         ? 'text-gray-400'
-        : ''}">Add STET Passages</label
+        : ''}">{$t('passages_add_stet')}</label
     >
     <div class="loader-container">
       {#if isLoadingStetPassages}

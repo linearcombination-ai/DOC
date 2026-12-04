@@ -2,6 +2,7 @@
 *
 !frontend-passages
 !frontend-kit
+!crates/doc-l10n/catalog/web
 !contract/passages-openapi.json
 frontend-passages/node_modules
 frontend-passages/.svelte-kit

@@ -1,0 +1,10 @@
+{
+  "stet_increase_line_spacing": "पंक्तियों के बीच लिखने की जगह के लिए पंक्ति-अंतराल दोगुना करें",
+  "stet_optional_settings": "वैकल्पिक सेटिंग",
+  "stet_select_source_language": "स्रोत भाषा चुनें",
+  "stet_select_target_language": "लक्ष्य भाषा चुनें",
+  "stet_selections_empty_source": "स्रोत भाषा चुनते ही आपके चयन यहाँ दिखाई देंगे",
+  "stet_selections_empty_target": "लक्ष्य भाषा चुनते ही आपके चयन यहाँ दिखाई देंगे",
+  "stet_source_language": "स्रोत भाषा",
+  "stet_target_language": "लक्ष्य भाषा"
+}

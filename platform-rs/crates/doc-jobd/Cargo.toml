@@ -14,6 +14,7 @@ doc-passages-handler = { path = "../doc-passages-handler" }
 doc-passages = { path = "../doc-passages" }
 doc-passages-svc = { path = "../doc-passages-svc" }
 doc-stet-svc = { path = "../doc-stet-svc" }
+doc-l10n-svc = { path = "../doc-l10n-svc" }
 doc-stet = { path = "../doc-stet" }
 doc-stet-handler = { path = "../doc-stet-handler" }
 doc-shell = { path = "../doc-shell" }

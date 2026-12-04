@@ -1,0 +1,10 @@
+{
+  "stet_increase_line_spacing": "Doubler l'interligne pour laisser de la place pour écrire entre les lignes",
+  "stet_optional_settings": "Paramètres facultatifs",
+  "stet_select_source_language": "Sélectionnez la langue source",
+  "stet_select_target_language": "Sélectionnez la langue cible",
+  "stet_selections_empty_source": "Vos sélections apparaîtront ici dès qu'une langue source sera choisie",
+  "stet_selections_empty_target": "Vos sélections apparaîtront ici dès qu'une langue cible sera choisie",
+  "stet_source_language": "Langue source",
+  "stet_target_language": "Langue cible"
+}

@@ -1,4 +1,5 @@
 <script lang="ts">
+  import { t } from '$lib/l10n'
   import { addBibleReference, addAvailableBibleReference } from '$lib/passages/stores/PassagesStore'
   import { langCodesStore, langCountStore } from '$lib/passages/stores/LanguagesStore'
   import type { BibleReference } from '$lib/passages/models'
@@ -82,17 +83,17 @@
   $: buttonEnabled = Boolean(selectedBookCode && selectedChapter && verseReference)
 </script>
 
-<div class="ml-2 mt-4 block text-xl font-bold text-[#33445C]">Other Passages</div>
+<div class="ml-2 mt-4 block text-xl font-bold text-[#33445C]">{$t('passages_other_passages')}</div>
 <div id="add-other-passages" class="ml-2 flex items-center">
   <div class="mr-2">
-    <label for="book" class="block text-sm font-medium text-gray-700">Bible Book</label>
+    <label for="book" class="block text-sm font-medium text-gray-700">{$t('passages_bible_book')}</label>
     <select
       id="book"
       class="mt-1 block w-full rounded-md border-gray-300 shadow-sm focus:border-indigo-500 focus:ring-indigo-500 sm:text-sm"
       on:change={handleBookChange}
       bind:value={selectedBookCode}
     >
-      <option value="" disabled selected>Choose a book</option>
+      <option value="" disabled selected>{$t('passages_choose_book')}</option>
       {#each bookCodesAndNamesLang0 as [code, name]}
         <option value={code}>{name}</option>
       {/each}
@@ -102,7 +103,7 @@
     </select>
   </div>
   <div class="mr-2">
-    <label for="chapter" class="block text-sm font-medium text-gray-700">Chapter</label>
+    <label for="chapter" class="block text-sm font-medium text-gray-700">{$t('passages_chapter')}</label>
     <select
       id="chapter"
       class="mt-1 block w-full rounded-md border-gray-300 shadow-sm focus:border-indigo-500 focus:ring-indigo-500 sm:text-sm"
@@ -110,7 +111,7 @@
       value={selectedChapter}
       disabled={!selectedBookCode || !chaptersForSelectedBook.length}
     >
-      <option value="" disabled selected>Choose a chapter</option>
+      <option value="" disabled selected>{$t('passages_choose_chapter')}</option>
       {#each chaptersForSelectedBook as chapter}
         <option value={String(chapter)} selected={String(chapter) === selectedChapter}>
           {chapter}
@@ -119,11 +120,11 @@
     </select>
   </div>
   <div class="mr-2">
-    <label for="verses" class="block text-sm font-medium text-gray-700">Verse(s)</label>
+    <label for="verses" class="block text-sm font-medium text-gray-700">{$t('passages_verses')}</label>
     <input
       id="verses"
       type="text"
-      placeholder="e.g., 1,2,5-7,20"
+      placeholder={$t('passages_verses_example')}
       class="mt-1 block w-full rounded-md border-2 border-blue-500 shadow-sm focus:border-indigo-600 focus:ring focus:ring-indigo-200 sm:text-sm"
       on:input={handleVerseInput}
       bind:value={verseReference}
@@ -138,7 +139,7 @@
     on:click={addPassage}
     disabled={!buttonEnabled}
   >
-    Add Passage
+    {$t('passages_add_passage')}
   </button>
   <div class="loader-container">
     {#if passageSuccessMessage}
