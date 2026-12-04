@@ -30,7 +30,10 @@ def catalog():
 def pick(rows):
     out, seen = [], set()
     for r in rows:
-        t, l = r["content"]["resource_type"], r["content"]["language"]["ietf_code"]
+        c = r.get("content") or {}
+        if not c.get("language"):
+            continue
+        t, l = c.get("resource_type"), c["language"]["ietf_code"]
         if t in BIBLE:
             if l not in SAMPLE or (l, t) in seen:
                 continue

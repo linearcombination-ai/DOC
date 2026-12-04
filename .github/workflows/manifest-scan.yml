@@ -15,7 +15,7 @@ jobs:
     steps:
       - uses: actions/checkout@v4
       - run: pip install pyyaml
-      - run: python3 platform-rs/ci/manifest_scan.py "$RUNNER_TEMP/manifests.jsonl" 2>&1 | tee "$RUNNER_TEMP/scan.log"
+      - run: set -o pipefail; python3 platform-rs/ci/manifest_scan.py "$RUNNER_TEMP/manifests.jsonl" 2>&1 | tee "$RUNNER_TEMP/scan.log"
       - uses: actions/upload-artifact@v4
         with:
           name: manifests
