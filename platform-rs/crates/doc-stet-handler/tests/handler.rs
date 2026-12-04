@@ -110,8 +110,14 @@ fn handler<A: Acquirer>(dir: &std::path::Path, compat: Compat, git: A) -> StetHa
     handler_with(dir, compat, git, None)
 }
 
+/// The tests of the handler's own fallback and of the empty-column notice run with the offer list as DOC has it (`offer_needs_verse_text: false`): those are the cases the handler's
+/// own check is the safety net for.
 fn handler_with<A: Acquirer>(dir: &std::path::Path, compat: Compat, git: A, email: Option<EmailConfig>) -> StetHandler<FakeCatalog, A, MemStore> {
-    let app = Arc::new(App::new(FakeCatalog, git, Arc::new(NoNames), AppConfig::default()));
+    handler_offering(dir, compat, git, email, false)
+}
+
+fn handler_offering<A: Acquirer>(dir: &std::path::Path, compat: Compat, git: A, email: Option<EmailConfig>, offer_needs_verse_text: bool) -> StetHandler<FakeCatalog, A, MemStore> {
+    let app = Arc::new(App::new(FakeCatalog, git, Arc::new(NoNames), AppConfig { offer_needs_verse_text, ..AppConfig::default() }));
     StetHandler {
         app,
         store: Arc::new(MemStore::new()),
@@ -614,5 +620,23 @@ async fn a_ulb_with_no_verse_text_gives_way_to_the_regular_resource_and_a_ulb_wi
         let message = chosen["message"].as_str().unwrap();
         assert!(message.contains(&format!("{tag} resource")) && message.contains(how), "{lang}: {message}");
         assert!(!findings.iter().any(|f| f["code"] == "usfm_not_found" && f["lang"] == lang), "{lang}: {findings:?}");
+    }
+}
+
+/// With the offer list as the platform has it (a USFM type whose files have no verse text is not offered), gu's target column is read from the Regular resource, DOC's choice over
+/// that offer, with no notice; hi keeps its ULB.
+#[tokio::test]
+async fn an_empty_ulb_is_not_offered_so_the_regular_resource_is_the_choice_from_the_start() {
+    for (lang, want, tag) in [("gu", "gu-reg", "reg"), ("hi", "hi-ulb", "ulb")] {
+        let dir = tempfile::tempdir().unwrap();
+        let h = handler_offering(dir.path(), Compat::as_built(), FakeGit(Arc::new(AtomicUsize::new(0))), None, true);
+        let key = h.make(noop, &payload("en", lang), &run()).await.unwrap();
+        let (job, findings) = read(dir.path(), &key);
+        let entries = job["entries"].as_array().unwrap();
+        assert!(entries.iter().any(|e| e["passage_entries"].as_array().unwrap().iter().any(|p| p["target_text"].as_str().unwrap_or("").contains(&format!("{want} JHN 3:16")))), "{lang}: the target is read from {want}");
+        assert!(job.get("empty_verse_languages").is_none() && !findings.iter().any(|f| f["code"] == "no_verse_text_notice"), "{lang}: no notice");
+        let chosen = findings.iter().find(|f| f["code"] == "resource_type_chosen" && f["lang"] == lang).unwrap_or_else(|| panic!("{findings:?}"));
+        let message = chosen["message"].as_str().unwrap();
+        assert!(message.contains(&format!("{tag} resource")) && message.contains("DOC's choice"), "{lang}: {message}");
     }
 }

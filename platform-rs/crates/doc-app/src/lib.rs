@@ -45,11 +45,13 @@ pub struct AppConfig {
     pub augmented_failure_memory: Duration,
     /// How `Fixed` mode treats the book names translators wrote: kept as written (default) or normalised the way DOC does.
     pub name_rule: booklist::NameRule,
+    /// The offer list of resource types hides a USFM type whose cloned files have no verse text (the deliberate difference from DOC, `restypes::TextCheck`). `false`: DOC's rule, a type is offered when its files exist.
+    pub offer_needs_verse_text: bool,
 }
 
 impl Default for AppConfig {
     fn default() -> Self {
-        AppConfig { default_mode: Mode::AsBuilt, request_deadline: Duration::from_secs(300), as_built_failure_memory: Duration::from_secs(180), augmented_wait: Duration::from_secs(20), augmented_failure_memory: Duration::from_secs(60), name_rule: booklist::NameRule::Written }
+        AppConfig { default_mode: Mode::AsBuilt, request_deadline: Duration::from_secs(300), as_built_failure_memory: Duration::from_secs(180), augmented_wait: Duration::from_secs(20), augmented_failure_memory: Duration::from_secs(60), name_rule: booklist::NameRule::Written, offer_needs_verse_text: true }
     }
 }
 
@@ -375,6 +377,7 @@ impl<C: Catalog, A: Acquirer> App<C, A> {
         let (ws, versions) = self.workspace(&refs, deadline, &mut findings).await;
         // the offer hides a USFM type whose cloned files have no verse text (a deliberate difference from DOC; `restypes::TextCheck`); probes are remembered per cloned version
         let mut check = restypes::TextCheck::default();
+        let checking = self.cfg.offer_needs_verse_text;
         {
             let cache = self.text_probes.lock().unwrap_or_else(|e| e.into_inner());
             for (segment, version) in &versions {
@@ -385,7 +388,7 @@ impl<C: Catalog, A: Acquirer> App<C, A> {
         }
         let (refs_c, mode_c) = (refs.clone(), mode);
         let started = Instant::now();
-        let joined = tokio::task::spawn_blocking(move || restypes::get_resource_types_checked(&refs_c, &codes, &ws, mode_c, Some(&check))).await;
+        let joined = tokio::task::spawn_blocking(move || restypes::get_resource_types_checked(&refs_c, &codes, &ws, mode_c, checking.then_some(&check))).await;
         let result = joined.map_err(|e| AppError::Internal(format!("resource types task: {e}")))?;
         match result {
             Ok(checked) => {

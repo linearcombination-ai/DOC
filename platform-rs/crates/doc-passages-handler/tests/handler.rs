@@ -79,8 +79,13 @@ impl Acquirer for FakeGit {
     }
 }
 
+/// The tests of the handler's own fallback (a type with no verse text gives way to the next) run with the offer list as DOC has it (`offer_needs_verse_text: false`): that is the case the fallback is the safety net for.
 fn handler_with(dir: &std::path::Path, compat: Compat, git: FakeGit, email: Option<EmailConfig>) -> PassagesHandler<FakeCatalog, FakeGit, MemStore> {
-    let app = Arc::new(App::new(FakeCatalog, git, Arc::new(NoNames), AppConfig::default()));
+    handler_offering(dir, compat, git, email, false)
+}
+
+fn handler_offering(dir: &std::path::Path, compat: Compat, git: FakeGit, email: Option<EmailConfig>, offer_needs_verse_text: bool) -> PassagesHandler<FakeCatalog, FakeGit, MemStore> {
+    let app = Arc::new(App::new(FakeCatalog, git, Arc::new(NoNames), AppConfig { offer_needs_verse_text, ..AppConfig::default() }));
     PassagesHandler {
         app,
         store: Arc::new(MemStore::new()),
@@ -446,4 +451,22 @@ async fn a_language_whose_choice_has_text_is_acquired_once() {
     let git2 = FakeGit(Arc::new(AtomicUsize::new(0)));
     handler(dir2.path(), Compat::as_built(), git2.clone()).make(noop, &two_lang_payload("gu", "es-419"), &run()).await.unwrap();
     assert_eq!(git2.0.load(Ordering::SeqCst), plain + 1, "only the language with no text costs one more acquisition");
+}
+
+/// With the offer list as the platform has it (a USFM type whose files have no verse text is not offered), gu offers only the Regular resource: it is DOC's choice over that
+/// offer, read at once, with no second acquisition and no fallback finding; hi keeps its ULB.
+#[tokio::test]
+async fn an_empty_ulb_is_not_offered_so_the_regular_resource_is_the_choice_from_the_start() {
+    let dir = tempfile::tempdir().unwrap();
+    let h = handler_offering(dir.path(), Compat::as_built(), FakeGit(Arc::new(AtomicUsize::new(0))), None, true);
+    let key = h.make(noop, &two_lang_payload("gu", "hi"), &run()).await.unwrap();
+    let dirs = Dirs::new(dir.path().to_path_buf());
+    let job: Value = serde_json::from_slice(&std::fs::read(job_path(&dirs, &key)).unwrap()).unwrap();
+    let rows = job["rows"].as_array().unwrap();
+    assert!(cell_text(&rows[0]["cells"][0]).contains("gu-reg one"), "{}", cell_text(&rows[0]["cells"][0]));
+    assert!(cell_text(&rows[0]["cells"][1]).contains("hi-ulb one"), "{}", cell_text(&rows[0]["cells"][1]));
+    let findings: Vec<Value> = serde_json::from_slice(&std::fs::read(dirs.findings_path(&key)).unwrap()).unwrap();
+    let chosen = |lang: &str| findings.iter().find(|f| f["code"] == "resource_type_chosen" && f["lang"] == lang).unwrap_or_else(|| panic!("{findings:?}"))["message"].as_str().unwrap().to_string();
+    assert!(chosen("gu").contains("reg resource") && chosen("gu").contains("DOC's choice"), "{}", chosen("gu"));
+    assert!(chosen("hi").contains("ulb resource") && chosen("hi").contains("DOC's choice"), "{}", chosen("hi"));
 }
