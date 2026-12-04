@@ -1,0 +1,24 @@
+# Throwaway evidence job (doc-rs-resource-titles-from-repo): the manifest titles of the resource repositories. Runs only for a commit whose message carries
+# [manifest-scan]; clones nothing permanent, uploads one JSON-lines artifact. Removed when the evidence is in.
+name: manifest-scan
+on:
+  push:
+    branches: [exp/platform-rs]
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  scan:
+    if: ${{ github.event_name == 'workflow_dispatch' || contains(github.event.head_commit.message, '[manifest-scan]') }}
+    runs-on: ubuntu-24.04
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@v4
+      - run: pip install pyyaml
+      - run: python3 platform-rs/ci/manifest_scan.py "$RUNNER_TEMP/manifests.jsonl" 2>&1 | tee "$RUNNER_TEMP/scan.log"
+      - uses: actions/upload-artifact@v4
+        with:
+          name: manifests
+          path: |
+            ${{ runner.temp }}/manifests.jsonl
+            ${{ runner.temp }}/scan.log
