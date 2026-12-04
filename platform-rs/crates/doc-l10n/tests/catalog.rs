@@ -179,17 +179,22 @@ fn the_resource_type_names_are_the_tables_and_every_code_has_one() {
 
 #[test]
 fn drafts_are_files_in_their_own_folder_and_are_never_compiled_in() {
-    // the build reads en.json, gateways.json and the approved STET translations; `catalog/draft/` holds drafts (the bridge notes), which nothing includes
+    // the build reads en.json, gateways.json and the approved STET translations; `catalog/draft/` holds drafts: the bridge notes of the 12 STET languages, which nothing
+    // includes, and the machine drafts of the test round (six languages with a states file), which the build carries but reads only under the approval switch `draft`
     let src = fs::read_to_string(Path::new(env!("CARGO_MANIFEST_DIR")).join("src/lib.rs")).unwrap_or_default();
-    assert!(!src.contains("catalog/draft"), "nothing may include a draft file");
-    assert_eq!(store().languages().len(), 12, "English and the 12 approved STET languages are loaded");
+    let included: Vec<&str> = src.match_indices("include_str!(\"../catalog/draft/").filter_map(|(i, m)| src[i + m.len()..].split('"').next()).collect();
+    let mut included: Vec<&str> = included.into_iter().collect();
+    included.sort_unstable();
+    included.dedup();
+    assert_eq!(included, ["es-419.json", "es-419.states.json", "fr.json", "fr.states.json", "hi.json", "hi.states.json", "id.json", "id.states.json", "ne.json", "ne.states.json", "nl.json", "nl.states.json"], "only the test round's drafts are included");
+    assert_eq!(store().languages().len(), 12, "English and the 12 approved STET languages are loaded; no draft is among them");
     // every draft file parses as a catalog and uses only ids of the English catalog
     let draft = Path::new(env!("CARGO_MANIFEST_DIR")).join("catalog/draft");
     let mut checked = 0;
     if let Ok(read) = fs::read_dir(&draft) {
         for e in read.flatten() {
             let p = e.path();
-            if p.extension().and_then(|x| x.to_str()) != Some("json") {
+            if p.extension().and_then(|x| x.to_str()) != Some("json") || p.to_string_lossy().ends_with(".states.json") {
                 continue;
             }
             let lang = p.file_stem().and_then(|s| s.to_str()).unwrap_or("").to_string();

@@ -112,15 +112,15 @@ pub fn labels_for(labeler: &Labeler, lang: &str) -> Result<StetLabels, StringsEr
     let template = |source: &str| Message::new(source).format(&set.language, &[("label", "{}".into())]).ok();
     let bridge_note = labeler
         .store()
-        .readable(&set.language, "common_bridge_note")
+        .readable_approved(&set.language, "common_bridge_note")
         .and_then(|e| template(e.message.source()))
         .or_else(|| BRIDGE_NOTES.iter().find(|(l, _)| *l == set.language).map(|(_, t)| (*t).to_string()))
         .unwrap_or_else(|| doc_l10n::bridge_note_template().to_string());
     // the notice is outside the group too (an id with the prefix `stet_` would be in it, and a language without it would lose its whole approved set): the approved message of the label language when there is one (none is yet), else English
-    let no_verse_note = labeler
-        .store()
-        .readable(&set.language, "common_stet_no_verse_text")
-        .and_then(|e| Message::new(e.message.source()).format(&set.language, &[("language", "{}".into())]).ok())
+    // (with the approval switch on `draft` a draft of the notice is read too: `Labeler::resolve` has then marked the set and folded the notice into its version, so the cache key follows the text)
+    let notice = labeler.store().readable_kind(&set.language, "common_stet_no_verse_text");
+    let no_verse_note = notice
+        .and_then(|(e, _)| Message::new(e.message.source()).format(&set.language, &[("language", "{}".into())]).ok())
         .unwrap_or_else(|| doc_l10n::fmt("common_stet_no_verse_text", &[("language", "{}".into())]));
     Ok(StetLabels {
         header: set.text("stet_header"),
@@ -186,7 +186,10 @@ mod tests {
             assert_eq!(read("stet_date_format"), live.date_format, "{lang}");
             assert_eq!([read("stet_column_source_reference"), read("stet_column_target_reference"), read("stet_column_status"), read("stet_column_ok")], live.columns.map(str::to_string), "{lang}");
             assert_eq!(d.get("common_bridge_note").map(|t| t.replace("{label}", "{}")).unwrap_or_default(), live.bridge_note, "{lang}");
-            assert_eq!(d.len(), 1, "{lang}: the bridge note and nothing else is a draft");
+            // the drafts of the test round (es-419, fr, id) hold more than the bridge note (the document labels, with their own states file); the other nine hold the bridge note only
+            if !["es-419", "fr", "id"].contains(&lang) {
+                assert_eq!(d.len(), 1, "{lang}: the bridge note and nothing else is a draft");
+            }
         }
     }
 

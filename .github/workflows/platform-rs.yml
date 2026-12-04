@@ -37,6 +37,8 @@ env:
   # There is no Python service and no engine switch: the worker makes the docx with the Rust writer and the PDF with Prince (or the `weasyprint` command).
   # The Python generator (platform-rs/python/docx) is a CI-only oracle: the jobs that dump the writer's inputs (DOC_JOBD_DUMP_PARTS) compare each docx with it
   # part by part afterwards (platform-rs/ci/docx_compare.py).
+  # The compose file's test-round default for the translation drafts is `draft`; every CI job compares documents with DOC's (English, byte for byte), so CI runs `required`.
+  DOC_L10N_APPROVAL: required
   KITCHEN_REF: v0.1.24
   KITCHEN_REPO: https://github.com/WycliffeAssociates/scripture-kitchen
 

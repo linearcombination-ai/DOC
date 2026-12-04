@@ -70,6 +70,10 @@ pub struct LabelSet {
     pub version: String,
     /// The ICU source of each label of the group in [`LabelSet::language`]. Empty when the language is English: English is read from the English catalog.
     pub messages: BTreeMap<String, String>,
+    /// Is any of the words machine-drafted text that no one has approved? Only possible when the approval switch is `draft` ([`crate::Approval`]); the
+    /// version already differs from approved text's, and the findings file says so ([`LabelSet::findings`]).
+    #[serde(default)]
+    pub draft: bool,
 }
 
 fn default_group() -> String {
@@ -112,6 +116,39 @@ impl LabelSet {
     pub fn resource_type_name(&self, code: &str) -> Option<String> {
         crate::resource_type_name(code)?;
         Some(self.text(&format!("doc_resource_name_{}", code.replace('-', "_"))))
+    }
+
+    /// Mark the set as using draft text beyond its own messages (a notice or a note read outside the group), and fold that text into the version so the cache
+    /// key follows it. For an English set (no draft is possible) nothing changes.
+    pub fn note_draft_text(&mut self, texts: &[&str]) {
+        if texts.is_empty() || self.is_english() {
+            return;
+        }
+        use sha2::{Digest, Sha256};
+        let mut hasher = Sha256::new();
+        hasher.update(self.version.as_bytes());
+        for t in texts {
+            hasher.update([0]);
+            hasher.update(b"draft");
+            hasher.update(t.as_bytes());
+        }
+        self.version = hasher.finalize().iter().take(4).map(|b| format!("{b:02x}")).collect();
+        self.draft = true;
+    }
+
+    /// The info finding for a document whose labels are machine-drafted text (`None` when they are not): code `labels_used_draft`. Like `labels_fell_back`, its
+    /// code is free text in the findings file; no contract file changes.
+    pub fn draft_finding(&self, group: Group) -> Option<serde_json::Value> {
+        if !self.draft {
+            return None;
+        }
+        let message = doc_l10n::fmt("finding_labels_used_draft", &[("document", group.document().into()), ("requested", self.requested.as_str().into()), ("language", self.language.as_str().into())]);
+        Some(serde_json::json!({"code": "labels_used_draft", "severity": "info", "lang": self.requested, "label_language": self.language, "message": message}))
+    }
+
+    /// Every finding the labels of a document have: the fallback one, then the draft one.
+    pub fn findings(&self, group: Group) -> Vec<serde_json::Value> {
+        self.finding(group).into_iter().chain(self.draft_finding(group)).collect()
     }
 
     /// The info finding for a document whose labels fell back (`None` when they did not): code `labels_fell_back`, naming the language asked for, the one
@@ -191,7 +228,14 @@ impl Labeler {
         } else {
             store.group(group.prefixes()).into_iter().filter_map(|id| labels.source(id).map(|s| (id.to_string(), s.to_string()))).collect()
         };
-        LabelSet { group: group.document().to_string(), requested: labels.requested().to_string(), language, step: labels.step(), version: labels.version(), messages }
+        let draft = language != "en" && labels.uses_draft();
+        let mut set = LabelSet { group: group.document().to_string(), requested: labels.requested().to_string(), language, step: labels.step(), version: labels.version(), messages, draft };
+        // The notice for a language with no verse text (`common_stet_no_verse_text`) is read outside every group (a language must not lose its approved labels for it), by DOC, Passages
+        // and STET alike. When the approval switch is `draft` and it comes from a draft, the set is marked and its version follows the text, so the cache key does too.
+        if let Some((entry, true)) = store.readable_kind(&set.language, "common_stet_no_verse_text") {
+            set.note_draft_text(&[entry.message.source()]);
+        }
+        set
     }
 
     /// The label set of each of `langs`, keyed by the tag as given (a repeated language once).

@@ -38,6 +38,11 @@ x-core-env: &core-env
   # paragraph styles of a definition are list items and a typed leading bullet is stripped; the captain's calls, rounds 8 and 9); `as_built` is Python exactly; `-bullet_styles` switches the bullets off
   DOC_STET_MODE: ${DOC_STET_MODE:-}
   DOC_STET_COMPAT: ${DOC_STET_COMPAT:-}
+  # TRANSLATION TEST ROUND (captain, 2026-12-04): `draft` lets the documents' words be the machine-drafted translations (catalog/draft/: nl, ne, es-419, fr, hi, id) so several
+  # languages' DOC, Passages and STET documents can be tried by hand. Documents made this way get their own cache key (`_l<8 hex>`) and an info finding (`labels_used_draft`).
+  # TO FLIP IT BACK (approved text only, the platform's real default): `DOC_L10N_APPROVAL=required docker compose up -d` (or put `DOC_L10N_APPROVAL=required` in .env and run `docker compose up -d`);
+  # compose restarts the services whose environment changed and nothing is rebuilt. The code's own default is `required`; CI sets `required` for every job that compares with DOC.
+  DOC_L10N_APPROVAL: ${DOC_L10N_APPROVAL:-draft}
   DOC_JOBD_DUMP_PARTS: ${DOC_JOBD_DUMP_PARTS:-}  # CI only: keep each docx job's inputs (<key>.docx-job.json), the parts and the PDF's HTML beside the documents
   DOC_JOBD_FIXED_CLOCK_UNIX: ${DOC_JOBD_FIXED_CLOCK_UNIX:-}  # TEST HOOK, never in production: seconds since the epoch used instead of the system clock for "generated on" and the copyright year
 

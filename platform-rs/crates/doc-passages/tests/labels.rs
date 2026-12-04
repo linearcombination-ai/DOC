@@ -128,3 +128,38 @@ fn a_fallback_is_an_info_finding_naming_the_language_and_the_step() {
     // English because nothing is approved is a fallback worth saying
     assert_eq!(DocLabels::resolve(&Labeler::shipped(), &request("es-419", None)).findings()[0]["step"], "english");
 }
+
+// ---- the approval switch (`DOC_L10N_APPROVAL=draft`): the machine drafts of the test round ----
+
+fn drafts(on: bool) -> Labeler {
+    Labeler::with_store(doc_l10n::shipped_store(if on { doc_l10n::Approval::Draft } else { doc_l10n::Approval::Required }))
+}
+
+#[test]
+fn with_the_switch_on_a_dutch_document_is_in_the_drafts_with_its_own_key_and_a_finding_and_off_it_is_english() {
+    let compat = Compat::as_built();
+    let r = request("nl", Some("en"));
+    // off: the job and the key of an English document
+    let off = build_job_with(&drafts(false), &r, &built(true), &NOW, &compat);
+    assert_eq!(serde_json::to_string(&off).unwrap(), serde_json::to_string(&build_job(&r, &built(true), &NOW, &compat)).unwrap());
+    assert_eq!(passages_key_with(&drafts(false), &r, &compat), python_key(&r));
+    // on: the drafts' words (the first language's for the document, each column's own bridge note), a key with the words' version, a finding
+    let on = build_job_with(&drafts(true), &r, &built(true), &NOW, &compat);
+    assert_eq!(on.title_text.as_deref(), Some("Bijbelpassages"));
+    assert_eq!(on.header_text, "Bijbelpassages: First/Second");
+    assert_eq!(on.footer_text, "Gegenereerd op 2026-11-26 09:05:07");
+    assert_eq!(notes(&on, 0), [" Tekst van de samengevoegde verzen 3-4."]);
+    assert_eq!(notes(&on, 1), [" Text of the bridge 3-4."], "the second column is English");
+    let version = drafts(true).resolve(Group::Passages, "nl").version;
+    let key = passages_key_with(&drafts(true), &r, &compat);
+    assert!(key.ends_with(&format!("_l{version}")) && key != passages_key_with(&drafts(false), &r, &compat), "{key}");
+    let findings = DocLabels::resolve(&drafts(true), &r).findings();
+    assert_eq!(findings.len(), 1, "{findings:?}");
+    assert_eq!((findings[0]["code"].as_str(), findings[0]["severity"].as_str(), findings[0]["lang"].as_str()), (Some("labels_used_draft"), Some("info"), Some("nl")));
+    // English and a language without a draft are byte-identical under either setting
+    for (a, b) in [("en", None), ("en", Some("ceb")), ("xx", Some("yy"))] {
+        let r = request(a, b);
+        assert_eq!(serde_json::to_string(&build_job_with(&drafts(true), &r, &built(b.is_some()), &NOW, &compat)).unwrap(), serde_json::to_string(&build_job_with(&drafts(false), &r, &built(b.is_some()), &NOW, &compat)).unwrap(), "{a}/{b:?}");
+        assert_eq!(passages_key_with(&drafts(true), &r, &compat), python_key(&r));
+    }
+}

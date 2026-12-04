@@ -132,7 +132,7 @@ pub fn label_findings(sets: &BTreeMap<String, LabelSet>, valid: &doc_request::re
             continue;
         }
         seen.push(&r.lang_code);
-        out.extend(sets.get(r.lang_code.as_str()).and_then(|set| set.finding(Group::Doc)));
+        out.extend(sets.get(r.lang_code.as_str()).into_iter().flat_map(|set| set.findings(Group::Doc)));
     }
     out
 }

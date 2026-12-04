@@ -1,0 +1,23 @@
+# Throwaway evidence job (doc-rs-l10n-draft-round, part 3): do the resource repositories' CONTENT carry a local title? Runs only for a commit whose message carries
+# [title-scan]; clones nothing permanent, uploads one JSON-lines artifact. Removed when the evidence is in.
+name: title-scan
+on:
+  push:
+    branches: [exp/platform-rs]
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  scan:
+    if: ${{ github.event_name == 'workflow_dispatch' || contains(github.event.head_commit.message, '[title-scan]') }}
+    runs-on: ubuntu-24.04
+    timeout-minutes: 40
+    steps:
+      - uses: actions/checkout@v4
+      - run: python3 platform-rs/ci/title_scan.py "$RUNNER_TEMP/titles.jsonl" 2>&1 | tee "$RUNNER_TEMP/scan.log"
+      - uses: actions/upload-artifact@v4
+        with:
+          name: titles
+          path: |
+            ${{ runner.temp }}/titles.jsonl
+            ${{ runner.temp }}/scan.log

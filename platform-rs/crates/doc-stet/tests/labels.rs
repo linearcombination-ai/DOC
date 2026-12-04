@@ -103,3 +103,41 @@ fn the_stet_set_is_judged_on_its_own_group() {
     assert_eq!(labels_for(&l, DOC_INCOMPLETE).unwrap().set.language, DOC_INCOMPLETE);
     assert!(labels_for(&l, "qzz").is_err());
 }
+
+// ---- the approval switch (`DOC_L10N_APPROVAL=draft`) ----
+
+fn drafts(on: bool) -> Labeler {
+    Labeler::with_store(doc_l10n::shipped_store(if on { doc_l10n::Approval::Draft } else { doc_l10n::Approval::Required }))
+}
+
+#[test]
+fn the_switch_leaves_stets_approved_labels_alone_and_a_draft_notice_marks_the_set_and_moves_the_key() {
+    let compat = Compat::as_built();
+    for lang in ["es-419", "fr", "id"] {
+        let (off, on) = (labels_for(&drafts(false), lang).unwrap(), labels_for(&drafts(true), lang).unwrap());
+        // the seven approved labels and the bridge note are as they were (the bridge note stays the approved text or the legacy table, never a draft)
+        assert_eq!((&on.header, &on.footer, &on.date_format, &on.columns, &on.bridge_note), (&off.header, &off.footer, &off.date_format, &off.columns, &off.bridge_note), "{lang}");
+        // off: the English notice and the approved set's key; on: the language's draft notice, a marked set and another version
+        assert_eq!(off.no_verse_note, "No verse text was found for {}, so its verse cells are empty.", "{lang}");
+        assert!(!off.set.draft && on.set.draft, "{lang}");
+        assert_ne!(on.no_verse_note, off.no_verse_note, "{lang}");
+        assert!(on.no_verse_note.contains("{}"), "{lang}: the language's name goes where the placeholder is");
+        assert_ne!(on.set.version, off.set.version, "{lang}: the notice is part of the words the key follows");
+        let r = request(lang, "en");
+        assert_ne!(stet_key_with(&drafts(true), &r, &compat), stet_key_with(&drafts(false), &r, &compat), "{lang}");
+        assert_eq!(on.set.findings(Group::Stet).len(), 1, "{lang}");
+        assert_eq!(on.set.findings(Group::Stet)[0]["code"], "labels_used_draft");
+        assert!(off.set.findings(Group::Stet).is_empty());
+    }
+    // a language with no draft notice (the other nine) and English: no change at all
+    for lang in ["bg", "ceb", "gu", "pt-br", "ru", "sw", "tl", "tpi", "vi", "en"] {
+        let (off, on) = (labels_for(&drafts(false), lang).unwrap(), labels_for(&drafts(true), lang).unwrap());
+        assert_eq!(on.set, off.set, "{lang}");
+        assert_eq!(on.no_verse_note, off.no_verse_note, "{lang}");
+        assert_eq!(stet_key_with(&drafts(true), &request(lang, "en"), &compat), stet_key_with(&drafts(false), &request(lang, "en"), &compat), "{lang}");
+    }
+    // no draft of nl, ne, hi in STET: STET has no strings for them, with the switch on as off
+    for lang in ["nl", "ne", "hi"] {
+        assert!(labels_for(&drafts(true), lang).is_err(), "{lang}");
+    }
+}

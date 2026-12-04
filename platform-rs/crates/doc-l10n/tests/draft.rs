@@ -1,0 +1,190 @@
+#![allow(clippy::unwrap_used, clippy::expect_used, clippy::panic)]
+//! The approval switch and the machine drafts of the test round (nl, ne, es-419, fr, hi, id): with the switch `required` (the default) nothing draft is ever read; with it on
+//! (`draft`) a draft is read as if approved, after the same checks as approved text (parses, the English placeholders, the hash of the English text it was drafted from).
+//! Nothing is ever marked approved here.
+
+use std::collections::BTreeSet;
+use std::fs;
+use std::path::Path;
+
+use doc_l10n::{key_suffix, shipped_store, Approval, Catalog, Group, Labeler, State, Step};
+
+const LANGS: [&str; 6] = ["es-419", "fr", "hi", "id", "ne", "nl"];
+
+fn dir() -> std::path::PathBuf {
+    Path::new(env!("CARGO_MANIFEST_DIR")).join("catalog/draft")
+}
+
+fn on() -> Labeler {
+    Labeler::with_store(shipped_store(Approval::Draft))
+}
+
+fn off() -> Labeler {
+    Labeler::with_store(shipped_store(Approval::Required))
+}
+
+/// The ids a draft set must have: the DOC and Passages groups, the bridge note, the STET notice.
+fn wanted() -> BTreeSet<String> {
+    let en = doc_l10n::store().english();
+    en.ids().filter(|id| id.starts_with("doc_") || id.starts_with("passages_") || *id == "common_list_separator" || *id == "common_bridge_note" || *id == "common_stet_no_verse_text").map(str::to_string).collect()
+}
+
+#[test]
+fn the_switch_reads_draft_and_nothing_else_is_draft() {
+    assert_eq!(Approval::parse(None), Approval::Required);
+    assert_eq!(Approval::parse(Some("")), Approval::Required);
+    assert_eq!(Approval::parse(Some("required")), Approval::Required);
+    assert_eq!(Approval::parse(Some("drafts")), Approval::Required, "a misspelling never lets unapproved text through");
+    assert_eq!(Approval::parse(Some("draft")), Approval::Draft);
+    assert_eq!(Approval::parse(Some(" Draft ")), Approval::Draft);
+    assert_eq!(Approval::Draft.as_str(), "draft");
+    assert_eq!(Approval::Required.as_str(), "required");
+    // this test binary runs without the variable: the shipped store is `required`
+    if std::env::var(doc_l10n::APPROVAL_ENV).is_err() {
+        assert_eq!(doc_l10n::approval(), Approval::Required);
+        assert!(!doc_l10n::store().accepts_drafts());
+    }
+}
+
+#[test]
+fn every_draft_is_marked_draft_never_approved_and_passes_the_catalog_checks() {
+    let want = wanted();
+    assert_eq!(want.len(), 30, "24 DOC ids, 4 Passages ids, the bridge note and the notice: {want:?}");
+    let store = shipped_store(Approval::Draft);
+    assert_eq!(store.draft_languages(), LANGS.to_vec());
+    for lang in LANGS {
+        let messages = fs::read_to_string(dir().join(format!("{lang}.json"))).unwrap();
+        let states = fs::read_to_string(dir().join(format!("{lang}.states.json"))).unwrap();
+        assert!(!states.contains("approved") && !states.contains("proposed"), "{lang}: nothing is marked approved");
+        let cat = Catalog::translation(lang, &messages, Some(&states)).unwrap();
+        let ids: BTreeSet<String> = cat.ids().map(str::to_string).collect();
+        assert_eq!(ids, want, "{lang}: every document label, the bridge note and the notice, and nothing of STET's approved set");
+        let english = doc_l10n::store().english();
+        for id in &ids {
+            let e = cat.get(id).unwrap();
+            assert_eq!(e.state, State::Draft, "{lang} {id}");
+            assert!(e.message.check().is_ok(), "{lang} {id} parses");
+            assert_eq!(e.source_hash.as_deref(), Some(doc_l10n::source_hash(english.get(id).unwrap().message.source()).as_str()), "{lang} {id}: the hash of the English text");
+            let (mut a, mut b) = (e.message.placeholders().unwrap(), english.get(id).unwrap().message.placeholders().unwrap());
+            a.sort();
+            b.sort();
+            assert_eq!(a, b, "{lang} {id}: the English placeholders");
+            // read under the switch, through the same checks as approved text
+            assert!(store.readable_kind(lang, id).is_some_and(|(_, draft)| draft), "{lang} {id} is readable as a draft");
+            assert!(off().store().readable(lang, id).is_none(), "{lang} {id}: nothing is read with the switch off");
+        }
+        // the draft is a translation: not the English text (except where the words are the same in the language: the separator, the script-only names)
+        let same: Vec<&String> = ids.iter().filter(|id| cat.get(id).unwrap().message.source() == english.get(id).unwrap().message.source()).collect();
+        assert!(same.len() <= 4, "{lang}: untranslated: {same:?}");
+    }
+}
+
+#[test]
+fn a_language_with_approved_text_keeps_it_and_the_draft_adds_only_what_is_missing() {
+    for lang in ["es-419", "fr", "id"] {
+        let approved = doc_l10n::store().catalog(lang).unwrap();
+        let draft = shipped_store(Approval::Draft);
+        let draft = draft.draft_catalog(lang).unwrap();
+        for id in approved.ids() {
+            assert!(draft.get(id).is_none(), "{lang} {id} is approved: the draft file does not repeat it");
+            assert_eq!(approved.get(id).unwrap().state, State::Approved);
+        }
+        // with the switch on, the approved STET set is the very same text and not a draft
+        let (a, b) = (on().resolve(Group::Stet, lang), off().resolve(Group::Stet, lang));
+        assert_eq!((&a.messages, &a.language, a.step), (&b.messages, &b.language, b.step), "{lang}: the seven approved labels are the same text");
+        // the notice for a language with no verse text lives outside the group and is a draft here: it alone marks the set and moves its version
+        assert!(a.draft && !b.draft && a.version != b.version, "{lang}");
+        assert_eq!(b.findings(Group::Stet).len(), 0);
+    }
+}
+
+#[test]
+fn off_the_drafts_are_never_read_and_the_labels_are_english_with_the_old_key() {
+    for lang in LANGS {
+        for group in [Group::Doc, Group::Passages] {
+            let set = off().resolve(group, lang);
+            assert!(set.is_english() && !set.draft && set.messages.is_empty(), "{lang} {group:?}");
+            assert_eq!(key_suffix([&set]), "");
+            assert!(set.draft_finding(group).is_none());
+        }
+        // and the process-wide shipped store, with no variable set, is the same
+        if std::env::var(doc_l10n::APPROVAL_ENV).is_err() {
+            assert!(Labeler::shipped().resolve(Group::Doc, lang).is_english());
+        }
+    }
+}
+
+#[test]
+fn on_the_drafts_answer_for_doc_and_passages_with_a_version_and_a_finding() {
+    let mut versions = BTreeSet::new();
+    for lang in LANGS {
+        for group in [Group::Doc, Group::Passages] {
+            let set = on().resolve(group, lang);
+            assert_eq!((set.language.as_str(), set.step, set.draft), (lang, Step::Exact, true), "{lang} {group:?}");
+            assert!(!set.fell_back());
+            assert!(!set.messages.is_empty());
+            let suffix = key_suffix([&set]);
+            assert!(suffix.starts_with("_l") && suffix.len() == 10, "{lang} {group:?}: {suffix}");
+            versions.insert((lang, group, set.version.clone()));
+            let findings = set.findings(group);
+            assert_eq!(findings.len(), 1, "{lang} {group:?}: {findings:?}");
+            assert_eq!(findings[0]["code"], "labels_used_draft");
+            assert_eq!(findings[0]["severity"], "info");
+            assert_eq!(findings[0]["lang"], lang);
+        }
+    }
+    assert_eq!(versions.len(), 12, "one version per language and group");
+    // English is as it was under the switch
+    for group in [Group::Doc, Group::Passages, Group::Stet] {
+        let en = on().resolve(group, "en");
+        assert_eq!(en, off().resolve(group, "en"));
+        assert!(en.findings(group).is_empty());
+    }
+    // a language with no draft and no approved set is English with the fallback finding, as before
+    let ceb = on().resolve(Group::Doc, "ceb");
+    assert_eq!(ceb, off().resolve(Group::Doc, "ceb"));
+}
+
+#[test]
+fn a_draft_is_not_the_cache_entry_of_the_same_words_approved() {
+    // the version of a draft set hashes a draft marker with the text, so the same words approved later would be another key (and another document, not a stale one)
+    use doc_l10n::{Catalog, Store};
+    let mut approved = Store::new(Catalog::english(doc_l10n::EN_JSON).unwrap());
+    let mut states = serde_json::Map::new();
+    let mut texts = serde_json::Map::new();
+    let nl: serde_json::Map<String, serde_json::Value> = serde_json::from_str(&fs::read_to_string(dir().join("nl.json")).unwrap()).unwrap();
+    for (id, t) in &nl {
+        let en = doc_l10n::store().english().get(id).unwrap().message.source();
+        texts.insert(id.clone(), t.clone());
+        states.insert(id.clone(), serde_json::json!({"state": "approved", "en": doc_l10n::source_hash(en)}));
+    }
+    approved.add(Catalog::translation("nl", &serde_json::to_string(&texts).unwrap(), Some(&serde_json::to_string(&states).unwrap())).unwrap());
+    let a = Labeler::with_store(approved).resolve(Group::Doc, "nl");
+    let d = on().resolve(Group::Doc, "nl");
+    assert!(!a.draft && d.draft);
+    assert_eq!(a.messages, d.messages, "the same words");
+    assert_ne!(a.version, d.version, "not the same key");
+}
+
+#[test]
+fn a_stale_or_bad_draft_is_not_read() {
+    use doc_l10n::Store;
+    // a draft that records another English text's hash, or a placeholder the English message lacks, is not read even with the switch on
+    let mut store = Store::new(Catalog::english(r#"{"doc_chapter_label": "Chapter {number}", "doc_testament_old": "Old Testament"}"#).unwrap());
+    let h = doc_l10n::source_hash("Chapter {number}");
+    store.add_draft(
+        Catalog::translation(
+            "qq",
+            r#"{"doc_chapter_label": "Hoofdstuk {number}", "doc_testament_old": "Oude {extra}"}"#,
+            Some(&format!(r#"{{"doc_chapter_label": {{"state": "draft", "en": "{h}"}}, "doc_testament_old": {{"state": "draft", "en": "{h}"}}}}"#)),
+        )
+        .unwrap(),
+    );
+    assert!(store.readable("qq", "doc_chapter_label").is_none(), "the switch is off");
+    store.set_accept_drafts(true);
+    assert!(store.readable("qq", "doc_chapter_label").is_some());
+    assert!(store.readable("qq", "doc_testament_old").is_none(), "wrong hash and a placeholder the English does not have");
+    // no state file: a draft without a recorded hash is not read
+    store.add_draft(Catalog::translation("qr", r#"{"doc_chapter_label": "Hoofdstuk {number}"}"#, None).unwrap());
+    assert!(store.readable("qr", "doc_chapter_label").is_none());
+}

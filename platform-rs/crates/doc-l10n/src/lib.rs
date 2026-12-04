@@ -53,12 +53,75 @@ const TRANSLATIONS: [(&str, &str, &str); 12] = [
     ("vi", include_str!("../catalog/vi.json"), include_str!("../catalog/vi.states.json")),
 ];
 
+/// The machine-drafted translations of the test round (captain, 2026-12-04): `catalog/draft/<lang>.json` with `<lang>.states.json` (every message `draft`, never
+/// `approved`, each with the hash of the English text it was drafted from). They are in the build but **never read** unless the approval switch is `draft`
+/// ([`Approval`], the environment variable [`APPROVAL_ENV`]). The other draft files (the twelve STET languages' bridge notes, no states file) are not included.
+const DRAFTS: [(&str, &str, &str); 6] = [
+    ("es-419", include_str!("../catalog/draft/es-419.json"), include_str!("../catalog/draft/es-419.states.json")),
+    ("fr", include_str!("../catalog/draft/fr.json"), include_str!("../catalog/draft/fr.states.json")),
+    ("hi", include_str!("../catalog/draft/hi.json"), include_str!("../catalog/draft/hi.states.json")),
+    ("id", include_str!("../catalog/draft/id.json"), include_str!("../catalog/draft/id.states.json")),
+    ("ne", include_str!("../catalog/draft/ne.json"), include_str!("../catalog/draft/ne.states.json")),
+    ("nl", include_str!("../catalog/draft/nl.json"), include_str!("../catalog/draft/nl.states.json")),
+];
+
+/// The environment variable of the approval switch: `required` (the default) or `draft`.
+pub const APPROVAL_ENV: &str = "DOC_L10N_APPROVAL";
+
+/// Whose text a document's labels may be written in.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub enum Approval {
+    /// Approved translations only (the default: what the platform has always done).
+    Required,
+    /// Machine-drafted translations are read as if approved, for a test round. Documents made this way carry the `_l<8 hex>` cache-key suffix of their
+    /// words and an info finding (`labels_used_draft`) saying so.
+    Draft,
+}
+
+impl Approval {
+    /// `draft` (any case, spaces ignored) is [`Approval::Draft`]; anything else, an unset variable included, is [`Approval::Required`]: a misspelling never lets
+    /// unapproved text through.
+    pub fn parse(value: Option<&str>) -> Approval {
+        match value.map(|v| v.trim().to_ascii_lowercase()) {
+            Some(v) if v == "draft" => Approval::Draft,
+            _ => Approval::Required,
+        }
+    }
+
+    pub fn from_env() -> Approval {
+        Approval::parse(std::env::var(APPROVAL_ENV).ok().as_deref())
+    }
+
+    pub fn as_str(self) -> &'static str {
+        match self {
+            Approval::Required => "required",
+            Approval::Draft => "draft",
+        }
+    }
+}
+
 static STORE: OnceLock<Store> = OnceLock::new();
 
 /// The catalogs the build carries: English, the gateway table (`catalog/gateways.json`: DOC's own `GATEWAY_LANGUAGES` plus two API-only gateways, written by `ci/gen_gateways.py`), the relation snapshot
 /// (`catalog/gateway_relations.json`, read but not used by the default chain) and the approved STET translations.
+///
+/// The approval switch is read once, from [`APPROVAL_ENV`] (`required` by default; see [`Approval`]).
 pub fn store() -> &'static Store {
-    STORE.get_or_init(|| {
+    STORE.get_or_init(|| shipped_store(Approval::from_env()))
+}
+
+/// The approval the process runs with ([`store`] fixed it at its first use).
+pub fn approval() -> Approval {
+    if store().accepts_drafts() {
+        Approval::Draft
+    } else {
+        Approval::Required
+    }
+}
+
+/// A fresh store over the shipped catalogs with the given approval (what [`store`] is, for the switch's value): for tests of both settings in one process.
+pub fn shipped_store(approval: Approval) -> Store {
+    {
         let en = Catalog::english(EN_JSON).unwrap_or_else(|_| Catalog::empty());
         let mut store = Store::new(en);
         let _ = store.set_gateways(GATEWAYS_JSON);
@@ -69,8 +132,14 @@ pub fn store() -> &'static Store {
                 store.add(c);
             }
         }
+        for (lang, messages, states) in DRAFTS {
+            if let Ok(c) = Catalog::translation(lang, messages, Some(states)) {
+                store.add_draft(c);
+            }
+        }
+        store.set_accept_drafts(approval == Approval::Draft);
         store
-    })
+    }
 }
 
 /// The English text of a message that takes no placeholder; the id itself when there is no such message.

@@ -208,7 +208,8 @@ impl<C: Catalog, A: Acquirer, S: JobStore> StetHandler<C, A, S> {
 
         let mut findings: Vec<Value> = vec![info_finding("compat_flags", doc_l10n::fmt("finding_compat_flags_stet", &[("flags", compat.differences_from_as_built().join(", ").as_str().into())]), None)];
         // the labels fell back (to a parent, a gateway or English): an info finding names the language and the step
-        findings.extend(labels.set.finding(doc_l10n::Group::Stet));
+        // (and, with the approval switch on `draft`, that some of its words are machine drafts)
+        findings.extend(labels.set.findings(doc_l10n::Group::Stet));
 
         // the source file
         let file = self.cfg.stet_dir.join(format!("stet_{}.docx", req.lang0_code));

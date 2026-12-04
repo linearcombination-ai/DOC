@@ -71,6 +71,10 @@ pub struct RelationsInfo {
 pub struct Store {
     en: Catalog,
     others: BTreeMap<String, Catalog>,
+    /// the machine-drafted messages (`catalog/draft/`), by language; read only when [`Store::accepts_drafts`] (the approval switch is `draft`), and only
+    /// for an id the language's approved catalog does not have
+    drafts: BTreeMap<String, Catalog>,
+    accept_drafts: bool,
     gateways: BTreeMap<String, String>,
     /// dependent language (lower case) to its gateway languages (lower case), in the order the snapshot lists them
     relations: BTreeMap<String, Vec<String>>,
@@ -114,11 +118,37 @@ fn normalize(tag: &str) -> String {
 
 impl Store {
     pub fn new(en: Catalog) -> Store {
-        Store { en, others: BTreeMap::new(), gateways: BTreeMap::new(), relations: BTreeMap::new(), relations_info: None, curation: BTreeMap::new(), curation_info: None }
+        Store { en, others: BTreeMap::new(), drafts: BTreeMap::new(), accept_drafts: false, gateways: BTreeMap::new(), relations: BTreeMap::new(), relations_info: None, curation: BTreeMap::new(), curation_info: None }
     }
 
     pub fn add(&mut self, catalog: Catalog) {
         self.others.insert(normalize(catalog.lang()), catalog);
+    }
+
+    /// Keep a language's draft messages (`catalog/draft/<lang>.json` with its states file). They are never read unless [`Store::set_accept_drafts`] is on.
+    pub fn add_draft(&mut self, catalog: Catalog) {
+        self.drafts.insert(normalize(catalog.lang()), catalog);
+    }
+
+    /// The approval switch (`DOC_L10N_APPROVAL=draft`): with it on, a message in the draft state is read as if approved, provided it records the hash of the
+    /// English text now in the source, parses and has the English placeholders (the same checks as for approved text), and the language's approved catalog
+    /// does not have the id. Off (the default) nothing draft is ever read.
+    pub fn set_accept_drafts(&mut self, on: bool) {
+        self.accept_drafts = on;
+    }
+
+    pub fn accepts_drafts(&self) -> bool {
+        self.accept_drafts
+    }
+
+    /// The languages that have draft messages (whether or not the switch is on).
+    pub fn draft_languages(&self) -> Vec<&str> {
+        self.drafts.keys().map(String::as_str).collect()
+    }
+
+    /// A language's draft catalog (for tests and the report; not what [`Store::readable`] reads unless the switch is on).
+    pub fn draft_catalog(&self, lang: &str) -> Option<&Catalog> {
+        self.drafts.get(&normalize(lang))
     }
 
     /// `{"tl": "en", ...}`: language to its related gateway language, flat JSON; an entry whose value is not a string is an error. A key that starts with `_` is a comment (source, pin) and is skipped.
@@ -334,21 +364,44 @@ impl Store {
 
     /// The entry of `lang` for `id` if it may be read (see the module doc).
     pub fn readable(&self, lang: &str, id: &str) -> Option<&Entry> {
+        self.readable_kind(lang, id).map(|(e, _)| e)
+    }
+
+    /// Only approved text (never a draft, whatever the switch says): what a caller that must not change with the switch reads.
+    pub fn readable_approved(&self, lang: &str, id: &str) -> Option<&Entry> {
         let lang = normalize(lang);
         let english = self.en.get(id)?;
         if lang == "en" {
             return Some(english);
         }
         let entry = self.others.get(&lang)?.get(id)?;
-        if entry.state != State::Approved || entry.source_hash.as_deref() != Some(source_hash(english.message.source()).as_str()) {
+        (entry.state == State::Approved && Self::agrees(english, entry)).then_some(entry)
+    }
+
+    /// [`Store::readable`] with whether the text read is a draft (`true` only when the switch is on and the language's approved catalog had no readable
+    /// message for `id`).
+    pub fn readable_kind(&self, lang: &str, id: &str) -> Option<(&Entry, bool)> {
+        if let Some(e) = self.readable_approved(lang, id) {
+            return Some((e, false));
+        }
+        if !self.accept_drafts {
             return None;
         }
-        let (mine, theirs) = (entry.message.placeholders().ok()?, english.message.placeholders().ok()?);
-        let mut a = mine;
-        let mut b = theirs;
+        let lang = normalize(lang);
+        let english = self.en.get(id)?;
+        let entry = self.drafts.get(&lang)?.get(id)?;
+        (entry.state == State::Draft && Self::agrees(english, entry)).then_some((entry, true))
+    }
+
+    /// A translation is readable when it records the hash of the English text now in the source and uses exactly the English placeholders.
+    fn agrees(english: &Entry, entry: &Entry) -> bool {
+        if entry.source_hash.as_deref() != Some(source_hash(english.message.source()).as_str()) {
+            return false;
+        }
+        let (Ok(mut a), Ok(mut b)) = (entry.message.placeholders(), english.message.placeholders()) else { return false };
         a.sort();
         b.sort();
-        (a == b).then_some(entry)
+        a == b
     }
 
     /// Per string: the first language of the chain that has `id` readable, with the step.
@@ -411,10 +464,19 @@ impl Labels<'_> {
     }
 
     fn entry(&self, id: &str) -> Option<&Entry> {
+        self.entry_kind(id).map(|(e, _)| e)
+    }
+
+    fn entry_kind(&self, id: &str) -> Option<(&Entry, bool)> {
         if !self.prefixes.iter().any(|p| id.starts_with(p.as_str())) {
             return None;
         }
-        self.store.readable(&self.lang, id)
+        self.store.readable_kind(&self.lang, id)
+    }
+
+    /// Does any label of the group come from a draft (only possible when the approval switch is `draft`)?
+    pub fn uses_draft(&self) -> bool {
+        self.store.group(&self.prefixes.iter().map(String::as_str).collect::<Vec<_>>()).into_iter().any(|id| self.entry_kind(id).is_some_and(|(_, d)| d))
     }
 
     /// A message that takes no placeholder.
@@ -436,8 +498,12 @@ impl Labels<'_> {
         for id in self.store.group(&self.prefixes.iter().map(String::as_str).collect::<Vec<_>>()) {
             hasher.update(id.as_bytes());
             hasher.update([0]);
-            if let Some(e) = self.entry(id) {
+            if let Some((e, draft)) = self.entry_kind(id) {
                 hasher.update(e.message.source().as_bytes());
+                if draft {
+                    // a draft is never the same cache entry as approved text, even when the words come out the same
+                    hasher.update(b"\x01draft");
+                }
             }
             hasher.update([0]);
         }

@@ -17,6 +17,7 @@ fn set(language: &str, chapter: &str) -> LabelSet {
         step: Step::Exact,
         version: "00000000".into(),
         messages: BTreeMap::from([("doc_chapter_label".to_string(), chapter.to_string())]),
+        draft: false,
     }
 }
 

@@ -36,7 +36,7 @@ impl DocLabels {
 
     /// The info findings for a language whose labels fell back (see [`LabelSet::finding`]).
     pub fn findings(&self) -> Vec<Value> {
-        std::iter::once(&self.first).chain(self.second.as_ref()).filter_map(|s| s.finding(Group::Passages)).collect()
+        std::iter::once(&self.first).chain(self.second.as_ref()).flat_map(|s| s.findings(Group::Passages)).collect()
     }
 
     /// The set of the column `i` (0 or 1).
