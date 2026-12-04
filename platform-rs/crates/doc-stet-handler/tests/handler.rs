@@ -479,19 +479,30 @@ async fn no_address_no_email() {
 
 // The notice for a language with no verse text (the captain's request after the gu/en document: the empty column said nothing).
 
-/// Like [`FakeGit`], but the repository of one language has no USFM file at all (a resource in the catalog whose books are not there).
-struct GitWithoutUsfmFor(&'static str);
+/// Like [`FakeGit`], but the books of the listed languages (by the start of the repository's name) have every verse empty: the resource and its books are there, the
+/// verse text is not (the shape of a language whose published text has no usable verses). A language with no USFM at all fails the document (DOC's `KeyError`), so the
+/// notice is for this case and for a book that cannot be read.
+struct GitWithEmptyVerses(&'static [&'static str]);
 
-impl Acquirer for GitWithoutUsfmFor {
+fn usfm_without_text(code: &str, name: &str, chapter: u32, verses: u32) -> String {
+    let mut s = format!("\\id {code}\n\\h {name}\n\\c {chapter}\n\\p\n");
+    for v in 1..=verses {
+        s.push_str(&format!("\\v {v}\n"));
+    }
+    s
+}
+
+impl Acquirer for GitWithEmptyVerses {
     fn acquire(&self, repos: &[RepoRequest], _deadline: Deadline) -> impl Future<Output = Acquisition> + Send {
         let acquired = repos
             .iter()
             .map(|r| {
+                let empty = self.0.iter().any(|l| r.segment.starts_with(l));
+                let tag = if r.segment.starts_with("es-419") { "es" } else { "en" };
                 let mut repo = MemRepo::new();
-                if !r.segment.starts_with(self.0) {
-                    for (file, code, name, chapter, verses) in BOOKS {
-                        repo = repo.with(&format!("{file}.usfm"), &usfm("en", code, name, *chapter, *verses));
-                    }
+                for (file, code, name, chapter, verses) in BOOKS {
+                    let text = if empty { usfm_without_text(code, name, *chapter, *verses) } else { usfm(tag, code, name, *chapter, *verses) };
+                    repo = repo.with(&format!("{file}.usfm"), &text);
                 }
                 Acquired { url: r.url.clone(), segment: r.segment.clone(), reader: Arc::new(repo), freshness: Freshness::Fetched, age_secs: 0, refresh_error: None, root: None }
             })
@@ -503,9 +514,9 @@ impl Acquirer for GitWithoutUsfmFor {
 const NOTICE_ES: &str = "No verse text was found for Spanish (es-419), so its verse cells are empty.";
 
 #[tokio::test]
-async fn a_language_with_no_usfm_gets_a_notice_under_the_header_and_its_cells_stay_empty() {
+async fn a_language_whose_verses_are_all_empty_gets_a_notice_under_the_header_and_its_cells_stay_empty() {
     let dir = tempfile::tempdir().unwrap();
-    let h = handler(dir.path(), Compat::as_built(), GitWithoutUsfmFor("es-419"));
+    let h = handler(dir.path(), Compat::as_built(), GitWithEmptyVerses(&["es-419"]));
     let key = h.make(noop, &payload("en", "es-419"), &run()).await.unwrap();
     assert_eq!(key, "en-es-419_stet_b2e30a4169c2", "the notice is not in the key: an English-labelled document keeps DOC's key");
     let (job, findings) = read(dir.path(), &key);
@@ -519,7 +530,7 @@ async fn a_language_with_no_usfm_gets_a_notice_under_the_header_and_its_cells_st
     let shown: Vec<&Value> = findings.iter().filter(|f| f["code"] == "no_verse_text_notice").collect();
     assert_eq!(shown.len(), 1, "{shown:?}");
     assert!(shown[0]["lang"] == "es-419" && shown[0]["severity"] == "info" && shown[0]["cells"] == json!(cells), "{}", shown[0]);
-    assert!(findings.iter().any(|f| f["code"] == "usfm_not_found" && f["lang"] == "es-419"), "the reason is still a finding");
+    assert!(findings.iter().any(|f| (f["code"] == "verse_text_empty" || f["code"] == "verse_missing") && f["lang"] == "es-419"), "the reason is still a finding");
     // the document: the notice is the first paragraph of the body, before the first word, in a quiet italic; the target cells hold no text
     let dirs = Dirs::new(dir.path().join("out"));
     let docx = std::fs::read(docx_path(&dirs, &key)).unwrap();
@@ -545,17 +556,10 @@ async fn a_language_with_no_usfm_gets_a_notice_under_the_header_and_its_cells_st
 }
 
 #[tokio::test]
-async fn a_marked_up_source_reference_is_text_so_a_source_with_no_usfm_is_not_named_while_the_target_is() {
+async fn a_marked_up_source_reference_is_text_so_an_empty_source_is_not_named_while_the_target_is() {
     let dir = tempfile::tempdir().unwrap();
-    // no USFM for either language: the source column keeps the one marked-up reference's text, the target has nothing
-    struct NoUsfm;
-    impl Acquirer for NoUsfm {
-        fn acquire(&self, repos: &[RepoRequest], _deadline: Deadline) -> impl Future<Output = Acquisition> + Send {
-            let acquired = repos.iter().map(|r| Acquired { url: r.url.clone(), segment: r.segment.clone(), reader: Arc::new(MemRepo::new()), freshness: Freshness::Fetched, age_secs: 0, refresh_error: None, root: None }).collect();
-            std::future::ready(Acquisition { acquired, failed: Vec::new() })
-        }
-    }
-    let h = handler(dir.path(), Compat::as_built(), NoUsfm);
+    // every verse of both languages is empty: the source column keeps the one marked-up reference's text, the target has nothing
+    let h = handler(dir.path(), Compat::as_built(), GitWithEmptyVerses(&["en", "es-419"]));
     let key = h.make(noop, &payload("en", "es-419"), &run()).await.unwrap();
     let (job, findings) = read(dir.path(), &key);
     // the crafted source has a marked-up reference (its text comes from the Word file), so the source column has text and only the target is named

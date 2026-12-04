@@ -225,8 +225,8 @@ mod tests {
     /// approved translation of it (all of them) write English, and a document whose columns are both full carries nothing.
     #[test]
     fn the_notice_is_a_catalog_message_in_english_for_every_label_language() {
-        let en = doc_l10n::store().english();
-        assert!(en.get("common_stet_no_verse_text").is_some_and(|e| e.message.check().is_ok()), "the id exists in catalog/en.json and parses");
+        // `fmt` answers with the id itself when the message does not exist or does not format: this is the sentence, so it exists and parses
+        assert_eq!(doc_l10n::fmt("common_stet_no_verse_text", &[("language", "Gujarati (gu)".into())]), "No verse text was found for Gujarati (gu), so its verse cells are empty.");
         assert_eq!(doc_l10n::fmt("common_stet_no_verse_text", &[("language", "{}".into())]), "No verse text was found for {}, so its verse cells are empty.");
         let built = |lang0: &str| {
             let req = StetRequest { lang0_code: lang0.into(), lang1_code: "en".into(), use_increased_line_spacing: false };
