@@ -2,8 +2,8 @@
 //! and respaced by `doc_usfm::usfm::respace_runs`) against the verse maps DOC's Python left on the same books
 //! (`fixtures/stet-passages/verse_oracle.json.gz`, the `fr_f10` entries: 27 New Testament books).
 //!
-//! Compared as words and punctuation: on both sides the spaces before `: ! ? ; , .` and around an apostrophe are removed, because
-//! DOC's Python leaves `Christ :` and `qu 'il` (the sidecar's spaces round a word entry) and the Rust document is built tight
+//! Compared as words and punctuation: on both sides the spaces before `: ! ? ; , . )`, after `( , -` and round an apostrophe or hyphen are
+//! removed, because DOC's Python leaves `Christ :`, `qu 'il`, `( si ... )` (the sidecar's spaces round a word entry) and the Rust document is built tight
 //! (`ReaderCompat::fixed()`, a decision recorded in the report), and a verse is trimmed. Nothing else is normalised: a glued word,
 //! a leftover `|strong=`, a lost word, all show.
 //!
@@ -25,10 +25,10 @@ fn tight(s: &str) -> String {
     let mut out = String::new();
     let cs: Vec<char> = s.chars().collect();
     for (i, c) in cs.iter().enumerate() {
-        if *c == ' ' && cs.get(i + 1).is_some_and(|n| matches!(n, ':' | '!' | '?' | ';' | ',' | '.' | '\'')) {
+        if *c == ' ' && cs.get(i + 1).is_some_and(|n| matches!(n, ':' | '!' | '?' | ';' | ',' | '.' | '\'' | ')' | '-')) {
             continue;
         }
-        if *c == ' ' && i > 0 && cs[i - 1] == '\'' {
+        if *c == ' ' && i > 0 && matches!(cs[i - 1], '\'' | '(' | '-' | ',') {
             continue;
         }
         out.push(*c);
