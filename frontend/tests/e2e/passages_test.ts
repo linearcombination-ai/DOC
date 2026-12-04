@@ -49,6 +49,31 @@ test('select gateway tab after first selecting heart language and hitting next',
   expect(text).toMatch(/Mateo.*2:1-12.*\(ceb\)/i)
 })
 
+test('review page basket: every passage reads the same, no language code in front', async ({
+  page
+}) => {
+  await page.goto('http://localhost:8001/passages')
+  await page.getByText('Cebuano').click()
+  await page.getByRole('button', { name: 'Next' }).click()
+  await expect(page.getByText("Add NT Survey Reviewers'")).toBeVisible({ timeout: 60000 })
+  await page.getByText("Add NT Survey Reviewers'").click()
+  await page.getByLabel('Add OT Survey RG1 Passages').check()
+  const shown = page.getByTestId('shown-passages')
+  await expect(shown).toContainText('Mateo', { timeout: 120000 })
+  await page.getByRole('button', { name: 'Next' }).click()
+  const shownReview = page.getByTestId('shown-passages')
+  await expect(shownReview).toContainText('(ceb)', { timeout: 120000 })
+  const lines = (await shownReview.innerText())
+    .split('\n')
+    .map((l) => l.trim())
+    .filter((l) => l.length > 0)
+  expect(lines.length).toBeGreaterThanOrEqual(2)
+  for (const line of lines) {
+    // book name, range, then the language code once at the end; never a code before the book
+    expect(line).toMatch(/^[^(]+\d+:\d+(-\d+(:\d+)?)?\s+\(ceb\)$/)
+  }
+})
+
 test('passages checkboxes', async ({ page }) => {
   await page.goto('http://localhost:8001/passages')
   await page.getByText('English').click()
