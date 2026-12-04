@@ -36,7 +36,7 @@ use doc_lookup::booklist;
 use doc_lookup::locator::{self, RepoRef};
 use doc_lookup::reader::{RepoReader, Workspace};
 use doc_ports::{Acquirer, Catalog, Deadline, RepoRequest};
-use doc_stet::{build_entries, build_job_with, labels_for, plan, read_source, reader_findings, stet_key_with, BuildInput, BuildError, Compat, Finding, LoadedBook, NowParts, RefContext, Severity, StetRequest};
+use doc_stet::{build_entries, build_job_named, labels_for, plan, read_source, reader_findings, stet_key_with, BuildInput, BuildError, Compat, Finding, LoadedBook, NowParts, RefContext, Severity, StetRequest};
 use doc_verse::BookVerses;
 use serde_json::{json, Value};
 use tracing::info;
@@ -281,7 +281,14 @@ impl<C: Catalog, A: Acquirer, S: JobStore> StetHandler<C, A, S> {
         let errors = built.findings.iter().filter(|f| f.severity == Severity::Error).count();
         let (year, month, day, hour, minute, second) = self.cfg.clock.parts();
         let entries = built.entries.len();
-        let job = build_job_with(&self.cfg.labeler, &req, built, &NowParts { year, month, day, hour, minute, second }, compat).map_err(|e| JobError::permanent("invalid_request", e.to_string()))?;
+        // the name a language with no verse text is called in the notice: the catalog's English name for its code
+        let name_of = |code: &str| rows.iter().find(|r| r.language.ietf_code.eq_ignore_ascii_case(code)).map(|r| r.language.english_name.clone());
+        let job = build_job_named(&self.cfg.labeler, &req, built, &NowParts { year, month, day, hour, minute, second }, compat, &name_of).map_err(|e| JobError::permanent("invalid_request", e.to_string()))?;
+        // a verse column with no text anywhere: the document says so under its header; the findings file records that the notice was shown (the cells it covers, the
+        // reasons are the findings above: resource_not_in_catalog, usfm_not_found, book_not_loaded, chapter_missing, verse_missing, verse_text_empty)
+        for (lang, cells) in doc_stet::empty_verse_columns(&job.entries, &req.lang0_code, &req.lang1_code) {
+            findings.push(json!({"code": "no_verse_text_notice", "severity": "info", "lang": lang, "cells": cells, "message": doc_l10n::fmt("finding_no_verse_text_notice", &[("language", lang.as_str().into()), ("cells", cells.to_string().as_str().into())])}));
+        }
 
         progress(Progress::ConvertingToDocx).await;
         let docx_bytes = docx::stet_docx(&job).map_err(|e| JobError::permanent("docx_render", e.to_string()))?;

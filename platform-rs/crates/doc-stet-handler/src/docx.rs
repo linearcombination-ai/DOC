@@ -326,6 +326,11 @@ fn table(job: &StetDocJob, entry: &JobEntry) -> w::Table {
     w::Table { indent: -i32::try_from(CELL_MARGIN).unwrap_or(0), grid: [wa, wb, wc].to_vec(), rows }
 }
 
+/// The notice under the header for a language with no verse text: the bridge note's quiet look (9 pt, grey) in italic, one paragraph, before the first word.
+fn verse_notice_paragraph(text: &str) -> w::Paragraph {
+    para(vec![run(text, w::RunProps { bold: Some(false), italic: true, color: Some(doc_wordtable::BRIDGE_NOTE_COLOR.to_string()), size_half_points: Some(doc_wordtable::BRIDGE_NOTE_HALF_POINTS), ..w::RunProps::default() })])
+}
+
 /// The ruled page: one paragraph of tab lines (a right stop at the margin with a line leader), `num_lines - 1` tabs with a break between each.
 fn lined_paragraph() -> w::Paragraph {
     let p = look_page();
@@ -366,6 +371,8 @@ pub fn stet_document(job: &StetDocJob) -> StetDocument {
         ..w::Paragraph::default()
     }];
     let mut body: Vec<w::Block> = Vec::new();
+    // nothing for a document with verse text in both columns: its body starts at the first word, as it always did
+    body.extend(job.verse_notices.iter().map(|n| w::Block::Paragraph(verse_notice_paragraph(n))));
     for entry in &job.entries {
         body.push(w::Block::Paragraph(w::Paragraph { style: Some(HEADING_STYLE.into()), spacing: Spacing { before: Some(HEADING_BEFORE), ..Spacing::default() }, inlines: vec![run(&entry.heading, w::RunProps::default())], ..w::Paragraph::default() }));
         body.extend(definition(&entry.definition_blocks).into_iter().map(w::Block::Paragraph));

@@ -90,11 +90,11 @@ fn stet_dir(dir: &std::path::Path) -> std::path::PathBuf {
     to
 }
 
-fn handler(dir: &std::path::Path, compat: Compat, git: FakeGit) -> StetHandler<FakeCatalog, FakeGit, MemStore> {
+fn handler<A: Acquirer>(dir: &std::path::Path, compat: Compat, git: A) -> StetHandler<FakeCatalog, A, MemStore> {
     handler_with(dir, compat, git, None)
 }
 
-fn handler_with(dir: &std::path::Path, compat: Compat, git: FakeGit, email: Option<EmailConfig>) -> StetHandler<FakeCatalog, FakeGit, MemStore> {
+fn handler_with<A: Acquirer>(dir: &std::path::Path, compat: Compat, git: A, email: Option<EmailConfig>) -> StetHandler<FakeCatalog, A, MemStore> {
     let app = Arc::new(App::new(FakeCatalog, git, Arc::new(NoNames), AppConfig::default()));
     StetHandler {
         app,
@@ -475,4 +475,106 @@ async fn no_address_no_email() {
     let h = handler_with(dir.path(), Compat::default(), FakeGit(Arc::new(AtomicUsize::new(0))), Some(email_cfg(port)));
     h.make(noop, &payload("en", "es-419"), &run()).await.unwrap();
     assert!(got.lock().unwrap().is_empty(), "a request with no address sends nothing");
+}
+
+// The notice for a language with no verse text (the captain's request after the gu/en document: the empty column said nothing).
+
+/// Like [`FakeGit`], but the repository of one language has no USFM file at all (a resource in the catalog whose books are not there).
+struct GitWithoutUsfmFor(&'static str);
+
+impl Acquirer for GitWithoutUsfmFor {
+    fn acquire(&self, repos: &[RepoRequest], _deadline: Deadline) -> impl Future<Output = Acquisition> + Send {
+        let acquired = repos
+            .iter()
+            .map(|r| {
+                let mut repo = MemRepo::new();
+                if !r.segment.starts_with(self.0) {
+                    for (file, code, name, chapter, verses) in BOOKS {
+                        repo = repo.with(&format!("{file}.usfm"), &usfm("en", code, name, *chapter, *verses));
+                    }
+                }
+                Acquired { url: r.url.clone(), segment: r.segment.clone(), reader: Arc::new(repo), freshness: Freshness::Fetched, age_secs: 0, refresh_error: None, root: None }
+            })
+            .collect();
+        std::future::ready(Acquisition { acquired, failed: Vec::new() })
+    }
+}
+
+const NOTICE_ES: &str = "No verse text was found for Spanish (es-419), so its verse cells are empty.";
+
+#[tokio::test]
+async fn a_language_with_no_usfm_gets_a_notice_under_the_header_and_its_cells_stay_empty() {
+    let dir = tempfile::tempdir().unwrap();
+    let h = handler(dir.path(), Compat::as_built(), GitWithoutUsfmFor("es-419"));
+    let key = h.make(noop, &payload("en", "es-419"), &run()).await.unwrap();
+    assert_eq!(key, "en-es-419_stet_b2e30a4169c2", "the notice is not in the key: an English-labelled document keeps DOC's key");
+    let (job, findings) = read(dir.path(), &key);
+    assert_eq!(job["empty_verse_languages"], json!(["es-419"]));
+    assert_eq!(job["verse_notices"], json!([NOTICE_ES]));
+    let entries = job["entries"].as_array().unwrap();
+    let cells: usize = entries.iter().map(|e| e["passage_entries"].as_array().unwrap().len()).sum();
+    assert!(entries.iter().all(|e| e["passage_entries"].as_array().unwrap().iter().all(|p| p["target_text"] == "" && p["target_paragraphs"].as_array().unwrap().is_empty())), "the cells stay empty");
+    assert!(entries.iter().any(|e| e["passage_entries"].as_array().unwrap().iter().any(|p| p["source_text"].as_str().unwrap_or("").contains("en JHN 3:16"))), "the source column is filled");
+    // the findings file records that the notice was shown, once, with the number of cells it stands for, next to the findings that say why the cells are empty
+    let shown: Vec<&Value> = findings.iter().filter(|f| f["code"] == "no_verse_text_notice").collect();
+    assert_eq!(shown.len(), 1, "{shown:?}");
+    assert!(shown[0]["lang"] == "es-419" && shown[0]["severity"] == "info" && shown[0]["cells"] == json!(cells), "{}", shown[0]);
+    assert!(findings.iter().any(|f| f["code"] == "usfm_not_found" && f["lang"] == "es-419"), "the reason is still a finding");
+    // the document: the notice is the first paragraph of the body, before the first word, in a quiet italic; the target cells hold no text
+    let dirs = Dirs::new(dir.path().join("out"));
+    let docx = std::fs::read(docx_path(&dirs, &key)).unwrap();
+    let body = xml(&docx, "word/document.xml");
+    let at = body.find(NOTICE_ES).expect("the notice is in the document");
+    assert!(at < body.find(r#"<w:pStyle w:val="Heading2"/>"#).unwrap(), "above the first word");
+    assert_eq!(body.matches(NOTICE_ES).count(), 1);
+    let para_start = body[..at].rfind("<w:p>").unwrap();
+    assert!(body[..para_start].ends_with("<w:body>"), "the first paragraph of the body: {}", &body[para_start.saturating_sub(40)..at]);
+    let run_props = &body[para_start..at];
+    assert!(run_props.contains("<w:i/>") && run_props.contains(r#"<w:color w:val="767676"/>"#) && run_props.contains(r#"<w:sz w:val="18"/>"#), "{run_props}");
+    assert!(!body.contains("es JHN 3:16"), "no Spanish verse text");
+    // the header, the footer and every table are what the same job writes without the notice: it is the one paragraph that differs
+    let mut bare: doc_stet::StetDocJob = serde_json::from_value(job).unwrap();
+    bare.verse_notices.clear();
+    bare.empty_verse_languages.clear();
+    let without = doc_stet_handler::docx::stet_docx(&bare).unwrap();
+    assert_ne!(without, docx);
+    assert_eq!(xml(&without, "word/header1.xml"), xml(&docx, "word/header1.xml"));
+    assert_eq!(xml(&without, "word/footer1.xml"), xml(&docx, "word/footer1.xml"));
+    let body_without = xml(&without, "word/document.xml");
+    assert_eq!(body.replacen(&body[para_start..body[at..].find("</w:p>").map(|e| at + e + "</w:p>".len()).unwrap()], "", 1), body_without, "the notice paragraph is the only difference");
+}
+
+#[tokio::test]
+async fn a_marked_up_source_reference_is_text_so_a_source_with_no_usfm_is_not_named_while_the_target_is() {
+    let dir = tempfile::tempdir().unwrap();
+    // no USFM for either language: the source column keeps the one marked-up reference's text, the target has nothing
+    struct NoUsfm;
+    impl Acquirer for NoUsfm {
+        fn acquire(&self, repos: &[RepoRequest], _deadline: Deadline) -> impl Future<Output = Acquisition> + Send {
+            let acquired = repos.iter().map(|r| Acquired { url: r.url.clone(), segment: r.segment.clone(), reader: Arc::new(MemRepo::new()), freshness: Freshness::Fetched, age_secs: 0, refresh_error: None, root: None }).collect();
+            std::future::ready(Acquisition { acquired, failed: Vec::new() })
+        }
+    }
+    let h = handler(dir.path(), Compat::as_built(), NoUsfm);
+    let key = h.make(noop, &payload("en", "es-419"), &run()).await.unwrap();
+    let (job, findings) = read(dir.path(), &key);
+    // the crafted source has a marked-up reference (its text comes from the Word file), so the source column has text and only the target is named
+    assert_eq!(job["empty_verse_languages"], json!(["es-419"]), "a marked-up source reference is text");
+    assert_eq!(findings.iter().filter(|f| f["code"] == "no_verse_text_notice").count(), 1);
+}
+
+#[tokio::test]
+async fn a_document_with_verse_text_in_both_columns_has_no_notice_and_the_bytes_of_the_writer_alone() {
+    let dir = tempfile::tempdir().unwrap();
+    let h = handler(dir.path(), Compat::as_built(), FakeGit(Arc::new(AtomicUsize::new(0))));
+    let key = h.make(noop, &payload("en", "es-419"), &run()).await.unwrap();
+    let (job, findings) = read(dir.path(), &key);
+    assert!(job.get("verse_notices").is_none() && job.get("empty_verse_languages").is_none(), "the job JSON is the one it always was");
+    assert!(!findings.iter().any(|f| f["code"] == "no_verse_text_notice"));
+    let dirs = Dirs::new(dir.path().join("out"));
+    let docx = std::fs::read(docx_path(&dirs, &key)).unwrap();
+    assert!(!xml(&docx, "word/document.xml").contains("No verse text was found"));
+    // an old job file (without the new fields) reads, and writes the same bytes
+    let again = doc_stet_handler::docx::stet_docx(&serde_json::from_value(job).unwrap()).unwrap();
+    assert_eq!(again, docx, "the document is a function of the job alone, and the job has no notice");
 }

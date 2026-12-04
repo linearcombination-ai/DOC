@@ -7,7 +7,8 @@ use serde::{Deserialize, Serialize};
 use crate::build::BuildOutput;
 use crate::compat::Compat;
 use crate::markdown::Block;
-use crate::model::{StetRequest, WordEntry};
+use crate::model::{PassageEntry, StetRequest, WordEntry};
+use crate::pytext::py_strip;
 use crate::strings::{label_language, labels_for, StringsError};
 
 pub const JOB_VERSION: u32 = 1;
@@ -79,12 +80,39 @@ pub struct StetDocJob {
     #[serde(default = "default_bridge_note")]
     pub bridge_note: String,
     pub entries: Vec<JobEntry>,
+    /// The languages (codes, source first) whose verse column is empty in every passage of the document: no resource, a book that could not be read, or a text
+    /// that is empty everywhere. Empty (and left out of the JSON) for a document with verse text in both columns.
+    #[serde(default, skip_serializing_if = "Vec::is_empty")]
+    pub empty_verse_languages: Vec<String>,
+    /// The notice the writer puts under the header, one sentence per language of [`StetDocJob::empty_verse_languages`], in the label language (English unless an approved
+    /// translation exists). Empty for a document with verse text in both columns, which is then the document it always was.
+    #[serde(default, skip_serializing_if = "Vec::is_empty")]
+    pub verse_notices: Vec<String>,
     /// The flags that were on when the job was made (the findings file says too).
     pub compat: Vec<String>,
 }
 
 fn default_bridge_note() -> String {
     doc_l10n::bridge_note_template().to_string()
+}
+
+/// The languages whose verse column is empty in every passage of `entries`, source first, each with the number of verse cells that are empty (every passage of that
+/// column). A column counts as empty when no passage of the document has text in it: a source passage with marked-up text from the Word file has text, so it is not
+/// empty. A document with no passage has no empty column to speak of. When both columns are the same language it is named once.
+pub fn empty_verse_columns(entries: &[JobEntry], lang0: &str, lang1: &str) -> Vec<(String, usize)> {
+    let passages: Vec<&PassageEntry> = entries.iter().flat_map(|e| e.entry.passage_entries.iter()).collect();
+    let has = |paragraphs: &[String]| paragraphs.iter().any(|p| !py_strip(p).is_empty());
+    let mut out: Vec<(String, usize)> = Vec::new();
+    if passages.is_empty() {
+        return out;
+    }
+    if !passages.iter().any(|p| has(&p.source_paragraphs) || p.source_text_with_bolding.as_deref().is_some_and(|m| !m.is_empty())) {
+        out.push((lang0.to_string(), passages.len()));
+    }
+    if !passages.iter().any(|p| has(&p.target_paragraphs)) && !out.iter().any(|(l, _)| l == lang1) {
+        out.push((lang1.to_string(), passages.len()));
+    }
+    out
 }
 
 pub fn heading(entry: &WordEntry, compat: &Compat) -> String {
@@ -104,8 +132,24 @@ pub fn build_job(req: &StetRequest, built: BuildOutput, now: &NowParts, compat: 
 
 /// [`build_job`] with the labeler that resolves the label language (a STET document's words follow its source language: [`label_language`]).
 pub fn build_job_with(labeler: &doc_l10n::Labeler, req: &StetRequest, built: BuildOutput, now: &NowParts, compat: &Compat) -> Result<StetDocJob, StringsError> {
+    build_job_named(labeler, req, built, now, compat, &|_| None)
+}
+
+/// [`build_job_with`] with the names the notice gives a language with no verse text: `name(code)` is its display name (`Gujarati`), or `None` for the code alone.
+pub fn build_job_named(labeler: &doc_l10n::Labeler, req: &StetRequest, built: BuildOutput, now: &NowParts, compat: &Compat, name: &dyn Fn(&str) -> Option<String>) -> Result<StetDocJob, StringsError> {
     let s = labels_for(labeler, label_language(req))?;
-    let entries = built.entries.into_iter().zip(built.definition_blocks).map(|(entry, definition_blocks)| JobEntry { heading: heading(&entry, compat), definition_blocks, entry }).collect();
+    let entries: Vec<JobEntry> = built.entries.into_iter().zip(built.definition_blocks).map(|(entry, definition_blocks)| JobEntry { heading: heading(&entry, compat), definition_blocks, entry }).collect();
+    let empty = empty_verse_columns(&entries, &req.lang0_code, &req.lang1_code);
+    let verse_notices = empty
+        .iter()
+        .map(|(lang, _)| {
+            let shown = match name(lang) {
+                Some(n) if !n.is_empty() && n != *lang => format!("{n} ({lang})"),
+                _ => lang.clone(),
+            };
+            s.no_verse_note.replace("{}", &shown)
+        })
+        .collect();
     Ok(StetDocJob {
         version: JOB_VERSION,
         lang0_code: req.lang0_code.clone(),
@@ -119,6 +163,8 @@ pub fn build_job_with(labeler: &doc_l10n::Labeler, req: &StetRequest, built: Bui
         column_headers: s.columns.clone(),
         bridge_note: s.bridge_note.clone(),
         entries,
+        empty_verse_languages: empty.into_iter().map(|(l, _)| l).collect(),
+        verse_notices,
         compat: compat.on().into_iter().map(str::to_string).collect(),
     })
 }
@@ -132,6 +178,73 @@ mod tests {
         let now = NowParts { year: 2026, month: 11, day: 26, hour: 9, minute: 5, second: 7 };
         assert_eq!(strftime("%m/%d/%Y %H:%M:%S", &now), "11/26/2026 09:05:07");
         assert_eq!(strftime("%d.%m.%Y 100%%", &now), "26.11.2026 100%");
+    }
+
+    fn passage(source: &[&str], target: &[&str], marked: Option<&str>) -> PassageEntry {
+        let own = |v: &[&str]| v.iter().map(|s| (*s).to_string()).collect::<Vec<_>>();
+        PassageEntry {
+            source_reference: "Mark 1:1".into(),
+            source_text: source.concat(),
+            target_reference: "Marcos 1:1".into(),
+            target_text: target.concat(),
+            source_paragraphs: own(source),
+            target_paragraphs: own(target),
+            source_text_with_bolding: marked.map(str::to_string),
+            occurrence_index: 1,
+            occurrence_total: 1,
+            source_bridges: Vec::new(),
+            target_bridges: Vec::new(),
+        }
+    }
+
+    fn entries(passages: Vec<PassageEntry>) -> Vec<JobEntry> {
+        vec![JobEntry { heading: "w".into(), definition_blocks: Vec::new(), entry: WordEntry { words: vec!["w".into()], passage_entries: passages, ..WordEntry::default() } }]
+    }
+
+    /// A column is empty only when no passage of the document has text in it; a column with some empty cells is not (the findings say which), and neither is a
+    /// document with no passage at all.
+    #[test]
+    fn a_column_is_empty_only_when_every_cell_of_it_is() {
+        let full = entries(vec![passage(&["a"], &["b"], None), passage(&["c"], &["d"], None)]);
+        assert!(empty_verse_columns(&full, "gu", "en").is_empty(), "text in both columns: no notice");
+        let partly = entries(vec![passage(&["a"], &["b"], None), passage(&[], &[], None), passage(&["  "], &["d"], None)]);
+        assert!(empty_verse_columns(&partly, "gu", "en").is_empty(), "some cells empty in a filled column: no notice");
+        let target_empty = entries(vec![passage(&["a"], &[], None), passage(&["c"], &[" "], None)]);
+        assert_eq!(empty_verse_columns(&target_empty, "gu", "en"), vec![("en".to_string(), 2)], "blank text is no text");
+        let source_empty = entries(vec![passage(&[], &["b"], None), passage(&[], &["d"], None), passage(&[], &["e"], None)]);
+        assert_eq!(empty_verse_columns(&source_empty, "gu", "en"), vec![("gu".to_string(), 3)]);
+        let both = entries(vec![passage(&[], &[], None)]);
+        assert_eq!(empty_verse_columns(&both, "gu", "en"), vec![("gu".to_string(), 1), ("en".to_string(), 1)], "the source is named first");
+        assert_eq!(empty_verse_columns(&both, "en", "en"), vec![("en".to_string(), 1)], "one language in both columns is named once");
+        let marked = entries(vec![passage(&[], &["b"], Some("<b>God</b>"))]);
+        assert!(empty_verse_columns(&marked, "gu", "en").is_empty(), "a marked-up reference carries its text from the Word file");
+        assert!(empty_verse_columns(&entries(Vec::new()), "gu", "en").is_empty() && empty_verse_columns(&[], "gu", "en").is_empty(), "no passage, no empty column");
+    }
+
+    /// The message is in the catalog, parses, and the notice reads it: the language's name in English words, `{}` in the template; the label languages that have no
+    /// approved translation of it (all of them) write English, and a document whose columns are both full carries nothing.
+    #[test]
+    fn the_notice_is_a_catalog_message_in_english_for_every_label_language() {
+        let en = doc_l10n::store().english();
+        assert!(en.get("common_stet_no_verse_text").is_some_and(|e| e.message.check().is_ok()), "the id exists in catalog/en.json and parses");
+        assert_eq!(doc_l10n::fmt("common_stet_no_verse_text", &[("language", "{}".into())]), "No verse text was found for {}, so its verse cells are empty.");
+        let built = |lang0: &str| {
+            let req = StetRequest { lang0_code: lang0.into(), lang1_code: "en".into(), use_increased_line_spacing: false };
+            let b = BuildOutput { entries: entries(vec![passage(&["a"], &[], None)]).into_iter().map(|j| j.entry).collect(), definition_blocks: vec![Vec::new()], findings: Vec::new() };
+            let now = NowParts { year: 2026, month: 12, day: 4, hour: 0, minute: 0, second: 0 };
+            build_job_named(&doc_l10n::Labeler::shipped(), &req, b, &now, &Compat::as_built(), &|c| (c == "en").then(|| "English".to_string())).unwrap()
+        };
+        for lang0 in ["en", "es-419", "gu"] {
+            let job = built(lang0);
+            assert_eq!(job.verse_notices, vec!["No verse text was found for English (en), so its verse cells are empty.".to_string()], "{lang0}: English words");
+            assert_eq!(job.empty_verse_languages, vec!["en".to_string()]);
+        }
+        // a name that is the code itself, or none, is the code alone
+        let req = StetRequest { lang0_code: "en".into(), lang1_code: "en".into(), use_increased_line_spacing: false };
+        let b = BuildOutput { entries: entries(vec![passage(&[], &[], None)]).into_iter().map(|j| j.entry).collect(), definition_blocks: vec![Vec::new()], findings: Vec::new() };
+        let now = NowParts { year: 2026, month: 12, day: 4, hour: 0, minute: 0, second: 0 };
+        let job = build_job_named(&doc_l10n::Labeler::shipped(), &req, b, &now, &Compat::as_built(), &|_| None).unwrap();
+        assert_eq!(job.verse_notices, vec!["No verse text was found for en, so its verse cells are empty.".to_string()]);
     }
 
     #[test]

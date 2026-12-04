@@ -85,6 +85,8 @@ pub struct StetLabels {
     pub columns: [String; 4],
     /// The note a bridged cell carries, `{}` where the bridge's label goes.
     pub bridge_note: String,
+    /// The notice a document carries under its header for a language with no verse text, `{}` where the language's name goes.
+    pub no_verse_note: String,
     /// The label set the header, footer, date format and columns were read from: the language that answered, the chain step, the catalog version.
     pub set: LabelSet,
 }
@@ -114,12 +116,19 @@ pub fn labels_for(labeler: &Labeler, lang: &str) -> Result<StetLabels, StringsEr
         .and_then(|e| template(e.message.source()))
         .or_else(|| BRIDGE_NOTES.iter().find(|(l, _)| *l == set.language).map(|(_, t)| (*t).to_string()))
         .unwrap_or_else(|| doc_l10n::bridge_note_template().to_string());
+    // the notice is outside the group too (an id with the prefix `stet_` would be in it, and a language without it would lose its whole approved set): the approved message of the label language when there is one (none is yet), else English
+    let no_verse_note = labeler
+        .store()
+        .readable(&set.language, "common_stet_no_verse_text")
+        .and_then(|e| Message::new(e.message.source()).format(&set.language, &[("language", "{}".into())]).ok())
+        .unwrap_or_else(|| doc_l10n::fmt("common_stet_no_verse_text", &[("language", "{}".into())]));
     Ok(StetLabels {
         header: set.text("stet_header"),
         footer: set.text("stet_footer"),
         date_format: set.text("stet_date_format"),
         columns: [set.text("stet_column_source_reference"), set.text("stet_column_target_reference"), set.text("stet_column_status"), set.text("stet_column_ok")],
         bridge_note,
+        no_verse_note,
         set,
     })
 }
