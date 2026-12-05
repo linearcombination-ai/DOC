@@ -14,10 +14,12 @@
 //! explicit table, and before English ([`Store::chain_with`], [`Store::lookup_with`], [`Store::labels_with`]). A rule cannot invent a gateway: what it returns
 //! that is not a candidate is dropped.
 //!
-//! **The default rule is C** (captain, 2026-12-04), [`Store::curated_gateways`]: a language with one gateway uses it; a language with several uses them all, in the
+//! **The default rule is C** (captain, 2026-12-04) under the approval switch `required`, [`Store::curated_gateways`]: a language with one gateway uses it; a language with several uses them all, in the
 //! order of `catalog/gateway_curation.json` (key: the sorted gateways joined with `+`, such as `ar+arb`), so the first of them that has a whole approved label set
 //! answers. The curation file is today an **UNREVIEWED DRAFT** (ordered by content count, seeded by machine; it names a place for a reviewer). A combination the
-//! file does not name (the snapshot was refreshed and the list was not) falls back to the snapshot's stored order. [`no_relative_gateway`] (none) is the rule that
+//! file does not name (the snapshot was refreshed and the list was not) falls back to the snapshot's stored order. **Under the switch `draft` the related gateway is the resolver's**
+//! ([`crate::resolve_gateway`], the captain's rule of the gateway-language round, 2026-12-05): one gateway, the first relation in ascending code order that is in the API's flagged set after the aliases,
+//! unless the exceptions table says otherwise; `required` is rule C exactly as before. [`no_relative_gateway`] (none) is the rule that
 //! gives the chain as it was before the snapshot. Nothing outside this crate asks the store for a chain, labels or a lookup of a language other than STET's twelve
 //! (which are their own language, answered by the exact tag), so no document and no cache key changes (a test scans the workspace for it).
 //!
@@ -33,6 +35,7 @@ use sha2::{Digest, Sha256};
 use crate::catalog::{source_hash, Catalog, Entry, State};
 use crate::error::L10nError;
 use crate::message::Arg;
+use crate::resolver::{resolve_gateway, GatewaySet, Resolved};
 
 /// Which step of the chain answered.
 #[derive(Clone, Copy, Debug, PartialEq, Eq, serde::Serialize, serde::Deserialize)]
@@ -82,6 +85,8 @@ pub struct Store {
     /// sorted gateways joined with `+` to the order to try them in (the curation file)
     curation: BTreeMap<String, Vec<String>>,
     curation_info: Option<CurationInfo>,
+    /// the set of gateway languages (the API's flag) with the alias and exceptions tables: the resolver of the approval switch `draft`
+    gateway_set: Option<GatewaySet>,
 }
 
 /// The curation file's status line: `status` is `UNREVIEWED DRAFT` until a reviewer says otherwise, with their name and the date once there is one.
@@ -112,13 +117,18 @@ pub fn parent(tag: &str) -> Option<String> {
     Some(parts.join("-"))
 }
 
+/// A language tag as the catalogs spell it: lower case, an underscore read as a hyphen.
+pub(crate) fn normalize_tag(tag: &str) -> String {
+    normalize(tag)
+}
+
 fn normalize(tag: &str) -> String {
     tag.trim().replace('_', "-").to_ascii_lowercase()
 }
 
 impl Store {
     pub fn new(en: Catalog) -> Store {
-        Store { en, others: BTreeMap::new(), drafts: BTreeMap::new(), accept_drafts: false, gateways: BTreeMap::new(), relations: BTreeMap::new(), relations_info: None, curation: BTreeMap::new(), curation_info: None }
+        Store { en, others: BTreeMap::new(), drafts: BTreeMap::new(), accept_drafts: false, gateways: BTreeMap::new(), relations: BTreeMap::new(), relations_info: None, curation: BTreeMap::new(), curation_info: None, gateway_set: None }
     }
 
     pub fn add(&mut self, catalog: Catalog) {
@@ -254,6 +264,31 @@ impl Store {
         self.curation_info.as_ref()
     }
 
+    /// The set of gateway languages (`catalog/gateway_flags.json`) with the alias and exceptions tables, for the resolver ([`Store::resolve_gateway`]). Refused as
+    /// [`GatewaySet::parse`] says; a refused file leaves the store without a set (and so with rule C under every switch).
+    pub fn set_gateway_set(&mut self, flags_json: &str, aliases_json: &str, exceptions_json: &str) -> Result<(), L10nError> {
+        self.gateway_set = Some(GatewaySet::parse(flags_json, aliases_json, exceptions_json)?);
+        Ok(())
+    }
+
+    /// The set of gateway languages and its tables, when they were read.
+    pub fn gateway_set(&self) -> Option<&GatewaySet> {
+        self.gateway_set.as_ref()
+    }
+
+    /// The gateway language `lang` reads under the captain-approved rule of the gateway-language round ([`resolve_gateway`]): its exceptions, else its relations in ascending code order
+    /// through the aliases, the first in the set. The relations are the language's own row of the snapshot, else its nearest parent's (as [`Store::candidate_gateways`]).
+    /// `None` when no set was read.
+    pub fn resolve_gateway(&self, lang: &str) -> Option<Resolved> {
+        let set = self.gateway_set.as_ref()?;
+        Some(resolve_gateway(lang, &self.candidate_gateways(lang), set))
+    }
+
+    /// Is the resolver the rule of this store's default chain? Only with the approval switch `draft` (drafts accepted) and a set read: `required` keeps rule C exactly.
+    fn uses_resolver(&self) -> bool {
+        self.accept_drafts && self.gateway_set.is_some()
+    }
+
     /// Rule C, the default: one candidate is used as it is; several are used all, in the order the curation file gives for that exact set (the snapshot's
     /// stored order when the file does not name the set). See the module doc.
     pub fn curated_gateways(&self, _lang: &str, candidates: &[&str]) -> Vec<String> {
@@ -313,14 +348,39 @@ impl Store {
         None
     }
 
-    /// The languages to try for `lang`, in order, each with the step that it is; always ends with English. Relative gateways by rule C ([`Store::curated_gateways`]).
+    /// The languages to try for `lang`, in order, each with the step that it is; always ends with English. Relative gateways by rule C ([`Store::curated_gateways`]),
+    /// **except** with the approval switch `draft`, where they are the single gateway of the captain-approved resolver ([`Store::resolve_gateway`]).
     pub fn chain(&self, lang: &str) -> Vec<(String, Step)> {
-        self.chain_with(lang, &|l, c| self.curated_gateways(l, c))
+        if self.uses_resolver() {
+            self.chain_over(lang, &|tag| self.resolver_gateways(tag))
+        } else {
+            self.chain_with(lang, &|l, c| self.curated_gateways(l, c))
+        }
+    }
+
+    /// The related gateway of the resolver for the chain: the one gateway it answers, unless that is English (English is always the last step, as itself) or nothing.
+    fn resolver_gateways(&self, tag: &str) -> Vec<String> {
+        match self.resolve_gateway(tag).as_ref().and_then(Resolved::gateway) {
+            Some(g) if g != "en" => vec![g.to_string()],
+            _ => Vec::new(),
+        }
     }
 
     /// [`Store::chain`] with a rule for relative gateways: after the explicit table's gateway, the gateways `rule` returns for the language's candidates (only
     /// ones that are candidates), each followed by its parents, as steps of kind [`Step::Gateway`]; then English.
     pub fn chain_with(&self, lang: &str, rule: GatewayRule<'_>) -> Vec<(String, Step)> {
+        self.chain_over(lang, &|tag| {
+            let candidates = self.candidate_gateways(tag);
+            if candidates.is_empty() {
+                return Vec::new();
+            }
+            // a rule chooses among the candidates, it does not add languages; English is always the last step, as itself
+            rule(tag, &candidates).into_iter().map(|g| normalize(&g)).filter(|g| g != "en" && candidates.contains(&g.as_str())).collect()
+        })
+    }
+
+    /// The chain with `related` giving the relative gateways to try (lower-case, already chosen) after the explicit table's gateway.
+    fn chain_over(&self, lang: &str, related: &dyn Fn(&str) -> Vec<String>) -> Vec<(String, Step)> {
         let tag = normalize(lang);
         let mut out: Vec<(String, Step)> = Vec::new();
         let push = |t: String, s: Step, out: &mut Vec<(String, Step)>| {
@@ -344,18 +404,11 @@ impl Store {
                 c = parent(&x);
             }
         }
-        let candidates = self.candidate_gateways(&tag);
-        if !candidates.is_empty() {
-            for g in rule(&tag, &candidates) {
-                let g = normalize(&g);
-                if g == "en" || !candidates.contains(&g.as_str()) {
-                    continue; // a rule chooses among the candidates, it does not add languages; English is always the last step, as itself
-                }
-                let mut c = Some(g);
-                while let Some(x) = c {
-                    push(x.clone(), Step::Gateway, &mut out);
-                    c = parent(&x);
-                }
+        for g in related(&tag) {
+            let mut c = Some(g);
+            while let Some(x) = c {
+                push(x.clone(), Step::Gateway, &mut out);
+                c = parent(&x);
             }
         }
         push("en".to_string(), Step::English, &mut out);
@@ -406,7 +459,7 @@ impl Store {
 
     /// Per string: the first language of the chain that has `id` readable, with the step.
     pub fn lookup(&self, lang: &str, id: &str) -> Option<(String, Step, &Entry)> {
-        self.lookup_with(lang, id, &|l, c| self.curated_gateways(l, c))
+        self.chain(lang).into_iter().find_map(|(l, step)| self.readable(&l, id).map(|e| (l, step, e)))
     }
 
     /// [`Store::lookup`] with a rule for relative gateways ([`Store::chain_with`]).
@@ -421,13 +474,17 @@ impl Store {
 
     /// The labels of a document in `lang`: the first language of the chain whose whole group is readable (English at the end, which always is).
     pub fn labels(&self, lang: &str, prefixes: &[&str]) -> Labels<'_> {
-        self.labels_with(lang, prefixes, &|l, c| self.curated_gateways(l, c))
+        self.labels_over(lang, prefixes, self.chain(lang))
     }
 
     /// [`Store::labels`] with a rule for relative gateways ([`Store::chain_with`]).
     pub fn labels_with(&self, lang: &str, prefixes: &[&str], rule: GatewayRule<'_>) -> Labels<'_> {
+        self.labels_over(lang, prefixes, self.chain_with(lang, rule))
+    }
+
+    fn labels_over(&self, lang: &str, prefixes: &[&str], chain: Vec<(String, Step)>) -> Labels<'_> {
         let ids = self.group(prefixes);
-        for (cand, step) in self.chain_with(lang, rule) {
+        for (cand, step) in chain {
             if cand == "en" || ids.iter().all(|id| self.readable(&cand, id).is_some()) {
                 return Labels { store: self, requested: normalize(lang), lang: cand, step, prefixes: prefixes.iter().map(|p| (*p).to_string()).collect() };
             }

@@ -140,7 +140,7 @@ jobs:
         working-directory: platform-rs
         run: |
           MYPYPATH=python/docx mypy --strict e2e/e2e_remote.py ci/check_compose.py ci/check_build_paths.py ci/e2e_table.py ci/loadgen.py ci/stats_summary.py \
-            ci/docx_check.py ci/docx_pages.py ci/docx_real.py ci/docx_single.py ci/docx_compare.py ci/native_parity.py ci/pdf_look_check.py ci/look_golden.py ci/docx_golden.py ci/gen_entities.py ci/check_deps.py ci/passages_docx_compare.py ci/stet_docx_compare.py ci/passages_lc.py ci/stet_lc.py ci/abu_diag.py ci/wordread_oracle.py ci/gen_verse_oracle.py ci/gen_stet_tables.py ci/gen_stet_oracle.py ci/check_frontend_fence.py ci/refresh_gateway_relations.py ci/draft_gateway_curation.py ci/gen_gateways.py ci/gen_web_states.py ci/gen_label_states.py ci/draft_labels.py ci/refresh_augmented_repos.py ci/languages_oracle.py python/pdf_look.py python/pdfcheck.py python/tests/docx_fixture.py python/tests/test_docx_items.py python/tests/test_docx_pages.py python/tests/test_docx_compare.py python/tests/test_passages_docx_compare.py python/tests/test_stet_docx_compare.py python/tests/test_native_parity.py python/tests/test_pdf_look.py python/tests/test_gateway_relations.py python/tests/test_gateway_curation.py python/tests/test_augmented_repos.py
+            ci/docx_check.py ci/docx_pages.py ci/docx_real.py ci/docx_single.py ci/docx_compare.py ci/native_parity.py ci/pdf_look_check.py ci/look_golden.py ci/docx_golden.py ci/gen_entities.py ci/check_deps.py ci/passages_docx_compare.py ci/stet_docx_compare.py ci/passages_lc.py ci/stet_lc.py ci/abu_diag.py ci/wordread_oracle.py ci/gen_verse_oracle.py ci/gen_stet_tables.py ci/gen_stet_oracle.py ci/check_frontend_fence.py ci/refresh_gateway_relations.py ci/refresh_gateway_flags.py ci/draft_gateway_curation.py ci/gen_gateways.py ci/gen_web_states.py ci/gen_label_states.py ci/draft_labels.py ci/refresh_augmented_repos.py ci/languages_oracle.py python/pdf_look.py python/pdfcheck.py python/tests/docx_fixture.py python/tests/test_docx_items.py python/tests/test_docx_pages.py python/tests/test_docx_compare.py python/tests/test_passages_docx_compare.py python/tests/test_stet_docx_compare.py python/tests/test_native_parity.py python/tests/test_pdf_look.py python/tests/test_gateway_relations.py python/tests/test_gateway_flags.py python/tests/test_label_drafts.py python/tests/test_gateway_curation.py python/tests/test_augmented_repos.py
           python ci/check_no_any.py python ci e2e scripts
       - name: Python tests of the docx writer (items 2, 8, 9, 10, 11), of the PDF look (item 12) and of the CI comparison scripts
         working-directory: platform-rs
@@ -161,9 +161,14 @@ jobs:
       - name: the label drafts' states files are what the English text gives (platform-rs/docs/L10N.md, "Adding a language")
         working-directory: platform-rs
         run: python ci/gen_label_states.py
-      - name: the gateway set of doc-l10n is DOC's GATEWAY_LANGUAGES plus the two API-only gateways
+      - name: the gateway table of doc-l10n is DOC's GATEWAY_LANGUAGES plus the two API-only gateways, and every language the API flags is in it, API-only or flag-only (the resolver's set is the flag snapshot)
         working-directory: platform-rs
         run: python ci/gen_gateways.py --check
+      - name: the API flag snapshot and the list of languages with content are what the saved responses give (offline; CI never calls the live API)
+        working-directory: platform-rs
+        run: |
+          python ci/refresh_gateway_flags.py --flags-response crates/doc-l10n/tests/fixtures/gateway_flags/flags_response.json \
+            --content-response crates/doc-l10n/tests/fixtures/gateway_flags/content_response.json --date 2026-12-05 --check
       - name: the augmented repositories (crates/doc-lookup/catalog/augmented_repos.json) are consistent with the wanted list and with DOC's Python list (offline; CI never calls the live API)
         working-directory: platform-rs
         run: python ci/refresh_augmented_repos.py --check
@@ -988,7 +993,12 @@ jobs:
         run: |
           set +e
           # the languages the build has drafts for: the directory is the list (no language is named here); the test checks that none of them is served under `required`
-          DRAFT_LANGUAGES=$(ls platform-rs/crates/doc-l10n/catalog/web/common/draft | grep -v '\.states\.json$' | sed 's/\.json$//' | paste -sd, -)
+          DRAFT_LANGUAGES=""
+          for f in platform-rs/crates/doc-l10n/catalog/web/common/draft/*.json; do
+            case "$f" in *.states.json) continue ;; esac
+            name=$(basename "$f" .json)
+            DRAFT_LANGUAGES="${DRAFT_LANGUAGES:+$DRAFT_LANGUAGES,}$name"
+          done
           echo "draft languages in the catalog: $DRAFT_LANGUAGES"
           docker run --rm --network host --ipc host -e CI=true -e EXPECT_APPROVAL=required -e "DRAFT_LANGUAGES=$DRAFT_LANGUAGES" -e PLAYWRIGHT_JUNIT_OUTPUT_NAME=/results/junit-l10n-required.xml -v "$PWD/e2e-results:/results" -v "$PWD/platform-rs/e2e-ui:/app/tests/rs:ro" wycliffeassociates/doc-ui-tests:local \
             sh -c 'exec npx playwright test --reporter=list,junit l10n_web_test' 2>&1 | tee ci-out/playwright-l10n-required.txt

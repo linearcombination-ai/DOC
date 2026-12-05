@@ -1,0 +1,16 @@
+{
+  "_status": "APPROVED (captain, 2026-12-05: 'recommended for all' to the nine calls of the gateway scout's report, section 6, call 2)",
+  "_note": "Alias table of the gateway-language resolver (doc_l10n::resolve_gateway). A relation that names a language on the left is read as the language on the right when the left one is not in the gateway set (the API flags 37 languages; DOC's lists also name pt, es, ar, swh, swc, id-x-dcv, cmn, mg, npi and fil, which are the same language as a flagged one). The right side must be in the set and the left side must not be (the reader refuses the file otherwise). NOT mapped on purpose (they stay unmapped: the heart languages that name only these stay English): Malay ms and zlm (not Indonesian: a judgement), Bislama bi, Bemba bem, Bulgarian bg, Ambonese Malay abs. Applied to the relations of a heart language, never to the heart language itself.",
+  "aliases": {
+    "ar": "arb",
+    "cmn": "zh",
+    "es": "es-419",
+    "fil": "tl",
+    "id-x-dcv": "id",
+    "mg": "plt",
+    "npi": "ne",
+    "pt": "pt-br",
+    "swc": "sw",
+    "swh": "sw"
+  }
+}

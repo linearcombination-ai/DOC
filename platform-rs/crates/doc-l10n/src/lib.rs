@@ -16,6 +16,7 @@ mod catalog;
 mod error;
 mod labeler;
 mod message;
+mod resolver;
 mod store;
 mod web;
 
@@ -25,6 +26,7 @@ pub use catalog::{source_hash, Catalog, Entry, State};
 pub use error::L10nError;
 pub use labeler::{key_suffix, Group, LabelSet, Labeler};
 pub use message::{Arg, Message};
+pub use resolver::{resolve_gateway, Exception, GatewaySet, Resolved};
 pub use languages::{web_drafts, WEB_AREAS, WEB_EN};
 pub use web::{web_store, Served, WebLanguage, WebStore};
 pub use store::{no_relative_gateway, parent, CurationInfo, GatewayRule, Labels, RelationsInfo, Step, Store};
@@ -38,6 +40,13 @@ pub const GATEWAYS_JSON: &str = include_str!("../catalog/gateways.json");
 pub const GATEWAY_RELATIONS_JSON: &str = include_str!("../catalog/gateway_relations.json");
 /// The curation list for languages with several gateways (`catalog/gateway_curation.json`): rule C's order. An UNREVIEWED DRAFT until a reviewer signs it.
 pub const GATEWAY_CURATION_JSON: &str = include_str!("../catalog/gateway_curation.json");
+
+/// The API's own gateway flag, a dated snapshot (`catalog/gateway_flags.json`, written by `ci/refresh_gateway_flags.py`): the SET of the gateway-language resolver.
+pub const GATEWAY_FLAGS_JSON: &str = include_str!("../catalog/gateway_flags.json");
+/// The alias table of the resolver (`catalog/gateway_aliases.json`): a relation to `pt` is read as `pt-br`, and so on. Captain-approved.
+pub const GATEWAY_ALIASES_JSON: &str = include_str!("../catalog/gateway_aliases.json");
+/// The reviewer's exceptions to the resolver (`catalog/gateway_exceptions.json`): heart code to a gateway or `none`. An UNREVIEWED DRAFT with no owner yet.
+pub const GATEWAY_EXCEPTIONS_JSON: &str = include_str!("../catalog/gateway_exceptions.json");
 
 /// The approved translations the build carries: the 12 STET languages' header, footer, date format and column titles (captain, 2026-12-04; source: DLR's Word files),
 /// each with its states file. The bridge-note wording of those languages is still a draft, in the folder named draft, which nothing includes.
@@ -124,6 +133,7 @@ pub fn shipped_store(approval: Approval) -> Store {
         let _ = store.set_gateways(GATEWAYS_JSON);
         let _ = store.set_relations(GATEWAY_RELATIONS_JSON);
         let _ = store.set_curation(GATEWAY_CURATION_JSON);
+        let _ = store.set_gateway_set(GATEWAY_FLAGS_JSON, GATEWAY_ALIASES_JSON, GATEWAY_EXCEPTIONS_JSON);
         for (lang, messages, states) in TRANSLATIONS {
             if let Ok(c) = Catalog::translation(lang, messages, Some(states)) {
                 store.add(c);

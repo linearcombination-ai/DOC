@@ -1,0 +1,26 @@
+{
+  "_status": "UNREVIEWED DRAFT",
+  "_owner": "",
+  "_reviewed_on": null,
+  "_note": "The reviewer's exceptions to the gateway-language resolver (doc_l10n::resolve_gateway): `heart code: gateway code or \"none\"`. An entry here wins over the relation data: a gateway code is the language whose labels the heart language reads (it must be in the gateway set), \"none\" means no gateway (the labels stay English). The lookup is by the heart language's tag, then its parents (a dialect tag reads its language's entry). Seeded from the gateway scout's report (section 2.5, the first relations that look wrong: Batanga lists Spanish before French; Dzongkha (Tibetan script) lists Nepali, Kalasha and Marwari (Pakistan) list Urdu (Arabic script, right to left); the Romani rmn-* varieties that name only Bulgarian, which is not in the set anyway, so 'none' only keeps them English if Bulgarian ever joins). It is a machine-seeded draft: `_owner` is empty on purpose and a reviewer who knows the languages adds their name and the date, edits `exceptions`, and changes `_status`.",
+  "exceptions": {
+    "bnm": "fr",
+    "dz": "none",
+    "kls": "none",
+    "mve": "none",
+    "rmn-BG-horohane": "none",
+    "rmn-BG-zagondjia": "none",
+    "rmn-x-aidinarom": "none",
+    "rmn-x-burgudzhi": "none",
+    "rmn-x-kalaydzh": "none",
+    "rmn-x-kaloburd": "none",
+    "rmn-x-koshnichary": "none",
+    "rmn-x-lahoirom": "none",
+    "rmn-x-lahoshrom": "none",
+    "rmn-x-nbalkanrom": "none",
+    "rmn-x-rakovski": "none",
+    "rmn-x-sbalkanrom": "none",
+    "rmn-x-vlahichk": "none",
+    "rmn-x-yerliroman": "none"
+  }
+}

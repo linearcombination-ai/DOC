@@ -6,7 +6,15 @@ curation depends on, and `hy`). Each member maps to itself (the table says which
 The file marks the additions (`_api_only`) and the DOC code the API does not have as a gateway (`_not_in_api`: `aju`).
 
 `--check` fails when the file is not what these inputs give, and also when the API snapshot has a gateway that is neither in DOC's list nor in `API_ONLY`: a new
-gateway in a refreshed snapshot is a decision (add it to `API_ONLY` on purpose), not something this script absorbs. mypy --strict clean, no typing.Any.
+gateway in a refreshed snapshot is a decision (add it to `API_ONLY` on purpose), not something this script absorbs.
+
+**What `--check` means since the gateway-language round.** The set of the gateway-language resolver (`doc_l10n::resolve_gateway`) is no longer this file: it is the API's own flag,
+a dated snapshot (`catalog/gateway_flags.json`, written by `ci/refresh_gateway_flags.py`, 37 languages on 2026-12-05). This file stays what it was, **DOC's table**: the explicit
+step of the label chain under `required` (rule C) and the languages DOC's language page calls gateways, so nothing that `required` documents read moves. What `--check` adds is
+the tie between the two: every flagged language must be in this table, in `API_ONLY`, or in `FLAG_ONLY` (flagged languages that nobody names as a gateway and that DOC's table
+does not carry: `ur-deva`, 0 dependents), and every `API_ONLY` entry must still be an API gateway. A refreshed flag snapshot that flags a language outside all three is a decision
+(a reviewer adds it to `FLAG_ONLY` or `API_ONLY` on purpose), not something absorbed. It does **not** require that the table's members are flagged (62 are not: `pt`, `ar`, `es`, ...).
+mypy --strict clean, no typing.Any.
 """
 
 from __future__ import annotations
@@ -21,7 +29,10 @@ RS = ROOT / "platform-rs"
 CONSTANTS = ROOT / "backend" / "doc" / "domain" / "constants.py"
 REL = RS / "crates" / "doc-l10n" / "catalog" / "gateway_relations.json"
 OUT = RS / "crates" / "doc-l10n" / "catalog" / "gateways.json"
+FLAGS = RS / "crates" / "doc-l10n" / "catalog" / "gateway_flags.json"
 API_ONLY = ("arb", "hy")
+# flagged by the API, in neither DOC's list nor `API_ONLY`, and carried by no one as a gateway (no relation names it): not added to this table, kept for the resolver's set only
+FLAG_ONLY = ("ur-deva",)
 
 
 def doc_gateways(path: Path) -> list[str]:
@@ -42,6 +53,24 @@ def api_gateways(path: Path) -> set[str]:
     if not isinstance(rel, dict):
         raise SystemExit(f"{path}: relations is not an object")
     return {str(g) for gates in rel.values() for g in gates}
+
+
+def flagged(path: Path) -> set[str]:
+    body = json.loads(path.read_text(encoding="utf-8"))
+    flags = body["flags"]
+    if not isinstance(flags, dict) or len(flags) != body["_flagged"]:
+        raise SystemExit(f"{path}: flags is not an object of _flagged entries")
+    return {str(k) for k in flags}
+
+
+def check_flags(doc: list[str], api: set[str], flags: set[str]) -> None:
+    """The tie between this table and the API flag (module doc): every flagged language is DOC's, `API_ONLY` or `FLAG_ONLY`; `FLAG_ONLY` is nobody's gateway and not DOC's."""
+    unknown = sorted(flags - set(doc) - set(API_ONLY) - set(FLAG_ONLY))
+    if unknown:
+        raise SystemExit(f"flagged gateways that are in neither DOC's list, API_ONLY nor FLAG_ONLY: {unknown}; add them on purpose or leave them out of the snapshot")
+    bad = [g for g in FLAG_ONLY if g in doc or g in API_ONLY or g in api or g not in flags]
+    if bad:
+        raise SystemExit(f"FLAG_ONLY entries that are DOC's, API_ONLY, someone's gateway in the relations, or no longer flagged: {bad}")
 
 
 def render(doc: list[str], api: set[str]) -> str:
@@ -70,7 +99,10 @@ def main(argv: list[str]) -> int:
     check = argv == ["--check"]
     if argv and not check:
         raise SystemExit("usage: gen_gateways.py [--check]")
-    text = render(doc_gateways(CONSTANTS), api_gateways(REL))
+    doc = doc_gateways(CONSTANTS)
+    api = api_gateways(REL)
+    text = render(doc, api)
+    check_flags(doc, api, flagged(FLAGS))
     if check:
         if OUT.read_text(encoding="utf-8") != text:
             print(f"{OUT}: is not what constants.py and the snapshot give", file=sys.stderr)
