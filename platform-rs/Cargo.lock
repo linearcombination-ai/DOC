@@ -711,6 +711,7 @@ dependencies = [
  "icu_collator",
  "icu_list",
  "icu_locale_core",
+ "icu_plurals",
  "serde",
  "serde_json",
  "sha2 0.11.1",
