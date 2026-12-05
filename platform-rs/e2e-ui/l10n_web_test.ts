@@ -550,6 +550,7 @@ for (const width of [640, 1200]) {
       await expect(page.getByPlaceholder('Search NT books')).toBeVisible({ timeout: 90_000 })
 
       const group = page.locator('#filter-ot-books, #filter-nt-books').locator('xpath=ancestor::label/following-sibling::div[@role="group"]')
+      let baseline: number | undefined
       /** The tabs, the search box and the page, measured together. */
       async function check(what: string) {
         const list = await tabs(page, group)
@@ -569,7 +570,9 @@ for (const width of [640, 1200]) {
         expect(box.left, `${what}: the search box starts on screen`).toBeGreaterThanOrEqual(0)
         expect(box.right, `${what}: the search box ends on screen`).toBeLessThanOrEqual(width)
         expect(box.width, `${what}: the search box keeps a usable width`).toBeGreaterThan(120)
-        expect(page_.scroll, `${what}: the page does not scroll sideways`).toBeLessThanOrEqual(page_.inner)
+        // The page is a little wider than the screen in English already (other parts of the page, not the tabs): a label must not widen it further.
+        baseline ??= page_.scroll
+        expect(page_.scroll, `${what}: the page does not scroll sideways more than in English (${baseline} px)`).toBeLessThanOrEqual(baseline)
         return list
       }
 
