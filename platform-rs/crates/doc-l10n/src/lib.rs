@@ -25,7 +25,7 @@ use std::sync::OnceLock;
 pub use catalog::{source_hash, Catalog, Entry, State};
 pub use error::L10nError;
 pub use labeler::{key_suffix, Group, LabelSet, Labeler};
-pub use message::{Arg, Message};
+pub use message::{Arg, Message, HAND_WRITTEN_PLURALS, PLURAL_ALIASES};
 pub use resolver::{resolve_gateway, Exception, GatewaySet, Resolved};
 pub use languages::{web_drafts, WEB_AREAS, WEB_EN};
 pub use web::{web_store, Served, WebLanguage, WebStore};

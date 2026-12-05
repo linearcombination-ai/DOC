@@ -4,14 +4,17 @@
 //!
 //! 1. the reviewer's **exceptions table** (`catalog/gateway_exceptions.json`) wins over the data: it gives a gateway language or `none` (the words stay English). The lookup is by the
 //!    heart language's tag, then its parents, as every lookup here is;
-//! 2. otherwise its **relations** (the API's `gateway_language_to_dependent_language`, the snapshot `catalog/gateway_relations.json`) are taken in **ascending code order**
+//! 2. otherwise a heart language that **is itself** one of the aliased languages `pt`, `es` or `ar` (the alias table's `heart_aliases`) reads the alias target directly
+//!    (`pt-br`, `es-419`, `arb`), as do its dialect tags (`es-ES`); it does not go through its own relations (captain, 2026-12-05);
+//! 3. otherwise its **relations** (the API's `gateway_language_to_dependent_language`, the snapshot `catalog/gateway_relations.json`) are taken in **ascending code order**
 //!    (byte order of the lower-cased code: the API has no order of its own), each read through the **alias table** (`catalog/gateway_aliases.json`: `pt` to `pt-br`, `es` to
 //!    `es-419`, `ar` to `arb`, ...), and the **first one that is in the set** is the answer ("first relation" means this);
-//! 3. no relation, or none in the set after the aliases, is no gateway: the words stay English. A relation to `en` is an answer too (the set holds English, the source): the caller
+//! 4. no relation, or none in the set after the aliases, is no gateway: the words stay English. A relation to `en` is an answer too (the set holds English, the source): the caller
 //!    reads it as English.
 //!
 //! **The set** is the languages the API itself flags as gateways (`catalog/gateway_flags.json`, a dated snapshot written by `ci/refresh_gateway_flags.py`): 37 on 2026-12-05, English
-//! among them. It is not DOC's own list of 96 (`catalog/gateways.json`), which says only which tab of the language page a language is on and which the chain's explicit step
+//! among them, **plus the languages the captain added by hand** (`members_added` in `catalog/gateway_aliases.json`: Dutch, `nl`, 2026-12-05, which the API does not flag but which has
+//! label files of its own). 38 members in all; `flagged()` stays the API's 37. It is not DOC's own list of 96 (`catalog/gateways.json`), which says only which tab of the language page a language is on and which the chain's explicit step
 //! still reads in `required` mode.
 //!
 //! This replaces the earlier rule C (the order of `catalog/gateway_curation.json`, by content count) **only under the approval switch `draft`**: `Store::chain` and everything built on
@@ -38,6 +41,8 @@ pub enum Resolved {
     Exception { key: String, gateway: Option<String> },
     /// The first relation (ascending code order) that is in the set after the aliases: `relation` is the code as the API names it (`pt`), `gateway` what it was read as (`pt-br`).
     Relation { relation: String, gateway: String },
+    /// The heart language is itself `heart` (`pt`, `es`, `ar`, or a dialect tag of one: `heart` is the key that matched), read as `gateway` (`pt-br`, `es-419`, `arb`) without its relations.
+    SelfAlias { heart: String, gateway: String },
     /// The language has relations, but none is in the set even after the aliases (`ms`, `zlm`, `bg`, `bi`, `bem`, `abs`, ...).
     NotInSet,
     /// The language has no relation at all.
@@ -49,7 +54,7 @@ impl Resolved {
     pub fn gateway(&self) -> Option<&str> {
         match self {
             Resolved::Exception { gateway, .. } => gateway.as_deref(),
-            Resolved::Relation { gateway, .. } => Some(gateway),
+            Resolved::Relation { gateway, .. } | Resolved::SelfAlias { gateway, .. } => Some(gateway),
             Resolved::NotInSet | Resolved::NoRelation => None,
         }
     }
@@ -61,7 +66,9 @@ pub struct GatewaySet {
     members: BTreeSet<String>,
     flagged: usize,
     date: String,
+    added: BTreeSet<String>,
     aliases: BTreeMap<String, String>,
+    heart_aliases: BTreeSet<String>,
     exceptions: BTreeMap<String, Exception>,
     exceptions_status: String,
     exceptions_owner: String,
@@ -91,11 +98,26 @@ impl GatewaySet {
         let date = f.get("_date").and_then(serde_json::Value::as_str).ok_or_else(|| shape("gateway flags", "`_date` is missing"))?.to_string();
         let count = f.get("_flagged").and_then(serde_json::Value::as_u64).ok_or_else(|| shape("gateway flags", "`_flagged` is missing"))? as usize;
         let Some(serde_json::Value::Object(flags)) = f.get("flags") else { return Err(shape("gateway flags", "`flags` is missing or not an object")) };
-        let members: BTreeSet<String> = flags.keys().map(|k| norm(k)).collect();
+        let mut members: BTreeSet<String> = flags.keys().map(|k| norm(k)).collect();
         if members.len() != flags.len() || members.len() != count || members.is_empty() {
             return Err(shape("gateway flags", &format!("the header says {count} flagged languages, the data has {} ({} distinct)", flags.len(), members.len())));
         }
         let a = top(aliases_json, "gateway aliases")?;
+        // languages the captain added to the set by hand: not API flags, so a flagged one named here is a mistake, and so is a repeat
+        let mut added = BTreeSet::new();
+        if let Some(value) = a.get("members_added") {
+            let serde_json::Value::Object(extra) = value else { return Err(shape("gateway aliases", "`members_added` is not an object (language to the reason it was added)")) };
+            for (code, why) in extra {
+                if !why.is_string() {
+                    return Err(shape("gateway aliases", &format!("`members_added` `{code}`: the reason is not a string")));
+                }
+                let code = norm(code);
+                if !members.insert(code.clone()) {
+                    return Err(shape("gateway aliases", &format!("`members_added` `{code}` is already flagged by the API or listed twice")));
+                }
+                added.insert(code);
+            }
+        }
         let Some(serde_json::Value::Object(alias_map)) = a.get("aliases") else { return Err(shape("gateway aliases", "`aliases` is missing or not an object")) };
         let mut aliases = BTreeMap::new();
         for (from, to) in alias_map {
@@ -105,6 +127,18 @@ impl GatewaySet {
                 return Err(shape("gateway aliases", &format!("`{from}` to `{to}`: the target must be in the set, the source must not be, and they must differ")));
             }
             aliases.insert(from, to);
+        }
+        let mut heart_aliases = BTreeSet::new();
+        if let Some(value) = a.get("heart_aliases") {
+            let serde_json::Value::Array(list) = value else { return Err(shape("gateway aliases", "`heart_aliases` is not an array")) };
+            for code in list {
+                let serde_json::Value::String(code) = code else { return Err(shape("gateway aliases", "`heart_aliases` holds a value that is not a string")) };
+                let code = norm(code);
+                if !aliases.contains_key(&code) {
+                    return Err(shape("gateway aliases", &format!("`heart_aliases` `{code}` has no alias to read it as")));
+                }
+                heart_aliases.insert(code);
+            }
         }
         let e = top(exceptions_json, "gateway exceptions")?;
         let text = |k: &str| e.get(k).and_then(serde_json::Value::as_str).map(str::to_string);
@@ -126,7 +160,7 @@ impl GatewaySet {
                 return Err(shape("gateway exceptions", &format!("`{heart}` is listed twice (case folded)")));
             }
         }
-        Ok(GatewaySet { members, flagged: count, date, aliases, exceptions, exceptions_status, exceptions_owner })
+        Ok(GatewaySet { members, flagged: count, date, added, aliases, heart_aliases, exceptions, exceptions_status, exceptions_owner })
     }
 
     /// Is `code` (any case) a member of the set?
@@ -144,7 +178,17 @@ impl GatewaySet {
         self.members().filter(|m| *m != "en")
     }
 
-    /// The number of flagged languages the snapshot records (English included).
+    /// The languages added to the set by hand (not API flags), in code order.
+    pub fn added(&self) -> impl Iterator<Item = &str> {
+        self.added.iter().map(String::as_str)
+    }
+
+    /// The languages that read their alias target when they are the heart language themselves (`ar`, `es`, `pt`).
+    pub fn heart_aliases(&self) -> impl Iterator<Item = &str> {
+        self.heart_aliases.iter().map(String::as_str)
+    }
+
+    /// The number of flagged languages the snapshot records (English included): the API's count, not the size of the set (see [`GatewaySet::members`]).
     pub fn flagged(&self) -> usize {
         self.flagged
     }
@@ -187,6 +231,18 @@ pub fn resolve_gateway(heart: &str, relations: &[&str], set: &GatewaySet) -> Res
                 Exception::None => None,
             };
             return Resolved::Exception { key: t, gateway };
+        }
+        tag = parent(&t);
+    }
+    // a heart language that is itself `pt`, `es` or `ar` (or a dialect tag of one, never a member of the set) reads the alias target directly
+    let mut tag = Some(norm(heart));
+    while let Some(t) = tag {
+        if set.members.contains(&t) {
+            break;
+        }
+        if set.heart_aliases.contains(&t) {
+            let gateway = set.alias(&t);
+            return Resolved::SelfAlias { heart: t, gateway };
         }
         tag = parent(&t);
     }

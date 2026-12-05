@@ -5,17 +5,14 @@
 //! A difference is **reported, never hidden**: the test prints each one (`--nocapture`), fails on any that is not in `KNOWN` below, and fails on a `KNOWN` entry
 //! that no longer differs. `KNOWN` is the list of differences found, each with its reason; it is empty when the two agree.
 
+use doc_l10n::{Arg, Message, PLURAL_ALIASES};
 use icu_locale_core::Locale;
 use icu_plurals::{PluralCategory, PluralRules};
 use serde_json::Value;
 
-/// (language, why): differences between ICU4X and the browser table that were found and are understood. Empty: none found.
+/// (language, why): differences between the Rust side and the browser table that were found and are understood. Only a difference of CLDR data versions is left.
 const KNOWN: &[(&str, &str)] = &[
-    ("arb", "ICU4X has no data for the tag `arb` (root rules, other only); the browser maps it to `ar` (zero/one/two/few/many/other). Needs a plural-locale alias `arb` -> `ar` before Arabic is drafted"),
-    ("tl", "ICU4X has no rule for `tl` (other only); the browser maps it to `fil` (one/other). Needs `tl` -> `fil`"),
-    ("ur-deva", "the script subtag stops ICU4X's fallback to `ur` (other only); the browser uses `ur` (one/other). Needs `ur-deva` -> `ur`"),
-    ("plt", "the browser maps `plt` to `mg` (one/other); ICU4X's compiled data has no plural rule for `mg` at all, so no alias helps: Malagasy messages keep to forms that do not need a plural, or `other` only, until ICU4X has it"),
-    ("vi", "ICU4X 2.4 (newer CLDR) gives Vietnamese `one` for 0 and 1; Node 18 (CLDR 42) gives `other`. A data-version difference, not a tag one. The table was written with Node 18.19 (ICU 74); a newer Node may agree with ICU4X here: regenerate with `node ci/gen_plural_table.mjs` on a current Node and re-examine this entry (not wired into CI, whose Node 22 would move the table without anyone reading the difference)"),
+    ("vi", "ICU4X 2.4 (newer CLDR) gives Vietnamese `one` for 0 and 1; Node 18 (CLDR 42) gives `other`. A data-version difference, not a tag one (captain, 2026-12-05: leave it noted). The table was written with Node 18.19 (ICU 74); a newer Node may agree with ICU4X here: regenerate with `node ci/gen_plural_table.mjs` on a current Node and re-examine this entry (not wired into CI, whose Node 22 would move the table without anyone reading the difference)"),
 ];
 
 fn table() -> Value {
@@ -33,7 +30,13 @@ fn letter(c: PluralCategory) -> char {
     }
 }
 
-/// The categories of 0..=limit for a tag, as the table writes them.
+/// The categories of 0..=limit for a tag, as the table writes them, from **the way the Rust side formats** (`doc_l10n::Message`: ICU4X's rules behind the plural-locale aliases and the hand-written Malagasy rule).
+fn ours(tag: &str, limit: u64) -> String {
+    let m = Message::new("{n, plural, zero{z} one{o} two{t} few{f} many{m} other{x}}");
+    (0..=limit).map(|n| m.format(tag, &[("n", Arg::Int(n as i64))]).unwrap().chars().next().unwrap()).collect()
+}
+
+/// The same from ICU4X alone, under the tag as it is (no alias, no hand rule): what the Rust side would say without them.
 fn icu4x(tag: &str, limit: u64) -> String {
     let locale: Locale = tag.parse().unwrap();
     let rules = PluralRules::try_new_cardinal((&locale).into()).unwrap();
@@ -44,11 +47,13 @@ fn icu4x(tag: &str, limit: u64) -> String {
 fn the_table_covers_the_whole_gateway_set() {
     let t = table();
     let flags: Value = serde_json::from_str(include_str!("../catalog/gateway_flags.json")).unwrap();
-    let want: Vec<&String> = flags["flags"].as_object().unwrap().keys().collect();
+    let aliases: Value = serde_json::from_str(include_str!("../catalog/gateway_aliases.json")).unwrap();
+    let mut want: Vec<&String> = flags["flags"].as_object().unwrap().keys().chain(aliases["members_added"].as_object().unwrap().keys()).collect();
+    want.sort();
     let have: Vec<&String> = t["languages"].as_object().unwrap().keys().collect();
-    assert_eq!(have, want, "ci/gen_plural_table.mjs writes a row for every flagged language; regenerate it after a flag refresh");
+    assert_eq!(have, want, "ci/gen_plural_table.mjs writes a row for every member of the set (flagged or added); regenerate it after a flag refresh");
     assert_eq!(t["limit"], 200);
-    assert_eq!(want.len(), 37);
+    assert_eq!(want.len(), 38);
 }
 
 #[test]
@@ -58,11 +63,11 @@ fn icu4x_and_the_browser_agree_for_every_language_of_the_set() {
     let mut differing: Vec<(String, String)> = Vec::new();
     for (lang, row) in t["languages"].as_object().unwrap() {
         let browser = row["categories"].as_str().unwrap();
-        let ours = icu4x(lang, limit);
+        let ours = ours(lang, limit);
         assert_eq!(browser.len() as u64, limit + 1);
         if ours != browser {
             let n = ours.chars().zip(browser.chars()).position(|(a, b)| a != b).unwrap();
-            let why = format!("first at {n}: ICU4X {:?}, browser {:?} (browser resolved {})", ours.as_bytes()[n] as char, browser.as_bytes()[n] as char, row["resolved"]);
+            let why = format!("first at {n}: Rust {:?}, browser {:?} (browser resolved {})", ours.as_bytes()[n] as char, browser.as_bytes()[n] as char, row["resolved"]);
             println!("PLURAL DIFFERENCE {lang}: {why}");
             differing.push((lang.clone(), why));
         }
@@ -76,17 +81,31 @@ fn icu4x_and_the_browser_agree_for_every_language_of_the_set() {
 }
 
 #[test]
-fn the_tag_differences_are_the_tags_the_browser_maps_and_icu4x_does_not() {
+fn the_aliases_and_the_malagasy_rule_close_the_differences_icu4x_alone_has() {
     // ICU4X has no plural data under the gateway's own tag for these and falls to the root rules (`other` only); the browser maps the tag first (CLDR aliases and script-less fallback).
-    // With the mapped tag ICU4X gives the browser's answer, except Malagasy (`mg`), for which ICU4X's compiled data has no rule at all.
+    // The plural-locale aliases (`PLURAL_ALIASES`) do the same mapping in Rust; Malagasy (`mg`, which `plt` maps to) has no rule in ICU4X's compiled data at all, so it is written by hand.
     let t = table();
-    for (tag, mapped) in [("arb", "ar"), ("tl", "fil"), ("ur-deva", "ur")] {
-        assert_eq!(icu4x(mapped, 200), t["languages"][tag]["categories"].as_str().unwrap(), "{tag} through {mapped}");
+    assert_eq!(PLURAL_ALIASES, [("arb", "ar"), ("tl", "fil"), ("ur-deva", "ur")]);
+    for (tag, mapped) in PLURAL_ALIASES {
+        let browser = t["languages"][tag]["categories"].as_str().unwrap();
+        assert_eq!(icu4x(mapped, 200), browser, "{tag} through {mapped}, ICU4X alone");
+        assert_eq!(ours(tag, 200), browser, "{tag}: the Rust side");
         assert!(icu4x(tag, 200).chars().all(|c| c == 'x'), "{tag} on its own is other only in ICU4X");
     }
+    assert_eq!(ours("tl-PH", 200), ours("tl", 200));
+    assert_eq!(ours("ur-Deva-IN", 200), t["languages"]["ur-deva"]["categories"].as_str().unwrap());
     assert!(icu4x("mg", 200).chars().all(|c| c == 'x'), "ICU4X has no plural rule for Malagasy");
     assert_eq!(t["languages"]["plt"]["resolved"], "mg");
-    assert_eq!(&icu4x("vi", 200)[..3], "oox", "ICU4X 2.4 (newer CLDR) says Vietnamese 0 and 1 are `one`; Node 18 (CLDR 42) says `other`");
+    let mg = t["languages"]["plt"]["categories"].as_str().unwrap();
+    assert!(mg.starts_with("ooxx") && mg[2..].chars().all(|c| c == 'x'), "Malagasy (CLDR `one: n = 0..1`): 0 and 1 are one, everything else other");
+    assert_eq!(ours("plt", 200), mg, "the hand-written rule, 0..=200");
+    assert_eq!(ours("mg", 200), mg);
+    // a negative number is read by its absolute value (the fraction case is a unit test in src/message.rs)
+    let m = Message::new("{n, plural, one{o} other{x}}");
+    assert_eq!(m.format("plt", &[("n", Arg::Int(-1))]).unwrap(), "o");
+    // Dutch has its own ICU4X rule and needs neither
+    assert_eq!(ours("nl", 200), t["languages"]["nl"]["categories"].as_str().unwrap());
+    assert_eq!(&ours("vi", 200)[..3], "oox", "the Rust side (ICU4X 2.4 (newer CLDR) says Vietnamese 0 and 1 are `one`; Node 18 (CLDR 42) says `other`");
     assert_eq!(&t["languages"]["vi"]["categories"].as_str().unwrap()[..3], "xxx");
 }
 

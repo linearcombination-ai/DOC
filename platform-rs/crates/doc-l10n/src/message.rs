@@ -4,9 +4,9 @@
 //! the rest of the platform sees [`Message`] and [`Arg`], so another engine is a change of this file.
 
 use std::collections::HashMap;
-use std::sync::OnceLock;
+use std::sync::{Arc, OnceLock};
 
-use formatjs_icu_messageformat::{IcuMessageFormat, Value};
+use formatjs_icu_messageformat::{DateTimeFormatOptions, DateTimeKind, DateTimeValue, DefaultFormatters, ExtendedNumberFormatOptions, Formatters, IcuMessageFormat, Locale, NumericValue, Options, PluralCategory, PluralType, Value};
 
 use crate::error::L10nError;
 
@@ -48,6 +48,59 @@ impl From<u32> for Arg<'_> {
     }
 }
 
+/// The plural locale aliases: a gateway tag ICU4X has no cardinal or ordinal rule under, read as the tag the browser's `Intl.PluralRules` maps it to (CLDR's own aliases and
+/// script-less fallback), so that Rust and the browser agree. `tests/plurals.rs` holds the equality over 0..=200 for the whole gateway set.
+pub const PLURAL_ALIASES: [(&str, &str); 3] = [("arb", "ar"), ("tl", "fil"), ("ur-deva", "ur")];
+
+/// The tags whose plural rule is written by hand ([`malagasy`]): ICU4X's compiled data has no rule for Malagasy (`mg`), so `plt` (Plateau Malagasy), which the browser maps to `mg`, and `mg` itself use it.
+pub const HAND_WRITTEN_PLURALS: [&str; 2] = ["plt", "mg"];
+
+/// The language, and the script when there is one, of a locale, lower-case: `ur-Deva-IN` is `ur-deva`, `tl-PH` is `tl`.
+fn plural_key(locale: &Locale) -> String {
+    let id = &locale.id;
+    match id.script {
+        Some(script) => format!("{}-{}", id.language, script).to_ascii_lowercase(),
+        None => id.language.as_str().to_ascii_lowercase(),
+    }
+}
+
+/// Malagasy cardinal plural rule, as CLDR 42 ships it in ICU (`mg`): `one: n = 0..1`, otherwise `other`. Same as the browser's (Node 18, ICU 74: `new Intl.PluralRules('mg')` says `one` for 0 and 1, `other`
+/// for 2 and up; `n` is the absolute value and a fraction is not in the range). Verified against `Intl.PluralRules` for 0..=200 by `tests/plurals.rs`.
+fn malagasy(value: NumericValue) -> PluralCategory {
+    let n = value.as_f64().abs();
+    if n == 0.0 || n == 1.0 {
+        PluralCategory::One
+    } else {
+        PluralCategory::Other
+    }
+}
+
+/// ICU4X's own formatters, with the plural rules of [`PLURAL_ALIASES`] and [`HAND_WRITTEN_PLURALS`] put in front of its compiled data. Numbers and dates are untouched.
+struct GatewayFormatters(DefaultFormatters);
+
+impl Formatters for GatewayFormatters {
+    fn format_number(&self, locale: &Locale, value: NumericValue, options: &ExtendedNumberFormatOptions) -> formatjs_icu_messageformat::Result<String> {
+        self.0.format_number(locale, value, options)
+    }
+
+    fn format_datetime(&self, locale: &Locale, value: DateTimeValue, kind: DateTimeKind, options: &DateTimeFormatOptions) -> formatjs_icu_messageformat::Result<String> {
+        self.0.format_datetime(locale, value, kind, options)
+    }
+
+    fn plural_category(&self, locale: &Locale, value: NumericValue, plural_type: PluralType) -> formatjs_icu_messageformat::Result<PluralCategory> {
+        let key = plural_key(locale);
+        if plural_type == PluralType::Cardinal && HAND_WRITTEN_PLURALS.contains(&key.as_str()) {
+            return Ok(malagasy(value));
+        }
+        if let Some((_, to)) = PLURAL_ALIASES.iter().find(|(from, _)| *from == key) {
+            if let Ok(mapped) = to.parse::<Locale>() {
+                return self.0.plural_category(&mapped, value, plural_type);
+            }
+        }
+        self.0.plural_category(locale, value, plural_type)
+    }
+}
+
 /// A message of a catalog.
 pub struct Message {
     source: String,
@@ -73,7 +126,7 @@ impl Message {
     }
 
     fn engine(&self) -> Result<&IcuMessageFormat, L10nError> {
-        match self.parsed.get_or_init(|| IcuMessageFormat::try_new(&self.source).map_err(|e| e.to_string())) {
+        match self.parsed.get_or_init(|| IcuMessageFormat::try_new_with_options(&self.source, Options::with_formatters(Arc::new(GatewayFormatters(DefaultFormatters)))).map_err(|e| e.to_string())) {
             Ok(m) => Ok(m),
             Err(e) => Err(L10nError::Parse(e.clone())),
         }
@@ -140,5 +193,25 @@ fn collect(elements: &[formatjs_icu_messageformat::MessageFormatElement], names:
             }
             E::Tag(t) => collect(&t.children, names),
         }
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn malagasy_one_is_the_integers_zero_and_one_only() {
+        for (n, want) in [(0.0, PluralCategory::One), (1.0, PluralCategory::One), (-1.0, PluralCategory::One), (0.5, PluralCategory::Other), (1.5, PluralCategory::Other), (2.0, PluralCategory::Other), (100.0, PluralCategory::Other)] {
+            assert_eq!(malagasy(NumericValue::Float(n)), want, "{n}");
+        }
+        assert_eq!(malagasy(NumericValue::Integer(1)), PluralCategory::One);
+        assert_eq!(malagasy(NumericValue::Unsigned(2)), PluralCategory::Other);
+    }
+
+    #[test]
+    fn the_plural_key_is_the_language_and_the_script() {
+        let key = |t: &str| plural_key(&t.parse::<Locale>().unwrap());
+        assert_eq!((key("ur-Deva-IN").as_str(), key("tl-PH").as_str(), key("ARB").as_str(), key("pt-BR").as_str()), ("ur-deva", "tl", "arb", "pt"));
     }
 }

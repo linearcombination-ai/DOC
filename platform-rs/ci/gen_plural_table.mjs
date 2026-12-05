@@ -1,5 +1,5 @@
 // Writes crates/doc-l10n/tests/fixtures/plural_categories.json: the browser's plural category (Intl.PluralRules, cardinal) of every integer 0..200 for each
-// language of the gateway set (catalog/gateway_flags.json, minus `en`... en is kept: the source). The Rust test `tests/plurals.rs` compares ICU4X (what the Rust
+// language of the gateway set (catalog/gateway_flags.json plus `members_added` of catalog/gateway_aliases.json; `en` is kept: the source). The Rust test `tests/plurals.rs` compares ICU4X (what the Rust
 // side formats with) against this table. Node's ICU data is the browser's stand-in.
 //
 // A language the engine has no plural data for is not guessed: `resolved` says which locale Intl really used; when it is not the asked one the row is marked
@@ -11,7 +11,12 @@ import { dirname, join } from 'node:path';
 import { fileURLToPath } from 'node:url';
 
 const here = dirname(fileURLToPath(import.meta.url));
-const flags = JSON.parse(readFileSync(join(here, '../crates/doc-l10n/catalog/gateway_flags.json'), 'utf8')).flags;
+// the set: the API's flags plus the languages added by hand (`members_added` of gateway_aliases.json: nl)
+const catalog = join(here, '../crates/doc-l10n/catalog');
+const flags = {
+  ...JSON.parse(readFileSync(join(catalog, 'gateway_flags.json'), 'utf8')).flags,
+  ...JSON.parse(readFileSync(join(catalog, 'gateway_aliases.json'), 'utf8')).members_added,
+};
 const out = join(here, '../crates/doc-l10n/tests/fixtures/plural_categories.json');
 const CODE = { zero: 'z', one: 'o', two: 't', few: 'f', many: 'm', other: 'x' };
 const LIMIT = 200;

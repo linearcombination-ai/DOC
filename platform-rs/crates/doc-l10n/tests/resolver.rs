@@ -42,24 +42,26 @@ fn mini(flags: &[&str], aliases: &str, exceptions: &str) -> Result<GatewaySet, d
 // ---------------------------------------------------------------- the data files
 
 #[test]
-fn the_set_is_the_api_flag_of_2026_12_05_with_english_the_source() {
+fn the_set_is_the_api_flag_of_2026_12_05_and_dutch_with_english_the_source() {
     let s = set();
     assert_eq!((s.flagged(), s.date()), (37, "2026-12-05"));
-    assert_eq!(s.members().count(), 37);
+    assert_eq!(s.added().collect::<Vec<_>>(), ["nl"], "Dutch, added by the captain on 2026-12-05; the API does not flag it");
+    assert_eq!(s.members().count(), 38, "37 flagged + nl");
     assert!(s.contains("en") && s.contains("EN"));
-    assert_eq!(s.targets().count(), 36, "the languages to draft are the flagged ones other than English");
+    assert_eq!(s.targets().count(), 37, "the languages to draft are the members other than English (36 flagged + nl; nl already has label files, so nothing new is drafted for it)");
     assert!(!s.targets().any(|t| t == "en"));
     // a few of the flagged ones, and a few that DOC's own list has but the API does not flag
-    for yes in ["am", "arb", "ceb", "es-419", "fr", "ha", "ilo", "my", "plt", "pmy", "pt-br", "ru", "sw", "tl", "tpi", "ur", "ur-deva", "zh"] {
-        assert!(s.contains(yes), "{yes} is flagged");
+    for yes in ["am", "arb", "ceb", "es-419", "fr", "ha", "ilo", "my", "nl", "plt", "pmy", "pt-br", "ru", "sw", "tl", "tpi", "ur", "ur-deva", "zh"] {
+        assert!(s.contains(yes), "{yes} is in the set");
     }
-    for no in ["pt", "es", "ar", "ms", "zlm", "bi", "bg", "nl", "swh", "swc", "id-x-dcv", "cmn", "mg", "npi", "fil"] {
-        assert!(!s.contains(no), "{no} is not flagged");
+    for no in ["pt", "es", "ar", "ms", "zlm", "bi", "bg", "swh", "swc", "id-x-dcv", "cmn", "mg", "npi", "fil"] {
+        assert!(!s.contains(no), "{no} is not in the set");
     }
     // the file's own header agrees with its data (the python test holds the file equal to what the saved responses give)
     let v: serde_json::Value = serde_json::from_str(GATEWAY_FLAGS_JSON).unwrap();
     assert_eq!(v["_flagged"], 37);
     assert_eq!(v["flags"].as_object().unwrap().len(), 37);
+    assert!(v["flags"].get("nl").is_none(), "nl is not an API flag: it is in the set through `members_added`");
 }
 
 #[test]
@@ -109,7 +111,45 @@ fn a_set_with_a_mistake_in_a_table_is_refused() {
     assert!(GatewaySet::parse("[]", r#"{"aliases":{}}"#, r#"{"_status":"x","_owner":"","exceptions":{}}"#).is_err());
 }
 
+#[test]
+fn members_added_and_heart_aliases_are_checked() {
+    let flags = ["en", "fr", "pt-br"];
+    let ex = r#"{"_status":"x","_owner":"","exceptions":{}}"#;
+    let ok = mini(&flags, r#"{"members_added":{"nl":"why"},"heart_aliases":["pt"],"aliases":{"pt":"pt-br"}}"#, ex).unwrap();
+    assert_eq!((ok.flagged(), ok.members().count(), ok.added().collect::<Vec<_>>(), ok.heart_aliases().collect::<Vec<_>>()), (3, 4, vec!["nl"], vec!["pt"]));
+    for (what, aliases) in [
+        ("an added member the API already flags", r#"{"members_added":{"fr":"why"},"aliases":{}}"#),
+        ("members_added that is not an object", r#"{"members_added":["nl"],"aliases":{}}"#),
+        ("a reason that is not a string", r#"{"members_added":{"nl":3},"aliases":{}}"#),
+        ("a heart alias with no alias", r#"{"heart_aliases":["es"],"aliases":{"pt":"pt-br"}}"#),
+        ("heart_aliases that is not an array", r#"{"heart_aliases":"pt","aliases":{"pt":"pt-br"}}"#),
+        ("an alias that starts at an added member", r#"{"members_added":{"nl":"why"},"aliases":{"nl":"fr"}}"#),
+    ] {
+        assert!(mini(&flags, aliases, ex).is_err(), "{what} must be refused");
+    }
+}
+
 // ---------------------------------------------------------------- the rule, on small cases
+
+#[test]
+fn a_heart_language_that_is_itself_pt_es_or_ar_reads_the_alias_target_and_dutch_is_a_gateway() {
+    let s = set();
+    assert_eq!(s.heart_aliases().collect::<Vec<_>>(), ["ar", "es", "pt"]);
+    // the language itself, whatever its own relations say (pt names en and others in the data), and its dialect tags
+    assert_eq!(resolve_gateway("pt", &["en"], &s), Resolved::SelfAlias { heart: "pt".into(), gateway: "pt-br".into() });
+    assert_eq!(resolve_gateway("es", &[], &s).gateway(), Some("es-419"));
+    assert_eq!(resolve_gateway("AR", &["en", "fr"], &s), Resolved::SelfAlias { heart: "ar".into(), gateway: "arb".into() });
+    assert_eq!(resolve_gateway("es-ES", &["fr"], &s).gateway(), Some("es-419"));
+    assert_eq!(resolve_gateway("pt-PT", &[], &s).gateway(), Some("pt-br"));
+    // an exception still wins; a member of the set is never read as its parent (es-419 is a member, `es` is not)
+    assert_eq!(resolve_gateway("es-419", &["en"], &s).gateway(), Some("en"));
+    // only those three: Filipino, Swahili (swh) and the others are aliases of relations only
+    assert_eq!(resolve_gateway("fil", &["en"], &s).gateway(), Some("en"));
+    assert_eq!(resolve_gateway("swh", &["en"], &s).gateway(), Some("en"));
+    // Dutch is in the set: a heart language that names only nl reads nl
+    assert_eq!(resolve_gateway("srn", &["nl"], &s), Resolved::Relation { relation: "nl".into(), gateway: "nl".into() });
+    assert_eq!(resolve_gateway("srn", &["nl"], &plain()).gateway(), None, "without the added member (the API's flags alone) nl was no gateway");
+}
 
 #[test]
 fn the_first_relation_is_the_first_in_ascending_code_order_that_is_in_the_set() {
@@ -166,6 +206,7 @@ fn an_exception_wins_over_the_data_and_a_dialect_reads_its_languages_entry() {
 // ---------------------------------------------------------------- the whole snapshot
 
 fn counts(heart: impl Iterator<Item = String>, set: &GatewaySet, rel: &BTreeMap<String, Vec<String>>) -> BTreeMap<&'static str, usize> {
+    // the drafting targets of the first round's plan (not the right-to-left ones or Chinese, which wait); nl is counted on its own line: it has label files already
     let draft_set: BTreeSet<&str> = set.targets().filter(|t| !matches!(*t, "arb" | "fa" | "ur" | "zh")).collect();
     let mut c = BTreeMap::new();
     for h in heart {
@@ -174,8 +215,10 @@ fn counts(heart: impl Iterator<Item = String>, set: &GatewaySet, rel: &BTreeMap<
             Resolved::NoRelation => "no relation",
             Resolved::NotInSet => "no gateway of the set",
             Resolved::Exception { gateway: None, .. } => "exception: none",
+            Resolved::SelfAlias { .. } => "itself pt, es or ar",
             r => match r.gateway() {
                 Some("en") => "English",
+                Some("nl") => "Dutch (labels exist)",
                 Some(g) if draft_set.contains(g) => "a language to draft",
                 _ => "waiting (right to left or Chinese)",
             },
@@ -209,15 +252,15 @@ fn with_the_aliases_the_26_with_no_gateway_shrink_to_17_and_the_exceptions_move_
     let s = without_exceptions();
     let c = counts(heart(&s).into_iter(), &s, &rel);
     assert_eq!(c["no gateway of the set"], 17, "{c:?}");
-    assert_eq!(c.values().sum::<usize>(), 995);
-    assert_eq!((c["a language to draft"], c["English"], c["waiting (right to left or Chinese)"], c["no relation"]), (747, 183, 39, 9), "the nine that found a gateway: 7 in the draft set, 2 waiting");
+    assert_eq!(c.values().sum::<usize>(), 994);
+    assert_eq!((c["a language to draft"], c["English"], c["waiting (right to left or Chinese)"], c["no relation"]), (747, 182, 39, 9), "the nine that found a gateway: 7 in the draft set, 2 waiting; English is 182 because nl, which named en, is now a member of the set and no longer a heart language");
     // with the reviewer's draft exceptions: Dzongkha leaves the draft set (ne -> none), Kalasha and Marwari leave the waiting languages (ur -> none), and the six Romani varieties
-    // with content, which name Bulgarian, are now an exception rather than "no gateway of the set": 746 + 183 + 37 + 11 + 9 + 9 = 995
+    // with content, which name Bulgarian, are now an exception rather than "no gateway of the set": 746 + 182 + 37 + 11 + 9 + 9 = 994 (995 before nl joined the set; no language with Primary content names only nl, so only nl itself, English, leaves the count)
     let s = set();
     let c = counts(heart(&s).into_iter(), &s, &rel);
     assert_eq!(
         c,
-        BTreeMap::from([("a language to draft", 746), ("English", 183), ("waiting (right to left or Chinese)", 37), ("no gateway of the set", 11), ("exception: none", 9), ("no relation", 9)]),
+        BTreeMap::from([("a language to draft", 746), ("English", 182), ("waiting (right to left or Chinese)", 37), ("no gateway of the set", 11), ("exception: none", 9), ("no relation", 9)]),
         "{c:?}"
     );
 }
@@ -228,13 +271,15 @@ fn over_all_8641_dependents_the_outcomes_are_these_and_a_refresh_that_moves_them
     let (s, rel) = (set(), relations());
     assert_eq!(rel.len(), 8641);
     let heart: Vec<String> = rel.keys().filter(|l| !s.contains(l)).cloned().collect();
-    assert_eq!(heart.len(), 8605);
+    assert_eq!(heart.len(), 8604);
     let c = counts(heart.into_iter(), &s, &rel);
     assert_eq!(
         c,
-        BTreeMap::from([("a language to draft", 5691), ("English", 1739), ("waiting (right to left or Chinese)", 719), ("no gateway of the set", 439), ("exception: none", 17)]),
+        BTreeMap::from([("a language to draft", 5690), ("English", 1738), ("waiting (right to left or Chinese)", 719), ("no gateway of the set", 414), ("exception: none", 17), ("Dutch (labels exist)", 25), ("itself pt, es or ar", 1)]),
         "{c:?}"
     );
+    // against 2026-12-05 before the captain's four calls (5,691 / 1,739 / 719 / 439 / 17): the 25 that name only nl moved from "no gateway of the set" to Dutch (439 to 414); nl itself left the
+    // heart languages (English 1,739 to 1,738: it named en); one language that is itself pt, es or ar reads its alias target directly (a language to draft, 5,691 to 5,690)
     // every dependent has a relation, so there is no `no relation` here; the 160 languages with no row at all are the ones the API does not list as dependents
     assert!(!c.contains_key("no relation"));
 }
