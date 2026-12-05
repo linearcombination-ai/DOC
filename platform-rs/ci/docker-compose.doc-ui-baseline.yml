@@ -11,3 +11,7 @@ services:
       - PLAYWRIGHT_JUNIT_OUTPUT_NAME=/results/junit.xml
     volumes:
       - ./e2e-results:/results
+      # DOC's own backend normalises the Amharic book names ('2 ኛ ቆሮንቶስ', with a space) and DOC's own copy of doc_test_1.ts expects exactly that.
+      # frontend/tests/e2e/doc_test_1.ts on this branch expects the names as written (the Rust stack's rule), so this stack gets DOC's file
+      # (verbatim from doc-dev.walink.org) over it. Nothing is relaxed: the Rust stack still runs the as-written version.
+      - ./platform-rs/ci/doc_test_1.doc-baseline.ts:/app/tests/e2e/doc_test_1.ts:ro

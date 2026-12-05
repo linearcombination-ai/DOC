@@ -1021,8 +1021,8 @@ jobs:
     if: ${{ always() && needs.build.result == 'success' && needs.build-baseline.result == 'success' && needs.build-ui-tests.result == 'success' && needs.plan.outputs.e2e_ui == 'true' }}
     runs-on: ubuntu-24.04
     timeout-minutes: 40
-    # DOC's own stack normalises the Amharic name ('2 ኛ ቆሮንቶስ'), which the updated doc_test_1.ts no longer expects: shard 1 is the baseline's, it may fail on that one test
-    continue-on-error: ${{ matrix.shard == 1 }}
+    # DOC's own stack normalises the Amharic name ('2 ኛ ቆሮንቶስ'); doc_test_1.ts on this branch expects it as written, so this stack runs DOC's own copy of that
+    # file (platform-rs/ci/doc_test_1.doc-baseline.ts, mounted by docker-compose.doc-ui-baseline.yml). No shard is tolerated red.
     strategy:
       fail-fast: false
       matrix:
