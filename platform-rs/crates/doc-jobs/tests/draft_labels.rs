@@ -98,7 +98,7 @@ fn every_draft_language_has_its_own_words_and_its_own_key() {
 
 #[test]
 fn english_and_languages_without_drafts_are_byte_identical_whatever_the_switch() {
-    for langs in [&["en"][..], &["en-gb"], &["ceb"], &["pt-br"], &["xx"], &["en", "qzz"]] {
+    for langs in [&["en"][..], &["en-gb"], &["bg"], &["gu"], &["xx"], &["en", "qzz"]] {
         let raw = request(langs);
         let (a, b) = (prepare_with(&on(), &raw).unwrap(), prepare_with(&off(), &raw).unwrap());
         assert_eq!(a.key, english_key(&raw), "{langs:?}");

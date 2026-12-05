@@ -154,8 +154,10 @@ fn on_the_drafts_answer_for_doc_and_passages_with_a_version_and_a_finding() {
         assert!(en.findings(group).is_empty());
     }
     // a language with no draft and no approved set is English with the fallback finding, as before
-    let ceb = on().resolve(Group::Doc, "ceb");
-    assert_eq!(ceb, off().resolve(Group::Doc, "ceb"));
+    // (bg: the batches of gateway languages give ceb and the others a draft; bg has only approved STET labels and an inert bridge note)
+    assert!(!langs().contains(&"bg".to_string()), "bg is the language of this check: it has no draft");
+    let bg = on().resolve(Group::Doc, "bg");
+    assert_eq!(bg, off().resolve(Group::Doc, "bg"));
 }
 
 #[test]

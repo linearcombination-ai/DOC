@@ -157,7 +157,7 @@ fn with_the_switch_on_a_dutch_document_is_in_the_drafts_with_its_own_key_and_a_f
     assert_eq!(findings.len(), 1, "{findings:?}");
     assert_eq!((findings[0]["code"].as_str(), findings[0]["severity"].as_str(), findings[0]["lang"].as_str()), (Some("labels_used_draft"), Some("info"), Some("nl")));
     // English and a language without a draft are byte-identical under either setting
-    for (a, b) in [("en", None), ("en", Some("ceb")), ("xx", Some("yy"))] {
+    for (a, b) in [("en", None), ("en", Some("bg")), ("xx", Some("yy"))] {
         let r = request(a, b);
         assert_eq!(serde_json::to_string(&build_job_with(&drafts(true), &r, &built(b.is_some()), &NOW, &compat)).unwrap(), serde_json::to_string(&build_job_with(&drafts(false), &r, &built(b.is_some()), &NOW, &compat)).unwrap(), "{a}/{b:?}");
         assert_eq!(passages_key_with(&drafts(true), &r, &compat), python_key(&r));

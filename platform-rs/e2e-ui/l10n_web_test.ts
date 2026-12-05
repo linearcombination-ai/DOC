@@ -4,7 +4,7 @@
 // One file for both settings of the switch. The stack says which one it runs (GET /l10n/web/languages), the job says which one it expects (EXPECT_APPROVAL=required|draft),
 // and a stack that runs the other one fails the first test instead of skipping everything:
 //   required  English everywhere, no picker, a stored or browser language changes nothing, and the API serves no draft text;
-//   draft     the six test languages are offered; choosing one changes the text of a Passages page and of a STET page without a reload, sets <html lang dir>, is kept for the
+//   draft     every drafted language is offered (the first round's six and the gateway-language batches); choosing one changes the text of a Passages page and of a STET page without a reload, sets <html lang dir>, is kept for the
 //             next visit, falls back to English per string, and the browser's language is the default.
 // It is not one of DOC's own test files (frontend/tests/e2e): they run against DOC's own stack too, which has no such route. CI mounts this directory into the tests image.
 import { expect, test } from '@playwright/test'
@@ -205,6 +205,19 @@ test.describe('draft: the test languages', () => {
     await box.fill('hi')
     await page.getByRole('option', { name: 'हिन्दी' }).click()
     await expect(page.getByRole('heading', { name: 'स्रोत भाषा चुनें' })).toBeVisible()
+  })
+
+  test('a language is found by its English name where the browser has none or another one (Tagalog, Brazilian Portuguese, Plateau Malagasy)', async ({ page }) => {
+    const list = await offered(page)
+    for (const [code, query] of [['tl', 'tagalog'], ['pt-br', 'brazilian'], ['plt', 'plateau']] as const) {
+      const entry = list.find((l) => l.code === code)
+      expect(entry, `${code} is offered`).toBeDefined()
+      await page.goto(STET_SOURCE)
+      const box = picker(page)
+      await box.click()
+      await box.fill(query)
+      await expect(page.getByRole('option')).toHaveText([entry!.name])
+    }
   })
 
   test('typing a code and pressing Enter chooses it', async ({ page }) => {

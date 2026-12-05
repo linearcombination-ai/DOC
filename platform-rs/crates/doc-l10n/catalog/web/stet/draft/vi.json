@@ -1,0 +1,10 @@
+{
+  "stet_increase_line_spacing": "Tăng khoảng cách dòng lên gấp đôi để có chỗ viết giữa các dòng",
+  "stet_optional_settings": "Thiết lập tùy chọn",
+  "stet_select_source_language": "Chọn ngôn ngữ nguồn",
+  "stet_select_target_language": "Chọn ngôn ngữ đích",
+  "stet_selections_empty_source": "Các lựa chọn sẽ hiện ở đây khi một ngôn ngữ nguồn được chọn",
+  "stet_selections_empty_target": "Các lựa chọn sẽ hiện ở đây khi một ngôn ngữ đích được chọn",
+  "stet_source_language": "Ngôn ngữ nguồn",
+  "stet_target_language": "Ngôn ngữ đích"
+}
