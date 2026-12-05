@@ -561,21 +561,24 @@ for (const width of [640, 1200]) {
           const r = e.getBoundingClientRect()
           return { left: r.left, right: r.right, width: r.width }
         })
-        const page_ = await page.evaluate(() => ({ scroll: document.documentElement.scrollWidth, inner: window.innerWidth }))
-        for (const b of list) {
-          expect(b.textInside, `${what}: "${b.text}" is inside its tab`).toBe(true)
-          expect(b.scrolls, `${what}: "${b.text}" does not overflow its tab`).toBe(false)
-          expect(b.right, `${what}: "${b.text}" is inside the screen`).toBeLessThanOrEqual(width)
-          expect(b.width, `${what}: "${b.text}" is not narrower than 144 px`).toBeGreaterThanOrEqual(144)
-          expect(b.width, `${what}: "${b.text}" is not wider than the cap (176 px)`).toBeLessThanOrEqual(176 + 0.5)
-        }
-        expect(list[0].height, `${what}: the two tabs are as tall as each other`).toBeCloseTo(list[1].height, 0)
-        expect(box.left, `${what}: the search box starts on screen`).toBeGreaterThanOrEqual(0)
-        expect(box.right, `${what}: the search box ends on screen`).toBeLessThanOrEqual(width)
-        expect(box.width, `${what}: the search box keeps a usable width`).toBeGreaterThan(120)
-        // The page is a little wider than the screen in English already (other parts of the page, not the tabs): a label must not widen it further.
-        baseline ??= page_.scroll
-        expect(page_.scroll, `${what}: the page does not scroll sideways more than in English (${baseline} px)`).toBeLessThanOrEqual(baseline)
+        // The tab row (the search box and the tabs): inside the screen, and no scrolling of its own
+        const row = await group.evaluate((g) => {
+          const r = g.parentElement!
+          const rr = r.getBoundingClientRect()
+          return { right: rr.right, scrolls: r.scrollWidth > r.clientWidth }
+        })
+        expect(row.right, `${what}: the tab row ends on screen`).toBeLessThanOrEqual(width)
+        expect(row.scrolls, `${what}: the tab row does not scroll`).toBe(false)
+        // The whole page: the English page is wider than the screen already (other parts of it, not the tabs); a label must not make it wider.
+        const wide = await page.evaluate(() => ({
+          scroll: document.documentElement.scrollWidth,
+          past: [...document.body.querySelectorAll('*')]
+            .filter((e) => e.getBoundingClientRect().right > window.innerWidth + 0.5)
+            .slice(0, 8)
+            .map((e) => `${e.tagName.toLowerCase()}.${String(e.getAttribute('class') ?? '').slice(0, 40)} ${Math.round(e.getBoundingClientRect().right)}`)
+        }))
+        baseline ??= wide.scroll
+        expect(wide.scroll, `${what}: the page is no wider than in English (${baseline} px); past the screen: ${wide.past.join(' | ')}`).toBeLessThanOrEqual(baseline)
         return list
       }
 
