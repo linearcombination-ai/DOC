@@ -20,51 +20,11 @@ use sha2::{Digest, Sha256};
 
 use crate::catalog::Catalog;
 use crate::store::{no_relative_gateway, Step, Store};
+use crate::languages::{web_drafts, WEB_EN};
 use crate::{Approval, L10nError};
-
-/// The areas of the web catalogs, in the order they are merged.
-pub const WEB_AREAS: [&str; 4] = ["common", "passages", "stet", "doc"];
-
-/// The English source of each area (`catalog/web/<area>/en.json`).
-pub const WEB_EN: [(&str, &str); 4] = [
-    ("common", include_str!("../catalog/web/common/en.json")),
-    ("passages", include_str!("../catalog/web/passages/en.json")),
-    ("stet", include_str!("../catalog/web/stet/en.json")),
-    ("doc", include_str!("../catalog/web/doc/en.json")),
-];
 
 /// Approved translations of the web areas: `(area, language, messages, states)`. None is approved yet (the drafts below are all a machine's).
 const WEB_APPROVED: [(&str, &str, &str, &str); 0] = [];
-
-macro_rules! web_draft {
-    ($area:literal, $lang:literal) => {
-        (
-            $area,
-            $lang,
-            include_str!(concat!("../catalog/web/", $area, "/draft/", $lang, ".json")),
-            include_str!(concat!("../catalog/web/", $area, "/draft/", $lang, ".states.json")),
-        )
-    };
-}
-
-macro_rules! web_drafts_of {
-    ($lang:literal) => {
-        [web_draft!("common", $lang), web_draft!("passages", $lang), web_draft!("stet", $lang), web_draft!("doc", $lang)]
-    };
-}
-
-/// The machine-drafted web strings of the test round: `(area, language, messages, states)`, every message `draft`, each with the hash of the English text it was
-/// drafted from. In the build, never read unless the approval switch is `draft`.
-pub fn web_drafts() -> Vec<(&'static str, &'static str, &'static str, &'static str)> {
-    let mut v = Vec::new();
-    v.extend(web_drafts_of!("es-419"));
-    v.extend(web_drafts_of!("fr"));
-    v.extend(web_drafts_of!("hi"));
-    v.extend(web_drafts_of!("id"));
-    v.extend(web_drafts_of!("ne"));
-    v.extend(web_drafts_of!("nl"));
-    v
-}
 
 /// The merge of several areas' JSON objects into one object (the areas' ids are disjoint; a repeated id is an error).
 fn merge(parts: &[&str]) -> Result<String, L10nError> {

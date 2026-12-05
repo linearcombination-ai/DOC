@@ -17,6 +17,14 @@ async fn serve(approval: Approval) -> String {
     format!("http://{addr}")
 }
 
+/// The languages that have web drafts, read from the directory (a batch of languages adds files only).
+fn drafted() -> Vec<String> {
+    let dir = std::path::Path::new(env!("CARGO_MANIFEST_DIR")).join("../doc-l10n/catalog/web/common/draft");
+    let mut v: Vec<String> = std::fs::read_dir(dir).unwrap().flatten().filter_map(|e| e.file_name().to_string_lossy().strip_suffix(".json").filter(|s| !s.ends_with(".states")).map(str::to_string)).collect();
+    v.sort();
+    v
+}
+
 async fn get(base: &str, path: &str) -> reqwest::Response {
     reqwest::get(format!("{base}{path}")).await.unwrap()
 }
@@ -28,7 +36,8 @@ async fn under_required_only_english_is_offered_and_no_draft_is_served() {
     assert_eq!(list["approval"], "required");
     assert_eq!(list["languages"].as_array().unwrap().len(), 1);
     assert_eq!(list["languages"][0]["code"], "en");
-    for lang in ["fr", "nl", "ne", "hi", "id", "es-419"] {
+    for lang in drafted() {
+        let lang = lang.as_str();
         let c: Value = get(&base, &format!("/l10n/web/catalog/{lang}")).await.json().await.unwrap();
         assert_eq!(c["approval"], "required");
         assert_eq!(c["language"], "en", "{lang}: nothing readable");
@@ -37,15 +46,19 @@ async fn under_required_only_english_is_offered_and_no_draft_is_served() {
 }
 
 #[tokio::test]
-async fn under_draft_the_six_languages_are_offered_with_their_own_names_and_served_in_full() {
+async fn under_draft_the_drafted_languages_are_offered_with_their_own_names_and_served_in_full() {
     let base = serve(Approval::Draft).await;
     let list: Value = get(&base, "/l10n/web/languages").await.json().await.unwrap();
     assert_eq!(list["approval"], "draft");
     let names: Vec<(String, String)> = list["languages"].as_array().unwrap().iter().map(|l| (l["code"].as_str().unwrap().to_string(), l["name"].as_str().unwrap().to_string())).collect();
-    assert_eq!(
-        names,
-        [("en", "English"), ("es-419", "Español (Latinoamérica)"), ("fr", "Français"), ("hi", "हिन्दी"), ("id", "Bahasa Indonesia"), ("ne", "नेपाली"), ("nl", "Nederlands")].map(|(a, b)| (a.to_string(), b.to_string()))
-    );
+    assert_eq!(names[0], ("en".to_string(), "English".to_string()), "English first");
+    // every drafted language is offered; the six of the first round with the names they have always had
+    let mut codes: Vec<&str> = names.iter().skip(1).map(|(c, _)| c.as_str()).collect();
+    codes.sort_unstable();
+    assert_eq!(codes, drafted().iter().map(String::as_str).collect::<Vec<_>>());
+    for (code, name) in [("es-419", "Español (Latinoamérica)"), ("fr", "Français"), ("hi", "हिन्दी"), ("id", "Bahasa Indonesia"), ("ne", "नेपाली"), ("nl", "Nederlands")] {
+        assert!(names.contains(&(code.to_string(), name.to_string())), "{code}={name}");
+    }
     let fr: Value = get(&base, "/l10n/web/catalog/fr").await.json().await.unwrap();
     assert_eq!((fr["requested"].as_str(), fr["language"].as_str(), fr["approval"].as_str()), (Some("fr"), Some("fr"), Some("draft")));
     assert_eq!(fr["messages"]["common_back"], "Retour");

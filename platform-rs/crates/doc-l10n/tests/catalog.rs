@@ -181,12 +181,18 @@ fn the_resource_type_names_are_the_tables_and_every_code_has_one() {
 fn drafts_are_files_in_their_own_folder_and_are_never_compiled_in() {
     // the build reads en.json, gateways.json and the approved STET translations; `catalog/draft/` holds drafts: the bridge notes of the 12 STET languages, which nothing
     // includes, and the machine drafts of the test round (six languages with a states file), which the build carries but reads only under the approval switch `draft`
-    let src = fs::read_to_string(Path::new(env!("CARGO_MANIFEST_DIR")).join("src/lib.rs")).unwrap_or_default();
-    let included: Vec<&str> = src.match_indices("include_str!(\"../catalog/draft/").filter_map(|(i, m)| src[i + m.len()..].split('"').next()).collect();
-    let mut included: Vec<&str> = included.into_iter().collect();
-    included.sort_unstable();
-    included.dedup();
-    assert_eq!(included, ["es-419.json", "es-419.states.json", "fr.json", "fr.states.json", "hi.json", "hi.states.json", "id.json", "id.states.json", "ne.json", "ne.states.json", "nl.json", "nl.states.json"], "only the test round's drafts are included");
+    // `build.rs` lists the drafts from the directory: a language is carried when its draft file has a states file beside it; one without (the bridge notes) is inert, and is
+    // allowed only next to an approved catalog (the build refuses it anywhere else)
+    let draft_dir = Path::new(env!("CARGO_MANIFEST_DIR")).join("catalog/draft");
+    let names: Vec<String> = fs::read_dir(&draft_dir).unwrap().flatten().map(|e| e.file_name().to_string_lossy().to_string()).collect();
+    let mut with_states: Vec<String> = names.iter().filter_map(|n| n.strip_suffix(".states.json")).map(str::to_string).collect();
+    with_states.sort();
+    let inert: Vec<&str> = names.iter().filter(|n| n.ends_with(".json") && !n.ends_with(".states.json")).map(|n| n.trim_end_matches(".json")).filter(|l| !with_states.iter().any(|w| w == l)).collect();
+    assert!(!with_states.is_empty());
+    for lang in &inert {
+        assert!(Path::new(env!("CARGO_MANIFEST_DIR")).join(format!("catalog/{lang}.json")).is_file(), "{lang}: a draft file with no states file must sit beside an approved catalog");
+    }
+    assert_eq!(doc_l10n::shipped_store(doc_l10n::Approval::Draft).draft_languages(), with_states.iter().map(String::as_str).collect::<Vec<_>>(), "the build carries exactly the drafts that have a states file");
     assert_eq!(store().languages().len(), 12, "English and the 12 approved STET languages are loaded; no draft is among them");
     // every draft file parses as a catalog and uses only ids of the English catalog
     let draft = Path::new(env!("CARGO_MANIFEST_DIR")).join("catalog/draft");

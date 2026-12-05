@@ -9,7 +9,20 @@ use std::path::{Path, PathBuf};
 
 use doc_l10n::{source_hash, web_drafts, Approval, Message, WebStore, EN_JSON, WEB_AREAS, WEB_EN};
 
-const DRAFT_LANGUAGES: [&str; 6] = ["es-419", "fr", "hi", "id", "ne", "nl"];
+/// The languages that have web drafts: read from the directories (`build.rs` carries the same list), so a batch of languages adds files only. Every area must hold the same set.
+fn draft_languages() -> Vec<String> {
+    let mut per_area: Vec<(String, Vec<String>)> = Vec::new();
+    for area in WEB_AREAS {
+        let dir = Path::new(env!("CARGO_MANIFEST_DIR")).join("catalog/web").join(area).join("draft");
+        let mut langs: Vec<String> = fs::read_dir(&dir).unwrap().flatten().filter_map(|e| e.file_name().to_string_lossy().strip_suffix(".json").filter(|s| !s.ends_with(".states")).map(str::to_string)).collect();
+        langs.sort();
+        per_area.push((area.to_string(), langs));
+    }
+    for (area, langs) in &per_area {
+        assert_eq!(langs, &per_area[0].1, "{area}: the same languages as {}", per_area[0].0);
+    }
+    per_area.remove(0).1
+}
 
 fn flat(json: &str) -> BTreeMap<String, String> {
     serde_json::from_str(json).expect("a flat JSON object of strings")
@@ -45,11 +58,29 @@ fn the_english_files_are_snake_case_parse_and_do_not_collide_with_the_document_i
 }
 
 #[test]
+fn the_build_carries_every_area_directory_and_every_drafted_language_of_the_directories() {
+    // `build.rs` lists the areas and the drafts from `catalog/web`: what it carries is what the directories hold
+    let mut dirs: Vec<String> = fs::read_dir(Path::new(env!("CARGO_MANIFEST_DIR")).join("catalog/web")).unwrap().flatten().filter(|e| e.path().is_dir()).map(|e| e.file_name().to_string_lossy().to_string()).collect();
+    dirs.sort();
+    let mut carried: Vec<String> = WEB_AREAS.iter().map(|a| a.to_string()).collect();
+    carried.sort();
+    assert_eq!(carried, dirs, "the areas the build carries are the directories under catalog/web");
+    let mut langs: Vec<&str> = web_drafts().into_iter().map(|(_, l, _, _)| l).collect();
+    langs.sort_unstable();
+    langs.dedup();
+    assert_eq!(langs, draft_languages().iter().map(String::as_str).collect::<Vec<_>>(), "the build carries the languages the draft directories hold");
+    assert_eq!(web_drafts().len(), langs.len() * WEB_AREAS.len(), "one entry per language and area");
+}
+
+#[test]
 fn every_draft_is_readable_under_the_draft_switch_and_nothing_is_read_under_required() {
     let en = english();
     let draft = WebStore::new(Approval::Draft);
     let required = WebStore::new(Approval::Required);
-    for lang in DRAFT_LANGUAGES {
+    let drafted = draft_languages();
+    assert!(drafted.len() >= 6, "the six languages of the first round are still there: {drafted:?}");
+    for lang in &drafted {
+        let lang = lang.as_str();
         let served = draft.served(lang);
         let missing: Vec<&String> = en.keys().filter(|id| !served.messages.contains_key(*id)).collect();
         assert!(missing.is_empty(), "{lang}: not readable as a draft (stale hash, bad placeholders or missing): {missing:?}");
@@ -60,10 +91,14 @@ fn every_draft_is_readable_under_the_draft_switch_and_nothing_is_read_under_requ
         assert_eq!(none.language, "en");
         assert_eq!(none.approval, "required");
     }
-    // the picker: English alone under `required`; English and the six under `draft`, each with its own name
+    // the picker: English alone under `required`; English and every drafted language under `draft`, each with its own name
     let names: Vec<(String, String)> = draft.languages().into_iter().map(|l| (l.code, l.name)).collect();
-    let codes: Vec<&str> = names.iter().map(|(c, _)| c.as_str()).collect();
-    assert_eq!(codes, ["en", "es-419", "fr", "hi", "id", "ne", "nl"]);
+    let mut codes: Vec<&str> = names.iter().map(|(c, _)| c.as_str()).collect();
+    assert_eq!(codes[0], "en");
+    codes.sort_unstable();
+    let mut want: Vec<&str> = std::iter::once("en").chain(drafted.iter().map(String::as_str)).collect();
+    want.sort_unstable();
+    assert_eq!(codes, want, "English and every drafted language is offered");
     assert_eq!(names[0].1, "English");
     assert!(names.iter().all(|(_, n)| !n.is_empty()));
     assert_eq!(required.languages().len(), 1);
@@ -94,13 +129,13 @@ fn the_draft_files_are_all_draft_with_the_english_hash_and_the_english_placehold
         let area_ids: BTreeSet<&String> = en.keys().filter(|i| i.starts_with(&format!("{area}_"))).collect();
         assert_eq!(messages.keys().collect::<BTreeSet<_>>(), area_ids, "{area}/{lang}: the draft covers every id of the area");
     }
-    assert_eq!(count, en.len() * DRAFT_LANGUAGES.len());
-    // no draft file for a language that is not listed above, and no approved web file (nothing is approved yet)
+    assert_eq!(count, en.len() * draft_languages().len());
+    // every area has the same draft files, and no approved web file (nothing is approved yet)
     for area in WEB_AREAS {
         let dir = root().join("crates/doc-l10n/catalog/web").join(area);
         let mut files: Vec<String> = fs::read_dir(dir.join("draft")).unwrap().flatten().map(|e| e.file_name().to_string_lossy().to_string()).filter(|n| !n.ends_with(".states.json")).collect();
         files.sort();
-        assert_eq!(files, DRAFT_LANGUAGES.map(|l| format!("{l}.json")), "{area}: the draft files");
+        assert_eq!(files, draft_languages().iter().map(|l| format!("{l}.json")).collect::<Vec<_>>(), "{area}: the draft files");
         let approved: Vec<String> = fs::read_dir(&dir).unwrap().flatten().map(|e| e.file_name().to_string_lossy().to_string()).filter(|n| n != "en.json" && n != "draft").collect();
         assert!(approved.is_empty(), "{area}: approved web files are not wired into the build yet: {approved:?}");
     }

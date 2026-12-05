@@ -9,7 +9,12 @@ use std::path::Path;
 
 use doc_l10n::{key_suffix, shipped_store, Approval, Catalog, Group, Labeler, State, Step};
 
-const LANGS: [&str; 6] = ["es-419", "fr", "hi", "id", "ne", "nl"];
+/// Every language that has a draft file and its states file in `catalog/draft` (what `build.rs` carries): the directory is the list, so a batch of languages adds files only.
+fn langs() -> Vec<String> {
+    let mut v: Vec<String> = fs::read_dir(dir()).unwrap().flatten().filter_map(|e| e.file_name().to_string_lossy().strip_suffix(".states.json").map(str::to_string)).collect();
+    v.sort();
+    v
+}
 
 fn dir() -> std::path::PathBuf {
     Path::new(env!("CARGO_MANIFEST_DIR")).join("catalog/draft")
@@ -51,8 +56,10 @@ fn every_draft_is_marked_draft_never_approved_and_passes_the_catalog_checks() {
     let want = wanted();
     assert_eq!(want.len(), 30, "24 DOC ids, 4 Passages ids, the bridge note and the notice: {want:?}");
     let store = shipped_store(Approval::Draft);
-    assert_eq!(store.draft_languages(), LANGS.to_vec());
-    for lang in LANGS {
+    assert_eq!(store.draft_languages(), langs().iter().map(String::as_str).collect::<Vec<_>>());
+    assert!(langs().len() >= 6, "the six languages of the first round are still there: {:?}", langs());
+    for lang in langs() {
+        let lang = lang.as_str();
         let messages = fs::read_to_string(dir().join(format!("{lang}.json"))).unwrap();
         let states = fs::read_to_string(dir().join(format!("{lang}.states.json"))).unwrap();
         assert!(!states.contains("approved") && !states.contains("proposed"), "{lang}: nothing is marked approved");
@@ -81,7 +88,11 @@ fn every_draft_is_marked_draft_never_approved_and_passes_the_catalog_checks() {
 
 #[test]
 fn a_language_with_approved_text_keeps_it_and_the_draft_adds_only_what_is_missing() {
-    for lang in ["es-419", "fr", "id"] {
+    // the languages that have approved STET labels and drafts too
+    let both: Vec<String> = langs().into_iter().filter(|l| doc_l10n::store().catalog(l).is_some()).collect();
+    assert!(both.len() >= 3, "{both:?}");
+    for lang in &both {
+        let lang = lang.as_str();
         let approved = doc_l10n::store().catalog(lang).unwrap();
         let draft = shipped_store(Approval::Draft);
         let draft = draft.draft_catalog(lang).unwrap();
@@ -100,7 +111,8 @@ fn a_language_with_approved_text_keeps_it_and_the_draft_adds_only_what_is_missin
 
 #[test]
 fn off_the_drafts_are_never_read_and_the_labels_are_english_with_the_old_key() {
-    for lang in LANGS {
+    for lang in langs() {
+        let lang = lang.as_str();
         for group in [Group::Doc, Group::Passages] {
             let set = off().resolve(group, lang);
             assert!(set.is_english() && !set.draft && set.messages.is_empty(), "{lang} {group:?}");
@@ -116,8 +128,9 @@ fn off_the_drafts_are_never_read_and_the_labels_are_english_with_the_old_key() {
 
 #[test]
 fn on_the_drafts_answer_for_doc_and_passages_with_a_version_and_a_finding() {
-    let mut versions = BTreeSet::new();
-    for lang in LANGS {
+    let mut versions: BTreeSet<(String, Group, String)> = BTreeSet::new();
+    for lang in langs() {
+        let lang = lang.as_str();
         for group in [Group::Doc, Group::Passages] {
             let set = on().resolve(group, lang);
             assert_eq!((set.language.as_str(), set.step, set.draft), (lang, Step::Exact, true), "{lang} {group:?}");
@@ -125,7 +138,7 @@ fn on_the_drafts_answer_for_doc_and_passages_with_a_version_and_a_finding() {
             assert!(!set.messages.is_empty());
             let suffix = key_suffix([&set]);
             assert!(suffix.starts_with("_l") && suffix.len() == 10, "{lang} {group:?}: {suffix}");
-            versions.insert((lang, group, set.version.clone()));
+            versions.insert((lang.to_string(), group, set.version.clone()));
             let findings = set.findings(group);
             assert_eq!(findings.len(), 1, "{lang} {group:?}: {findings:?}");
             assert_eq!(findings[0]["code"], "labels_used_draft");
@@ -133,7 +146,7 @@ fn on_the_drafts_answer_for_doc_and_passages_with_a_version_and_a_finding() {
             assert_eq!(findings[0]["lang"], lang);
         }
     }
-    assert_eq!(versions.len(), 12, "one version per language and group");
+    assert_eq!(versions.len(), 2 * langs().len(), "one version per language and group");
     // English is as it was under the switch
     for group in [Group::Doc, Group::Passages, Group::Stet] {
         let en = on().resolve(group, "en");

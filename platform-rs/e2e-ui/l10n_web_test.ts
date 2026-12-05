@@ -21,6 +21,19 @@ const PASSAGES_LANGUAGE = `${UI}/passages/language`
 const DOC_LANGUAGES = `${UI}/languages` // DOC's own first page (frontend/, the image shared with DOC's own stack)
 
 
+/** The languages the first round drafted (nl ne es-419 fr hi id): the ones whose texts this file knows. Any other drafted language is checked generically from what the API serves. */
+const FIRST_ROUND = Object.keys(NAMES)
+
+/** The languages the server has drafts for, when the job knows them (the CI job lists the draft directory); else the first round. Only `required` needs it: nothing is offered then. */
+const DRAFTED = (process.env.DRAFT_LANGUAGES ?? '').split(',').filter((l) => l !== '')
+
+/** What the API offers, in its order (English first, then by the languages' own names): the picker lists exactly this. */
+async function offered(page: Page): Promise<{ code: string; name: string }[]> {
+  const response = await page.request.get(`${API}/l10n/web/languages`)
+  expect(response.ok()).toBe(true)
+  return ((await response.json()) as { languages: { code: string; name: string }[] }).languages
+}
+
 async function approval(page: Page): Promise<string> {
   const response = await page.request.get(`${API}/l10n/web/languages`)
   expect(response.ok()).toBe(true)
@@ -50,7 +63,7 @@ test.describe('required: English, as before', () => {
   test('the API serves no draft text and offers English alone', async ({ page }) => {
     const list = (await (await page.request.get(`${API}/l10n/web/languages`)).json()) as { languages: { code: string }[] }
     expect(list.languages.map((l) => l.code)).toEqual(['en'])
-    for (const lang of ['nl', 'ne', 'es-419', 'fr', 'hi', 'id']) {
+    for (const lang of [...new Set([...FIRST_ROUND, ...DRAFTED])]) {
       const c = (await (await page.request.get(`${API}/l10n/web/catalog/${lang}`)).json()) as { language: string; messages: Record<string, string> }
       expect(c.language, lang).toBe('en')
       expect(Object.keys(c.messages), lang).toHaveLength(0)
@@ -99,17 +112,45 @@ test.describe('required: English, as before', () => {
 test.describe('draft: the test languages', () => {
   test.skip(EXPECTED !== 'draft', 'the switch is `required` in this run')
 
-  test('the API offers the six languages with their own names', async ({ page }) => {
-    const list = (await (await page.request.get(`${API}/l10n/web/languages`)).json()) as { languages: { code: string; name: string }[] }
-    expect(list.languages.map((l) => `${l.code}=${l.name}`)).toEqual([
-      'en=English',
-      'es-419=Español (Latinoamérica)',
-      'fr=Français',
-      'hi=हिन्दी',
-      'id=Bahasa Indonesia',
-      'ne=नेपाली',
-      'nl=Nederlands'
-    ])
+  test('the API offers every drafted language with its own name, English first', async ({ page }) => {
+    const list = await offered(page)
+    expect(list[0]).toEqual({ code: 'en', name: 'English' })
+    const names = new Map(list.map((l) => [l.code, l.name]))
+    // the first round's names, as they have always been
+    expect(names.get('es-419')).toBe('Español (Latinoamérica)')
+    expect(names.get('fr')).toBe('Français')
+    expect(names.get('hi')).toBe('हिन्दी')
+    expect(names.get('id')).toBe('Bahasa Indonesia')
+    expect(names.get('ne')).toBe('नेपाली')
+    expect(names.get('nl')).toBe('Nederlands')
+    expect(list.every((l) => l.name !== '')).toBe(true)
+    expect(new Set(list.map((l) => l.code)).size).toBe(list.length)
+  })
+
+  test('every offered language is served in full, in its own language, and is chosen from the picker', async ({ page }) => {
+    const list = await offered(page)
+    const english = (await (await page.request.get(`${API}/l10n/web/catalog/en`)).json()) as { messages: Record<string, string> }
+    expect(Object.keys(english.messages)).toHaveLength(0) // English is the page's own
+    const fr = (await (await page.request.get(`${API}/l10n/web/catalog/fr`)).json()) as { messages: Record<string, string> }
+    const ids = Object.keys(fr.messages) // the French draft is complete: its ids are the web ids
+    expect(ids.length).toBeGreaterThan(100)
+    for (const { code } of list.filter((l) => l.code !== 'en')) {
+      const c = (await (await page.request.get(`${API}/l10n/web/catalog/${code}`)).json()) as { language: string; approval: string; messages: Record<string, string> }
+      expect(c.language, code).toBe(code)
+      expect(c.approval, code).toBe('draft')
+      expect(Object.keys(c.messages).sort(), `${code}: every web message`).toEqual([...ids].sort())
+      expect(c.messages['common_language_name'], code).not.toBe('')
+    }
+    // one real page load per script family that is on offer (the rest is the HTTP check above): the picker finds it by its own name, the page changes, <html lang> follows
+    const samples = ['fr', 'ru', 'th', 'am', 'bn', 'ta', 'km', 'pt-br', 'sw'].filter((c) => list.some((l) => l.code === c))
+    for (const code of samples) {
+      await page.goto(STET_SOURCE)
+      const name = list.find((l) => l.code === code)!.name
+      const served = (await (await page.request.get(`${API}/l10n/web/catalog/${code}`)).json()) as { messages: Record<string, string> }
+      await pick(page, name, name)
+      await expect(page.locator('html')).toHaveAttribute('lang', code)
+      await expect(page.getByRole('heading', { name: served.messages['stet_select_source_language'] })).toBeVisible()
+    }
   })
 
   test('the picker changes a STET page without a reload, sets lang and dir, and is remembered', async ({ page }) => {
@@ -118,7 +159,8 @@ test.describe('draft: the test languages', () => {
     await expect(box).toBeVisible()
     await expect(box).toHaveValue('English')
     await box.click() // opening shows every language, each by its own name
-    await expect(page.getByRole('option')).toHaveText(['English', 'Español (Latinoamérica)', 'Français', 'हिन्दी', 'Bahasa Indonesia', 'नेपाली', 'Nederlands'])
+    const names = (await offered(page)).map((l) => l.name)
+    await expect(page.getByRole('option')).toHaveText(names) // the list is the API's: English, then the languages by their own names
     await page.keyboard.press('Escape')
     await expect(page.getByRole('listbox')).toHaveCount(0)
     await expect(page.getByRole('heading', { name: 'Select the source language' })).toBeVisible()
@@ -190,14 +232,15 @@ test.describe('draft: the test languages', () => {
     expect(await active()).toBe('English')
     await expect(page.getByRole('option', { name: 'English' })).toHaveAttribute('aria-selected', 'true')
 
+    const names = (await offered(page)).map((l) => l.name)
     await box.press('ArrowDown')
-    expect(await active()).toBe('Español (Latinoamérica)')
+    expect(await active()).toBe(names[1])
     await box.press('ArrowDown')
-    expect(await active()).toBe('Français')
+    expect(await active()).toBe(names[2])
     await box.press('End')
-    expect(await active()).toBe('Nederlands')
+    expect(await active()).toBe(names[names.length - 1])
     await box.press('ArrowDown') // stays on the last
-    expect(await active()).toBe('Nederlands')
+    expect(await active()).toBe(names[names.length - 1])
     await box.press('Home')
     expect(await active()).toBe('English')
     await box.press('ArrowUp') // stays on the first
@@ -210,8 +253,7 @@ test.describe('draft: the test languages', () => {
 
     await box.press('ArrowDown') // opens again
     await expect(list).toBeVisible()
-    await box.press('ArrowDown')
-    await box.press('ArrowDown')
+    for (let i = 0; i < names.indexOf('Français'); i++) await box.press('ArrowDown')
     await box.press('Enter') // Français
     await expect(page.getByRole('heading', { name: 'Sélectionnez la langue source' })).toBeVisible()
     await expect(picker(page, "Langue de l'interface")).toHaveValue('Français')

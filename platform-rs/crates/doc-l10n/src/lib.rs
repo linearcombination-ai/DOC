@@ -25,7 +25,8 @@ pub use catalog::{source_hash, Catalog, Entry, State};
 pub use error::L10nError;
 pub use labeler::{key_suffix, Group, LabelSet, Labeler};
 pub use message::{Arg, Message};
-pub use web::{web_drafts, web_store, Served, WebLanguage, WebStore, WEB_AREAS, WEB_EN};
+pub use languages::{web_drafts, WEB_AREAS, WEB_EN};
+pub use web::{web_store, Served, WebLanguage, WebStore};
 pub use store::{no_relative_gateway, parent, CurationInfo, GatewayRule, Labels, RelationsInfo, Step, Store};
 
 /// The English source catalog (`catalog/en.json`).
@@ -55,17 +56,11 @@ const TRANSLATIONS: [(&str, &str, &str); 12] = [
     ("vi", include_str!("../catalog/vi.json"), include_str!("../catalog/vi.states.json")),
 ];
 
-/// The machine-drafted translations of the test round (captain, 2026-12-04): `catalog/draft/<lang>.json` with `<lang>.states.json` (every message `draft`, never
-/// `approved`, each with the hash of the English text it was drafted from). They are in the build but **never read** unless the approval switch is `draft`
-/// ([`Approval`], the environment variable [`APPROVAL_ENV`]). The other draft files (the twelve STET languages' bridge notes, no states file) are not included.
-const DRAFTS: [(&str, &str, &str); 6] = [
-    ("es-419", include_str!("../catalog/draft/es-419.json"), include_str!("../catalog/draft/es-419.states.json")),
-    ("fr", include_str!("../catalog/draft/fr.json"), include_str!("../catalog/draft/fr.states.json")),
-    ("hi", include_str!("../catalog/draft/hi.json"), include_str!("../catalog/draft/hi.states.json")),
-    ("id", include_str!("../catalog/draft/id.json"), include_str!("../catalog/draft/id.states.json")),
-    ("ne", include_str!("../catalog/draft/ne.json"), include_str!("../catalog/draft/ne.states.json")),
-    ("nl", include_str!("../catalog/draft/nl.json"), include_str!("../catalog/draft/nl.states.json")),
-];
+// `DRAFTS` (the label drafts: `catalog/draft/<lang>.json` with `<lang>.states.json`) and the web areas and drafts are listed by `build.rs` from the catalog directories:
+// adding a language is adding its files (`docs/L10N.md`). The drafts are in the build but **never read** unless the approval switch is `draft` ([`Approval`], the
+// environment variable [`APPROVAL_ENV`]). A draft file with no states file (the twelve STET languages' bridge notes) is not included.
+mod languages;
+use languages::DRAFTS;
 
 /// The environment variable of the approval switch: `required` (the default) or `draft`.
 pub const APPROVAL_ENV: &str = "DOC_L10N_APPROVAL";
