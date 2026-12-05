@@ -223,6 +223,22 @@ test.describe('draft: the test languages', () => {
     }
   })
 
+  test('the languages of the Brahmic scripts are found by their own name typed in the script and by their English name, and Assamese and Bengali do not find each other', async ({ page }) => {
+    const list = await offered(page)
+    const english: [string, string][] = [['as', 'assamese'], ['bn', 'bengali'], ['gu', 'gujarati'], ['kn', 'kannada'], ['ml', 'malayalam'], ['mr', 'marathi'], ['or', 'odia'], ['pa', 'punjabi'], ['ta', 'tamil'], ['te', 'telugu']]
+    for (const [code, query] of english) {
+      const entry = list.find((l) => l.code === code)
+      expect(entry, `${code} is offered`).toBeDefined()
+      await page.goto(STET_SOURCE)
+      const box = picker(page)
+      await box.click()
+      await box.fill(query) // the English name
+      await expect(page.getByRole('option'), `${code}: ${query}`).toHaveText([entry!.name])
+      await box.fill(entry!.name) // its own name, as a reader types it
+      await expect(page.getByRole('option'), `${code}: ${entry!.name}`).toHaveText([entry!.name])
+    }
+  })
+
   test('typing a code and pressing Enter chooses it', async ({ page }) => {
     await page.goto(STET_SOURCE)
     const box = picker(page)

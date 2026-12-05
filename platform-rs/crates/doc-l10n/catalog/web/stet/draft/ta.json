@@ -1,0 +1,10 @@
+{
+  "stet_increase_line_spacing": "வரிகளுக்கு இடையே எழுத இடம் கிடைக்கும்படி வரி இடைவெளியை இருமடங்காக்கு",
+  "stet_optional_settings": "விருப்ப அமைப்புகள்",
+  "stet_select_source_language": "மூல மொழியைத் தேர்ந்தெடுக்கவும்",
+  "stet_select_target_language": "இலக்கு மொழியைத் தேர்ந்தெடுக்கவும்",
+  "stet_selections_empty_source": "ஒரு மூல மொழியைத் தேர்ந்தெடுத்ததும் உங்கள் தேர்வுகள் இங்கே தோன்றும்",
+  "stet_selections_empty_target": "ஒரு இலக்கு மொழியைத் தேர்ந்தெடுத்ததும் உங்கள் தேர்வுகள் இங்கே தோன்றும்",
+  "stet_source_language": "மூல மொழி",
+  "stet_target_language": "இலக்கு மொழி"
+}

@@ -1,0 +1,10 @@
+{
+  "stet_increase_line_spacing": "పంక్తుల మధ్య రాయడానికి చోటు ఉండేలా పంక్తుల మధ్య దూరాన్ని రెట్టింపు చేయండి",
+  "stet_optional_settings": "ఐచ్ఛిక సెట్టింగ్‌లు",
+  "stet_select_source_language": "మూల భాషను ఎంచుకోండి",
+  "stet_select_target_language": "లక్ష్య భాషను ఎంచుకోండి",
+  "stet_selections_empty_source": "మూల భాషను ఎంచుకున్న తర్వాత మీ ఎంపికలు ఇక్కడ కనిపిస్తాయి",
+  "stet_selections_empty_target": "లక్ష్య భాషను ఎంచుకున్న తర్వాత మీ ఎంపికలు ఇక్కడ కనిపిస్తాయి",
+  "stet_source_language": "మూల భాష",
+  "stet_target_language": "లక్ష్య భాష"
+}
