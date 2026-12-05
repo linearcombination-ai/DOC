@@ -144,9 +144,9 @@
                 class="search-style"
               />
             </label>
-            <div class="ml-2 hidden sm:flex" role="group">
+            <div class="ml-2 hidden min-w-0 sm:flex" role="group">
               <button
-                class="h-10 min-w-[9rem] shrink-0 whitespace-nowrap px-4 rounded-l-md border-x-2
+                class="tab-btn min-h-[2.5rem] min-w-[9rem] max-w-[11rem] px-4 py-1 text-center rounded-l-md border-x-2
                               border-b-2 border-t-2 border-[#015ad9]
                               bg-[#015ad9] text-xl font-medium
                               leading-tight text-white transition duration-150 ease-in-out hover:bg-[#015ad9] focus:bg-[#015ad9] focus:outline-none focus:ring-0 active:bg-[#015ad9]"
@@ -155,7 +155,7 @@
                 {$t('doc_old_testament')}
               </button>
               <button
-                class="h-10 min-w-[9rem] shrink-0 whitespace-nowrap px-4 rounded-r-md border-x-2 border-b-2
+                class="tab-btn min-h-[2.5rem] min-w-[9rem] max-w-[11rem] px-4 py-1 text-center rounded-r-md border-x-2 border-b-2
                        border-t-2 border-[#015ad9] bg-white text-xl font-medium leading-tight text-[#33445c] transition duration-150 ease-in-out hover:bg-white focus:bg-white focus:outline-none focus:ring-0 active:bg-white"
                 on:click={() => (showOldTestament = false)}
               >
@@ -236,15 +236,15 @@
                 class="search-style"
               />
             </label>
-            <div class="ml-2 hidden sm:flex" role="group">
+            <div class="ml-2 hidden min-w-0 sm:flex" role="group">
               <button
-                class="h-10 min-w-[9rem] shrink-0 whitespace-nowrap px-4 rounded-l-md border-x-2 border-b-2 border-t-2 border-[#015ad9] bg-white text-xl font-medium leading-tight text-[#33445c] transition duration-150 ease-in-out hover:bg-white focus:bg-white focus:outline-none focus:ring-0 active:bg-white"
+                class="tab-btn min-h-[2.5rem] min-w-[9rem] max-w-[11rem] px-4 py-1 text-center rounded-l-md border-x-2 border-b-2 border-t-2 border-[#015ad9] bg-white text-xl font-medium leading-tight text-[#33445c] transition duration-150 ease-in-out hover:bg-white focus:bg-white focus:outline-none focus:ring-0 active:bg-white"
                 on:click={() => (showOldTestament = true)}
               >
                 {$t('doc_old_testament')}
               </button>
               <button
-                class="h-10 min-w-[9rem] shrink-0 whitespace-nowrap px-4 rounded-r-md border-x-2 border-b-2
+                class="tab-btn min-h-[2.5rem] min-w-[9rem] max-w-[11rem] px-4 py-1 text-center rounded-r-md border-x-2 border-b-2
                         border-r-2 border-t-2 border-[#015ad9] bg-[#015ad9] text-xl font-medium leading-tight text-white transition duration-150 ease-in-out hover:bg-[#015ad9] focus:bg-[#015ad9] focus:outline-none focus:ring-0 active:bg-[#feeed8]"
                 on:click={() => (showOldTestament = false)}
               >
@@ -388,6 +388,11 @@
   }
   .radio-style {
     @apply h-4 w-4 border-gray-300 bg-gray-100 text-blue-600 focus:ring-2 focus:ring-blue-500 dark:border-gray-600 dark:bg-gray-700 dark:ring-offset-gray-800 dark:focus:ring-blue-600;
+  }
+  /* Tab labels differ in length by language: the tab grows to its label up to a limit, then the label wraps balanced onto two lines and both tabs get taller (same rule as the Gateway/Heart tabs in LanguageSearch.svelte). */
+  .tab-btn {
+    text-wrap: balance;
+    overflow-wrap: anywhere;
   }
   .search-style {
     @apply h-full w-full rounded-[7px] border border-gray-200 bg-transparent px-3 py-2.5 font-sans text-xl  font-normal text-[#33445c] outline outline-0 transition-all focus:border-2 focus:border-gray-900 focus:outline-0;

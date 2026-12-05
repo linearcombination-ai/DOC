@@ -432,8 +432,7 @@ test.describe('draft: the test languages', () => {
 })
 
 /** What a tab group looks like: for each button its size, whether its text is inside it, and whether it scrolls (overflow) either way. */
-async function tabs(page: Page) {
-  const group = page.locator('[role="group"]:has(> button)').first()
+async function tabs(page: Page, group = page.locator('[role="group"]:has(> button)').first()) {
   await expect(group).toBeVisible()
   return group.evaluate((g) => {
     const gr = g.getBoundingClientRect()
@@ -523,3 +522,71 @@ test.describe('the tabs on a phone (360 px)', () => {
     })
   }
 })
+
+// The Books page's Old / New Testament tabs (DOC's own page): the same rule as the Gateway / Heart tabs.
+for (const width of [640, 1200]) {
+  test.describe(`DOC's books page, ${width} px wide`, () => {
+    test.skip(EXPECTED !== 'draft', 'the switch is `required` in this run')
+    test.use({ viewport: { width, height: 800 } })
+
+    test('the Old and New Testament tabs hold their labels in Indonesian and a made-up long one, the search box stays on screen, and English is as it was', async ({ page }) => {
+      test.setTimeout(240_000)
+      await page.goto(DOC_LANGUAGES)
+      await page.getByText('Tiếng Việt (Vietnamese)').click()
+      await page.getByRole('button', { name: 'Next' }).click()
+      await expect(page.getByPlaceholder('Search NT books')).toBeVisible({ timeout: 90_000 })
+
+      const group = page.locator('#filter-ot-books, #filter-nt-books').locator('xpath=ancestor::label/following-sibling::div[@role="group"]')
+      /** The tabs, the search box and the page, measured together. */
+      async function check(what: string) {
+        const list = await tabs(page, group)
+        const box = await page.locator('#filter-ot-books, #filter-nt-books').evaluate((e) => {
+          const r = e.getBoundingClientRect()
+          return { left: r.left, right: r.right, width: r.width }
+        })
+        const page_ = await page.evaluate(() => ({ scroll: document.documentElement.scrollWidth, inner: window.innerWidth }))
+        for (const b of list) {
+          expect(b.textInside, `${what}: "${b.text}" is inside its tab`).toBe(true)
+          expect(b.scrolls, `${what}: "${b.text}" does not overflow its tab`).toBe(false)
+          expect(b.right, `${what}: "${b.text}" is inside the screen`).toBeLessThanOrEqual(width)
+          expect(b.width, `${what}: "${b.text}" is not narrower than 144 px`).toBeGreaterThanOrEqual(144)
+          expect(b.width, `${what}: "${b.text}" is not wider than the cap (176 px)`).toBeLessThanOrEqual(176 + 0.5)
+        }
+        expect(list[0].height, `${what}: the two tabs are as tall as each other`).toBeCloseTo(list[1].height, 0)
+        expect(box.left, `${what}: the search box starts on screen`).toBeGreaterThanOrEqual(0)
+        expect(box.right, `${what}: the search box ends on screen`).toBeLessThanOrEqual(width)
+        expect(box.width, `${what}: the search box keeps a usable width`).toBeGreaterThan(120)
+        expect(page_.scroll, `${what}: the page does not scroll sideways`).toBeLessThanOrEqual(page_.inner)
+        return list
+      }
+
+      // English: one line, 40 px high, as before
+      for (const b of await check('English')) {
+        expect(b.height, `English "${b.text}" is one line`).toBe(40)
+        expect(b.text).toMatch(/Testament$/)
+      }
+
+      await pick(page, 'id', /^Bahasa/)
+      await expect(page.getByPlaceholder('Cari kitab PB')).toBeVisible()
+      for (const ot of [false, true]) {
+        if (ot) await page.getByRole('button', { name: 'Perjanjian Lama' }).click()
+        const list = await check(ot ? 'id, Old Testament shown' : 'id, New Testament shown')
+        expect(list.map((b) => b.text)).toEqual(['Perjanjian Lama', 'Perjanjian Baru'])
+      }
+
+      // a made-up long label, put in place directly (the text is not in any catalog)
+      await group.evaluate((g) => {
+        const [a, b] = [...g.querySelectorAll('button')]
+        a.textContent = 'Perjanjian Lama dan kitab-kitab sejarahnya'
+        b.textContent = 'Perjanjian Baru'
+      })
+      const long = await check('a long made-up label')
+      expect(long[0].height, 'the long label wraps: the tab is taller than 40 px').toBeGreaterThan(40)
+      await group.evaluate((g) => {
+        const [a] = [...g.querySelectorAll('button')]
+        a.textContent = 'Perjanjianlamadankitabkitabsejarahnyaadalahsangatpanjang' // one word with no break point
+      })
+      await check('a long made-up word')
+    })
+  })
+}
