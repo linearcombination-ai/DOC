@@ -1,5 +1,5 @@
 // The words of the web pages in another language (stage 4 of the localization plan, platform-rs/docs/L10N.md), through the real stack: the Passages and the STET
-// pages, the picker, the catalog route and the approval switch.
+// pages, DOC's own pages (language selection, books, resources, review: slice 4b), the picker, the catalog route and the approval switch.
 //
 // One file for both settings of the switch. The stack says which one it runs (GET /l10n/web/languages), the job says which one it expects (EXPECT_APPROVAL=required|draft),
 // and a stack that runs the other one fails the first test instead of skipping everything:
@@ -18,6 +18,7 @@ const NAMES: Record<string, string> = { nl: 'Nederlands', ne: 'नेपाल�
 
 const STET_SOURCE = `${UI}/stet/source_languages`
 const PASSAGES_LANGUAGE = `${UI}/passages/language`
+const DOC_LANGUAGES = `${UI}/languages` // DOC's own first page (frontend/, the image shared with DOC's own stack)
 
 
 async function approval(page: Page): Promise<string> {
@@ -67,6 +68,21 @@ test.describe('required: English, as before', () => {
     await expect(page.getByRole('heading', { name: 'Select up to 2 languages' })).toBeVisible()
     await expect(picker(page)).toHaveCount(0)
     await expect(page.locator('.language-picker')).toHaveCount(0) // nothing at all, not an empty box
+  })
+
+  test("DOC's own pages are English, with no picker, whatever was stored", async ({ page, context }) => {
+    await context.addInitScript(() => localStorage.setItem('doc.interface_language', 'fr'))
+    await page.goto(DOC_LANGUAGES)
+    await expect(page.getByRole('heading', { name: 'Select up to 2 languages' })).toBeVisible()
+    await expect(picker(page)).toHaveCount(0)
+    await expect(page.locator('.language-picker')).toHaveCount(0) // nothing at all, not an empty box
+    await expect(page.locator('html')).toHaveAttribute('lang', 'en')
+    await expect(page.getByPlaceholder('Search Gateway Languages')).toBeVisible()
+    await page.getByText('Tiếng Việt (Vietnamese)').click()
+    await page.getByRole('button', { name: 'Next' }).click()
+    await expect(page.getByRole('heading', { name: 'Select books' })).toBeVisible()
+    await expect(page.getByRole('heading', { name: 'Your Selections' })).toBeVisible()
+    await expect(picker(page)).toHaveCount(0)
   })
 
   test.describe('a Dutch browser', () => {
@@ -290,6 +306,67 @@ test.describe('draft: the test languages', () => {
     await pick(page, 'nl', 'Nederlands')
     await page.waitForTimeout(500)
     await expect(page.getByRole('heading', { name: 'Select the source language' })).toBeVisible()
+  })
+
+  test("DOC's own pages: language selection, books, resources and review change language without a reload, and English comes back", async ({ page }) => {
+    test.setTimeout(240_000)
+    await page.goto(DOC_LANGUAGES)
+    await expect(page.getByRole('heading', { name: 'Select up to 2 languages' })).toBeVisible()
+    await expect(picker(page)).toHaveValue('English')
+    await page.evaluate(() => ((window as unknown as { marker: string }).marker = 'same page'))
+
+    // 1 language selection
+    await pick(page, 'fra', 'Français')
+    await expect(page.getByRole('heading', { name: "Choisissez jusqu'à 2 langues" })).toBeVisible()
+    await expect(page.locator('html')).toHaveAttribute('lang', 'fr')
+    await expect(page.getByPlaceholder('Rechercher des langues passerelles')).toBeVisible()
+    await expect(page.getByRole('button', { name: 'Passerelle', exact: true })).toBeVisible()
+    await expect(page.getByRole('button', { name: 'Retour' })).toBeDisabled()
+    await expect(page.getByRole('heading', { name: 'Vos sélections' })).toBeVisible() // the basket
+    await expect(page.getByText("Vos sélections apparaîtront ici dès qu'une langue sera choisie")).toBeVisible()
+    await expect(page.getByText('Version du système :')).toBeVisible() // the page footer
+    await page.getByText('Tiếng Việt (Vietnamese)').click() // a language name is data: as the API sent it
+    await page.getByRole('button', { name: 'Suivant' }).click()
+
+    // 2 books
+    await expect(page.getByRole('heading', { name: 'Choisissez des livres' })).toBeVisible()
+    await expect(page.getByPlaceholder('Rechercher des livres du NT')).toBeVisible({ timeout: 90_000 })
+    await expect(page.getByRole('button', { name: 'Ancien Testament' })).toBeVisible()
+    await expect(page.getByText('Tout sélectionner')).toBeVisible()
+    await expect(page.getByRole('heading', { name: 'Livre', exact: true })).toBeVisible() // the basket
+    await page.getByText('Ga-la-ti').click()
+    await page.getByRole('button', { name: 'Suivant' }).click()
+
+    // 3 resources
+    await expect(page.getByRole('heading', { name: 'Choisissez vos ressources' })).toBeVisible()
+    await expect(page.getByText('Tout sélectionner').first()).toBeVisible({ timeout: 90_000 })
+    await expect(page.getByRole('heading', { name: 'Ressource', exact: true })).toBeVisible()
+    await page.getByText('Unlocked Literal Bible').first().click({ timeout: 60_000 }) // a resource name is data too
+    await page.getByRole('button', { name: 'Suivant' }).click()
+
+    // 4 review
+    await expect(page.getByRole('heading', { name: 'Générer le document' })).toBeVisible()
+    await expect(page.getByRole('heading', { name: 'Type de fichier' })).toBeVisible()
+    await expect(page.getByText('Entrelacer le contenu par livre')).toBeVisible()
+    await expect(page.getByRole('button', { name: 'Générer le fichier' })).toBeVisible()
+    await expect(page.getByRole('heading', { name: 'Notification' })).toBeVisible()
+    expect(await page.evaluate(() => (window as unknown as { marker: string }).marker)).toBe('same page') // no reload on the way
+
+    await pick(page, 'engl', 'English', "Langue de l'interface")
+    await expect(page.getByRole('heading', { name: 'Generate document' })).toBeVisible()
+    await expect(page.getByRole('button', { name: 'Generate File' })).toBeVisible()
+    await expect(page.locator('html')).toHaveAttribute('lang', 'en')
+  })
+
+  test("DOC's own page: the choice is kept after a reload and the picker is DOC's own, not the Passages one", async ({ page }) => {
+    await page.goto(DOC_LANGUAGES)
+    await pick(page, 'nederl', 'Nederlands')
+    await expect(page.getByRole('heading', { name: 'Kies maximaal 2 talen' })).toBeVisible()
+    await expect(page.locator('html')).toHaveAttribute('lang', 'nl')
+    await page.reload()
+    await expect(page.getByRole('heading', { name: 'Kies maximaal 2 talen' })).toBeVisible()
+    await expect(page.getByRole('combobox')).toHaveValue('Nederlands')
+    await expect(page.getByRole('button', { name: 'Volgende' })).toBeDisabled() // nothing chosen yet: Next is the disabled one
   })
 
   test.describe('a Dutch browser, nothing stored', () => {

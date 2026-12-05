@@ -197,6 +197,12 @@ jobs:
       - name: "frontend-stet: the message catalog of the Rust crate doc-l10n is read by the frontend toolchain without a change, and the kit's message loader (per-string fallback, ICU plural, placeholders, the stored choice, lang and dir) holds (platform-rs/docs/L10N.md)"
         working-directory: platform-rs/frontend-stet
         run: npx vitest run
+      - name: "DOC's own frontend (frontend/, shared with DOC's own stack): dependencies, svelte-check, and the language setup (English bundled, no request without PUBLIC_L10N_WEB, a failed request is English)"
+        working-directory: frontend
+        run: |
+          npm ci --no-audit --no-fund
+          npm run check
+          npx vitest run
       - name: BOOK_CHAPTER_VERSES and PREFERRED_RESOURCES are what DOC's Python source says (generated, never typed)
         working-directory: platform-rs
         run: python ci/gen_stet_tables.py --check

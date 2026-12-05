@@ -1,4 +1,5 @@
 <script lang="ts">
+  import { t } from '$lib/l10n'
   import { goto } from '$app/navigation'
   import LeftArrowIcon from '$lib/LeftArrowIcon.svelte'
 
@@ -11,5 +12,5 @@
   on:click={() => goto(url)}
 >
   <LeftArrowIcon />
-  <span class="hidden sm:inline">Back</span>
+  <span class="hidden sm:inline">{$t('common_back')}</span>
 </button>

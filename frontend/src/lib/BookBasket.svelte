@@ -1,4 +1,5 @@
 <script lang="ts">
+  import { t } from '$lib/l10n'
   import { goto } from '$app/navigation'
   import { page } from '$app/stores'
   import { bookRegExp, getCode, getName } from '$lib/utils'
@@ -34,20 +35,20 @@
   <div class="my-2 flex items-center justify-between">
     <div class="flex items-center justify-between">
       <BookIcon />
-      <h2 class="ml-2 text-xl text-xl font-semibold text-[#33445C]">Book</h2>
+      <h2 class="ml-2 text-xl text-xl font-semibold text-[#33445C]">{$t('doc_basket_book')}</h2>
     </div>
     <button
       class="flex rounded bg-white px-4 py-2 text-xl text-[#33445c] hover:bg-[#efefef]"
       on:click={() => goto('/books')}
     >
       <EditIcon />
-      <span class="ml-2"> Edit </span>
+      <span class="ml-2"> {$t('common_edit')} </span>
     </button>
   </div>
 {:else}
   <div class="my-2 flex items-center">
     <BookIcon />
-    <h2 class="ml-2 text-xl text-xl font-semibold text-[#33445C]">Book</h2>
+    <h2 class="ml-2 text-xl text-xl font-semibold text-[#33445C]">{$t('doc_basket_book')}</h2>
   </div>
 {/if}
 {#if $bookCountStore > 0}
@@ -87,7 +88,7 @@
     >
       <input type="checkbox" />
       <div class="collapse-title">
-        ({hiddenBooks.length}) items hidden
+        {$t('doc_items_hidden', { count: hiddenBooks.length })}
       </div>
       <div class="collapse-content">
         {#each hiddenBooks as bookCodeAndName}
@@ -123,6 +124,6 @@
   {/if}
 {:else}
   <div class="rounded-lg bg-[#e5e8eb] p-6 text-xl text-[#66768B]">
-    Selections will appear here once a book is selected
+    {$t('doc_basket_empty_book')}
   </div>
 {/if}

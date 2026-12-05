@@ -1,12 +1,21 @@
 <script lang="ts">
   import '../app.pcss'
+  import { onMount } from 'svelte'
   import { env } from '$env/dynamic/public'
+  import LanguagePicker from '$kit/LanguagePicker.svelte'
+  import { t, language, languages, setLanguage, initL10n } from '$lib/l10n'
+
+  // after the first paint (the page is English until a language is chosen, as before): the stored choice, else the browser's language; sets <html lang dir>
+  onMount(() => {
+    initL10n()
+  })
 </script>
 
+<LanguagePicker {languages} {language} {setLanguage} label={$t('common_interface_language')} />
 <slot />
 <div class="footer">
-  System version: {env.PUBLIC_DOC_VERSION}<br />
-  Released on: {env.PUBLIC_DOC_BUILD_TIMESTAMP}
+  {$t('common_system_version', { version: String(env.PUBLIC_DOC_VERSION) })}<br />
+  {$t('common_released_on', { timestamp: String(env.PUBLIC_DOC_BUILD_TIMESTAMP) })}
 </div>
 
 <style lang="postcss">

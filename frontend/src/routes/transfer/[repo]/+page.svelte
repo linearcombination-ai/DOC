@@ -1,4 +1,5 @@
 <script lang="ts">
+  import { t } from '$lib/l10n'
   // This page exists to service the use case where BIEL wants to hand off
   // to DOC by providing only a repo URL and have DOC populate state
   // as if the user had started on DOC. Here is an example URL that
@@ -53,8 +54,15 @@
   let langCodeNameAndTypes: Array<[string, string, boolean]> = []
   let filteredLangCodeNameAndTypes: Array<[string, string, boolean]> = []
   let filteredResourceTypesAndNames: Array<[string, string, string]> = []
+  type TransferMessage = {
+    id: 'doc_transfer_requested_book' | 'doc_transfer_requested_all' | 'doc_transfer_no_language'
+    values: Record<string, string>
+  }
+  // the words are looked up where they are shown, so that a language change reaches them
+  let messageSource: TransferMessage | null = null
   let message: string = ''
-  let errorMessage: string = ''
+  $: message = messageSource ? $t(messageSource.id, messageSource.values) : ''
+  let transferFailed = false
 
   const components = data.repo?.split('_') || []
   let langCode: string
@@ -68,7 +76,10 @@
     console.log(
       `Transferred values from BIEL, langCode: ${langCode}, bookCode: ${bookCode}, resource: ${resource}`
     )
-    message = `You've requested the following values, langCode: ${langCode}, bookCode: ${bookCode}, resource: ${resource}`
+    messageSource = {
+      id: 'doc_transfer_requested_book',
+      values: { lang: langCode, book: bookCode, resource }
+    }
     getLangCodesNames()
       .then((langCodeNameAndTypes_) => {
         langCodeNameAndTypes = langCodeNameAndTypes_
@@ -131,7 +142,7 @@
               .catch((err) => console.error(err))
           }
         } else {
-          message = `Unfortunately, you've requested a language code, ${langCode}, which is not available.`
+          messageSource = { id: 'doc_transfer_no_language', values: { lang: langCode } }
           console.log('filteredLangCodeNameAndTypes was empty')
         }
       })
@@ -143,7 +154,10 @@
     console.log(
       `Transferred values from BIEL, langCode: ${langCode}, all books, resource: ${resource}`
     )
-    message = `You've requested the following values, langCode: ${langCode}, all books, resource: ${resource}`
+    messageSource = {
+      id: 'doc_transfer_requested_all',
+      values: { lang: langCode, resource }
+    }
     getLangCodesNames()
       .then((langCodeNameAndTypes_) => {
         // Save result for later use
@@ -219,8 +233,7 @@
       })
       .catch((err) => console.log(err))
   } else {
-    errorMessage =
-      "We're sorry the information transferred from bibleineverylanguage.org is not available in this system. Please contact support."
+    transferFailed = true
     console.log(`repo url: ${data.repo}`)
     console.log(`components of transfer url: ${components}`)
   }
@@ -239,19 +252,16 @@
   <div class="p-4">
     <p>{message}</p>
   </div>
-  {#if !errorMessage}
+  {#if !transferFailed}
     <div class="mt-4 p-4">
-      <p>
-        We are initializing and validating your request so far, this will take a few moments and
-        then you will be transferred to the review page...
-      </p>
+      <p>{$t('doc_transfer_initializing')}</p>
     </div>
     <div class="mt-4 p-4">
       <ProgressIndicator />
     </div>
   {:else}
     <div class="mt-4 p-4">
-      <p>{errorMessage}</p>
+      <p>{$t('doc_transfer_error')}</p>
     </div>
   {/if}
 </div>

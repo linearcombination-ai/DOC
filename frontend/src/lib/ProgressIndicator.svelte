@@ -1,7 +1,8 @@
 <script lang="ts">
+  import { t } from '$lib/l10n'
   import { onMount } from 'svelte'
   let text: string = ''
-  export let labelString: string = 'Loading'
+  export let labelString: string | undefined = undefined
   export let parClass: string = ''
 
   async function loop() {
@@ -16,4 +17,4 @@
   })
 </script>
 
-<p class={parClass}>{labelString}{text}</p>
+<p class={parClass}>{labelString ?? $t('common_loading')}{text}</p>

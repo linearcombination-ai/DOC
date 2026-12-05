@@ -1,7 +1,7 @@
 //! The words of the web pages (stage 4 of the plan): the catalogs the browser reads, served per language by the API.
 //!
 //! * **Files.** `catalog/web/<area>/en.json` is the English source of one area of the web (`common` for the words the apps and the shared kit use, `passages`,
-//!   `stet`; DOC's own pages will be `doc`, slice 4b). Another language's text is `catalog/web/<area>/<lang>.json` with `<lang>.states.json` (approved) or
+//!   `stet`, and `doc` for DOC's own pages, slice 4b). Another language's text is `catalog/web/<area>/<lang>.json` with `<lang>.states.json` (approved) or
 //!   `catalog/web/<area>/draft/<lang>.json` with its states file (drafts). Same file shape and the same states as the document catalogs; the areas stay separate
 //!   on disk and are merged here into one catalog per language (their ids carry the area as a prefix, and a test holds them disjoint from each other and from the
 //!   document ids).
@@ -23,13 +23,14 @@ use crate::store::{no_relative_gateway, Step, Store};
 use crate::{Approval, L10nError};
 
 /// The areas of the web catalogs, in the order they are merged.
-pub const WEB_AREAS: [&str; 3] = ["common", "passages", "stet"];
+pub const WEB_AREAS: [&str; 4] = ["common", "passages", "stet", "doc"];
 
 /// The English source of each area (`catalog/web/<area>/en.json`).
-pub const WEB_EN: [(&str, &str); 3] = [
+pub const WEB_EN: [(&str, &str); 4] = [
     ("common", include_str!("../catalog/web/common/en.json")),
     ("passages", include_str!("../catalog/web/passages/en.json")),
     ("stet", include_str!("../catalog/web/stet/en.json")),
+    ("doc", include_str!("../catalog/web/doc/en.json")),
 ];
 
 /// Approved translations of the web areas: `(area, language, messages, states)`. None is approved yet (the drafts below are all a machine's).
@@ -48,7 +49,7 @@ macro_rules! web_draft {
 
 macro_rules! web_drafts_of {
     ($lang:literal) => {
-        [web_draft!("common", $lang), web_draft!("passages", $lang), web_draft!("stet", $lang)]
+        [web_draft!("common", $lang), web_draft!("passages", $lang), web_draft!("stet", $lang), web_draft!("doc", $lang)]
     };
 }
 

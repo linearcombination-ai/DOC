@@ -1,4 +1,5 @@
 <script lang="ts">
+  import { t } from '$lib/l10n'
   import { env } from '$env/dynamic/public'
   import DownloadButton from './DownloadButton.svelte'
   import { documentReadyStore, errorStore } from '$lib/stores/NotificationStore'
@@ -127,8 +128,7 @@
         } else if ($taskStateStore === 'FAILURE') {
           console.log("We're sorry, an internal error occurred which we'll investigate.")
           // Update some UI-related state
-          $errorStore =
-            "We're sorry. An error occurred. The document you requested may not yet be supported or we may have experienced an internal problem which we'll investigate. Please try another document request."
+          $errorStore = $t('common_error_failed')
           $taskStateStore = ''
           generatingDocument = false
           clearInterval(timerIntervalId)
@@ -186,7 +186,7 @@
   // Warn user when they attempt to reload page or close tab
   window.addEventListener('beforeunload', (event) => {
     if (generatingDocument) {
-      event.returnValue = `Are you sure you want to leave while your document is being generated?`
+      event.returnValue = $t('doc_leave_warning')
     }
   })
 </script>
@@ -195,11 +195,10 @@
   {#if $errorStore}
     <div class="bg-white">
       <ErrorAlertIcon />
-      <div class="m-auto"><h3 class="text-center text-[#B85659]">Uh Oh...</h3></div>
+      <div class="m-auto"><h3 class="text-center text-[#B85659]">{$t('common_error_title')}</h3></div>
       <div class="m-auto">
         <p class="text-xl text-[#B3B9C2]">
-          Something went wrong. Please review your selections or contact tech support for
-          assistance.
+          {$t('common_error_generic')}
         </p>
       </div>
     </div>
@@ -210,13 +209,13 @@
           class="blue-gradient w-1/2 rounded-md p-4 text-center"
           on:click={() => generateDocument()}
         >
-          <span class="text-xl text-white">Generate File</span>
+          <span class="text-xl text-white">{$t('common_generate_file')}</span>
         </button>
       </div>
     {:else}
       <div class="pb-4">
         <button class="gray-gradiant btn-disabled w-1/2 rounded-md p-4 text-center">
-          <span class="text-xl text-[#b3b9c2]" style="color: #140e0866">Generate File</span>
+          <span class="text-xl text-[#b3b9c2]" style="color: #140e0866">{$t('common_generate_file')}</span>
         </button>
       </div>
     {/if}
@@ -229,37 +228,38 @@
         <div class="h-1 w-1/2 bg-[#F2F3F5]">
           <div class="blue-gradient-bar h-1" style="width: 100%" />
         </div>
-        <div class="m-auto"><h3 class="text-xl text-[#82A93F]">Complete!</h3></div>
+        <div class="m-auto"><h3 class="text-xl text-[#82A93F]">{$t('common_complete')}</h3></div>
         {#if $generatePdfStore}
           <div class="m-auto mt-4">
-            <DownloadButton buttonText="View PDF" linkText="Download PDF" url={pdfDownloadUrl} />
+            <DownloadButton
+              buttonText={$t('doc_view_pdf')}
+              linkText={$t('doc_download_pdf')}
+              url={pdfDownloadUrl}
+            />
           </div>
         {/if}
         {#if $generateDocxStore}
           <div class="m-auto mt-4">
             <DownloadButton
-              buttonText="Download Docx"
-              linkText="Download Docx"
+              buttonText={$t('common_download_docx')}
+              linkText={$t('common_download_docx')}
               url={docxDownloadUrl}
             />
           </div>
           <div class="mt-4 text-[#33445C]">
             <p>
-              Any missing fonts on your computer may be downloaded here:
+              {$t('common_missing_fonts_intro')}
               <span style="text-decoration-line: underline;">
                 <a
                   href="https://github.com/Bible-Translation-Tools/ScriptureAppBuilder-pipeline/tree/base/ContainerImage/home/fonts"
-                  target="_blank">fonts</a
+                  target="_blank">{$t('common_fonts_link')}</a
                 >
               </span>
             </p>
           </div>
           <div class="mt-4 text-xl text-[#33445C]">
             <p>
-              Once you have downloaded and installed any missing fonts, select the document text
-              which looks like little empty boxes (indicating a missing font), and change the font
-              for that highlighted text to the appropriate installed font in Word, then save the
-              Word document.
+              {$t('common_missing_fonts_help')}
             </p>
           </div>
         {/if}
@@ -270,7 +270,7 @@
               on:click={() => viewFromUrl(htmlDownloadUrl)}
             >
               <EyeIcon />
-              <span class="p-4 text-xl">View HTML Online</span>
+              <span class="p-4 text-xl">{$t('doc_view_html')}</span>
             </button>
           </div>
         {/if}
@@ -282,7 +282,7 @@
                     text-center text-xl text-[#B3B9C2] hover:bg-[#efefef]"
         disabled
       >
-        View
+        {$t('doc_view')}
       </button>
       <a
         role="link"
@@ -292,11 +292,11 @@
            text-sm text-[#B3B9C2] underline
            pointer-events-none"
       >
-        Download
-        <span class="text-[#B3B9C2]"> (right-click → Save link as…) </span>
+        {$t('common_download')}
+        <span class="text-[#B3B9C2]"> {$t('doc_save_link_hint')} </span>
       </a>
       <p class="mt-4 text-xl italic text-[#B3B9C2]">
-        We appreciate your patience as this can take several minutes for larger documents.
+        {$t('doc_patience_larger')}
       </p>
     {/if}
   {/if}

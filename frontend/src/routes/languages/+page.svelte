@@ -1,4 +1,5 @@
 <script lang="ts">
+  import { t } from '$lib/l10n'
   import { PUBLIC_LANGUAGE_BOOK_ORDER } from '$env/static/public'
   import {
     langCodesStore,
@@ -51,7 +52,7 @@
 </script>
 
 <Languages
-  message="Select up to 2 languages"
+  message={$t('doc_select_languages')}
   {handleLangChange}
   {WizardBreadcrumb}
   {WizardBasket}

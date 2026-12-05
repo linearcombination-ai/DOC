@@ -186,6 +186,9 @@ services:
       PUBLIC_BACKEND_API_URL: ${PUBLIC_BACKEND_API_URL:-http://localhost:5005}
       PUBLIC_FILE_SERVER_URL: ${PUBLIC_FILE_SERVER_URL:-http://localhost:8089}
       PUBLIC_LOGROCKET_ID: ${PUBLIC_LOGROCKET_ID:-}
+      # this stack's API has the web catalog route (/l10n/web/*), so the page asks it for its languages and shows the picker when there are two or more (docs/L10N.md,
+      # Stage 4b). The same image on DOC's own stack gets no such variable: no request, English, no picker.
+      PUBLIC_L10N_WEB: "true"
     # no published port: the gateway's UI edge (:8001) is the address of the web pages
     depends_on:
       gateway:

@@ -1,4 +1,5 @@
 <script lang="ts">
+  import { t } from '$lib/l10n'
   import { goto } from '$app/navigation'
   import { page, navigating } from '$app/stores'
   import { langCodesStore } from '$lib/stores/LanguagesStore'
@@ -37,34 +38,36 @@
   let turnSettingsStepOn: boolean = false
   // Title and label for breadcrumb for mobile (mobile = anything
   // under sm size according to our use of tailwindcss)
-  let title: string = 'Languages'
-  let stepLabel: string = '1 of 4'
+  let titleId: 'doc_step_languages' | 'doc_step_books' | 'doc_step_resource_types' | 'common_review' =
+    'doc_step_languages'
+  let step: number = 1
+  $: title = $t(titleId)
   $: {
     if (langRegExp.test($page.url.pathname)) {
       turnLangStepOn = true
-      title = 'Languages'
-      stepLabel = '1 of 4'
+      titleId = 'doc_step_languages'
+      step = 1
     } else if (bookRegExp.test($page.url.pathname)) {
       turnLangStepOn = true
       turnBookStepOn = true
       turnResourceTypeStepOn = false
       turnSettingsStepOn = false
-      title = 'Books'
-      stepLabel = '2 of 4'
+      titleId = 'doc_step_books'
+      step = 2
     } else if (resourceTypeRegExp.test($page.url.pathname)) {
       turnLangStepOn = true
       turnBookStepOn = true
       turnResourceTypeStepOn = true
       turnSettingsStepOn = false
-      title = 'Resource types'
-      stepLabel = '3 of 4'
+      titleId = 'doc_step_resource_types'
+      step = 3
     } else if (settingsRegExp.test($page.url.pathname)) {
       turnLangStepOn = true
       turnBookStepOn = true
       turnResourceTypeStepOn = true
       turnSettingsStepOn = true
-      title = 'Review'
-      stepLabel = '4 of 4'
+      titleId = 'common_review'
+      step = 4
     }
   }
 
@@ -85,7 +88,7 @@
   <!-- if isMobile -->
   <MobileBreadcrumb
     {title}
-    {stepLabel}
+    {step}
     {turnLangStepOn}
     {turnBookStepOn}
     {turnResourceTypeStepOn}

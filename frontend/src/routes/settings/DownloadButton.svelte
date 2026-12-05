@@ -1,19 +1,22 @@
 <script lang="ts">
+  import { t } from '$lib/l10n'
   function downloadFromUrl(url: string) {
     console.log(`url: ${url}`)
     window.open(url, '_blank')
   }
   export let url: string
-  export let buttonText: string = 'View PDF'
-  export let linkText: string = 'Download PDF'
+  export let buttonText: string | undefined = undefined
+  export let linkText: string | undefined = undefined
   export let buttonClass: string = 'text-center p-4 blue-gradient w-1/2 rounded-md text-white'
 </script>
 
-<button class={buttonClass} on:click={() => downloadFromUrl(url)}>{buttonText}</button>
+<button class={buttonClass} on:click={() => downloadFromUrl(url)}
+  >{buttonText ?? $t('doc_view_pdf')}</button
+>
 <!-- Right-click download link -->
 <a href={url} class="mt-2 block text-sm text-blue-600 underline">
-  {linkText}
-  <span class="text-gray-500">(right-click → Save link as…)</span>
+  {linkText ?? $t('doc_download_pdf')}
+  <span class="text-gray-500">{$t('doc_save_link_hint')}</span>
 </a>
 
 <style global lang="postcss">

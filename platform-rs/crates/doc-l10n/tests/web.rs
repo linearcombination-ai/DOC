@@ -254,10 +254,11 @@ fn passed_keys(rest: &str) -> BTreeSet<String> {
 fn every_id_the_frontends_ask_for_exists_every_id_is_used_and_the_placeholders_passed_are_the_messages() {
     let en = english();
     let mut files = Vec::new();
-    for dir in ["frontend-kit/src", "frontend-passages/src", "frontend-stet/src"] {
+    // DOC's own frontend (`../frontend/src`, built on its own, with copies of the kit and the English catalogs: see the copies test below) is the fourth app
+    for dir in ["frontend-kit/src", "frontend-passages/src", "frontend-stet/src", "../frontend/src"] {
         source_files(&root().join(dir), &mut files);
     }
-    assert!(files.len() > 30, "the scan found the frontends' sources: {}", files.len());
+    assert!(files.len() > 80, "the scan found the frontends' sources: {}", files.len());
     let call = regex_lite_calls();
     let mut asked: BTreeSet<String> = BTreeSet::new();
     let mut literals: BTreeSet<String> = BTreeSet::new();
@@ -288,6 +289,42 @@ fn every_id_the_frontends_ask_for_exists_every_id_is_used_and_the_placeholders_p
     let unused: Vec<&String> = en.keys().filter(|id| id.as_str() != "common_language_name" && !asked.contains(*id) && !literals.contains(*id)).collect();
     assert!(problems.is_empty(), "{problems:#?}");
     assert!(unused.is_empty(), "in the web catalog but used by no frontend: {unused:?}");
+}
+
+fn files_below(dir: &Path, out: &mut Vec<String>, prefix: &str) {
+    for e in fs::read_dir(dir).unwrap().flatten() {
+        let name = e.file_name().to_string_lossy().to_string();
+        let rel = if prefix.is_empty() { name.clone() } else { format!("{prefix}/{name}") };
+        if e.path().is_dir() {
+            files_below(&e.path(), out, &rel);
+        } else {
+            out.push(rel);
+        }
+    }
+}
+
+/// DOC's own frontend is built with `frontend/` as its whole build context (the Python stack and the publish job build it the same way), so it cannot import the kit or
+/// the catalog by a relative path out of its directory: it holds copies. They are the kit's files byte for byte, never edited there, and this test is what keeps them one
+/// piece of code with the kit: a change to the kit that is not copied (or a copy that is edited) fails here.
+#[test]
+fn the_copies_of_the_kit_and_the_english_catalogs_in_docs_own_frontend_are_the_originals() {
+    let (kit_copy, catalog_copy) = (root().join("../frontend/src/lib/kit"), root().join("../frontend/src/lib/catalog"));
+    let mut kit = Vec::new();
+    files_below(&kit_copy, &mut kit, "");
+    kit.sort();
+    assert_eq!(kit, ["LanguagePicker.svelte", "l10n/createL10n.ts", "l10n/filterLanguages.ts", "l10n/messages.ts", "l10n/taskStates.ts"], "the files DOC's frontend takes from the kit");
+    for rel in &kit {
+        let (copy, original) = (fs::read(kit_copy.join(rel)).unwrap(), fs::read(root().join("frontend-kit/src").join(rel)).unwrap());
+        assert!(copy == original, "frontend/src/lib/kit/{rel} differs from platform-rs/frontend-kit/src/{rel}: copy it again (cp), do not edit the copy");
+    }
+    let mut catalogs = Vec::new();
+    files_below(&catalog_copy, &mut catalogs, "");
+    catalogs.sort();
+    assert_eq!(catalogs, ["common/en.json", "doc/en.json"], "the English catalogs DOC's frontend takes");
+    for rel in &catalogs {
+        let (copy, original) = (fs::read(catalog_copy.join(rel)).unwrap(), fs::read(root().join("crates/doc-l10n/catalog/web").join(rel)).unwrap());
+        assert!(copy == original, "frontend/src/lib/catalog/{rel} differs from crates/doc-l10n/catalog/web/{rel}: copy it again (cp), do not edit the copy");
+    }
 }
 
 /// Finds `t('id'` (also `$t('id'` and `.t('id'`): the position just after the id's closing quote, and the id.

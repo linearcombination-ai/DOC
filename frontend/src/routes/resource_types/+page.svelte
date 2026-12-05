@@ -1,4 +1,5 @@
 <script lang="ts">
+  import { t } from '$lib/l10n'
   import { onMount } from 'svelte'
   import {
     PUBLIC_SHARED_RESOURCE_TYPES_URL,
@@ -211,7 +212,7 @@
 
 <div class="flex flex-grow flex-row overflow-y-auto overflow-x-hidden">
   <div class="mx-4 mb-6 flex flex-1 flex-col bg-white sm:w-2/3">
-    <h3 class="mb-4 text-4xl font-normal leading-[48px] text-[#33445C]">Pick your resources</h3>
+    <h3 class="mb-4 text-4xl font-normal leading-[48px] text-[#33445C]">{$t('doc_pick_resources')}</h3>
     <!-- mobile basket modal launcher -->
     <div class="mr-4 text-right sm:hidden">
       <button on:click={() => (showWizardBasketModal = true)}>
@@ -237,7 +238,7 @@
     </div>
     {#if ($langCountStore > 0 && (!lang0ResourceTypesAndNames || (lang0ResourceTypesAndNames && lang0ResourceTypesAndNames.length == 0))) || ($langCountStore > 1 && (!lang1ResourceTypesAndNames || (lang1ResourceTypesAndNames && lang1ResourceTypesAndNames.length == 0)))}
       <ProgressIndicator
-        labelString="Acquiring and analyzing resources available for languages and books chosen, please be patient"
+        labelString={$t('doc_resources_loading')}
       />
     {:else if windowWidth < TAILWIND_SM_MIN_WIDTH}
       {#if $langCountStore > 0}
@@ -256,7 +257,7 @@
                 on:change={(event) => selectAllLang0ResourceTypes(event)}
               />
               <label for="select-all-lang0-resource-types" class="pl-1 text-xl text-[#33445C]"
-                >Select all</label
+                >{$t('doc_select_all')}</label
               >
             </div>
             {#each lang0ResourceTypesAndNames as lang0ResourceTypeAndName, index}
@@ -297,7 +298,7 @@
                 on:change={(event) => selectAllLang1ResourceTypes(event)}
               />
               <label for="select-all-lang1-resource-types" class="pl-1 text-xl text-[#33445C]"
-                >Select all</label
+                >{$t('doc_select_all')}</label
               >
             </div>
             {#each lang1ResourceTypesAndNames as lang1ResourceTypeAndName, index}
@@ -348,7 +349,7 @@
                 on:change={(event) => selectAllLang0ResourceTypes(event)}
               />
               <label for="select-all-lang0-resource-types" class="pl-1 text-xl text-[#33445C]"
-                >Select all</label
+                >{$t('doc_select_all')}</label
               >
             </div>
             {#each lang0ResourceTypesAndNames as lang0ResourceTypeAndName, index}
@@ -384,7 +385,7 @@
                 on:change={(event) => selectAllLang1ResourceTypes(event)}
               />
               <label for="select-all-lang1-resource-types" class="pl-1 text-xl text-[#33445C]"
-                >Select all</label
+                >{$t('doc_select_all')}</label
               >
             </div>
             {#each lang1ResourceTypesAndNames as lang1ResourceTypeAndName, index}
@@ -416,7 +417,7 @@
 
   <!-- if isMobile -->
   {#if showWizardBasketModal}
-    <WizardBasketModal title="Your selections" bind:showWizardBasketModal>
+    <WizardBasketModal title={$t('common_your_selections')} bind:showWizardBasketModal>
       <svelte:fragment slot="body">
         <WizardBasket />
       </svelte:fragment>

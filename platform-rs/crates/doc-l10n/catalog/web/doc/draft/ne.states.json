@@ -1,0 +1,218 @@
+{
+  "doc_basket_book": {
+    "en": "909cb811",
+    "state": "draft"
+  },
+  "doc_basket_empty_book": {
+    "en": "9c9f6273",
+    "state": "draft"
+  },
+  "doc_basket_empty_language": {
+    "en": "bce8342d",
+    "state": "draft"
+  },
+  "doc_basket_empty_resource": {
+    "en": "799ddd99",
+    "state": "draft"
+  },
+  "doc_basket_language": {
+    "en": "a4fe6526",
+    "state": "draft"
+  },
+  "doc_basket_resource": {
+    "en": "eb7a842f",
+    "state": "draft"
+  },
+  "doc_books_loading": {
+    "en": "80bf5851",
+    "state": "draft"
+  },
+  "doc_download_pdf": {
+    "en": "6183be08",
+    "state": "draft"
+  },
+  "doc_file_type": {
+    "en": "ea1df052",
+    "state": "draft"
+  },
+  "doc_hide_optional": {
+    "en": "4b3abd71",
+    "state": "draft"
+  },
+  "doc_include_bc_book_intro": {
+    "en": "144846fb",
+    "state": "draft"
+  },
+  "doc_include_bc_chapter_commentary": {
+    "en": "dec69202",
+    "state": "draft"
+  },
+  "doc_include_tn_book_intro": {
+    "en": "d683135f",
+    "state": "draft"
+  },
+  "doc_include_tn_chapter_intro": {
+    "en": "752d1cf4",
+    "state": "draft"
+  },
+  "doc_items_hidden": {
+    "en": "2e5cb445",
+    "state": "draft"
+  },
+  "doc_layout": {
+    "en": "a5119091",
+    "state": "draft"
+  },
+  "doc_layout_by_book": {
+    "en": "10a89efe",
+    "state": "draft"
+  },
+  "doc_layout_by_chapter": {
+    "en": "436ccfb7",
+    "state": "draft"
+  },
+  "doc_layout_by_verse_book": {
+    "en": "7433eddd",
+    "state": "draft"
+  },
+  "doc_layout_by_verse_chapter": {
+    "en": "dbff9e67",
+    "state": "draft"
+  },
+  "doc_leave_warning": {
+    "en": "657f455e",
+    "state": "draft"
+  },
+  "doc_limit_tw_words": {
+    "en": "bb8c2c6c",
+    "state": "draft"
+  },
+  "doc_limit_tw_words_help": {
+    "en": "49f22715",
+    "state": "draft"
+  },
+  "doc_new_testament": {
+    "en": "437120bb",
+    "state": "draft"
+  },
+  "doc_old_testament": {
+    "en": "a9c5c78f",
+    "state": "draft"
+  },
+  "doc_optional_settings": {
+    "en": "22cacf9e",
+    "state": "draft"
+  },
+  "doc_patience_larger": {
+    "en": "0dd8da28",
+    "state": "draft"
+  },
+  "doc_pick_resources": {
+    "en": "fe2843ff",
+    "state": "draft"
+  },
+  "doc_prince_after": {
+    "en": "039ca0c5",
+    "state": "draft"
+  },
+  "doc_prince_before": {
+    "en": "c36d819e",
+    "state": "draft"
+  },
+  "doc_resources_loading": {
+    "en": "02c6838c",
+    "state": "draft"
+  },
+  "doc_save_link_hint": {
+    "en": "7de893af",
+    "state": "draft"
+  },
+  "doc_search_nt_books": {
+    "en": "2dbc8a14",
+    "state": "draft"
+  },
+  "doc_search_ot_books": {
+    "en": "347760a9",
+    "state": "draft"
+  },
+  "doc_select_all": {
+    "en": "1fc9a387",
+    "state": "draft"
+  },
+  "doc_select_books": {
+    "en": "afb03001",
+    "state": "draft"
+  },
+  "doc_select_languages": {
+    "en": "1ead4898",
+    "state": "draft"
+  },
+  "doc_show_optional": {
+    "en": "04f13293",
+    "state": "draft"
+  },
+  "doc_step_books": {
+    "en": "9da7f76b",
+    "state": "draft"
+  },
+  "doc_step_languages": {
+    "en": "318655ce",
+    "state": "draft"
+  },
+  "doc_step_resource_types": {
+    "en": "e772428c",
+    "state": "draft"
+  },
+  "doc_step_resources": {
+    "en": "e89b30aa",
+    "state": "draft"
+  },
+  "doc_tn_layout": {
+    "en": "2a364c92",
+    "state": "draft"
+  },
+  "doc_tooltip_columns": {
+    "en": "26d3b082",
+    "state": "draft"
+  },
+  "doc_tooltip_tn_layout": {
+    "en": "6f62db5f",
+    "state": "draft"
+  },
+  "doc_tq_layout": {
+    "en": "b2c82dfe",
+    "state": "draft"
+  },
+  "doc_transfer_error": {
+    "en": "22289eb7",
+    "state": "draft"
+  },
+  "doc_transfer_initializing": {
+    "en": "8a949106",
+    "state": "draft"
+  },
+  "doc_transfer_no_language": {
+    "en": "1a57d51e",
+    "state": "draft"
+  },
+  "doc_transfer_requested_all": {
+    "en": "8b6d44eb",
+    "state": "draft"
+  },
+  "doc_transfer_requested_book": {
+    "en": "c92abab3",
+    "state": "draft"
+  },
+  "doc_view": {
+    "en": "dcc839a4",
+    "state": "draft"
+  },
+  "doc_view_html": {
+    "en": "40f853c6",
+    "state": "draft"
+  },
+  "doc_view_pdf": {
+    "en": "546f08fa",
+    "state": "draft"
+  }
+}

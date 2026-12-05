@@ -2,3 +2,7 @@
 pnpm-lock.yaml
 package-lock.json
 yarn.lock
+
+# copies of platform-rs/frontend-kit and of the web catalog (see svelte.config.js), formatted as their originals are
+/src/lib/kit
+/src/lib/catalog

@@ -1,4 +1,5 @@
 <script lang="ts">
+  import { t } from '$lib/l10n'
   import CloseIcon from '$lib/CloseIcon.svelte'
 
   export let showWizardBasketModal = false
@@ -48,7 +49,7 @@
         >
           <div class="flex items-center">
             <span class="ml-2"><CloseIcon /></span>
-            <span class="ml-2">Close</span>
+            <span class="ml-2">{$t('common_close')}</span>
           </div>
         </button>
       </div>

@@ -1,4 +1,5 @@
 <script lang="ts">
+  import { t } from '$lib/l10n'
   import { PUBLIC_MAX_LANGUAGES } from '$env/static/public'
   import { page } from '$app/stores'
   import BackButton from './BackButton.svelte'
@@ -41,7 +42,7 @@
       disabled
     >
       <LeftArrowIcon />
-      <span class="hidden sm:inline">Back</span>
+      <span class="hidden sm:inline">{$t('common_back')}</span>
     </button>
   {/if}
   <!-- breadcrumb link logic -->
@@ -59,9 +60,9 @@
       </div>
     {/if}
     {#if turnLangStepOn}
-      <span class="ml-2 text-xl text-[#015ad9]"><a href="/languages">Languages</a></span>
+      <span class="ml-2 text-xl text-[#015ad9]"><a href="/languages">{$t('doc_step_languages')}</a></span>
     {:else}
-      <span class="ml-2 text-xl text-[#b3b9c2]">Languages</span>
+      <span class="ml-2 text-xl text-[#b3b9c2]">{$t('doc_step_languages')}</span>
     {/if}
   </div>
   <div class="hidden items-center sm:inline-flex">
@@ -78,9 +79,9 @@
       </div>
     {/if}
     {#if turnBookStepOn}
-      <span class="ml-2 text-xl text-[#015ad9]"><a href="/books">Books</a></span>
+      <span class="ml-2 text-xl text-[#015ad9]"><a href="/books">{$t('doc_step_books')}</a></span>
     {:else}
-      <span class="ml-2 text-xl text-[#b3b9c2]">Books</span>
+      <span class="ml-2 text-xl text-[#b3b9c2]">{$t('doc_step_books')}</span>
     {/if}
   </div>
   <div class="hidden items-center sm:inline-flex">
@@ -97,9 +98,9 @@
       </div>
     {/if}
     {#if turnResourceTypeStepOn}
-      <span class="ml-2 text-xl text-[#015ad9]"><a href="/resource_types">Resources</a></span>
+      <span class="ml-2 text-xl text-[#015ad9]"><a href="/resource_types">{$t('doc_step_resources')}</a></span>
     {:else}
-      <span class="ml-2 text-xl text-[#b3b9c2]">Resources</span>
+      <span class="ml-2 text-xl text-[#b3b9c2]">{$t('doc_step_resources')}</span>
     {/if}
   </div>
   <div class="hidden items-center sm:inline-flex">
@@ -116,9 +117,9 @@
       </div>
     {/if}
     {#if turnSettingsStepOn}
-      <span class="ml-2 text-xl text-[#015ad9]">Review</span>
+      <span class="ml-2 text-xl text-[#015ad9]">{$t('common_review')}</span>
     {:else}
-      <span class="ml-2 text-xl text-[#b3b9c2]">Review</span>
+      <span class="ml-2 text-xl text-[#b3b9c2]">{$t('common_review')}</span>
     {/if}
   </div>
   <!-- next button logic -->
@@ -135,7 +136,7 @@
                text-xl text-[#33445c]"
       disabled
     >
-      <span class="hidden sm:inline">Next</span>
+      <span class="hidden sm:inline">{$t('common_next')}</span>
       <RightArrowIcon />
     </button>
   {/if}

@@ -1,4 +1,5 @@
 <script lang="ts">
+  import { t } from '$lib/l10n'
   import { onMount } from 'svelte'
   import {
     PUBLIC_TAILWIND_SM_MIN_WIDTH,
@@ -122,15 +123,13 @@
       class="ml-4 text-4xl font-normal leading-[48px]
                text-[#33445C]"
     >
-      Select books
+      {$t('doc_select_books')}
     </h3>
     <div class="ml-4 mt-2 flex items-center bg-white px-2 py-2">
       {#if !$errorStore && (!otBookCodes || !ntBookCodes)}
         <div class="ml-4">
           <ProgressIndicator
-            labelString="Acquiring and analyzing books available for
-                         languages chosen, please be patient as this
-                         can take a few minutes"
+            labelString={$t('doc_books_loading')}
           />
         </div>
       {:else}
@@ -141,7 +140,7 @@
                 id="filter-ot-books"
                 type="search"
                 bind:value={otSearchTerm}
-                placeholder="Search OT books"
+                placeholder={$t('doc_search_ot_books')}
                 class="search-style"
               />
             </label>
@@ -153,14 +152,14 @@
                               leading-tight text-white transition duration-150 ease-in-out hover:bg-[#015ad9] focus:bg-[#015ad9] focus:outline-none focus:ring-0 active:bg-[#015ad9]"
                 on:click={() => (showOldTestament = true)}
               >
-                Old Testament
+                {$t('doc_old_testament')}
               </button>
               <button
                 class="h-10 min-w-[9rem] shrink-0 whitespace-nowrap px-4 rounded-r-md border-x-2 border-b-2
                        border-t-2 border-[#015ad9] bg-white text-xl font-medium leading-tight text-[#33445c] transition duration-150 ease-in-out hover:bg-white focus:bg-white focus:outline-none focus:ring-0 active:bg-white"
                 on:click={() => (showOldTestament = false)}
               >
-                New Testament
+                {$t('doc_new_testament')}
               </button>
             </div>
             <div class="ml-2 flex sm:hidden">
@@ -192,7 +191,7 @@
               </button>
             </div>
             {#if showFilterMenu}
-              <Modal title="Filter" bind:showFilterMenu>
+              <Modal title={$t('common_filter')} bind:showFilterMenu>
                 <svelte:fragment slot="body">
                   <label for="show-ot-radio-button">
                     <div
@@ -206,7 +205,7 @@
                         bind:group={showOldTestament}
                         class="radio-style"
                       />
-                      <span class="pl-1 text-xl text-[#33445C]">Old Testament</span>
+                      <span class="pl-1 text-xl text-[#33445C]">{$t('doc_old_testament')}</span>
                     </div>
                   </label>
                   <label for="show-nt-radio-button">
@@ -221,7 +220,7 @@
                         bind:group={showOldTestament}
                         class="radio-style"
                       />
-                      <span class="pl-1 text-xl text-[#33445C]">New Testament</span>
+                      <span class="pl-1 text-xl text-[#33445C]">{$t('doc_new_testament')}</span>
                     </div>
                   </label>
                 </svelte:fragment>
@@ -233,7 +232,7 @@
                 id="filter-nt-books"
                 type="search"
                 bind:value={ntSearchTerm}
-                placeholder="Search NT books"
+                placeholder={$t('doc_search_nt_books')}
                 class="search-style"
               />
             </label>
@@ -242,14 +241,14 @@
                 class="h-10 min-w-[9rem] shrink-0 whitespace-nowrap px-4 rounded-l-md border-x-2 border-b-2 border-t-2 border-[#015ad9] bg-white text-xl font-medium leading-tight text-[#33445c] transition duration-150 ease-in-out hover:bg-white focus:bg-white focus:outline-none focus:ring-0 active:bg-white"
                 on:click={() => (showOldTestament = true)}
               >
-                Old Testament
+                {$t('doc_old_testament')}
               </button>
               <button
                 class="h-10 min-w-[9rem] shrink-0 whitespace-nowrap px-4 rounded-r-md border-x-2 border-b-2
                         border-r-2 border-t-2 border-[#015ad9] bg-[#015ad9] text-xl font-medium leading-tight text-white transition duration-150 ease-in-out hover:bg-[#015ad9] focus:bg-[#015ad9] focus:outline-none focus:ring-0 active:bg-[#feeed8]"
                 on:click={() => (showOldTestament = false)}
               >
-                New Testament
+                {$t('doc_new_testament')}
               </button>
             </div>
             <div class="ml-2 flex sm:hidden">
@@ -282,7 +281,7 @@
               </button>
             </div>
             {#if showFilterMenu}
-              <Modal title="Filter" bind:showFilterMenu>
+              <Modal title={$t('common_filter')} bind:showFilterMenu>
                 <svelte:fragment slot="body">
                   <label for="show-gateway-radio-button">
                     <div
@@ -296,7 +295,7 @@
                         bind:group={showOldTestament}
                         class="radio-style"
                       />
-                      <span class="pl-1 text-xl text-[#33445C]">Old Testament</span>
+                      <span class="pl-1 text-xl text-[#33445C]">{$t('doc_old_testament')}</span>
                     </div>
                   </label>
                   <label for="show-heart-radio-button">
@@ -311,7 +310,7 @@
                         bind:group={showOldTestament}
                         class="radio-style"
                       />
-                      <span class="pl-1 text-xl text-[#33445C]">New Testament</span>
+                      <span class="pl-1 text-xl text-[#33445C]">{$t('doc_new_testament')}</span>
                     </div>
                   </label>
                 </svelte:fragment>
@@ -325,11 +324,10 @@
     {#if $errorStore}
       <div class="bg-white">
         <ErrorAlertIcon />
-        <div class="m-auto"><h3 class="text-center text-[#B85659]">Uh Oh...</h3></div>
+        <div class="m-auto"><h3 class="text-center text-[#B85659]">{$t('common_error_title')}</h3></div>
         <div class="m-auto">
           <p class="text-xl text-[#B3B9C2]">
-            Something went wrong. Please review your selections or contact tech support for
-            assistance.
+            {$t('common_error_generic')}
           </p>
         </div>
       </div>
@@ -356,7 +354,7 @@
 
   <!-- if isMobile -->
   {#if showWizardBasketModal}
-    <WizardBasketModal title="Your selections" bind:showWizardBasketModal>
+    <WizardBasketModal title={$t('common_your_selections')} bind:showWizardBasketModal>
       <svelte:fragment slot="body">
         <WizardBasket />
       </svelte:fragment>

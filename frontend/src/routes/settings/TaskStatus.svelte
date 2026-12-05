@@ -1,4 +1,6 @@
 <script lang="ts">
+  import { t } from '$lib/l10n'
+  import { taskStateText } from '$kit/l10n/taskStates'
   import ProgressIndicator from '$lib/ProgressIndicator.svelte'
   import { taskStateStore } from '$lib/stores/TaskStore'
 </script>
@@ -48,11 +50,11 @@
 </div>
 {#if $taskStateStore}
   <p id="state" class="text-[#B3B9C2] text-xl">
-    <ProgressIndicator labelString={$taskStateStore} />
+    <ProgressIndicator labelString={taskStateText($taskStateStore, $t)} />
   </p>
 {:else}
   <p id="state" class="text-xl text-[#B3B9C2]">
-    <ProgressIndicator labelString="Sending request" />
+    <ProgressIndicator labelString={$t('common_sending_request')} />
   </p>
 {/if}
 

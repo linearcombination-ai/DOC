@@ -1,4 +1,5 @@
 <script lang="ts">
+  import { t } from '$lib/l10n'
   import { goto } from '$app/navigation'
   import { page } from '$app/stores'
   import { resourceTypeRegExp, getResourceTypeName, getResourceTypeLangCode } from '$lib/utils'
@@ -24,20 +25,20 @@
   <div class="my-2 flex items-center justify-between">
     <div class="flex items-center justify-between">
       <FileIcon />
-      <h2 class="ml-2 text-xl font-semibold text-[#33445C]">Resource</h2>
+      <h2 class="ml-2 text-xl font-semibold text-[#33445C]">{$t('doc_basket_resource')}</h2>
     </div>
     <button
       class="flex rounded bg-white px-4 py-2 text-xl text-[#33445c] hover:bg-[#efefef]"
       on:click={() => goto('/resource_types')}
     >
       <EditIcon />
-      <span class="ml-2"> Edit </span>
+      <span class="ml-2"> {$t('common_edit')} </span>
     </button>
   </div>
 {:else}
   <div class="my-2 flex items-center">
     <FileIcon />
-    <h2 class="ml-2 text-xl font-semibold text-[#33445C]">Resource</h2>
+    <h2 class="ml-2 text-xl font-semibold text-[#33445C]">{$t('doc_basket_resource')}</h2>
   </div>
 {/if}
 {#if $resourceTypesCountStore > 0}
@@ -69,6 +70,6 @@
   {/each}
 {:else}
   <div class="rounded-lg bg-[#e5e8eb] p-6 text-[#66768b]">
-    Selections will appear here once a resource is selected
+    {$t('doc_basket_empty_resource')}
   </div>
 {/if}
