@@ -145,6 +145,9 @@ test.describe('draft: the test languages', () => {
     const samples = ['fr', 'ru', 'th', 'am', 'bn', 'ta', 'km', 'pt-br', 'sw'].filter((c) => list.some((l) => l.code === c))
     for (const code of samples) {
       await page.goto(STET_SOURCE)
+      // the choice is remembered: forget the previous sample so the picker is labelled in English again
+      await page.evaluate(() => localStorage.removeItem('doc.interface_language'))
+      await page.reload()
       const name = list.find((l) => l.code === code)!.name
       const served = (await (await page.request.get(`${API}/l10n/web/catalog/${code}`)).json()) as { messages: Record<string, string> }
       await pick(page, name, name)
