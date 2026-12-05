@@ -1,0 +1,10 @@
+{
+  "stet_increase_line_spacing": "শাৰীৰ মাজত লিখাৰ ঠাই ৰাখিবলৈ শাৰীৰ ব্যৱধান দুগুণ কৰক",
+  "stet_optional_settings": "ঐচ্ছিক ছেটিং",
+  "stet_select_source_language": "উৎস ভাষা বাছনি কৰক",
+  "stet_select_target_language": "লক্ষ্য ভাষা বাছনি কৰক",
+  "stet_selections_empty_source": "এটা উৎস ভাষা বাছনি কৰিলে আপোনাৰ বাচনি ইয়াত দেখা যাব",
+  "stet_selections_empty_target": "এটা লক্ষ্য ভাষা বাছনি কৰিলে আপোনাৰ বাচনি ইয়াত দেখা যাব",
+  "stet_source_language": "উৎস ভাষা",
+  "stet_target_language": "লক্ষ্য ভাষা"
+}

@@ -1,0 +1,102 @@
+{
+  "passages_add_nt_rg": {
+    "en": "48a6b203",
+    "state": "draft"
+  },
+  "passages_add_ot_rg1": {
+    "en": "a9598d00",
+    "state": "draft"
+  },
+  "passages_add_ot_rg2": {
+    "en": "0a093c98",
+    "state": "draft"
+  },
+  "passages_add_ot_rg3": {
+    "en": "bff84163",
+    "state": "draft"
+  },
+  "passages_add_ot_rg4": {
+    "en": "de5d0963",
+    "state": "draft"
+  },
+  "passages_add_ot_rg_all": {
+    "en": "db0fa207",
+    "state": "draft"
+  },
+  "passages_add_passage": {
+    "en": "a96469ef",
+    "state": "draft"
+  },
+  "passages_add_passages": {
+    "en": "b2fee82c",
+    "state": "draft"
+  },
+  "passages_add_stet": {
+    "en": "024faa20",
+    "state": "draft"
+  },
+  "passages_bible_book": {
+    "en": "d28284c4",
+    "state": "draft"
+  },
+  "passages_chapter": {
+    "en": "548c31f7",
+    "state": "draft"
+  },
+  "passages_choose_book": {
+    "en": "727d0c40",
+    "state": "draft"
+  },
+  "passages_choose_chapter": {
+    "en": "d1813638",
+    "state": "draft"
+  },
+  "passages_items_hidden": {
+    "en": "2e5cb445",
+    "state": "draft"
+  },
+  "passages_language": {
+    "en": "a4fe6526",
+    "state": "draft"
+  },
+  "passages_loading_books": {
+    "en": "a22739b3",
+    "state": "draft"
+  },
+  "passages_loading_nt": {
+    "en": "669e2437",
+    "state": "draft"
+  },
+  "passages_loading_ot_rg": {
+    "en": "c3175c32",
+    "state": "draft"
+  },
+  "passages_other_passages": {
+    "en": "3366451d",
+    "state": "draft"
+  },
+  "passages_passages": {
+    "en": "4413ab06",
+    "state": "draft"
+  },
+  "passages_select_languages": {
+    "en": "1ead4898",
+    "state": "draft"
+  },
+  "passages_selections_empty_language": {
+    "en": "bce8342d",
+    "state": "draft"
+  },
+  "passages_selections_empty_passage": {
+    "en": "53c1d396",
+    "state": "draft"
+  },
+  "passages_verses": {
+    "en": "9ca7f248",
+    "state": "draft"
+  },
+  "passages_verses_example": {
+    "en": "d017024b",
+    "state": "draft"
+  }
+}

@@ -1,0 +1,10 @@
+{
+  "stet_increase_line_spacing": "ಸಾಲುಗಳ ನಡುವೆ ಬರೆಯಲು ಸ್ಥಳ ಸಿಗುವಂತೆ ಸಾಲು ಅಂತರವನ್ನು ದ್ವಿಗುಣಗೊಳಿಸಿ",
+  "stet_optional_settings": "ಐಚ್ಛಿಕ ಸೆಟ್ಟಿಂಗ್‌ಗಳು",
+  "stet_select_source_language": "ಮೂಲ ಭಾಷೆಯನ್ನು ಆಯ್ಕೆಮಾಡಿ",
+  "stet_select_target_language": "ಗುರಿ ಭಾಷೆಯನ್ನು ಆಯ್ಕೆಮಾಡಿ",
+  "stet_selections_empty_source": "ಮೂಲ ಭಾಷೆಯನ್ನು ಆಯ್ಕೆಮಾಡಿದ ನಂತರ ನಿಮ್ಮ ಆಯ್ಕೆಗಳು ಇಲ್ಲಿ ಕಾಣಿಸುತ್ತವೆ",
+  "stet_selections_empty_target": "ಗುರಿ ಭಾಷೆಯನ್ನು ಆಯ್ಕೆಮಾಡಿದ ನಂತರ ನಿಮ್ಮ ಆಯ್ಕೆಗಳು ಇಲ್ಲಿ ಕಾಣಿಸುತ್ತವೆ",
+  "stet_source_language": "ಮೂಲ ಭಾಷೆ",
+  "stet_target_language": "ಗುರಿ ಭಾಷೆ"
+}

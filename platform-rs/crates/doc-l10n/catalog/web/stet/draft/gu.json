@@ -1,0 +1,10 @@
+{
+  "stet_increase_line_spacing": "લીટીઓ વચ્ચે લખવાની જગ્યા મળે તે માટે લીટીનું અંતર બમણું કરો",
+  "stet_optional_settings": "વૈકલ્પિક સેટિંગ્સ",
+  "stet_select_source_language": "સ્રોત ભાષા પસંદ કરો",
+  "stet_select_target_language": "લક્ષ્ય ભાષા પસંદ કરો",
+  "stet_selections_empty_source": "સ્રોત ભાષા પસંદ કરતાં જ તમારી પસંદગીઓ અહીં દેખાશે",
+  "stet_selections_empty_target": "લક્ષ્ય ભાષા પસંદ કરતાં જ તમારી પસંદગીઓ અહીં દેખાશે",
+  "stet_source_language": "સ્રોત ભાષા",
+  "stet_target_language": "લક્ષ્ય ભાષા"
+}
