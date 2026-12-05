@@ -21,6 +21,7 @@
   "common_heart": "Cœur",
   "common_heart_languages": "Langues du cœur",
   "common_interface_language": "Langue de l'interface",
+  "common_language_english_name": "French",
   "common_language_name": "Français",
   "common_loading": "Chargement",
   "common_missing_fonts_help": "Une fois les polices manquantes téléchargées et installées, sélectionnez le texte du document qui apparaît sous forme de petits carrés vides (signe d'une police manquante), remplacez la police de ce texte par la police installée appropriée dans Word, puis enregistrez le document Word.",

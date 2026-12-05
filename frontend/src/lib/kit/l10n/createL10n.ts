@@ -10,7 +10,8 @@ import type { Readable } from 'svelte/store'
 import { directionOf, matchLanguage, readStored, translator, writeStored } from './messages'
 import type { Catalog, Translate } from './messages'
 
-export type WebLanguage = { code: string; name: string }
+/** A language the server offers: its own name, and its English name when the server has it (the browser's own data has none for some languages: Ilocano, Tok Pisin). */
+export type WebLanguage = { code: string; name: string; english_name?: string }
 export type LanguageList = { approval: string; languages: WebLanguage[] }
 export type ServedCatalog = { requested: string; language: string; approval: string; version: string; messages: Catalog }
 

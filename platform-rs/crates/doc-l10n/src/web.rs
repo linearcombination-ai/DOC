@@ -10,7 +10,8 @@
 //!   (`DOC_L10N_APPROVAL`) and never in front of approved text.
 //! * **Per string, not per set.** A page may be half translated: [`WebStore::served`] answers for a language every id that the chain (exact tag, parents) can read
 //!   in a language other than English; the browser takes English (compiled into the page) for every id that is missing, as Sefer's web does.
-//! * **A language is offered** ([`WebStore::languages`]) when its own `common_language_name` (the name of the language in the language) is readable.
+//! * **A language is offered** ([`WebStore::languages`]) when its own `common_language_name` (the name of the language in the language) is readable; the list is sorted by
+//!   that name (collation), and carries the English name from `common_language_english_name` for the search.
 
 use std::collections::BTreeMap;
 use std::sync::OnceLock;
@@ -68,6 +69,10 @@ pub struct WebLanguage {
     pub code: String,
     /// The name of the language in the language (`common_language_name`).
     pub name: String,
+    /// The name of the language in English (`common_language_english_name`, a message of the language's own files), so a reader can find a language by its English name where
+    /// the browser's own data has none (Ilocano, Papuan Malay, Plateau Malagasy, Tok Pisin). `None` when the language's files do not say.
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub english_name: Option<String>,
 }
 
 impl WebStore {
@@ -122,20 +127,38 @@ impl WebStore {
         self.store.english().ids().collect()
     }
 
-    /// The languages the picker offers: English first, then each language whose own name is readable now (by code).
+    /// The languages the picker offers: English first, then each language whose own name is readable now, **sorted by that own name** with the Unicode root collation
+    /// (ICU4X `icu_collator`: Latin letters first, accents ignored at the first level, then the other scripts in the collation's script order), ties by code.
+    /// Not by code: with dozens of languages in six scripts a reader looks for the shape of their own name.
     pub fn languages(&self) -> Vec<WebLanguage> {
         let mut codes: Vec<String> = self.store.languages().into_iter().map(str::to_string).collect();
         codes.extend(self.store.draft_languages().into_iter().map(str::to_string));
         codes.sort();
         codes.dedup();
-        let mut out = vec![WebLanguage { code: "en".to_string(), name: self.store.english().get("common_language_name").and_then(|e| e.message.plain()).unwrap_or("English").to_string() }];
-        for code in codes {
-            if let Some(entry) = self.store.readable(&code, "common_language_name") {
-                if let Some(name) = entry.message.plain() {
-                    out.push(WebLanguage { code, name: name.to_string() });
-                }
-            }
-        }
+        let plain = |code: &str, id: &str| self.store.readable(code, id).and_then(|e| e.message.plain()).map(str::to_string);
+        let english = WebLanguage {
+            code: "en".to_string(),
+            name: self.store.english().get("common_language_name").and_then(|e| e.message.plain()).unwrap_or("English").to_string(),
+            english_name: self.store.english().get("common_language_english_name").and_then(|e| e.message.plain()).map(str::to_string),
+        };
+        let mut others: Vec<WebLanguage> = codes
+            .into_iter()
+            .filter_map(|code| {
+                let name = plain(&code, "common_language_name")?;
+                let english_name = plain(&code, "common_language_english_name");
+                Some(WebLanguage { code, name, english_name })
+            })
+            .collect();
+        let collator = icu_collator::Collator::try_new(icu_collator::CollatorPreferences::default(), icu_collator::options::CollatorOptions::default()).ok();
+        others.sort_by(|a, b| {
+            let by_name = match &collator {
+                Some(c) => c.compare(&a.name, &b.name),
+                None => a.name.cmp(&b.name), // the collator's data is compiled in; this only keeps the function total
+            };
+            by_name.then_with(|| a.code.cmp(&b.code))
+        });
+        let mut out = vec![english];
+        out.extend(others);
         out
     }
 

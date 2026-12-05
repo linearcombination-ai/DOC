@@ -708,6 +708,7 @@ name = "doc-l10n"
 version = "0.0.4"
 dependencies = [
  "formatjs_icu_messageformat",
+ "icu_collator",
  "icu_list",
  "icu_locale_core",
  "serde",

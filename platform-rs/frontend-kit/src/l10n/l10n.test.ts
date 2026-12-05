@@ -326,6 +326,22 @@ describe('the search of the language picker', () => {
     expect(filterLanguages([{ code: 'xx', name: 'Zzz' }], 'quux', () => undefined)).toEqual([])
   })
 
+  it("finds a language the browser has no name for by the English name the server sends (ilo, pmy, plt, tpi)", () => {
+    const offered = [
+      { code: 'ilo', name: 'Iloko', english_name: 'Ilocano' },
+      { code: 'tpi', name: 'Tok Pisin', english_name: 'Tok Pisin' },
+      { code: 'plt', name: 'Malagasy ôfisialy', english_name: 'Malagasy, Plateau' },
+      { code: 'pmy', name: 'Papuan Malay', english_name: 'Papuan Malay' } // CLDR has no name for this one at all: the code is all the browser can show
+    ]
+    expect(filterLanguages(offered, 'ilocano').map((l) => l.code)).toEqual(['ilo'])
+    expect(filterLanguages(offered, 'plateau').map((l) => l.code)).toEqual(['plt'])
+    expect(filterLanguages(offered, 'malagasy').map((l) => l.code)).toEqual(['plt'])
+    expect(filterLanguages(offered, 'papuan').map((l) => l.code)).toEqual(['pmy'])
+    expect(filterLanguages(offered, 'ILOKO').map((l) => l.code)).toEqual(['ilo'])
+    expect(filterLanguages(offered, 'tpi').map((l) => l.code)).toEqual(['tpi'])
+    expect(filterLanguages([{ code: 'ilo', name: 'Iloko' }], 'ilocano')).toEqual([]) // the browser's name for it is "Iloko": without the server's English name "Ilocano" finds nothing
+  })
+
   it('matches a query in the script of the language, vowel signs included', () => {
     expect(codes('हिन्दी')).toEqual(['hi'])
     expect(codes('हिन')).toEqual(['hi'])

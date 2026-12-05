@@ -21,6 +21,7 @@
   "common_heart": "Heart",
   "common_heart_languages": "Heart languages",
   "common_interface_language": "Interface language",
+  "common_language_english_name": "English",
   "common_language_name": "English",
   "common_loading": "Loading",
   "common_missing_fonts_help": "Once you have downloaded and installed any missing fonts, select the document text which looks like little empty boxes (indicating a missing font), and change the font for that highlighted text to the appropriate installed font in Word, then save the Word document.",

@@ -21,6 +21,7 @@
   "common_heart": "Corazón",
   "common_heart_languages": "Idiomas del corazón",
   "common_interface_language": "Idioma de la interfaz",
+  "common_language_english_name": "Latin American Spanish",
   "common_language_name": "Español (Latinoamérica)",
   "common_loading": "Cargando",
   "common_missing_fonts_help": "Una vez que hayas descargado e instalado las fuentes que faltan, selecciona el texto del documento que se ve como cuadritos vacíos (señal de que falta una fuente), cambia la fuente de ese texto resaltado por la fuente instalada que corresponda en Word y guarda el documento de Word.",

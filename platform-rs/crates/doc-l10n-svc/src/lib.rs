@@ -2,7 +2,7 @@
 //!
 //! | route | what |
 //! |---|---|
-//! | `GET /l10n/web/languages` | `{"approval": "required"\|"draft", "languages": [{"code", "name"}]}`: the languages the picker offers (English first); the name is the language's own |
+//! | `GET /l10n/web/languages` | `{"approval": "required"\|"draft", "languages": [{"code", "name", "english_name"?}]}`: the languages the picker offers (English first, then by the languages' own names); `name` is the language's own, `english_name` its English name for the search |
 //! | `GET /l10n/web/catalog/{lang}` | `{"requested", "language", "approval", "version", "messages": {id: ICU source}}`: the messages of `lang` that are not English, per string, through the chain (exact tag, parent); the page takes English for an id that is missing |
 //!
 //! What may be served is decided by `doc_l10n::WebStore`, the document gate: approved text always, a draft only while the process runs with `DOC_L10N_APPROVAL=draft`, never a
@@ -47,7 +47,7 @@ async fn languages(State(store): State<Arc<WebStore>>, headers: HeaderMap) -> Re
     let list = store.languages();
     let version = {
         // the list changes with the languages offered and the switch: a hash of both is its ETag
-        let text = format!("{}|{}", store.approval().as_str(), list.iter().map(|l| format!("{}={}", l.code, l.name)).collect::<Vec<_>>().join(","));
+        let text = format!("{}|{}", store.approval().as_str(), list.iter().map(|l| format!("{}={}={}", l.code, l.name, l.english_name.as_deref().unwrap_or(""))).collect::<Vec<_>>().join(","));
         doc_l10n::source_hash(&text)
     };
     json_response(&headers, &version, &serde_json::json!({ "approval": store.approval().as_str(), "languages": list }))

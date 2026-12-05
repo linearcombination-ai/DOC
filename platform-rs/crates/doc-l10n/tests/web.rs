@@ -179,6 +179,38 @@ fn a_page_is_served_per_string_and_approved_text_wins_over_a_draft() {
 }
 
 #[test]
+fn the_picker_is_sorted_by_the_own_name_with_a_collation_and_carries_the_english_name() {
+    // fixture languages in an order that is neither by code nor by name; the collation puts Latin first (accents do not decide), then the scripts after it
+    let en = r#"{"common_language_name":"English","common_language_english_name":"English"}"#;
+    let (hn, he) = (source_hash("English"), source_hash("English"));
+    let states = format!(r#"{{"common_language_name":{{"state":"draft","en":"{hn}"}},"common_language_english_name":{{"state":"draft","en":"{he}"}}}}"#);
+    let langs = [("aa", "Nederlands", "Dutch"), ("ab", "हिन्दी", "Hindi"), ("ac", "Español", "Spanish"), ("ad", "Bahasa Indonesia", "Indonesian"), ("ae", "नेपाली", "Nepali"), ("af", "Árabe", "Arabic"), ("ag", "Iloko", "Ilocano")];
+    let messages: Vec<String> = langs.iter().map(|(_, n, e)| format!(r#"{{"common_language_name":"{n}","common_language_english_name":"{e}"}}"#)).collect();
+    let drafts: Vec<(&str, &str, &str, &str)> = langs.iter().zip(&messages).map(|((code, _, _), m)| ("common", *code, m.as_str(), states.as_str())).collect();
+    let store = WebStore::from_parts(&[("common", en)], &[], &drafts, Approval::Draft);
+    let list = store.languages();
+    let order: Vec<(&str, &str)> = list.iter().map(|l| (l.code.as_str(), l.name.as_str())).collect();
+    assert_eq!(
+        order,
+        [("en", "English"), ("af", "Árabe"), ("ad", "Bahasa Indonesia"), ("ac", "Español"), ("ag", "Iloko"), ("aa", "Nederlands"), ("ae", "नेपाली"), ("ab", "हिन्दी")],
+        "English first, then by the own name: Latin (accents are not a first-level difference), then Devanagari"
+    );
+    assert_eq!(list.iter().find(|l| l.code == "ag").unwrap().english_name.as_deref(), Some("Ilocano"), "the English name comes from the language's own message");
+    assert_eq!(list[0].english_name.as_deref(), Some("English"));
+    // the JSON a browser reads has `english_name` when there is one and no key when there is none
+    let json = serde_json::to_value(&list[0]).unwrap();
+    assert_eq!(json["english_name"], "English");
+    // the real list: English first, the rest never out of order under the same collation, every offered language has its English name (the six of the first round do)
+    let real = WebStore::new(Approval::Draft).languages();
+    assert_eq!(real[0].code, "en");
+    let collator = icu_collator::Collator::try_new(icu_collator::CollatorPreferences::default(), icu_collator::options::CollatorOptions::default()).unwrap();
+    for pair in real[1..].windows(2) {
+        assert!(collator.compare(&pair[0].name, &pair[1].name) != std::cmp::Ordering::Greater, "{} before {}", pair[0].name, pair[1].name);
+    }
+    assert!(real.iter().all(|l| l.english_name.as_deref().is_some_and(|n| !n.is_empty())), "{real:?}");
+}
+
+#[test]
 fn a_stale_hash_a_wrong_placeholder_and_a_missing_state_are_never_served() {
     // x_a: hash of other English text; x_c: placeholder renamed; x_b: no state at all (a message with no state is a draft with no hash)
     let draft = r#"{"x_a":"Retour","x_b":"{n, plural, one {# élément} other {# éléments}}","x_c":"Bonjour {nom}","common_language_name":"Français"}"#;
@@ -320,8 +352,8 @@ fn every_id_the_frontends_ask_for_exists_every_id_is_used_and_the_placeholders_p
             }
         }
     }
-    // `common_language_name` is read by the server, for the picker (`WebStore::languages`), not by a page
-    let unused: Vec<&String> = en.keys().filter(|id| id.as_str() != "common_language_name" && !asked.contains(*id) && !literals.contains(*id)).collect();
+    // `common_language_name` and `common_language_english_name` are read by the server, for the picker (`WebStore::languages`), not by a page
+    let unused: Vec<&String> = en.keys().filter(|id| !matches!(id.as_str(), "common_language_name" | "common_language_english_name") && !asked.contains(*id) && !literals.contains(*id)).collect();
     assert!(problems.is_empty(), "{problems:#?}");
     assert!(unused.is_empty(), "in the web catalog but used by no frontend: {unused:?}");
 }

@@ -16,6 +16,8 @@ formatjs_icu_messageformat = "0.3.4"
 # a list of items in a language's own pattern ("a, b, and c" / "a, b y c"), for the placeholder a message takes a list in
 icu_list = "2.4"
 icu_locale_core = "2.4"
+# the picker list sorted by the languages' own names (root collation); the data is the same compiled data `icu` (through formatjs) already carries
+icu_collator = "2.4"
 writeable = "0.6"
 serde = { workspace = true }
 serde_json = { workspace = true }
