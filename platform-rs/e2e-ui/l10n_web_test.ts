@@ -114,7 +114,7 @@ test.describe('draft: the test languages', () => {
 
   test('the API offers every drafted language with its own name, English first', async ({ page }) => {
     const list = await offered(page)
-    expect(list[0]).toEqual({ code: 'en', name: 'English' })
+    expect(list[0]).toMatchObject({ code: 'en', name: 'English', english_name: 'English' })
     const names = new Map(list.map((l) => [l.code, l.name]))
     // the first round's names, as they have always been
     expect(names.get('es-419')).toBe('Español (Latinoamérica)')
