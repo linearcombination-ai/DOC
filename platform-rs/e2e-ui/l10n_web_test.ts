@@ -633,7 +633,7 @@ for (const width of [360, 640, 1200, 1440]) {
       await expect(page.getByText('Tiếng Việt (Vietnamese)')).toBeVisible({ timeout: 90_000 })
       await check('languages, English')
       await page.getByText('Tiếng Việt (Vietnamese)').click()
-      await page.locator('button.next-button').click()
+      await page.locator('button.next-button:visible').click()
       await expect(page.getByPlaceholder('Search NT books')).toBeVisible({ timeout: 90_000 })
       await check('books, English')
 
