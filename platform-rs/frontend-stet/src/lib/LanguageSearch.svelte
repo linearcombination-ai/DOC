@@ -40,16 +40,16 @@
             class="search-style"
           />
         </label>
-        <div class="ml-2 hidden sm:flex" role="group">
+        <div class="ml-2 hidden auto-cols-fr grid-flow-col sm:grid" role="group">
           <button
-            class="h-10 w-36 rounded-l-md border-x-2 border-b-2
+            class="tab-btn min-h-[2.5rem] min-w-[9rem] max-w-[11rem] px-3 py-1 text-center rounded-l-md border-x-2 border-b-2
                     border-t-2 border-[#015ad9] bg-[#015ad9] text-xl font-medium leading-tight text-white transition duration-150 ease-in-out hover:bg-[#015ad9] focus:bg-[#015ad9] focus:outline-none focus:ring-0 active:bg-[#015ad9]"
             on:click={selectGatewayTab}
           >
             {$t('common_gateway')}
           </button>
           <button
-            class="h-10 w-36 rounded-r-md border-b-2 border-r-2
+            class="tab-btn min-h-[2.5rem] min-w-[9rem] max-w-[11rem] px-3 py-1 text-center rounded-r-md border-b-2 border-r-2
                     border-t-2 border-[#015ad9] bg-white text-xl font-medium leading-tight text-[#33445C] transition duration-150 ease-in-out hover:bg-white focus:bg-white focus:outline-none focus:ring-0 active:bg-white"
             on:click={selectHeartTab}
           >
@@ -128,16 +128,16 @@
             placeholder={$t('common_search_heart_languages')}
           />
         </label>
-        <div class="ml-2 hidden sm:flex" role="group">
+        <div class="ml-2 hidden auto-cols-fr grid-flow-col sm:grid" role="group">
           <button
-            class="h-10 w-36 rounded-l-md border-x-2 border-b-2
+            class="tab-btn min-h-[2.5rem] min-w-[9rem] max-w-[11rem] px-3 py-1 text-center rounded-l-md border-x-2 border-b-2
                     border-t-2 border-[#015ad9] bg-white text-xl font-medium leading-tight text-[#33445c] transition duration-150 ease-in-out hover:bg-white focus:bg-white focus:outline-none focus:ring-0 active:bg-white"
             on:click={selectGatewayTab}
           >
             {$t('common_gateway')}
           </button>
           <button
-            class="h-10 w-36 rounded-r-md border-b-2
+            class="tab-btn min-h-[2.5rem] min-w-[9rem] max-w-[11rem] px-3 py-1 text-center rounded-r-md border-b-2
                     border-r-2 border-t-2 border-[#015ad9] bg-[#015ad9] text-xl font-medium leading-tight text-white transition duration-150 ease-in-out hover:bg-[#015ad9] focus:bg-[#015ad9] focus:outline-none focus:ring-0 active:bg-[#feeed8]"
             on:click={selectHeartTab}
           >
@@ -214,5 +214,11 @@
 <style global lang="postcss">
   .search-style {
     @apply h-full w-full rounded-[7px] border border-blue-500 bg-transparent px-3 py-2.5 font-sans text-xl  font-normal text-[#33445c] outline outline-0 transition-all focus:ring focus:ring-indigo-200 focus:border-2 focus:border-indigo-600;
+  }
+
+  /* Tab labels differ in length by language (id: "Bahasa gerbang"): the tab grows to its label up to a limit, then the label wraps balanced onto two lines and the tab gets taller. */
+  .tab-btn {
+    text-wrap: balance;
+    overflow-wrap: anywhere;
   }
 </style>

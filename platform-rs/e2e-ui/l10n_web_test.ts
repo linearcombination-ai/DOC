@@ -430,3 +430,96 @@ test.describe('draft: the test languages', () => {
     })
   })
 })
+
+/** What a tab group looks like: for each button its size, whether its text is inside it, and whether it scrolls (overflow) either way. */
+async function tabs(page: Page) {
+  const group = page.locator('[role="group"]:has(> button)').first()
+  await expect(group).toBeVisible()
+  return group.evaluate((g) => {
+    const gr = g.getBoundingClientRect()
+    return [...g.querySelectorAll('button')].map((b) => {
+      const r = b.getBoundingClientRect()
+      const range = document.createRange()
+      range.selectNodeContents(b)
+      const t = range.getBoundingClientRect()
+      return {
+        text: (b.textContent ?? '').trim(),
+        width: r.width,
+        height: r.height,
+        right: r.right,
+        groupRight: gr.right,
+        textInside: t.left >= r.left - 0.5 && t.right <= r.right + 0.5 && t.top >= r.top - 0.5 && t.bottom <= r.bottom + 0.5,
+        scrolls: b.scrollWidth > b.clientWidth || b.scrollHeight > b.clientHeight
+      }
+    })
+  })
+}
+
+for (const [name, url] of [
+  ['Passages', PASSAGES_LANGUAGE],
+  ['STET', STET_SOURCE],
+  ["DOC's own languages page", DOC_LANGUAGES]
+] as const) {
+  for (const width of [640, 1200]) {
+    test.describe(`${name}, ${width} px wide`, () => {
+      test.skip(EXPECTED !== 'draft', 'the switch is `required` in this run')
+      test.use({ viewport: { width, height: 800 } })
+
+      test('the Gateway and Heart tabs hold their labels in Indonesian (two words) and stay as they were in English', async ({ page }) => {
+        await page.goto(url)
+        // English: the old size, to the pixel
+        for (const b of await tabs(page)) {
+          expect([b.width, b.height], `English "${b.text}"`).toEqual([144, 40])
+          expect(b.scrolls).toBe(false)
+        }
+        await pick(page, 'id', /^Bahasa/)
+        await expect(page.getByRole('button', { name: 'Bahasa gerbang' })).toBeVisible()
+        for (const heart of [false, true]) {
+          if (heart) await page.getByRole('button', { name: 'Bahasa hati' }).click()
+          const list = await tabs(page)
+          expect(list.map((b) => b.text)).toEqual(['Bahasa gerbang', 'Bahasa hati'])
+          for (const b of list) {
+            expect(b.textInside, `"${b.text}" is inside its tab`).toBe(true)
+            expect(b.scrolls, `"${b.text}" does not overflow its tab`).toBe(false)
+            expect(b.right, `"${b.text}" is inside the screen`).toBeLessThanOrEqual(width)
+            expect(b.width, `"${b.text}" is not narrower than the English tab`).toBeGreaterThanOrEqual(144)
+          }
+          expect(list[0].height, 'the two tabs are as tall as each other').toBeCloseTo(list[1].height, 0)
+          expect(list[0].width, 'the two tabs are as wide as each other').toBeCloseTo(list[1].width, 0)
+        }
+      })
+    })
+  }
+}
+
+test.describe('the tabs on a phone (360 px)', () => {
+  test.skip(EXPECTED !== 'draft', 'the switch is `required` in this run')
+  test.use({ viewport: { width: 360, height: 640 }, hasTouch: true })
+
+  for (const [name, url] of [
+    ['Passages', PASSAGES_LANGUAGE],
+    ['STET', STET_SOURCE],
+    ["DOC's own languages page", DOC_LANGUAGES]
+  ] as const) {
+    test(`${name}: no tabs under 640 px; the filter menu says Gateway and Heart in Indonesian and its labels fit their rows`, async ({ page }) => {
+      await page.goto(url)
+      await pick(page, 'id', /^Bahasa/)
+      const filter = page.locator('div.flex.sm\\:hidden > button').first() // the blue square: the filter menu
+      await expect(filter).toBeVisible()
+      await expect(page.locator('[role="group"]:has(> button)')).toBeHidden()
+      await filter.tap()
+      for (const id of ['show-gateway-radio-button', 'show-heart-radio-button']) {
+        const fits = await page.locator(`#${id}`).evaluate((input) => {
+          const row = input.parentElement!.getBoundingClientRect()
+          const span = input.parentElement!.querySelector('span')!
+          const range = document.createRange()
+          range.selectNodeContents(span)
+          const t = range.getBoundingClientRect()
+          return { textInside: t.left >= row.left - 0.5 && t.right <= row.right + 0.5 && t.bottom <= row.bottom + 0.5, rowRight: row.right }
+        })
+        expect(fits.textInside, id).toBe(true)
+        expect(fits.rowRight, id).toBeLessThanOrEqual(360)
+      }
+    })
+  }
+})
