@@ -25,6 +25,8 @@
   .footer {
     margin-top: 12px;
     margin-left: 12px;
+    /* daisyUI gives .footer width: 100%, which with the margin made every page 12px wider than the screen */
+    width: auto;
   }
 
   :global(li.target:has(input[type='checkbox']:checked)) {

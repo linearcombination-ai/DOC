@@ -60,9 +60,13 @@
       </div>
     {/if}
     {#if turnLangStepOn}
-      <span class="ml-2 text-xl text-[#015ad9]"><a href="/languages">{$t('doc_step_languages')}</a></span>
+      <span class="sr-only text-xl text-[#015ad9] lg:not-sr-only lg:ml-2"
+        ><a href="/languages">{$t('doc_step_languages')}</a></span
+      >
     {:else}
-      <span class="ml-2 text-xl text-[#b3b9c2]">{$t('doc_step_languages')}</span>
+      <span class="sr-only text-xl text-[#b3b9c2] lg:not-sr-only lg:ml-2"
+        >{$t('doc_step_languages')}</span
+      >
     {/if}
   </div>
   <div class="hidden items-center sm:inline-flex">
@@ -79,9 +83,13 @@
       </div>
     {/if}
     {#if turnBookStepOn}
-      <span class="ml-2 text-xl text-[#015ad9]"><a href="/books">{$t('doc_step_books')}</a></span>
+      <span class="sr-only text-xl text-[#015ad9] lg:not-sr-only lg:ml-2"
+        ><a href="/books">{$t('doc_step_books')}</a></span
+      >
     {:else}
-      <span class="ml-2 text-xl text-[#b3b9c2]">{$t('doc_step_books')}</span>
+      <span class="sr-only text-xl text-[#b3b9c2] lg:not-sr-only lg:ml-2"
+        >{$t('doc_step_books')}</span
+      >
     {/if}
   </div>
   <div class="hidden items-center sm:inline-flex">
@@ -98,9 +106,13 @@
       </div>
     {/if}
     {#if turnResourceTypeStepOn}
-      <span class="ml-2 text-xl text-[#015ad9]"><a href="/resource_types">{$t('doc_step_resources')}</a></span>
+      <span class="sr-only text-xl text-[#015ad9] lg:not-sr-only lg:ml-2"
+        ><a href="/resource_types">{$t('doc_step_resources')}</a></span
+      >
     {:else}
-      <span class="ml-2 text-xl text-[#b3b9c2]">{$t('doc_step_resources')}</span>
+      <span class="sr-only text-xl text-[#b3b9c2] lg:not-sr-only lg:ml-2"
+        >{$t('doc_step_resources')}</span
+      >
     {/if}
   </div>
   <div class="hidden items-center sm:inline-flex">
@@ -117,9 +129,13 @@
       </div>
     {/if}
     {#if turnSettingsStepOn}
-      <span class="ml-2 text-xl text-[#015ad9]">{$t('common_review')}</span>
+      <span class="sr-only text-xl text-[#015ad9] lg:not-sr-only lg:ml-2"
+        >{$t('common_review')}</span
+      >
     {:else}
-      <span class="ml-2 text-xl text-[#b3b9c2]">{$t('common_review')}</span>
+      <span class="sr-only text-xl text-[#b3b9c2] lg:not-sr-only lg:ml-2"
+        >{$t('common_review')}</span
+      >
     {/if}
   </div>
   <!-- next button logic -->

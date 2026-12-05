@@ -606,3 +606,40 @@ for (const width of [640, 1200]) {
     })
   })
 }
+
+// The wizard pages must not scroll sideways (the document is no wider than the screen). Two causes made them do so, both fixed in frontend/: the layout's footer was `width: 100%` plus a
+// 12 px left margin (12 px too wide at every width), and the breadcrumb row (Back, four numbered steps with their names, Next) was about 790 px wide from 640 px up, so the Back / Next buttons
+// sat past the screen (the step names are now shown from 1024 px up; below that the numbers stay).
+for (const width of [360, 640, 1200, 1440]) {
+  test.describe(`DOC's own pages do not scroll sideways, ${width} px wide`, () => {
+    test.skip(EXPECTED !== 'draft', 'the switch is `required` in this run')
+    test.use({ viewport: { width, height: 800 } })
+
+    test('the language selection and the books page are no wider than the screen, in English and in Indonesian', async ({ page }) => {
+      test.setTimeout(240_000)
+      /** The document's width, and what is past the screen when it is wider. */
+      async function check(what: string) {
+        const wide = await page.evaluate(() => ({
+          scroll: document.documentElement.scrollWidth,
+          past: [...document.body.querySelectorAll('*')]
+            .filter((e) => e.getBoundingClientRect().width > 0 && e.getBoundingClientRect().right > document.documentElement.clientWidth + 0.5)
+            .slice(0, 8)
+            .map((e) => `${e.tagName.toLowerCase()}.${String(e.getAttribute('class') ?? '').slice(0, 40)} ${Math.round(e.getBoundingClientRect().right)}`)
+        }))
+        expect(wide.scroll, `${what}: the page scrolls sideways; past the screen: ${wide.past.join(' | ')}`).toBeLessThanOrEqual(width)
+      }
+
+      await page.goto(DOC_LANGUAGES)
+      await expect(page.getByText('Tiếng Việt (Vietnamese)')).toBeVisible({ timeout: 90_000 })
+      await check('languages, English')
+      await page.getByText('Tiếng Việt (Vietnamese)').click()
+      await page.locator('button.next-button').click()
+      await expect(page.getByPlaceholder('Search NT books')).toBeVisible({ timeout: 90_000 })
+      await check('books, English')
+
+      await pick(page, 'id', /^Bahasa/)
+      await expect(page.getByPlaceholder('Cari kitab PB')).toBeVisible()
+      await check('books, Indonesian')
+    })
+  })
+}
