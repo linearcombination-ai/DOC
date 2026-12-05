@@ -4,6 +4,7 @@ import { describe, expect, it } from 'vitest'
 import { get } from 'svelte/store'
 import { createL10n } from './createL10n'
 import { directionOf, formatMessage, matchLanguage, readStored, STORAGE_KEY, translator, writeStored } from './messages'
+import { englishNameOf, filterLanguages, fold } from './filterLanguages'
 import { TASK_STATE_IDS, taskStateText } from './taskStates'
 import common from '$catalog/common/en.json'
 import passages from '$catalog/passages/en.json'
@@ -280,5 +281,68 @@ describe('the language of an app', () => {
     const { l10n } = app({ storage: null, document: null, navigatorLanguages: ['nl'] })
     await l10n.init()
     expect(get(l10n.t)('a_one')).toBe('Terug')
+  })
+})
+
+describe('the search of the language picker', () => {
+  const offered = [
+    { code: 'en', name: 'English' },
+    { code: 'es-419', name: 'Español (Latinoamérica)' },
+    { code: 'fr', name: 'Français' },
+    { code: 'hi', name: 'हिन्दी' },
+    { code: 'id', name: 'Bahasa Indonesia' },
+    { code: 'ne', name: 'नेपाली' },
+    { code: 'nl', name: 'Nederlands' }
+  ]
+  const codes = (q: string) => filterLanguages(offered, q).map((l) => l.code)
+
+  it('keeps every language, in the order offered, for an empty query', () => {
+    expect(codes('')).toEqual(offered.map((l) => l.code))
+    expect(codes('   ')).toEqual(offered.map((l) => l.code))
+  })
+
+  it('matches the own name, ignoring case and Latin accents', () => {
+    expect(codes('fra')).toEqual(['fr'])
+    expect(codes('FRANCAIS')).toEqual(['fr'])
+    expect(codes('français')).toEqual(['fr'])
+    expect(codes('espanol')).toEqual(['es-419'])
+    expect(codes('latinoamerica')).toEqual(['es-419'])
+    expect(codes('nederl')).toEqual(['nl'])
+  })
+
+  it('matches the code', () => {
+    expect(codes('es-419')).toEqual(['es-419'])
+    expect(codes('419')).toEqual(['es-419'])
+    expect(codes('hi')).toEqual(['hi'])
+    expect(codes('NL')).toEqual(['nl'])
+  })
+
+  it('matches the English name where the browser knows it', () => {
+    expect(englishNameOf('fr')).toBe('French')
+    expect(codes('french')).toEqual(['fr'])
+    expect(codes('dutch')).toEqual(['nl'])
+    expect(codes('nepali')).toEqual(['ne'])
+    expect(filterLanguages([{ code: 'xx', name: 'Zzz' }], 'quux', () => 'Quux').map((l) => l.code)).toEqual(['xx'])
+    expect(filterLanguages([{ code: 'xx', name: 'Zzz' }], 'quux', () => undefined)).toEqual([])
+  })
+
+  it('matches a query in the script of the language, vowel signs included', () => {
+    expect(codes('हिन्दी')).toEqual(['hi'])
+    expect(codes('हिन')).toEqual(['hi'])
+    expect(codes('नेपा')).toEqual(['ne'])
+    expect(codes('हन')).toEqual([]) // the vowel sign is part of the word
+  })
+
+  it('puts those that start with the query before those that only contain it, and finds nothing for nonsense', () => {
+    // "n" starts nl, ne (name or code) and en? no: "English" has an n inside, "Indonesia", "Bahasa Indonesia" too
+    const order = codes('n')
+    expect(order.slice(0, 2).sort()).toEqual(['ne', 'nl'])
+    expect(order).toContain('en')
+    expect(codes('zzzz')).toEqual([])
+  })
+
+  it('folds like a person reads', () => {
+    expect(fold('  ÉCOLE ')).toBe('ecole')
+    expect(fold('हिन्दी')).toBe('हिन्दी')
   })
 })

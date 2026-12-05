@@ -14,6 +14,8 @@ const UI = 'http://localhost:8001'
 const API = 'http://localhost:5005'
 const EXPECTED = process.env.EXPECT_APPROVAL ?? 'draft'
 
+const NAMES: Record<string, string> = { nl: 'Nederlands', ne: 'नेपाली', 'es-419': 'Español', hi: 'हिन्दी', id: 'Bahasa', fr: 'Français' }
+
 const STET_SOURCE = `${UI}/stet/source_languages`
 const PASSAGES_LANGUAGE = `${UI}/passages/language`
 
@@ -22,6 +24,17 @@ async function approval(page: Page): Promise<string> {
   const response = await page.request.get(`${API}/l10n/web/languages`)
   expect(response.ok()).toBe(true)
   return ((await response.json()) as { approval: string }).approval
+}
+
+/** The language picker is a combobox: the input holds the name of the language the page is in; typing narrows the list, a click or Enter chooses. */
+const picker = (page: Page, label = 'Interface language') => page.getByRole('combobox', { name: label })
+
+/** Choose a language the way a reader does: open, type what identifies it, pick the one option. */
+async function pick(page: Page, query: string, name: string | RegExp, label?: string) {
+  const box = picker(page, label)
+  await box.click()
+  await box.fill(query)
+  await page.getByRole('option', { name }).click()
 }
 
 test.use({ viewport: { width: 1200, height: 800 }, locale: 'en-US' })
@@ -47,11 +60,13 @@ test.describe('required: English, as before', () => {
     await context.addInitScript(() => localStorage.setItem('doc.interface_language', 'fr'))
     await page.goto(STET_SOURCE)
     await expect(page.getByRole('heading', { name: 'Select the source language' })).toBeVisible()
-    await expect(page.getByLabel('Interface language')).toHaveCount(0)
+    await expect(picker(page)).toHaveCount(0)
+    await expect(page.locator('.language-picker')).toHaveCount(0) // nothing at all, not an empty box
     await expect(page.locator('html')).toHaveAttribute('lang', 'en')
     await page.goto(PASSAGES_LANGUAGE)
     await expect(page.getByRole('heading', { name: 'Select up to 2 languages' })).toBeVisible()
-    await expect(page.getByLabel('Interface language')).toHaveCount(0)
+    await expect(picker(page)).toHaveCount(0)
+    await expect(page.locator('.language-picker')).toHaveCount(0) // nothing at all, not an empty box
   })
 
   test.describe('a Dutch browser', () => {
@@ -83,27 +98,144 @@ test.describe('draft: the test languages', () => {
 
   test('the picker changes a STET page without a reload, sets lang and dir, and is remembered', async ({ page }) => {
     await page.goto(STET_SOURCE)
-    const picker = page.getByLabel('Interface language')
-    await expect(picker).toBeVisible()
-    await expect(picker.locator('option')).toHaveText(['English', 'Español (Latinoamérica)', 'Français', 'हिन्दी', 'Bahasa Indonesia', 'नेपाली', 'Nederlands'])
+    const box = picker(page)
+    await expect(box).toBeVisible()
+    await expect(box).toHaveValue('English')
+    await box.click() // opening shows every language, each by its own name
+    await expect(page.getByRole('option')).toHaveText(['English', 'Español (Latinoamérica)', 'Français', 'हिन्दी', 'Bahasa Indonesia', 'नेपाली', 'Nederlands'])
+    await page.keyboard.press('Escape')
+    await expect(page.getByRole('listbox')).toHaveCount(0)
     await expect(page.getByRole('heading', { name: 'Select the source language' })).toBeVisible()
     await page.evaluate(() => ((window as unknown as { marker: string }).marker = 'same page'))
 
-    await picker.selectOption('fr')
+    await box.click()
+    await box.fill('fra') // narrows to Français
+    await expect(page.getByRole('option')).toHaveText(['Français'])
+    await page.getByRole('option', { name: 'Français' }).click()
     await expect(page.getByRole('heading', { name: 'Sélectionnez la langue source' })).toBeVisible()
     await expect(page.locator('html')).toHaveAttribute('lang', 'fr')
     await expect(page.locator('html')).toHaveAttribute('dir', 'ltr')
     await expect(page.getByRole('heading', { name: 'Langue source', level: 2 })).toBeVisible() // the basket
-    await expect(page.getByLabel("Langue de l'interface")).toBeVisible()
+    await expect(picker(page, "Langue de l'interface")).toHaveValue('Français')
     expect(await page.evaluate(() => (window as unknown as { marker: string }).marker)).toBe('same page') // no reload
 
     await page.reload() // remembered for the next visit
     await expect(page.getByRole('heading', { name: 'Sélectionnez la langue source' })).toBeVisible()
     await expect(page.locator('html')).toHaveAttribute('lang', 'fr')
+    await expect(picker(page, "Langue de l'interface")).toHaveValue('Français')
 
-    await page.getByLabel("Langue de l'interface").selectOption('en')
+    await pick(page, 'engl', 'English', "Langue de l'interface")
     await expect(page.getByRole('heading', { name: 'Select the source language' })).toBeVisible()
     await expect(page.locator('html')).toHaveAttribute('lang', 'en')
+  })
+
+  test('typing narrows the list: the own name without accents, the English name, a code; nothing matching shows no list', async ({ page }) => {
+    await page.goto(STET_SOURCE)
+    const box = picker(page)
+    await box.click()
+    await box.fill('FRANCAIS')
+    await expect(page.getByRole('option')).toHaveText(['Français'])
+    await box.fill('dutch') // the English name
+    await expect(page.getByRole('option')).toHaveText(['Nederlands'])
+    await box.fill('es-419') // a code
+    await expect(page.getByRole('option')).toHaveText(['Español (Latinoamérica)'])
+    await box.fill('id')
+    await expect(page.getByRole('option').first()).toHaveText('Bahasa Indonesia')
+    await box.fill('zzzz')
+    await expect(page.getByRole('option')).toHaveCount(0)
+    await expect(box).toHaveAttribute('aria-expanded', 'false')
+    await box.fill('hi')
+    await page.getByRole('option', { name: 'हिन्दी' }).click()
+    await expect(page.getByRole('heading', { name: 'स्रोत भाषा चुनें' })).toBeVisible()
+  })
+
+  test('typing a code and pressing Enter chooses it', async ({ page }) => {
+    await page.goto(STET_SOURCE)
+    const box = picker(page)
+    await box.click()
+    await box.fill('nl')
+    await box.press('Enter')
+    await expect(page.getByRole('heading', { name: 'Kies de brontaal' })).toBeVisible()
+    await expect(page.locator('html')).toHaveAttribute('lang', 'nl')
+    await expect(page.getByRole('listbox')).toHaveCount(0)
+  })
+
+  test('the keyboard alone: arrows, Home, End, Enter, Escape, and the ARIA roles', async ({ page }) => {
+    await page.goto(STET_SOURCE)
+    const box = picker(page)
+    await expect(box).toHaveAttribute('aria-autocomplete', 'list')
+    await expect(box).toHaveAttribute('aria-expanded', 'false')
+    await box.focus() // focus opens the list, the current language is the highlighted option
+    await expect(box).toHaveAttribute('aria-expanded', 'true')
+    const list = page.getByRole('listbox', { name: 'Interface language' })
+    await expect(list).toBeVisible()
+    await expect(box).toHaveAttribute('aria-controls', (await list.getAttribute('id')) ?? '')
+    const active = async () => (await page.locator(`#${await box.getAttribute('aria-activedescendant')}`).textContent())?.trim()
+    expect(await active()).toBe('English')
+    await expect(page.getByRole('option', { name: 'English' })).toHaveAttribute('aria-selected', 'true')
+
+    await box.press('ArrowDown')
+    expect(await active()).toBe('Español (Latinoamérica)')
+    await box.press('ArrowDown')
+    expect(await active()).toBe('Français')
+    await box.press('End')
+    expect(await active()).toBe('Nederlands')
+    await box.press('ArrowDown') // stays on the last
+    expect(await active()).toBe('Nederlands')
+    await box.press('Home')
+    expect(await active()).toBe('English')
+    await box.press('ArrowUp') // stays on the first
+    expect(await active()).toBe('English')
+
+    await box.press('Escape') // closes and leaves the language as it was
+    await expect(list).toHaveCount(0)
+    await expect(box).toHaveValue('English')
+    await expect(page.getByRole('heading', { name: 'Select the source language' })).toBeVisible()
+
+    await box.press('ArrowDown') // opens again
+    await expect(list).toBeVisible()
+    await box.press('ArrowDown')
+    await box.press('ArrowDown')
+    await box.press('Enter') // Français
+    await expect(page.getByRole('heading', { name: 'Sélectionnez la langue source' })).toBeVisible()
+    await expect(picker(page, "Langue de l'interface")).toHaveValue('Français')
+
+    await page.reload()
+    await expect(page.getByRole('heading', { name: 'Sélectionnez la langue source' })).toBeVisible()
+  })
+
+  test('Escape after typing puts the current language name back; leaving the field closes the list', async ({ page }) => {
+    await page.goto(STET_SOURCE)
+    const box = picker(page)
+    await box.click()
+    await box.fill('fra')
+    await box.press('Escape')
+    await expect(box).toHaveValue('English')
+    await box.fill('fra')
+    await page.getByRole('heading', { name: 'Select the source language' }).click() // click elsewhere
+    await expect(page.getByRole('listbox')).toHaveCount(0)
+    await expect(box).toHaveValue('English')
+    await expect(page.locator('html')).toHaveAttribute('lang', 'en')
+  })
+
+  test.describe('a phone', () => {
+    test.use({ viewport: { width: 360, height: 640 }, hasTouch: true })
+    test('the picker fits the width, the list is inside the screen, and a tap chooses', async ({ page }) => {
+      await page.goto(STET_SOURCE)
+      const box = picker(page)
+      await box.tap()
+      const list = page.getByRole('listbox')
+      await expect(list).toBeVisible()
+      for (const el of [box, list]) {
+        const b = await el.boundingBox()
+        expect(b).not.toBeNull()
+        expect(b!.x).toBeGreaterThanOrEqual(0)
+        expect(b!.x + b!.width).toBeLessThanOrEqual(360)
+      }
+      expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBeLessThanOrEqual(360) // no sideways scroll
+      await page.getByRole('option', { name: 'Français' }).tap()
+      await expect(page.getByRole('heading', { name: 'Sélectionnez la langue source' })).toBeVisible()
+    })
   })
 
   for (const [code, heading, passages] of [
@@ -116,7 +248,7 @@ test.describe('draft: the test languages', () => {
   ] as const) {
     test(`${code}: a STET page and a Passages page are in the language`, async ({ page }) => {
       await page.goto(STET_SOURCE)
-      await page.getByLabel('Interface language').selectOption(code)
+      await pick(page, code, new RegExp(`^${NAMES[code]}`))
       await expect(page.getByRole('heading', { name: heading })).toBeVisible()
       await expect(page.locator('html')).toHaveAttribute('lang', code)
       // the choice is shared by the apps (one origin, one stored choice): the Passages page opens in the language
@@ -128,7 +260,7 @@ test.describe('draft: the test languages', () => {
 
   test('the Passages wizard: the steps, the basket and the plural of the language', async ({ page }) => {
     await page.goto(PASSAGES_LANGUAGE)
-    await page.getByLabel('Interface language').selectOption('fr')
+    await pick(page, 'fr', 'Français')
     await expect(page.getByRole('heading', { name: "Choisissez jusqu'à 2 langues" })).toBeVisible()
     await expect(page.getByText('Vos sélections apparaîtront ici dès qu\'une langue sera choisie')).toBeVisible()
     await expect(page.getByRole('button', { name: 'Suivant' })).toBeVisible()
@@ -144,8 +276,8 @@ test.describe('draft: the test languages', () => {
       await route.fulfill({ response, json: body })
     })
     await page.goto(STET_SOURCE)
-    await page.getByLabel('Interface language').selectOption('fr')
-    await expect(page.getByLabel("Langue de l'interface")).toBeVisible() // the catalog has arrived
+    await pick(page, 'fr', 'Français')
+    await expect(picker(page, "Langue de l'interface")).toBeVisible() // the catalog has arrived
     await expect(page.getByRole('heading', { name: 'Select the source language' })).toBeVisible()
     await expect(page.getByRole('heading', { name: 'Langue source', level: 2 })).toBeVisible()
   })
@@ -153,7 +285,7 @@ test.describe('draft: the test languages', () => {
   test('the picker offers nothing the server cannot read: a catalog that is empty leaves English', async ({ page }) => {
     await page.route('**/l10n/web/catalog/nl', (route) => route.fulfill({ json: { requested: 'nl', language: 'en', approval: 'draft', version: '0', messages: {} } }))
     await page.goto(STET_SOURCE)
-    await page.getByLabel('Interface language').selectOption('nl')
+    await pick(page, 'nl', 'Nederlands')
     await page.waitForTimeout(500)
     await expect(page.getByRole('heading', { name: 'Select the source language' })).toBeVisible()
   })
