@@ -1,0 +1,10 @@
+{
+  "stet_increase_line_spacing": "വരികൾക്കിടയിൽ എഴുതാൻ സ്ഥലം ലഭിക്കാൻ വരികൾ തമ്മിലുള്ള അകലം ഇരട്ടിയാക്കുക",
+  "stet_optional_settings": "ഐച്ഛിക ക്രമീകരണങ്ങൾ",
+  "stet_select_source_language": "സ്രോതസ്സ് ഭാഷ തിരഞ്ഞെടുക്കുക",
+  "stet_select_target_language": "ലക്ഷ്യ ഭാഷ തിരഞ്ഞെടുക്കുക",
+  "stet_selections_empty_source": "ഒരു സ്രോതസ്സ് ഭാഷ തിരഞ്ഞെടുത്താൽ നിങ്ങളുടെ തിരഞ്ഞെടുപ്പുകൾ ഇവിടെ കാണിക്കും",
+  "stet_selections_empty_target": "ഒരു ലക്ഷ്യ ഭാഷ തിരഞ്ഞെടുത്താൽ നിങ്ങളുടെ തിരഞ്ഞെടുപ്പുകൾ ഇവിടെ കാണിക്കും",
+  "stet_source_language": "സ്രോതസ്സ് ഭാഷ",
+  "stet_target_language": "ലക്ഷ്യ ഭാഷ"
+}
