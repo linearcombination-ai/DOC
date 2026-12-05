@@ -78,7 +78,7 @@ pub struct WebLanguage {
 impl WebStore {
     /// Build the store over the shipped web files with `approval`.
     pub fn new(approval: Approval) -> WebStore {
-        WebStore::from_parts(&WEB_EN, &WEB_APPROVED, &web_drafts(), approval)
+        WebStore::from_parts(&WEB_EN, &WEB_APPROVED, &web_drafts(), approval).with_gateways(crate::GATEWAY_RELATIONS_JSON, crate::GATEWAY_FLAGS_JSON, crate::GATEWAY_ALIASES_JSON, crate::GATEWAY_EXCEPTIONS_JSON)
     }
 
     /// Build a store from the given parts (for tests that need fixtures): the English areas and the approved and draft translations of `(area, lang, messages, states)`.
@@ -177,18 +177,66 @@ impl WebStore {
                 }
             }
         }
+        let version = self.version_of(&language, &messages, b"");
+        Served { requested, language, approval: self.approval.as_str(), version, messages }
+    }
+    /// 8 hex digits over the switch, the language, an extra marker (empty for the default route) and the messages.
+    fn version_of(&self, language: &str, messages: &BTreeMap<String, String>, marker: &[u8]) -> String {
         let mut hasher = Sha256::new();
         hasher.update(self.approval.as_str().as_bytes());
         hasher.update([0]);
         hasher.update(language.as_bytes());
-        for (id, text) in &messages {
+        if !marker.is_empty() {
+            hasher.update([2]);
+            hasher.update(marker);
+        }
+        for (id, text) in messages {
             hasher.update([0]);
             hasher.update(id.as_bytes());
             hasher.update([1]);
             hasher.update(text.as_bytes());
         }
-        let version = hasher.finalize().iter().take(4).map(|b| format!("{b:02x}")).collect();
-        Served { requested, language, approval: self.approval.as_str(), version, messages }
+        hasher.finalize().iter().take(4).map(|b| format!("{b:02x}")).collect()
+    }
+
+    /// Read the gateway data the resolver needs into this store: the relation snapshot, the flag snapshot, the alias and the exceptions tables (what [`WebStore::new`] does with the
+    /// shipped files). Data that is refused leaves the store as it was (no relation table, no set): [`WebStore::served_related`] then has nothing to resolve with.
+    pub fn with_gateways(mut self, relations_json: &str, flags_json: &str, aliases_json: &str, exceptions_json: &str) -> WebStore {
+        if crate::GatewaySet::parse(flags_json, aliases_json, exceptions_json).is_ok() && self.store.set_relations(relations_json).is_ok() {
+            let _ = self.store.set_gateway_set(flags_json, aliases_json, exceptions_json);
+        }
+        self
+    }
+
+    /// The `?related=1` form of [`WebStore::served`], **under the approval switch `draft` only** (`None` under `required`: the caller serves the default route's answer, so
+    /// nothing changes for approved mode). The browser asks for the language it speaks, a heart language such as Batanga; the answer is, in this order:
+    ///
+    /// 1. the language itself when its words, or its parent's, can be read (`step` `exact` or `parent`: `fr-CA` is answered by `fr`);
+    /// 2. else the words of its gateway language, resolved by [`Store::resolve_gateway`] (the captain's rule: exceptions, then the first relation in ascending code order that is in the
+    ///    flagged set after the aliases) when that language has words to serve (`step` `gateway`; `language` says which language answered, `requested` stays the tag asked for);
+    /// 3. else English (`step` `english`, no messages).
+    ///
+    /// The `version` carries a marker, so it is never the ETag of the same language asked for by name.
+    pub fn served_related(&self, lang: &str) -> Option<(Served, &'static str)> {
+        if self.approval != Approval::Draft {
+            return None;
+        }
+        let direct = self.served(lang);
+        if direct.language != "en" {
+            let step = if direct.language == crate::store::normalize_tag(&direct.requested) { "exact" } else { "parent" };
+            let version = self.version_of(&direct.language, &direct.messages, b"related");
+            return Some((Served { version, ..direct }, step));
+        }
+        let gateway = self.store.resolve_gateway(lang).and_then(|r| r.gateway().map(str::to_string)).filter(|g| g != "en");
+        if let Some(g) = gateway {
+            let via = self.served(&g);
+            if via.language != "en" {
+                let version = self.version_of(&via.language, &via.messages, b"related");
+                return Some((Served { requested: direct.requested, language: via.language, approval: via.approval, version, messages: via.messages }, "gateway"));
+            }
+        }
+        let version = self.version_of("en", &direct.messages, b"related");
+        Some((Served { version, ..direct }, "english"))
     }
 }
 

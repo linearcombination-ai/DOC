@@ -72,15 +72,44 @@ export function directionOf(tag: string): 'ltr' | 'rtl' {
 }
 
 /**
+ * The browser's tags that name a language by another code than ours (captain, gateway-language round): the browser says `fil`, `ar`, `pt` and `zh-CN`, our codes are `tl`,
+ * `arb`, `pt-br` and `zh`. Keys are lower case; a regional tag (`ar-EG`, `pt-PT`) is looked up by its full tag and then by its language. **No Traditional Chinese:** `zh-TW`,
+ * `zh-HK`, `zh-MO` and any `zh-Hant` are not answered by `zh` (the API has Simplified only), see `isTraditionalChinese`. `es-ES` and `es-MX` need no entry here: any
+ * offered tag of the same language answers them (`es-419`).
+ */
+export const BROWSER_ALIASES: Readonly<Record<string, string>> = {
+  fil: 'tl',
+  ar: 'arb',
+  pt: 'pt-br',
+  zh: 'zh',
+  'zh-cn': 'zh',
+  'zh-sg': 'zh',
+  'zh-hans': 'zh'
+}
+
+/** `zh-TW`, `zh-HK`, `zh-MO` and every `zh-Hant...`: the reader of Traditional Chinese, whom a Simplified text must not silently answer. */
+export function isTraditionalChinese(tag: string): boolean {
+  const parts = tag.toLowerCase().replace(/_/g, '-').split('-')
+  return parts[0] === 'zh' && (parts.includes('hant') || parts.some((p) => p === 'tw' || p === 'hk' || p === 'mo'))
+}
+
+/**
  * The first of the reader's languages (the browser's `navigator.languages`, in order) that an offered language answers: the full tag, then the language alone,
- * then any offered tag of the same language (`es-MX` is answered by `es-419`). `null` when none does: English.
+ * then any offered tag of the same language (`es-MX` is answered by `es-419`), each also through `BROWSER_ALIASES` (`fil` by `tl`, `ar-EG` by `arb`, `pt-BR` by `pt-br`,
+ * `zh-CN` by `zh`). `null` when none does: English. A Traditional Chinese tag is skipped, never answered by `zh`.
  */
 export function matchLanguage(preferred: readonly string[], available: readonly string[]): string | null {
   const lower = new Map(available.map((a) => [a.toLowerCase(), a]))
+  const primaryOf = (tag: string) => tag.toLowerCase().split('-')[0] ?? ''
   for (const wanted of preferred) {
     const tag = wanted.toLowerCase().replace(/_/g, '-')
-    const primary = tag.split('-')[0] ?? ''
-    const answer = lower.get(tag) ?? lower.get(primary) ?? available.find((a) => a.toLowerCase().split('-')[0] === primary)
+    const primary = primaryOf(tag)
+    if (isTraditionalChinese(tag)) continue
+    const keys = [tag, BROWSER_ALIASES[tag], primary, BROWSER_ALIASES[primary]].filter((k): k is string => !!k)
+    let answer: string | undefined = keys.map((k) => lower.get(k)).find((a) => a !== undefined)
+    answer ??= available.find((a) => primaryOf(a) === primary)
+    const aliasedPrimary = BROWSER_ALIASES[primary]
+    if (!answer && aliasedPrimary) answer = available.find((a) => primaryOf(a) === primaryOf(aliasedPrimary))
     if (answer && answer.toLowerCase() !== 'en') return answer
     if (primary === 'en') return null // English is the reader's first choice: stay English, do not look at the next language
   }

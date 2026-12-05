@@ -4,6 +4,7 @@
 //! |---|---|
 //! | `GET /l10n/web/languages` | `{"approval": "required"\|"draft", "languages": [{"code", "name", "english_name"?}]}`: the languages the picker offers (English first, then by the languages' own names); `name` is the language's own, `english_name` its English name for the search |
 //! | `GET /l10n/web/catalog/{lang}` | `{"requested", "language", "approval", "version", "messages": {id: ICU source}}`: the messages of `lang` that are not English, per string, through the chain (exact tag, parent); the page takes English for an id that is missing |
+//! | `GET /l10n/web/catalog/{lang}?related=1` | the same, **under the switch `draft` only** (under `required` the flag is ignored: the answer is the line above, byte for byte), for a heart language: when neither the tag nor its parent has words, the words of its gateway language (`doc_l10n::resolve_gateway`); `language` says which language answered, `requested` stays the tag asked for, and `step` is `exact`, `parent`, `gateway` or `english` |
 //!
 //! What may be served is decided by `doc_l10n::WebStore`, the document gate: approved text always, a draft only while the process runs with `DOC_L10N_APPROVAL=draft`, never a
 //! stale or mismatched translation. The responses are small JSON, `Cache-Control: no-cache` with an ETag (the browser revalidates; a changed switch or text is a new ETag), and carry no
@@ -12,7 +13,7 @@
 
 use std::sync::Arc;
 
-use axum::extract::{Path, State};
+use axum::extract::{Path, Query, State};
 use axum::http::{header, HeaderMap, HeaderValue, StatusCode};
 use axum::response::{IntoResponse, Response};
 use axum::routing::get;
@@ -53,10 +54,19 @@ async fn languages(State(store): State<Arc<WebStore>>, headers: HeaderMap) -> Re
     json_response(&headers, &version, &serde_json::json!({ "approval": store.approval().as_str(), "languages": list }))
 }
 
-async fn catalog(State(store): State<Arc<WebStore>>, Path(lang): Path<String>, headers: HeaderMap) -> Response {
+/// The query of the catalog route: `?related=1` (or `true`) asks for the heart language's gateway catalog; honoured only under the approval switch `draft`.
+async fn catalog(State(store): State<Arc<WebStore>>, Path(lang): Path<String>, Query(query): Query<std::collections::HashMap<String, String>>, headers: HeaderMap) -> Response {
     let Some(tag) = clean_tag(&lang) else {
         return (StatusCode::BAD_REQUEST, [(header::CONTENT_TYPE, "application/json")], serde_json::json!({ "detail": "not a language tag" }).to_string()).into_response();
     };
+    if matches!(query.get("related").map(String::as_str), Some("1" | "true")) {
+        // under `required` this is `None` and the answer below is the default route's, byte for byte
+        if let Some((served, step)) = store.served_related(&tag) {
+            let mut body = serde_json::json!(served);
+            body["step"] = serde_json::json!(step);
+            return json_response(&headers, &served.version.clone(), &body);
+        }
+    }
     let served = store.served(&tag);
     json_response(&headers, &served.version.clone(), &serde_json::json!(served))
 }

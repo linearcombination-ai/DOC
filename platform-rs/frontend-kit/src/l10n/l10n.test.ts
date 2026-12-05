@@ -3,7 +3,7 @@
 import { describe, expect, it } from 'vitest'
 import { get } from 'svelte/store'
 import { createL10n } from './createL10n'
-import { directionOf, formatMessage, matchLanguage, readStored, STORAGE_KEY, translator, writeStored } from './messages'
+import { directionOf, formatMessage, isTraditionalChinese, matchLanguage, readStored, STORAGE_KEY, translator, writeStored } from './messages'
 import { englishNameOf, filterLanguages, fold } from './filterLanguages'
 import { TASK_STATE_IDS, taskStateText } from './taskStates'
 import common from '$catalog/common/en.json'
@@ -110,6 +110,36 @@ describe('which language', () => {
     expect(matchLanguage(['de', 'pt'], offered)).toBeNull()
     expect(matchLanguage([], offered)).toBeNull()
   })
+  it('reads the browser\'s tags that our codes spell differently: fil, ar, pt, zh-CN and zh-SG', () => {
+    const gateways = ['en', 'arb', 'fr', 'pt-br', 'tl', 'zh']
+    expect(matchLanguage(['fil'], gateways)).toBe('tl')
+    expect(matchLanguage(['fil-PH'], gateways)).toBe('tl')
+    expect(matchLanguage(['ar'], gateways)).toBe('arb')
+    expect(matchLanguage(['ar-EG'], gateways)).toBe('arb')
+    expect(matchLanguage(['pt'], gateways)).toBe('pt-br')
+    expect(matchLanguage(['pt-BR'], gateways)).toBe('pt-br')
+    expect(matchLanguage(['pt-PT'], gateways)).toBe('pt-br')
+    expect(matchLanguage(['zh-CN'], gateways)).toBe('zh')
+    expect(matchLanguage(['zh-SG'], gateways)).toBe('zh')
+    expect(matchLanguage(['zh-Hans-CN'], gateways)).toBe('zh')
+    expect(matchLanguage(['zh'], gateways)).toBe('zh')
+    // an alias answers only an offered code: `pt` with no `pt-br` on offer is no match
+    expect(matchLanguage(['pt', 'fr'], ['en', 'fr'])).toBe('fr')
+    expect(matchLanguage(['fil'], ['en', 'fr'])).toBeNull()
+    // es-ES still reaches es-419 by "any tag of the language"
+    expect(matchLanguage(['es-ES'], ['en', 'es-419'])).toBe('es-419')
+    expect(matchLanguage(['es'], ['en', 'es-419'])).toBe('es-419')
+  })
+  it('does not answer Traditional Chinese with the Simplified zh (no Traditional yet)', () => {
+    const gateways = ['en', 'fr', 'zh']
+    for (const tag of ['zh-TW', 'zh-HK', 'zh-MO', 'zh-Hant', 'zh-Hant-TW', 'zh_TW']) {
+      expect(isTraditionalChinese(tag), tag).toBe(true)
+      expect(matchLanguage([tag], gateways), tag).toBeNull()
+    }
+    expect(matchLanguage(['zh-TW', 'fr'], gateways)).toBe('fr') // the next of the reader's languages is looked at
+    expect(isTraditionalChinese('zh-CN')).toBe(false)
+    expect(isTraditionalChinese('en-TW')).toBe(false)
+  })
   it('stays English when English comes first among the reader\'s languages', () => {
     expect(matchLanguage(['en-GB', 'fr'], offered)).toBeNull()
   })
@@ -146,13 +176,21 @@ describe('the stored choice', () => {
 
 type Served = { requested: string; language: string; approval: string; version: string; messages: Record<string, string> }
 
-function fakeServer(languages: { code: string; name: string }[], catalogs: Record<string, Record<string, string>>, calls: string[] = []) {
+function fakeServer(
+  languages: { code: string; name: string }[],
+  catalogs: Record<string, Record<string, string>>,
+  calls: string[] = [],
+  related: Record<string, { language: string; messages: Record<string, string> }> = {}
+) {
   const fetchImpl = (async (input: string | URL | Request) => {
     const url = String(input)
     calls.push(url)
     const json = (body: unknown, ok = true) => ({ ok, json: async () => body }) as Response
     if (url.endsWith('/l10n/web/languages')) return json({ approval: 'draft', languages })
-    const code = decodeURIComponent(url.split('/l10n/web/catalog/')[1] ?? '')
+    const [rawCode = '', query] = (url.split('/l10n/web/catalog/')[1] ?? '').split('?')
+    const code = decodeURIComponent(rawCode)
+    const answer = query === 'related=1' ? related[code] : undefined
+    if (answer) return json({ requested: code, language: answer.language, approval: 'draft', version: 'r0000001', messages: answer.messages, step: 'gateway' })
     const messages = catalogs[code]
     if (!messages) return json({ requested: code, language: 'en', approval: 'draft', version: '00000000', messages: {} } satisfies Served)
     return json({ requested: code, language: code, approval: 'draft', version: 'abcdef12', messages } satisfies Served)
@@ -205,6 +243,62 @@ describe('the language of an app', () => {
     await l10n.init()
     expect(get(l10n.language)).toBe('en')
     expect(documentElement.lang).toBe('en')
+  })
+
+  describe('a heart language the server resolves to its gateway (?related=1)', () => {
+    const related = { bnm: { language: 'fr', messages: { a_one: 'Retour' } }, dz: { language: 'en', messages: {} } }
+    const serve = (calls: string[], languages = LANGS) => fakeServer(languages, { fr: { a_one: 'Retour' }, nl: { a_one: 'Terug' } }, calls, related)
+
+    it('asks once, with the flag, for the browser\'s first language when nothing offered matches, and shows the language that answered', async () => {
+      const calls: string[] = []
+      const { l10n, memory, documentElement } = app({ navigatorLanguages: ['bnm', 'de'], fetch: serve(calls) })
+      await l10n.init()
+      expect(calls.filter((c) => c.includes('/catalog/'))).toEqual(['http://api.test/l10n/web/catalog/bnm?related=1'])
+      expect(get(l10n.language)).toBe('fr') // the language of the text, not the reader's own
+      expect(get(l10n.t)('a_one')).toBe('Retour')
+      expect(documentElement).toEqual({ lang: 'fr', dir: 'ltr' })
+      expect(memory.size).toBe(0) // the browser's default is not a choice: nothing is stored
+    })
+
+    it('stays English when the server answers English for it, and makes no related request when the first language is English or matched', async () => {
+      for (const [navigatorLanguages, asked] of [[['dz'], 1], [['en-GB', 'bnm'], 0], [['fr'], 0], [['nl-BE'], 0]] as const) {
+        const calls: string[] = []
+        const { l10n } = app({ navigatorLanguages: [...navigatorLanguages], fetch: serve(calls) })
+        await l10n.init()
+        expect(calls.filter((c) => c.includes('related=1')).length, navigatorLanguages.join()).toBe(asked)
+        if (navigatorLanguages[0] === 'dz') expect(get(l10n.language)).toBe('en')
+      }
+    })
+
+    it('makes no request at all when the server offers English alone (the approval switch `required`), and for Traditional Chinese', async () => {
+      const calls: string[] = []
+      const { l10n } = app({ navigatorLanguages: ['bnm'], fetch: serve(calls, [{ code: 'en', name: 'English' }]) })
+      await l10n.init()
+      expect(calls).toEqual(['http://api.test/l10n/web/languages'])
+      expect(get(l10n.language)).toBe('en')
+      const calls2: string[] = []
+      const traditional = app({ navigatorLanguages: ['zh-TW'], fetch: serve(calls2) })
+      await traditional.l10n.init()
+      expect(calls2.filter((c) => c.includes('/catalog/'))).toEqual([])
+      expect(get(traditional.l10n.language)).toBe('en')
+    })
+
+    it('a language the reader chose meanwhile is not overtaken by the related answer', async () => {
+      const { l10n } = app({ navigatorLanguages: ['bnm'], fetch: serve([]) })
+      const starting = l10n.init()
+      await l10n.setLanguage('nl')
+      await starting
+      expect(get(l10n.language)).toBe('nl')
+    })
+
+    it('a stored choice and an offered browser language never ask for the flag', async () => {
+      const calls: string[] = []
+      const { l10n, memory } = app({ navigatorLanguages: ['bnm'], fetch: serve(calls) })
+      memory.set(STORAGE_KEY, 'fr')
+      await l10n.init()
+      expect(calls.some((c) => c.includes('related'))).toBe(false)
+      expect(get(l10n.language)).toBe('fr')
+    })
   })
 
   it('prefers the stored choice, changes language without a reload and stores the new choice', async () => {

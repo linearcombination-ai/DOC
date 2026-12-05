@@ -7,13 +7,15 @@
 // revalidates the catalog by its ETag; nothing is kept in localStorage but the choice itself.
 import { derived, writable } from 'svelte/store'
 import type { Readable } from 'svelte/store'
-import { directionOf, matchLanguage, readStored, translator, writeStored } from './messages'
+import { directionOf, isTraditionalChinese, matchLanguage, readStored, translator, writeStored } from './messages'
 import type { Catalog, Translate } from './messages'
 
 /** A language the server offers: its own name, and its English name when the server has it (the browser's own data has none for some languages: Ilocano, Tok Pisin). */
 export type WebLanguage = { code: string; name: string; english_name?: string }
 export type LanguageList = { approval: string; languages: WebLanguage[] }
-export type ServedCatalog = { requested: string; language: string; approval: string; version: string; messages: Catalog }
+/** What the catalog route answers. With `?related=1` (asked of a server that runs the draft switch) the answer also says `step`: how the language that answered was reached
+ * (`exact`, `parent`, `gateway` when the heart language reads its gateway's words, `english`). */
+export type ServedCatalog = { requested: string; language: string; approval: string; version: string; messages: Catalog; step?: string }
 
 export type L10nOptions<Id extends string> = {
   /** Every English message of the app's areas (the merge of the area files `catalog/web/<area>/en.json`). */
@@ -75,7 +77,7 @@ export function createL10n<Id extends string>(options: L10nOptions<Id>): L10n<Id
     }
   }
 
-  const catalogOf = (code: string) => getJson<ServedCatalog>(`/l10n/web/catalog/${encodeURIComponent(code)}`)
+  const catalogOf = (code: string, related = false) => getJson<ServedCatalog>(`/l10n/web/catalog/${encodeURIComponent(code)}${related ? '?related=1' : ''}`)
 
   async function choose(code: string, pending?: Promise<ServedCatalog | null>) {
     const mine = ++latest
@@ -99,6 +101,7 @@ export function createL10n<Id extends string>(options: L10nOptions<Id>): L10n<Id
       await choose(code)
     },
     async init() {
+      const began = latest // a choice the reader makes while init is still asking is theirs, and is not overtaken by the browser's default
       const stored = readStored(storage)
       // the stored language's catalog is asked for while the list is on its way: one round trip, not two (it is used only if the list offers the language)
       const early = stored && stored !== 'en' ? catalogOf(stored) : undefined
@@ -110,7 +113,19 @@ export function createL10n<Id extends string>(options: L10nOptions<Id>): L10n<Id
       if (stored === 'en') return choose('en')
       const preferred = options.navigatorLanguages ?? (typeof navigator === 'undefined' ? [] : navigator.languages ?? [])
       const matched = matchLanguage(preferred, codes)
-      return choose(matched ?? 'en')
+      if (matched) return choose(matched)
+      // Nothing offered matches the browser's languages. The reader may speak a heart language whose gateway the server has words for (Batanga reads French): ask once, with the
+      // `related` flag, for the browser's first language, and let the server resolve it. Only when the server offers more than English (under `required` it offers English alone:
+      // no request, English), and never for a reader whose first language is English or Traditional Chinese.
+      const first = preferred[0]
+      if (first && codes.length > 1 && first.toLowerCase().split(/[-_]/)[0] !== 'en' && !isTraditionalChinese(first)) {
+        if (latest !== began) return
+        const answer = await catalogOf(first, true)
+        if (latest !== began) return // the reader chose a language meanwhile
+        ++latest
+        if (answer && answer.language !== 'en' && Object.keys(answer.messages).length > 0) return apply(answer.language, answer.messages)
+      }
+      return choose('en')
     }
   }
 }

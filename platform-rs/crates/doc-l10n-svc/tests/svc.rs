@@ -105,3 +105,48 @@ async fn a_tag_that_is_not_a_tag_is_refused() {
     assert_eq!(get(&base, "/l10n/web/catalog/es_419").await.status(), 200, "an underscore is read as a hyphen");
     assert_eq!(get(&base, "/l10n/web/catalog/").await.status(), 404);
 }
+
+#[tokio::test]
+async fn related_asks_for_the_gateway_catalog_under_draft_and_says_who_answered() {
+    let base = serve(Approval::Draft).await;
+    let one = |lang: &str| format!("/l10n/web/catalog/{lang}?related=1");
+    // a heart language: its gateway answers (Batanga is read through French, by the exceptions table), `requested` stays what was asked
+    let c: Value = get(&base, &one("bnm")).await.json().await.unwrap();
+    assert_eq!((c["requested"].as_str(), c["language"].as_str(), c["step"].as_str()), (Some("bnm"), Some("fr"), Some("gateway")));
+    assert!(!c["messages"].as_object().unwrap().is_empty());
+    // the same words as asking for French by name (the version is another key)
+    let fr: Value = get(&base, "/l10n/web/catalog/fr").await.json().await.unwrap();
+    assert_eq!(c["messages"], fr["messages"]);
+    assert_ne!(c["version"], fr["version"]);
+    // a language of its own, and a regional tag that its parent answers
+    let c: Value = get(&base, &one("fr")).await.json().await.unwrap();
+    assert_eq!((c["language"].as_str(), c["step"].as_str()), (Some("fr"), Some("exact")));
+    let c: Value = get(&base, &one("fr-CA")).await.json().await.unwrap();
+    assert_eq!((c["language"].as_str(), c["step"].as_str()), (Some("fr"), Some("parent")));
+    // no gateway (exceptions: Dzongkha) and a tag nobody knows: English
+    for lang in ["dz", "zz"] {
+        let c: Value = get(&base, &one(lang)).await.json().await.unwrap();
+        assert_eq!((c["language"].as_str(), c["step"].as_str()), (Some("en"), Some("english")), "{lang}");
+        assert!(c["messages"].as_object().unwrap().is_empty());
+    }
+    // `true` is read as `1`; anything else is the default route
+    let t: Value = get(&base, "/l10n/web/catalog/bnm?related=true").await.json().await.unwrap();
+    assert_eq!(t["language"], "fr");
+    let d: Value = get(&base, "/l10n/web/catalog/bnm?related=0").await.json().await.unwrap();
+    assert_eq!(d["language"], "en");
+    assert!(d.get("step").is_none());
+}
+
+#[tokio::test]
+async fn the_default_route_is_unchanged_and_required_ignores_the_flag() {
+    let draft = serve(Approval::Draft).await;
+    let d: Value = get(&draft, "/l10n/web/catalog/bnm").await.json().await.unwrap();
+    assert!(d.get("step").is_none(), "the default answer has no new field");
+    assert_eq!(d["language"], "en");
+    let required = serve(Approval::Required).await;
+    for lang in ["bnm", "fr", "fr-CA"] {
+        let plain = get(&required, &format!("/l10n/web/catalog/{lang}")).await.bytes().await.unwrap();
+        let flagged = get(&required, &format!("/l10n/web/catalog/{lang}?related=1")).await.bytes().await.unwrap();
+        assert_eq!(plain, flagged, "{lang}: under `required` the flag changes nothing, byte for byte");
+    }
+}
