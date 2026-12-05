@@ -186,8 +186,9 @@ mod tests {
             assert_eq!(read("stet_date_format"), live.date_format, "{lang}");
             assert_eq!([read("stet_column_source_reference"), read("stet_column_target_reference"), read("stet_column_status"), read("stet_column_ok")], live.columns.map(str::to_string), "{lang}");
             assert_eq!(d.get("common_bridge_note").map(|t| t.replace("{label}", "{}")).unwrap_or_default(), live.bridge_note, "{lang}");
-            // the drafts of the test round (es-419, fr, id) hold more than the bridge note (the document labels, with their own states file); the other nine hold the bridge note only
-            if !["es-419", "fr", "id"].contains(&lang) {
+            // the languages with drafts of the document labels (the test round's es-419, fr, id and the gateway-language batches' ceb, pt-br, sw, tl, tpi, vi) hold more than the bridge note;
+            // bg, gu and ru hold the bridge note only
+            if !["es-419", "fr", "id", "ceb", "pt-br", "sw", "tl", "tpi", "vi"].contains(&lang) {
                 assert_eq!(d.len(), 1, "{lang}: the bridge note and nothing else is a draft");
             }
         }
