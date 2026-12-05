@@ -223,6 +223,8 @@ test.describe('draft: the test languages', () => {
     test('the picker fits the width, the list is inside the screen, and a tap chooses', async ({ page }) => {
       await page.goto(STET_SOURCE)
       const box = picker(page)
+      const scrollWidth = () => page.evaluate(() => document.documentElement.scrollWidth)
+      const before = await scrollWidth() // the page itself may be wider than a phone; opening the list must not make it wider
       await box.tap()
       const list = page.getByRole('listbox')
       await expect(list).toBeVisible()
@@ -232,7 +234,7 @@ test.describe('draft: the test languages', () => {
         expect(b!.x).toBeGreaterThanOrEqual(0)
         expect(b!.x + b!.width).toBeLessThanOrEqual(360)
       }
-      expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBeLessThanOrEqual(360) // no sideways scroll
+      expect(await scrollWidth()).toBeLessThanOrEqual(before)
       await page.getByRole('option', { name: 'Français' }).tap()
       await expect(page.getByRole('heading', { name: 'Sélectionnez la langue source' })).toBeVisible()
     })
