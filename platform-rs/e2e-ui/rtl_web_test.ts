@@ -144,6 +144,9 @@ test.describe('right to left: a stubbed Arabic language on the real pages', () =
 
         test('the page mirrors: dir, no sideways scroll, the same elements at the mirrored place, the tabs, the arrows, the picker, and English comes back', async ({ page }) => {
           await openPage(page, p.url)
+          // the tabs are drawn when the page has hydrated: from 640 px there are two, below that the filter menu button stands in for them
+          if (width >= 640) await expect(page.locator('.tab-btn:visible')).toHaveCount(2)
+          else await expect(page.locator('div.sm\\:hidden.flex > button').first()).toBeVisible()
           const ltr = await facts(page)
           expect(ltr.dir).toBe('ltr')
           expect(ltr.overflow).toBeLessThanOrEqual(0)
