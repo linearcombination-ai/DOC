@@ -206,7 +206,7 @@ fn an_exception_wins_over_the_data_and_a_dialect_reads_its_languages_entry() {
 // ---------------------------------------------------------------- the whole snapshot
 
 fn counts(heart: impl Iterator<Item = String>, set: &GatewaySet, rel: &BTreeMap<String, Vec<String>>) -> BTreeMap<&'static str, usize> {
-    // the drafting targets of the first round's plan (not the right-to-left ones or Chinese, which wait); nl is counted on its own line: it has label files already
+    // the drafting targets of the first round's plan, the table the gateway scout counted (the right-to-left ones and Chinese were left out then; Chinese has drafts since batch 4a, and stays in this historic count so the pinned numbers below are still the scout's); nl is counted on its own line: it has label files already
     let draft_set: BTreeSet<&str> = set.targets().filter(|t| !matches!(*t, "arb" | "fa" | "ur" | "zh")).collect();
     let mut c = BTreeMap::new();
     for h in heart {

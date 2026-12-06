@@ -260,6 +260,29 @@ test.describe('draft: the test languages', () => {
     await expect(page.getByRole('option')).toHaveText([list.find((l) => l.code === 'ru')!.name])
   })
 
+  test('Chinese (Simplified) is found by its English name, by its own name typed in Han characters (the whole name, a part of it, one character) and by its code, one option each; choosing it shows the page in Chinese with lang zh', async ({ page }) => {
+    const list = await offered(page)
+    const entry = list.find((l) => l.code === 'zh')
+    expect(entry, 'zh is offered').toBeDefined()
+    expect(entry!.name).toBe('简体中文')
+    for (const query of ['chinese', 'Chinese (Simplified)', 'simplified', entry!.name, '中文', '简体', '中']) {
+      await page.goto(STET_SOURCE)
+      const box = picker(page)
+      await box.click()
+      await box.fill(query)
+      await expect(page.getByRole('option'), `zh: ${query}`).toHaveText([entry!.name])
+    }
+    await page.goto(STET_SOURCE)
+    const box = picker(page)
+    await box.click()
+    await box.fill('zh')
+    await expect(page.getByRole('option').first()).toHaveText(entry!.name) // the exact code ranks first
+    await page.getByRole('option', { name: entry!.name }).click()
+    await expect(page.getByRole('heading', { name: '选择源语言' })).toBeVisible()
+    await expect(page.locator('html')).toHaveAttribute('lang', 'zh')
+    await expect(page.locator('html')).toHaveAttribute('dir', 'ltr')
+  })
+
   test('typing a code and pressing Enter chooses it', async ({ page }) => {
     await page.goto(STET_SOURCE)
     const box = picker(page)

@@ -420,6 +420,20 @@ describe('the search of the language picker', () => {
     expect(filterLanguages([{ code: 'xx', name: 'Zzz' }], 'quux', () => undefined)).toEqual([])
   })
 
+  it('finds Chinese (Simplified) by Han characters, by the English name and by the code, and nothing else with them (pinyin and Traditional characters are not a way in)', () => {
+    const list = [
+      ...offered,
+      { code: 'zh', name: '简体中文', english_name: 'Chinese (Simplified)' },
+      { code: 'ja', name: '日本語', english_name: 'Japanese' }
+    ]
+    const found = (q: string) => filterLanguages(list, q).map((l) => l.code)
+    for (const q of ['简体中文', '简体', '中文', '中', 'chinese', 'CHINESE', 'simplified', 'zh']) expect(found(q), q).toEqual(['zh'])
+    expect(found('日本'), 'Han characters of another language do not find Chinese').toEqual(['ja'])
+    expect(found('jiantizhongwen'), 'no pinyin').toEqual([])
+    expect(found('簡體中文'), 'no Traditional characters').toEqual([])
+    expect(found('繁體'), 'no Traditional name').toEqual([])
+  })
+
   it("finds a language the browser has no name for by the English name the server sends (ilo, pmy, plt, tpi)", () => {
     const offered = [
       { code: 'ilo', name: 'Iloko', english_name: 'Ilocano' },

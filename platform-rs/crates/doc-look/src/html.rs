@@ -47,6 +47,34 @@ pub fn notice_css() -> String {
 }
 
 pub fn pdf_document_with(body: &str, book: &str, title1: &str, title2: &str, year: i32, footer: Option<&str>) -> String {
+    pdf_document_lang(body, book, title1, title2, year, footer, None)
+}
+
+/// The language tag a PDF's `<html lang>` carries for Simplified Chinese text: `zh-Hans`.
+pub const HAN_LANG: &str = "zh-Hans";
+
+/// The `lang` of a document whose language is `tag` when it is Simplified Chinese (`zh`, `zh-CN`, `zh-SG`, `zh-Hans…`, Mandarin `cmn` and its Simplified forms, any
+/// case, `-` or `_`), else `None`: a Traditional tag (`zh-Hant`, `zh-TW`, `zh-HK`, `zh-MO`) is not answered with Simplified glyph forms, and no other language is
+/// touched, so the PDF of every other document stays exactly as it was. The Han font and `lang` step of the Chinese drafts (batch 4a): without `lang`, an engine that
+/// finds the `.ttc` of Noto Sans CJK picks its default (Japanese) forms for the same code points.
+pub fn han_lang(tag: &str) -> Option<&'static str> {
+    let lower = tag.trim().to_lowercase().replace('_', "-");
+    let mut parts = lower.split('-');
+    if !matches!(parts.next(), Some("zh" | "cmn")) {
+        return None;
+    }
+    let traditional = parts.any(|p| matches!(p, "hant" | "tw" | "hk" | "mo"));
+    (!traditional).then_some(HAN_LANG)
+}
+
+/// The font stack of Simplified Chinese text: the Noto Sans CJK Simplified face first (a `.ttc` holds the Japanese, Korean, Simplified, Traditional and Hong Kong
+/// faces; naming the SC family chooses it whatever the default), Noto Sans after it for what the CJK face lacks. Written only for a document whose `lang` is Chinese.
+pub fn han_css() -> String {
+    ":lang(zh) { font-family: 'Noto Sans CJK SC', 'Noto Sans'; }".to_string()
+}
+
+/// [`pdf_document_with`] for a document of the language `lang` ([`han_lang`]'s answer): `<html lang="…">` and the Han font stack. `None` writes what it always did.
+pub fn pdf_document_lang(body: &str, book: &str, title1: &str, title2: &str, year: i32, footer: Option<&str>, lang: Option<&str>) -> String {
     let title = html_escape(py_strip(&format!("{title1} {title2}")));
     let page = match footer {
         Some(f) => crate::css::page_css_with(book, f),
@@ -56,6 +84,15 @@ pub fn pdf_document_with(body: &str, book: &str, title1: &str, title2: &str, yea
     if body.contains(&format!("class=\"{VERSE_NOTICE_CLASS}\"")) {
         sheets.push(notice_css());
     }
+    let html_open = match lang {
+        Some(l) => {
+            if l.starts_with("zh") {
+                sheets.push(han_css());
+            }
+            format!("<html lang=\"{}\">", html_escape(l))
+        }
+        None => "<html>".to_string(),
+    };
     let style = sheets.join("\n");
-    format!("<!doctype html>\n<html><head><meta charset=\"utf-8\"><meta name=\"author\" content=\"DOC\"><title>{title}</title><style>{style}</style></head><body>{}{body}</body></html>\n", front_matter(title1, title2, year))
+    format!("<!doctype html>\n{html_open}<head><meta charset=\"utf-8\"><meta name=\"author\" content=\"DOC\"><title>{title}</title><style>{style}</style></head><body>{}{body}</body></html>\n", front_matter(title1, title2, year))
 }

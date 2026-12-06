@@ -1,0 +1,10 @@
+{
+  "stet_increase_line_spacing": "将行距增加到两倍，以便在行与行之间留出书写空间",
+  "stet_optional_settings": "可选设置",
+  "stet_select_source_language": "选择源语言",
+  "stet_select_target_language": "选择目标语言",
+  "stet_selections_empty_source": "选择源语言后，所选内容将显示在此处",
+  "stet_selections_empty_target": "选择目标语言后，所选内容将显示在此处",
+  "stet_source_language": "源语言",
+  "stet_target_language": "目标语言"
+}

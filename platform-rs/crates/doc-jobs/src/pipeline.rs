@@ -144,6 +144,18 @@ pub fn footer_of(sets: &BTreeMap<String, LabelSet>, valid: &doc_request::request
     (!set.is_english()).then(|| doc_look::css::marked_footer(set))
 }
 
+/// The language of the PDF's `<html lang>`: Simplified Chinese (`zh-Hans`) when the first requested language's labels are Chinese or the first requested language is
+/// itself Chinese (a Chinese Bible with English labels), else `None`. Every other document gets no `lang` and no font rule, as before: its PDF is byte for byte what it was.
+pub fn document_lang(sets: &BTreeMap<String, LabelSet>, valid: &doc_request::request::ValidRequest) -> Option<&'static str> {
+    let first = valid.resources.first()?;
+    let requested = first.lang_code.to_lowercase();
+    let chinese_tag = requested.starts_with("zh") || requested.starts_with("cmn");
+    if chinese_tag && doc_look::html::han_lang(&requested).is_none() {
+        return None; // Traditional (`zh-TW`, `zh-Hant`): its labels read `zh`, but its text is not drawn in Simplified forms
+    }
+    sets.get(first.lang_code.as_str()).and_then(|set| doc_look::html::han_lang(&set.language)).or_else(|| doc_look::html::han_lang(&first.lang_code))
+}
+
 fn is_text(path: &str) -> bool {
     let l = path.to_lowercase();
     l.ends_with(".md") || l.ends_with(".txt") || l.ends_with(".yaml") || l.ends_with(".yml")
@@ -835,7 +847,7 @@ impl<C: Catalog, A: Acquirer, S: JobStore> DocPipeline<C, A, S> {
         let mut parts = out.parts;
         let book = document_book_name(&parts, &first_book_fallback(first));
         insert_verse_notices(&mut parts, &verse_notices(&labels, &p.valid, &out.empty_verse_langs));
-        Ok(LookData { parts, book, title1: out.title1, title2: out.title2, footer: footer_of(&labels, &p.valid), empty_verse_langs: out.empty_verse_langs })
+        Ok(LookData { parts, book, title1: out.title1, title2: out.title2, footer: footer_of(&labels, &p.valid), lang: document_lang(&labels, &p.valid), empty_verse_langs: out.empty_verse_langs })
     }
 
     /// HTML to PDF with Prince or WeasyPrint; the PDF is placed under the request key.
@@ -852,7 +864,7 @@ impl<C: Catalog, A: Acquirer, S: JobStore> DocPipeline<C, A, S> {
         let src = match &look {
             Some(l) => {
                 let body: String = l.parts.as_array().map(|a| a.iter().filter_map(|p| p.get("content").and_then(Value::as_str)).collect()).unwrap_or_default();
-                let doc = doc_look::html::pdf_document_with(&body, &l.book, &l.title1, &l.title2, year, l.footer.as_deref());
+                let doc = doc_look::html::pdf_document_lang(&body, &l.book, &l.title1, &l.title2, year, l.footer.as_deref(), l.lang);
                 let path = scratch.join("out.pdf.look.html");
                 tokio::fs::write(&path, doc.as_bytes()).await.map_err(|e| JobError::transient("scratch_io", format!("{}: {e}", path.display())))?;
                 if self.cfg.dump_parts {
@@ -895,6 +907,8 @@ struct LookData {
     title2: String,
     /// The page footer's text, counters marked (`None`: English, as always).
     footer: Option<String>,
+    /// The document's `<html lang>` ([`document_lang`]); `None` for every document that is not Simplified Chinese.
+    lang: Option<&'static str>,
     /// The languages the notice names (the findings file says so).
     empty_verse_langs: Vec<(String, String)>,
 }

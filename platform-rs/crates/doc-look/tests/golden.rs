@@ -115,3 +115,28 @@ fn the_notice_rule_is_in_the_pdf_source_only_when_the_body_has_the_notice() {
     let without = pdf_document(r#"<h1 class="resource-title">T</h1>"#, "luk", "", "", 2026);
     assert!(!without.contains("verse-notice"));
 }
+
+/// The Han step of the Chinese drafts: `lang` and the font stack are written only for Simplified Chinese; every other document's PDF source is what it was.
+#[test]
+fn simplified_chinese_gets_lang_and_the_han_font_stack_and_nothing_else_changes() {
+    use doc_look::html::{han_css, han_lang, pdf_document_lang, pdf_document_with};
+    for yes in ["zh", "ZH", "zh-CN", "zh_cn", "zh-SG", "zh-Hans", "zh-Hans-CN", "cmn", "cmn-Hans"] {
+        assert_eq!(han_lang(yes), Some("zh-Hans"), "{yes}");
+    }
+    for no in ["zh-Hant", "zh-TW", "zh-HK", "zh-MO", "zh-Hant-TW", "cmn-Hant", "en", "ja", "ko", "fr", "zhx", "ceb", "", "yue-HK"] {
+        assert_eq!(han_lang(no), None, "{no}");
+    }
+    let body = r#"<h1 class="resource-title">T</h1>"#;
+    let base = pdf_document_with(body, "luk", "", "", 2026, None);
+    assert_eq!(base, pdf_document(body, "luk", "", "", 2026));
+    assert_eq!(pdf_document_lang(body, "luk", "", "", 2026, None, None), base, "no language: byte for byte the document it was");
+    assert!(!base.contains("lang=") && !base.contains(":lang("));
+    let zh = pdf_document_lang(body, "luk", "", "", 2026, None, Some("zh-Hans"));
+    assert!(zh.starts_with("<!doctype html>\n<html lang=\"zh-Hans\"><head>"));
+    assert!(zh.contains(&han_css()) && han_css() == ":lang(zh) { font-family: 'Noto Sans CJK SC', 'Noto Sans'; }");
+    // only the opening tag and the one rule differ
+    assert_eq!(zh.replace("<html lang=\"zh-Hans\">", "<html>").replace(&format!("\n{}", han_css()), ""), base);
+    // a language that is not Chinese given by a caller gets `lang` but not the Han rule
+    let fr = pdf_document_lang(body, "luk", "", "", 2026, None, Some("fr"));
+    assert!(fr.contains("<html lang=\"fr\">") && !fr.contains(":lang("));
+}

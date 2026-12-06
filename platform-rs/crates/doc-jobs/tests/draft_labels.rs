@@ -98,7 +98,7 @@ fn every_draft_language_has_its_own_words_and_its_own_key() {
 
 #[test]
 fn english_and_languages_without_drafts_are_byte_identical_whatever_the_switch() {
-    for langs in [&["en"][..], &["en-gb"], &["bg"], &["zh"], &["xx"], &["en", "qzz"]] {
+    for langs in [&["en"][..], &["en-gb"], &["bg"], &["ja"], &["xx"], &["en", "qzz"]] {
         let raw = request(langs);
         let (a, b) = (prepare_with(&on(), &raw).unwrap(), prepare_with(&off(), &raw).unwrap());
         assert_eq!(a.key, english_key(&raw), "{langs:?}");
@@ -116,4 +116,26 @@ fn english_and_languages_without_drafts_are_byte_identical_whatever_the_switch()
         // only the notice for a language with no verse text (read outside the group) can be a draft: it marks the set and moves its version
         assert!(a.draft && !b.draft && a.version != b.version, "{lang}");
     }
+}
+
+#[test]
+fn the_pdf_gets_a_lang_only_for_simplified_chinese() {
+    use doc_jobs::pipeline::document_lang;
+    let lang = |l: &Labeler, langs: &[&str]| {
+        let valid = doc_request::request::validate(&request(langs)).unwrap();
+        document_lang(&label_sets(l, &valid), &valid)
+    };
+    // Chinese labels (a draft) and a Chinese document with English labels (the switch off, or any switch: the content is Chinese)
+    assert_eq!(lang(&on(), &["zh"]), Some("zh-Hans"));
+    assert_eq!(lang(&off(), &["zh"]), Some("zh-Hans"));
+    assert_eq!(lang(&on(), &["zh-CN"]), Some("zh-Hans"));
+    // a heart language that reads the Chinese gateway's words has them only under the draft switch
+    assert_eq!(lang(&on(), &["acn"]), Some("zh-Hans"));
+    assert_eq!(lang(&off(), &["acn"]), None);
+    // every other document: no lang, no change (the first requested language decides)
+    for l in ["en", "fr", "nl", "bg", "ja", "ceb", "xx", "zh-Hant", "zh-TW"] {
+        assert_eq!(lang(&on(), &[l]), None, "{l}");
+        assert_eq!(lang(&off(), &[l]), None, "{l}");
+    }
+    assert_eq!(lang(&on(), &["fr", "zh"]), None, "the first language decides");
 }
