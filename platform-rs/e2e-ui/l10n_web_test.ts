@@ -415,7 +415,7 @@ test.describe('draft: the test languages', () => {
     await expect(page.getByRole('heading', { name: "Choisissez jusqu'à 2 langues" })).toBeVisible()
     await expect(page.locator('html')).toHaveAttribute('lang', 'fr')
     await expect(page.getByPlaceholder('Rechercher des langues passerelles')).toBeVisible()
-    await expect(page.getByRole('button', { name: 'Passerelle', exact: true })).toBeVisible()
+    await expect(page.getByRole('button', { name: 'Langue passerelle', exact: true })).toBeVisible()
     await expect(page.getByRole('button', { name: 'Retour' })).toBeDisabled()
     await expect(page.getByRole('heading', { name: 'Vos sélections' })).toBeVisible() // the basket
     await expect(page.getByText("Vos sélections apparaîtront ici dès qu'une langue sera choisie")).toBeVisible()
