@@ -548,7 +548,6 @@ for (const [name, url] of [
 // way it does for `required`), so a new language is covered when its draft file is added. The same assertions as the Indonesian test above, for each language; a label may wrap onto
 // two lines (the tab grows), it may not leave its tab, scroll inside it, push the tab group off the screen or make the page wider than English tabs would.
 const TAB_WIDTHS = [640, 1200]
-const KNOWN_FILTER_MENU_OVERFLOW = ['ceb']
 for (const code of DRAFTED) {
   for (const [name, url] of [
     ['Passages', PASSAGES_LANGUAGE],
@@ -604,9 +603,7 @@ for (const code of DRAFTED) {
       })
 
       test(`the filter menu's radio labels fit their rows at 360 px`, async ({ page, context }) => {
-        // Known, not a tab: the menu's rows are a fixed 48 px high (`h-[48px]`, LanguageSearch.svelte, the radio rows of the filter modal) and Cebuano's "Mga pinulongan sa ganghaan" wraps to two lines
-        // (about 51 px of text) at 360 px. `test.fail` keeps CI green while it is open and turns red the day the row is fixed, so this line is then removed.
-        test.fail(KNOWN_FILTER_MENU_OVERFLOW.includes(code), 'the filter menu rows are a fixed 48 px; the two-line Cebuano label spills out of them (reported, not part of the tab rule)')
+        // The rows are `min-h-[48px]`: a label that wraps to two lines (Cebuano "Mga pinulongan sa ganghaan" at 360 px) makes its row taller instead of spilling out of it.
         await context.addInitScript((c) => localStorage.setItem('doc.interface_language', c), code)
         await page.setViewportSize({ width: 360, height: 640 })
         await page.goto(url)
@@ -740,6 +737,68 @@ for (const width of [640, 1200]) {
         a.textContent = 'Perjanjianlamadankitabkitabsejarahnyaadalahsangatpanjang' // one word with no break point
       })
       await check('a long made-up word')
+    })
+  })
+}
+
+// The Books page's Old / New Testament tabs in every drafted language (the list is the catalog directory, as for the tab-fit test above), at 640 and 1200 px. The same checks as the Indonesian
+// test (the tab row ends on screen, does not scroll, nothing of the search box or tabs is past the screen) and the tab-fit test's per-tab ones (text inside its tab, no overflow inside the tab,
+// tab inside the screen, not narrower than the 144 px English tab, both tabs as tall as each other). A label may wrap onto two lines; the tab grows.
+for (const code of DRAFTED) {
+  test.describe(`books tabs, ${code}`, () => {
+    test.skip(EXPECTED !== 'draft', 'the switch is `required` in this run')
+
+    test('the Old and New Testament tabs hold their labels at 640 and 1200 px', async ({ page }) => {
+      test.setTimeout(240_000)
+      const served = (await (await page.request.get(`${API}/l10n/web/catalog/${code}`)).json()) as { messages: Record<string, string> }
+      const old = served.messages['doc_old_testament']
+      const nu = served.messages['doc_new_testament']
+      expect(old && nu, `${code}: the API serves both testament labels`).toBeTruthy()
+      const name = (await offered(page)).find((l) => l.code === code)!.name
+      await page.setViewportSize({ width: 1200, height: 800 })
+      await page.goto(DOC_LANGUAGES)
+      await page.getByText('Tiếng Việt (Vietnamese)').click()
+      await page.getByRole('button', { name: 'Next' }).click()
+      await expect(page.getByPlaceholder('Search NT books')).toBeVisible({ timeout: 90_000 })
+      const box = picker(page)
+      await box.click()
+      await box.fill(name)
+      await page.getByRole('option', { name }).click()
+      await expect(page.locator('html')).toHaveAttribute('lang', code)
+      const group = page.locator('#filter-ot-books, #filter-nt-books').locator('xpath=ancestor::label/following-sibling::div[@role="group"]')
+      await expect(group.getByRole('button', { name: old, exact: true })).toBeVisible()
+
+      const widest: string[] = []
+      for (const width of TAB_WIDTHS) {
+        await page.setViewportSize({ width, height: 800 })
+        for (const showOld of [false, true]) {
+          if (showOld) await group.getByRole('button', { name: old, exact: true }).click()
+          const what = `${code} books ${width} px (${showOld ? 'Old' : 'New'} Testament shown)`
+          const list = await tabs(page, group)
+          expect(list.map((b) => b.text), what).toEqual([old, nu])
+          for (const b of list) {
+            expect(b.textInside, `${what}: "${b.text}" is inside its tab`).toBe(true)
+            expect(b.scrolls, `${what}: "${b.text}" does not overflow its tab`).toBe(false)
+            expect(b.right, `${what}: "${b.text}" is inside the screen`).toBeLessThanOrEqual(width)
+            expect(b.groupRight, `${what}: the tab group is inside the screen`).toBeLessThanOrEqual(width)
+            expect(b.width, `${what}: "${b.text}" is not narrower than the English tab`).toBeGreaterThanOrEqual(144)
+          }
+          expect(list[0].height, `${what}: the two tabs are as tall as each other`).toBeCloseTo(list[1].height, 0)
+          const row = await group.evaluate((g) => {
+            const r = g.parentElement!
+            return { right: r.getBoundingClientRect().right, scrolls: r.scrollWidth > r.clientWidth }
+          })
+          expect(row.right, `${what}: the tab row ends on screen`).toBeLessThanOrEqual(width)
+          expect(row.scrolls, `${what}: the tab row does not scroll`).toBe(false)
+          const past = await page.evaluate(
+            () => [...document.querySelectorAll('input[type=search], [role=group], [role=group] *')].filter((e) => e.getBoundingClientRect().right > window.innerWidth + 0.5).length
+          )
+          expect(past, `${what}: no part of the search box or the tabs is past the screen`).toBe(0)
+          widest.push(`${width}px ${showOld ? 'old' : 'new'}: ${list.map((b) => `${Math.round(b.width)}x${Math.round(b.height)}`).join(' ')}`)
+        }
+      }
+      test.info().annotations.push({ type: 'tab sizes', description: widest.join(' | ') })
+      console.log(`BOOKSTABS ${code} "${old}" / "${nu}": ${widest.join(' | ')}`)
     })
   })
 }

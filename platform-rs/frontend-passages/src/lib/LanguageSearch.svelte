@@ -87,7 +87,7 @@
             <svelte:fragment slot="body">
               <label for="show-gateway-radio-button">
                 <div
-                  class="radio-target flex h-[48px]
+                  class="radio-target flex min-h-[48px]
                           items-center py-2 pl-4 pr-8"
                 >
                   <input
@@ -102,7 +102,7 @@
               </label>
               <label for="show-heart-radio-button">
                 <div
-                  class="radio-target flex h-[48px]
+                  class="radio-target flex min-h-[48px]
                           items-center py-2 pl-4 pr-8"
                 >
                   <input
@@ -175,7 +175,7 @@
             <svelte:fragment slot="body">
               <label for="show-gateway-radio-button">
                 <div
-                  class="radio-target flex h-[48px]
+                  class="radio-target flex min-h-[48px]
                           items-center py-2 pl-4 pr-8"
                 >
                   <input
@@ -190,7 +190,7 @@
               </label>
               <label for="show-heart-radio-button">
                 <div
-                  class="radio-target flex h-[48px]
+                  class="radio-target flex min-h-[48px]
                           items-center px-4 py-2"
                 >
                   <input
