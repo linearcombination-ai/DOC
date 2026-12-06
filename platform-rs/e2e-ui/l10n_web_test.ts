@@ -805,7 +805,7 @@ for (const code of DRAFTED) {
 
 // The Books page's own phone filter menu (the blue square under 640 px) in every drafted language, at 360 px: the radio rows are `min-h-[48px]`, so a label that wraps to two lines grows its row.
 // The same measurement as the language pages' FILTERFIT test: the label's text lies inside its row, the row ends on the screen. Measured sizes are in the failure message. Both testaments are
-// checked (the menu has a pair of rows for each, with different ids).
+// checked (the menu has a pair of rows for each, with different ids: four rows in all, the four whose class this test guards).
 for (const code of DRAFTED) {
   test.describe(`books filter menu, ${code}`, () => {
     test.skip(EXPECTED !== 'draft', 'the switch is `required` in this run')
@@ -827,31 +827,36 @@ for (const code of DRAFTED) {
       const filter = page.locator('div.flex.sm\\:hidden > button').first()
       await expect(filter).toBeVisible()
       await filter.click()
-      const rows = page.locator('#show-ot-radio-button, #show-nt-radio-button, #show-gateway-radio-button, #show-heart-radio-button')
-      await expect(rows).toHaveCount(2)
       const measured: string[] = []
       const problems: string[] = []
-      for (const input of await rows.all()) {
-        const fits = await input.evaluate((el) => {
-          const row = el.parentElement!.getBoundingClientRect()
-          const span = el.parentElement!.querySelector('span')!
-          const range = document.createRange()
-          range.selectNodeContents(span)
-          const t = range.getBoundingClientRect()
-          return {
-            id: el.id,
-            text: span.textContent ?? '',
-            textInside: t.left >= row.left - 0.5 && t.right <= row.right + 0.5 && t.bottom <= row.bottom + 0.5,
-            rowRight: row.right,
-            rowWidth: row.width,
-            rowHeight: row.height,
-            textWidth: t.width,
-            textHeight: t.height
-          }
-        })
-        measured.push(`${fits.id}: "${fits.text}" text ${Math.round(fits.textWidth)}x${Math.round(fits.textHeight)} in row ${Math.round(fits.rowWidth)}x${Math.round(fits.rowHeight)}`)
-        if (!fits.textInside) problems.push(`${fits.id} text is outside its row`)
-        if (fits.rowRight > 360) problems.push(`${fits.id} row ends at ${fits.rowRight}, past the 360 px screen`)
+      // The page starts on the New Testament; choosing the Old Testament row (its radio is `show-gateway-radio-button`) swaps the menu for the other branch's rows (`show-ot` / `show-nt`).
+      for (const [shown, ids] of [
+        ['New Testament shown', ['show-gateway-radio-button', 'show-heart-radio-button']],
+        ['Old Testament shown', ['show-ot-radio-button', 'show-nt-radio-button']]
+      ] as const) {
+        for (const id of ids) {
+          await expect(page.locator(`#${id}`), `${shown}: the row ${id} is in the menu`).toBeVisible()
+          const fits = await page.locator(`#${id}`).evaluate((el) => {
+            const row = el.parentElement!.getBoundingClientRect()
+            const span = el.parentElement!.querySelector('span')!
+            const range = document.createRange()
+            range.selectNodeContents(span)
+            const t = range.getBoundingClientRect()
+            return {
+              text: span.textContent ?? '',
+              textInside: t.left >= row.left - 0.5 && t.right <= row.right + 0.5 && t.bottom <= row.bottom + 0.5,
+              rowRight: row.right,
+              rowWidth: row.width,
+              rowHeight: row.height,
+              textWidth: t.width,
+              textHeight: t.height
+            }
+          })
+          measured.push(`${shown} ${id}: "${fits.text}" text ${Math.round(fits.textWidth)}x${Math.round(fits.textHeight)} in row ${Math.round(fits.rowWidth)}x${Math.round(fits.rowHeight)}`)
+          if (!fits.textInside) problems.push(`${shown} ${id} text is outside its row`)
+          if (fits.rowRight > 360) problems.push(`${shown} ${id} row ends at ${fits.rowRight}, past the 360 px screen`)
+        }
+        if (shown === 'New Testament shown') await page.locator('#show-gateway-radio-button').click()
       }
       console.log(`BOOKSFILTERFIT ${code} ${name}: ${measured.join(' | ')}`)
       expect(problems, `${code} ${name} books filter menu 360 px: ${measured.join(' | ')}`).toEqual([])
