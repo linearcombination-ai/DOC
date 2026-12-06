@@ -49,12 +49,14 @@ EXTENSIONS = (".svelte", ".pcss", ".css", ".html")
 
 # directories (relative to the repository root) not converted yet: the conversion goes in four steps (W1 a to d of the plan) and each removes its directory here; empty at the end
 PENDING: tuple[str, ...] = (
-    "platform-rs/frontend-stet/src",
     "frontend/src",
 )
 
 # today's exceptions, as `path relative to the repository root` -> the physical tokens still in it (each is removed by the step named beside it)
-BASELINE: dict[str, tuple[str, ...]] = {}
+BASELINE: dict[str, tuple[str, ...]] = {
+    # the switch's thumb slides with translate-x: W2 gives it `rtl:-translate-x-4` (the thumb must start at the other end and stay on the track)
+    "platform-rs/frontend-stet/src/lib/stet/Switch.svelte": ("translate-x-4",),
+}
 
 # a class token: optional variants (`lg:`, `hover:`, `[&>div]:`), `!`, `-`, then the utility
 _VARIANTS = r"(?:(?:\[[^\]\s]*\]|[\w-]+):)*"

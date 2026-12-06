@@ -56,18 +56,18 @@
 </script>
 
 <div class="w-full flex-shrink-0 overflow-y-auto bg-[#f2f3f5] p-4">
-  <h1 class="hidden py-4 pl-0 text-xl font-semibold text-[#33445C] sm:block">{$t('common_your_selections_heading')}</h1>
+  <h1 class="hidden py-4 ps-0 text-xl font-semibold text-[#33445C] sm:block">{$t('common_your_selections_heading')}</h1>
   <SourceLanguageBasket />
   {#if targetLangRegExp.test($page.url.pathname)}
     <div class="my-2 flex items-center">
       <GlobeIcon />
-      <h2 class="ml-2 text-xl font-semibold text-[#33445C]">{$t('stet_target_language')}</h2>
+      <h2 class="ms-2 text-xl font-semibold text-[#33445C]">{$t('stet_target_language')}</h2>
     </div>
   {:else}
     <div class="my-2 flex flex-wrap items-center justify-between">
       <div class="flex items-center justify-between">
         <GlobeIcon />
-        <h2 class="ml-2 text-xl font-semibold text-[#33445C]">{$t('stet_target_language')}</h2>
+        <h2 class="ms-2 text-xl font-semibold text-[#33445C]">{$t('stet_target_language')}</h2>
       </div>
       <button
         class="flex rounded bg-white px-4 py-2 text-xl text-[#33445c] hover:bg-[#efefef]"
@@ -77,7 +77,7 @@
         disabled={!$lang0CodeAndNameStore}
       >
         <EditIcon />
-        <span class="ml-2"> {$t('common_edit')} </span>
+        <span class="ms-2"> {$t('common_edit')} </span>
       </button>
     </div>
   {/if}
@@ -88,7 +88,7 @@
                  rounded-lg bg-white p-4 text-xl text-[#66768B]"
       >
         <div>
-          <span>{getName($lang1CodeAndNameStore)}</span><span class="ml-2"
+          <span>{getName($lang1CodeAndNameStore)}</span><span class="ms-2"
             >({getCode($lang1CodeAndNameStore)})</span
           >
         </div>
@@ -98,7 +98,7 @@
             uncheckHeartLanguage($lang1CodeAndNameStore)
           }}
         >
-          <span class="ml-2"><CloseIcon /></span>
+          <span class="ms-2"><CloseIcon /></span>
         </button>
       </div>
     {:else}
@@ -107,7 +107,7 @@
                  rounded-lg bg-white p-4 text-xl text-[#66768B]"
       >
         <div>
-          <span>{getName($lang1CodeAndNameStore)}</span><span class="ml-2"
+          <span>{getName($lang1CodeAndNameStore)}</span><span class="ms-2"
             >({getCode($lang1CodeAndNameStore)})</span
           >
         </div>

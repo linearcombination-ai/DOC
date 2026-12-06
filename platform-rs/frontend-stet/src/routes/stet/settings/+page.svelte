@@ -46,14 +46,14 @@
       {$t('common_generate_document')}
     </h3>
     <!-- mobile basket modal launcher -->
-    <div class="mr-4 text-right sm:hidden">
+    <div class="me-4 text-end sm:hidden">
       <button on:click={() => (showWizardBasketModal = true)}>
         <div class="relative">
           <CheckIcon />
           {#if $langCountStore}
             <!-- badge -->
             <div
-              class="bg-neutral-focus absolute -right-0.5 -top-0.5
+              class="bg-neutral-focus absolute -end-0.5 -top-0.5
                         h-7 w-7
                         rounded-full text-center text-[#33445C]"
               style="background: linear-gradient(180deg, #1876FD 0%, #015AD9 100%);"
@@ -67,10 +67,10 @@
     <!-- main content -->
     <main class="flex-1 overflow-y-auto p-4">
       <h3 class="mb-2 mt-2 text-2xl text-[#33445C]">{$t('stet_optional_settings')}</h3>
-      <div class="ml-4">
+      <div class="ms-4">
         <div class="mb-2 mt-6 flex">
           <Switch bind:checked={$useIncreasedLineSpacingStore} id="use-increased-line-spacing" />
-          <span class="ml-2 text-xl text-[#33445C]"
+          <span class="ms-2 text-xl text-[#33445C]"
             >{$t('stet_increase_line_spacing')}</span
           >
         </div>
@@ -78,7 +78,7 @@
 
       {#if $settingsUpdatedStore || !$documentReadyStore}
         <h3 class="mb-2 mt-4 text-2xl text-[#33445C]">{$t('common_notification')}</h3>
-        <div class="ml-4">
+        <div class="ms-4">
           <div>
             <input
               id="emailCheckbox"
@@ -87,13 +87,13 @@
               value={showEmail}
               class="checkbox-target checkbox-style"
             />
-            <label for="emailCheckbox" class="pl-1 text-xl text-[#33445C]"
+            <label for="emailCheckbox" class="ps-1 text-xl text-[#33445C]"
               >{$t('common_email_me_copy')}</label
             >
           </div>
           {#if showEmail && !showEmailCaptured}
             <div>
-              <label for="email" class="pl-1 text-xl text-[#33445C]">{$t('common_email_address')}</label>
+              <label for="email" class="ps-1 text-xl text-[#33445C]">{$t('common_email_address')}</label>
             </div>
             <input
               type="text"

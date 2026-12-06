@@ -33,7 +33,7 @@
     @apply h-7 w-11 rounded-full border border-[#343434] bg-white shadow-inner;
   }
   .thumb {
-    @apply absolute left-1 top-1 h-5 w-5 rounded-full bg-[#343434] transition-all duration-300 ease-in-out;
+    @apply absolute start-1 top-1 h-5 w-5 rounded-full bg-[#343434] transition-all duration-300 ease-in-out;
   }
   input[type='checkbox']:checked ~ .thumb {
     @apply translate-x-4 transform;

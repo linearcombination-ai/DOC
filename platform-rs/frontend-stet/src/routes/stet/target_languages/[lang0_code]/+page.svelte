@@ -110,7 +110,7 @@
 <div class="flex flex-grow flex-row overflow-y-auto overflow-x-hidden">
   <!-- center -->
   <div class="flex flex-1 flex-col bg-white sm:w-2/3">
-    <h3 class="ml-4 text-4xl font-normal leading-[48px] text-[#33445C]">
+    <h3 class="ms-4 text-4xl font-normal leading-[48px] text-[#33445C]">
       {$t('stet_select_target_language')}
     </h3>
     <LanguageSearch
