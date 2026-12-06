@@ -1014,7 +1014,15 @@ jobs:
       - name: draft, the drafted languages on a Passages and a STET page
         run: |
           set +e
-          docker run --rm --network host --ipc host -e CI=true -e EXPECT_APPROVAL=draft -e PLAYWRIGHT_JUNIT_OUTPUT_NAME=/results/junit-l10n-draft.xml -v "$PWD/e2e-results:/results" -v "$PWD/platform-rs/e2e-ui:/app/tests/rs:ro" wycliffeassociates/doc-ui-tests:local \
+          # the tab-fit test runs once per drafted language: the directory is the list
+          DRAFT_LANGUAGES=""
+          for f in platform-rs/crates/doc-l10n/catalog/web/common/draft/*.json; do
+            case "$f" in *.states.json) continue ;; esac
+            name=$(basename "$f" .json)
+            DRAFT_LANGUAGES="${DRAFT_LANGUAGES:+$DRAFT_LANGUAGES,}$name"
+          done
+          echo "draft languages in the catalog: $DRAFT_LANGUAGES"
+          docker run --rm --network host --ipc host -e CI=true -e EXPECT_APPROVAL=draft -e "DRAFT_LANGUAGES=$DRAFT_LANGUAGES" -e PLAYWRIGHT_JUNIT_OUTPUT_NAME=/results/junit-l10n-draft.xml -v "$PWD/e2e-results:/results" -v "$PWD/platform-rs/e2e-ui:/app/tests/rs:ro" wycliffeassociates/doc-ui-tests:local \
             sh -c 'exec npx playwright test --reporter=list,junit l10n_web_test' 2>&1 | tee ci-out/playwright-l10n-draft.txt
           code=${PIPESTATUS[0]}
           echo "l10n web tests, switch draft, exit=$code" | tee -a "$GITHUB_STEP_SUMMARY"

@@ -544,6 +544,86 @@ for (const [name, url] of [
   }
 }
 
+// Every drafted language: the Gateway and Heart tabs on the three language pages, in draft mode. The list is the catalog directory (the CI job passes it as DRAFT_LANGUAGES, the same
+// way it does for `required`), so a new language is covered when its draft file is added. The same assertions as the Indonesian test above, for each language; a label may wrap onto
+// two lines (the tab grows), it may not leave its tab, scroll inside it, push the tab group off the screen or make the page wider than English tabs would.
+const TAB_WIDTHS = [640, 1200]
+for (const code of DRAFTED) {
+  for (const [name, url] of [
+    ['Passages', PASSAGES_LANGUAGE],
+    ['STET', STET_SOURCE],
+    ["DOC's own languages page", DOC_LANGUAGES]
+  ] as const) {
+    test.describe(`tab fit, ${code}, ${name}`, () => {
+      test.skip(EXPECTED !== 'draft', 'the switch is `required` in this run')
+
+      test(`the Gateway and Heart tabs hold their labels at 640 and 1200 px, the filter menu at 360 px`, async ({ page, context }) => {
+        const served = (await (await page.request.get(`${API}/l10n/web/catalog/${code}`)).json()) as { messages: Record<string, string> }
+        const gateway = served.messages['common_gateway']
+        const heart = served.messages['common_heart']
+        expect(gateway && heart, `${code}: the API serves both tab labels`).toBeTruthy()
+        await context.addInitScript((c) => localStorage.setItem('doc.interface_language', c), code)
+        await page.setViewportSize({ width: 1200, height: 800 })
+        await page.goto(url)
+        await expect(page.getByRole('button', { name: gateway, exact: true })).toBeVisible()
+        const widest: string[] = []
+        for (const width of TAB_WIDTHS) {
+          await page.setViewportSize({ width, height: 800 })
+          for (const isHeart of [false, true]) {
+            if (isHeart) await page.getByRole('button', { name: heart, exact: true }).click()
+            const list = await tabs(page)
+            const what = `${code} ${name} ${width} px${isHeart ? ' (Heart tab active)' : ''}`
+            expect(list.map((b) => b.text), what).toEqual([gateway, heart])
+            for (const b of list) {
+              expect(b.textInside, `${what}: "${b.text}" is inside its tab`).toBe(true)
+              expect(b.scrolls, `${what}: "${b.text}" does not overflow its tab`).toBe(false)
+              expect(b.right, `${what}: "${b.text}" is inside the screen`).toBeLessThanOrEqual(width)
+              expect(b.groupRight, `${what}: the tab group is inside the screen`).toBeLessThanOrEqual(width)
+              expect(b.width, `${what}: "${b.text}" is not narrower than the English tab`).toBeGreaterThanOrEqual(144)
+            }
+            expect(list[0].height, `${what}: the two tabs are as tall as each other`).toBeCloseTo(list[1].height, 0)
+            expect(list[0].width, `${what}: the two tabs are as wide as each other`).toBeCloseTo(list[1].width, 0)
+            // the page is no wider because of these two labels: swap in the English words, measure, put the language's words back
+            const wide = await page.locator('[role="group"]:has(> button)').first().evaluate((g, english) => {
+              const buttons = [...g.querySelectorAll('button')]
+              const mine = buttons.map((b) => b.textContent)
+              const scroll = () => document.documentElement.scrollWidth
+              const withLabels = scroll()
+              buttons.forEach((b, i) => (b.textContent = english[i]))
+              const withEnglish = scroll()
+              buttons.forEach((b, i) => (b.textContent = mine[i]))
+              return { withLabels, withEnglish }
+            }, ['Gateway', 'Heart'])
+            expect(wide.withLabels, `${what}: the page is no wider than with the English labels (${wide.withEnglish})`).toBeLessThanOrEqual(Math.max(wide.withEnglish, width))
+            widest.push(`${width}px${isHeart ? ' heart' : ''}: ${list.map((b) => `${Math.round(b.width)}x${Math.round(b.height)}`).join(' ')}`)
+          }
+        }
+        test.info().annotations.push({ type: 'tab sizes', description: widest.join(' | ') })
+        console.log(`TABFIT ${code} ${name}: ${widest.join(' | ')}`)
+
+        // a phone: no tabs, the filter menu's two radio labels fit their rows and the screen
+        await page.setViewportSize({ width: 360, height: 640 })
+        await expect(page.locator('[role="group"]:has(> button)')).toBeHidden()
+        const filter = page.locator('div.flex.sm\\:hidden > button').first()
+        await expect(filter).toBeVisible()
+        await filter.click()
+        for (const id of ['show-gateway-radio-button', 'show-heart-radio-button']) {
+          const fits = await page.locator(`#${id}`).evaluate((input) => {
+            const row = input.parentElement!.getBoundingClientRect()
+            const span = input.parentElement!.querySelector('span')!
+            const range = document.createRange()
+            range.selectNodeContents(span)
+            const t = range.getBoundingClientRect()
+            return { textInside: t.left >= row.left - 0.5 && t.right <= row.right + 0.5 && t.bottom <= row.bottom + 0.5, rowRight: row.right }
+          })
+          expect(fits.textInside, `${code} ${name} 360 px: ${id} text is inside its row`).toBe(true)
+          expect(fits.rowRight, `${code} ${name} 360 px: ${id} row is on the screen`).toBeLessThanOrEqual(360)
+        }
+      })
+    })
+  }
+}
+
 test.describe('the tabs on a phone (360 px)', () => {
   test.skip(EXPECTED !== 'draft', 'the switch is `required` in this run')
   test.use({ viewport: { width: 360, height: 640 }, hasTouch: true })
