@@ -36,7 +36,7 @@
                 disabled={$langCountStore == maxLanguages &&
                   !$langCodesStore.includes(getCode(langCodeAndName))}
               />
-              <span class="ps-1 text-xl text-[#33445C]">{getName(langCodeAndName)}</span>
+              <span class="ps-1 text-xl text-[#33445C]" dir="auto">{getName(langCodeAndName)}</span>
             </div>
           </div>
           <div class="ms-6 text-xl text-[#33445C]">{getCode(langCodeAndName)}</div>
@@ -62,7 +62,7 @@
                 disabled={$langCountStore == maxLanguages &&
                   !$langCodesStore.includes(getCode(langCodeAndName))}
               />
-              <span class="ps-1 text-xl text-[#33445C]">{getName(langCodeAndName)}</span>
+              <span class="ps-1 text-xl text-[#33445C]" dir="auto">{getName(langCodeAndName)}</span>
             </div>
           </div>
           <div class="ms-6 text-xl text-[#33445C]">{getCode(langCodeAndName)}</div>

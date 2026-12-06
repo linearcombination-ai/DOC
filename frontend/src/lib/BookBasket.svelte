@@ -59,7 +59,7 @@
                  rounded-lg bg-white p-4 text-xl text-[#66768B]"
       >
         <div>
-          <span>{getName(bookCodeAndName)}</span><span class="ms-2"
+          <span dir="auto">{getName(bookCodeAndName)}</span><span class="ms-2"
             >({getCode(bookCodeAndName)})</span
           >
         </div>
@@ -73,7 +73,7 @@
                  rounded-lg bg-white p-4 text-xl text-[#66768B]"
       >
         <div>
-          <span>{getName(bookCodeAndName)}</span><span class="ms-2"
+          <span dir="auto">{getName(bookCodeAndName)}</span><span class="ms-2"
             >({getCode(bookCodeAndName)})</span
           >
         </div>
@@ -98,7 +98,7 @@
                        justify-between rounded-lg bg-white p-2 text-xl text-[#66768B]"
             >
               <div>
-                <span>{getName(bookCodeAndName)}</span><span class="ms-2"
+                <span dir="auto">{getName(bookCodeAndName)}</span><span class="ms-2"
                   >({getCode(bookCodeAndName)})</span
                 >
               </div>
@@ -112,7 +112,7 @@
                        justify-between rounded-lg bg-white p-2 text-xl text-[#66768B]"
             >
               <div>
-                <span>{getName(bookCodeAndName)}</span><span class="ms-2"
+                <span dir="auto">{getName(bookCodeAndName)}</span><span class="ms-2"
                   >({getCode(bookCodeAndName)})</span
                 >
               </div>

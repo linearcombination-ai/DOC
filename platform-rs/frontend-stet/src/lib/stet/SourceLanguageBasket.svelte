@@ -81,7 +81,7 @@
                  rounded-lg bg-white p-4 text-xl text-[#66768B]"
     >
       <div>
-        <span>{getName($lang0CodeAndNameStore)}</span><span class="ms-2"
+        <span dir="auto">{getName($lang0CodeAndNameStore)}</span><span class="ms-2"
           >({getCode($lang0CodeAndNameStore)})</span
         >
       </div>
@@ -100,7 +100,7 @@
                  rounded-lg bg-white p-4 text-xl text-[#66768B]"
     >
       <div>
-        <span>{getName($lang0CodeAndNameStore)}</span><span class="ms-2"
+        <span dir="auto">{getName($lang0CodeAndNameStore)}</span><span class="ms-2"
           >({getCode($lang0CodeAndNameStore)})</span
         >
       </div>

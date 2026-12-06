@@ -19,7 +19,7 @@ Forbidden, with the logical form each has (`--fix` rewrites the ones marked *aut
 * the CSS properties `margin-left/right`, `padding-left/right`, `border-left/right` (and `-color/-style/-width`), the four physical `border-*-radius`, `left:`, `right:`,
   `text-align: left|right`, `float: left|right`, `clear: left|right` -> the `inline-start/end` forms *auto* (`inset-inline-start`, `text-align: start`).
 
-A variant that already says which direction it is for (`rtl:` or `ltr:`) is a deliberate physical rule and is not reported.
+A `translate-x-N` with an `rtl:` twin on the same line (`translate-x-4 rtl:-translate-x-4`) is a slide already reversed. A variant that already says which direction it is for (`rtl:` or `ltr:`) is a deliberate physical rule and is not reported.
 
 Today's exceptions are in BASELINE (`file: [tokens]`); the check fails on a violation that is not in it and on an entry that no longer occurs: the baseline only shrinks.
 
@@ -51,11 +51,7 @@ EXTENSIONS = (".svelte", ".pcss", ".css", ".html")
 PENDING: tuple[str, ...] = ()
 
 # today's exceptions, as `path relative to the repository root` -> the physical tokens still in it (each is removed by the step named beside it)
-BASELINE: dict[str, tuple[str, ...]] = {
-    # the switch's thumb slides with translate-x: W2 gives it `rtl:-translate-x-4` (the thumb must start at the other end and stay on the track)
-    "platform-rs/frontend-stet/src/lib/stet/Switch.svelte": ("translate-x-4",),
-    "frontend/src/lib/Switch.svelte": ("translate-x-4",),
-}
+BASELINE: dict[str, tuple[str, ...]] = {}
 
 # a class token: optional variants (`lg:`, `hover:`, `[&>div]:`), `!`, `-`, then the utility
 _VARIANTS = r"(?:(?:\[[^\]\s]*\]|[\w-]+):)*"
@@ -103,6 +99,12 @@ def blank_comments(text: str) -> str:
     return COMMENT_RE.sub(lambda m: re.sub(r"[^\n]", " ", m.group(0)), text)
 
 
+def _has_rtl_twin(text: str, m: re.Match[str]) -> bool:
+    start = text.rfind("\n", 0, m.start()) + 1
+    end = text.find("\n", m.end())
+    return re.search(r"(?<![\w-])rtl:-?translate-x-", text[start : end if end >= 0 else len(text)]) is not None
+
+
 def class_tokens(text: str) -> list[tuple[int, str, str, str]]:
     """(offset, full token, new token or '', kind) of every physical class in `text`: kind is `auto` or `hand`."""
     found: list[tuple[int, str, str, str]] = []
@@ -112,6 +114,8 @@ def class_tokens(text: str) -> list[tuple[int, str, str, str]]:
             continue  # a deliberate physical rule for one direction
         if name in _NEEDS_VALUE and not value:
             continue
+        if name == "translate-x" and not variants and _has_rtl_twin(text, m):
+            continue  # a slide that is reversed for right to left on the same line (`translate-x-4 rtl:-translate-x-4`)
         if name in _NO_VALUE and value:
             continue  # `text-left-bar` is not `text-left`
         if name in ("left", "right") and not _INSET_VALUE_RE.match(value):
@@ -243,6 +247,7 @@ def self_test() -> int:
         ('<div class="border-r-2 border-l border-x-2 border-b-2 border-[#015ad9]">', '<div class="border-e-2 border-s border-x-2 border-b-2 border-[#015ad9]">', "borders"),
         ('<style>\n  .a { margin-left: 12px; padding-right: 1px; border-left-width: 2px; left: 0; text-align: right; }\n</style>',
          '<style>\n  .a { margin-inline-start: 12px; padding-inline-end: 1px; border-inline-start-width: 2px; inset-inline-start: 0; text-align: end; }\n</style>', "css"),
+        ('<div class="translate-x-4 rtl:-translate-x-4">', '<div class="translate-x-4 rtl:-translate-x-4">', "a slide with its rtl twin"),
         ('<div class="rtl:ml-2 ltr:mr-2 rtl:-translate-x-4">', '<div class="rtl:ml-2 ltr:mr-2 rtl:-translate-x-4">', "a deliberate rtl: or ltr: rule is kept"),
         ('<div class="rounded-lg rounded-md bg-left text-left-bar flex-row justify-start ms-2 pe-2 mx-2 px-2 left-to-right">', '<div class="rounded-lg rounded-md bg-left text-left-bar flex-row justify-start ms-2 pe-2 mx-2 px-2 left-to-right">', "nothing to fix"),
         ('<!-- ml-2 text-right -->\n// pl-1\n/* margin-left: 1px */', '<!-- ml-2 text-right -->\n// pl-1\n/* margin-left: 1px */', "comments are not read"),

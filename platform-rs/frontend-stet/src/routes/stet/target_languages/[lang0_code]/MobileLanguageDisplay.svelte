@@ -26,7 +26,7 @@
                 value={langCodeAndName}
                 class="checkbox-target checkbox-style"
               />
-              <span class="ps-1 text-xl text-[#33445C]">{getName(langCodeAndName)}</span>
+              <span class="ps-1 text-xl text-[#33445C]" dir="auto">{getName(langCodeAndName)}</span>
             </div>
           </div>
           <div class="ms-6 text-xl text-[#33445C]">{getCode(langCodeAndName)}</div>
@@ -49,7 +49,7 @@
                 value={langCodeAndName}
                 class="checkbox-target checkbox-style"
               />
-              <span class="ps-1 text-xl text-[#33445C]">{getName(langCodeAndName)}</span>
+              <span class="ps-1 text-xl text-[#33445C]" dir="auto">{getName(langCodeAndName)}</span>
             </div>
           </div>
           <div class="ms-6 text-xl text-[#33445C]">{getCode(langCodeAndName)}</div>

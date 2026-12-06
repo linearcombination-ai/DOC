@@ -54,7 +54,7 @@
                 value={bookCodeAndName}
                 class="checkbox-target checkbox-style"
               />
-              <span class="ps-1 text-xl text-[#33445C]">{getName(bookCodeAndName)}</span>
+              <span class="ps-1 text-xl text-[#33445C]" dir="auto">{getName(bookCodeAndName)}</span>
             </div>
             <span class="text-xl text-[#33445C]">{getCode(bookCodeAndName)}</span>
           </div>
@@ -92,7 +92,7 @@
                 value={bookCodeAndName}
                 class="checkbox-target checkbox-style"
               />
-              <span class="ps-1 text-xl text-[#33445C]">{getName(bookCodeAndName)}</span>
+              <span class="ps-1 text-xl text-[#33445C]" dir="auto">{getName(bookCodeAndName)}</span>
             </div>
             <span class="text-xl text-[#33445C]">{getCode(bookCodeAndName)}</span>
           </div>

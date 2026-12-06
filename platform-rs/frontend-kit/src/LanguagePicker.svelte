@@ -6,6 +6,7 @@
   import type { Readable } from 'svelte/store'
   import type { WebLanguage } from './l10n/createL10n'
   import { filterLanguages } from './l10n/filterLanguages'
+  import { directionOf } from './l10n/messages'
 
   export let languages: Readable<WebLanguage[]>
   export let language: Readable<string>
@@ -99,6 +100,7 @@
         class="picker-input rounded-md border border-[#E5E8EB] bg-white px-2 py-1 text-base text-[#33445c]"
         aria-label={label}
         title={label}
+        dir="auto"
         aria-expanded={listed}
         aria-controls="{id}-list"
         aria-autocomplete="list"
@@ -127,6 +129,7 @@
               class="picker-option cursor-pointer px-2 py-1 text-base text-[#33445c]"
               class:active={i === active}
               lang={code}
+              dir={directionOf(code)}
               on:click={() => choose(code)}
               on:mousemove={() => (active = i)}
               use:scrollIntoView={i === active}

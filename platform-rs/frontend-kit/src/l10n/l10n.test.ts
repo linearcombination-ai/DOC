@@ -504,4 +504,56 @@ describe('the search of the language picker', () => {
     expect(fold('  ÉCOLE ')).toBe('ecole')
     expect(fold('हिन्दी')).toBe('हिन्दी')
   })
+
+  it('folds the Arabic script: marks, tatweel, the forms of yeh, kaf, heh and alef, and the digits, so the same word typed on another keyboard is found', () => {
+    expect(fold('اُردُو')).toBe(fold('اردو')) // the API's national name of Urdu has every vowel mark
+    expect(fold('فارسی')).toBe(fold('فارسي')) // Persian yeh against Arabic yeh
+    expect(fold('کتاب')).toBe(fold('كتاب')) // Persian kaf against Arabic kaf
+    expect(fold('العربية')).toBe(fold('العربيه')) // teh marbuta typed as heh
+    expect(fold('الْعَرَبِيَّةُ')).toBe(fold('العربية')) // the vowel marks and the shadda
+    expect(fold('الـعـربية')).toBe(fold('العربية')) // tatweel
+    expect(fold('أحمد')).toBe(fold('احمد')) // alef with hamza, and with maddah or hamza below:
+    expect(fold('آب')).toBe(fold('اب'))
+    expect(fold('إسلام')).toBe(fold('اسلام'))
+    expect(fold('ہند')).toBe(fold('هند')) // Urdu heh
+    expect(fold('١٢٣')).toBe('123') // Arabic-Indic digits
+    expect(fold('۱۲۳')).toBe('123') // Persian and Urdu digits
+    expect(fold('اردو')).not.toBe(fold('فارسی')) // different words stay different
+    expect(fold('हिन्दी')).toBe('हिन्दी') // the other scripts are not touched
+  })
+
+  it('finds the Arabic-script languages by a name typed with or without marks, with either yeh or kaf, and by the English name and the code', () => {
+    const list = [
+      { code: 'en', name: 'English' },
+      { code: 'arb', name: 'العربية', english_name: 'Arabic (Standard)' },
+      { code: 'fa', name: 'فارسی', english_name: 'Persian (Farsi)' },
+      { code: 'ur', name: 'اردو', english_name: 'Urdu' },
+      { code: 'ur-deva', name: 'उर्दू', english_name: 'Urdu (Devanagari script)' }
+    ]
+    const found = (q: string) => filterLanguages(list, q, () => undefined).map((l) => l.code)
+    expect(found('اُردُو')).toEqual(['ur']) // the name with its marks
+    expect(found('اردو')).toEqual(['ur'])
+    expect(found('فارسي')).toEqual(['fa']) // an Arabic keyboard
+    expect(found('فارسی')).toEqual(['fa'])
+    expect(found('العربيه')).toEqual(['arb'])
+    expect(found('عربي')).toEqual(['arb'])
+    expect(found('standard')).toEqual(['arb'])
+    expect(found('farsi')).toEqual(['fa'])
+    expect(found('urdu')).toEqual(['ur', 'ur-deva']) // both Urdus: the Devanagari one by its English name
+    expect(found('ur')).toEqual(['ur', 'ur-deva'])
+    expect(found('उर्दू')).toEqual(['ur-deva'])
+  })
+})
+
+describe('isolates around a placeholder (decision G8: a right-to-left draft may write <U+2068>{label}<U+2069> so a number or a name from the data cannot reorder the sentence)', () => {
+  const FSI = '\u2068'
+  const PDI = '\u2069'
+  it('are text for the formatter: the value is put between them, the placeholder name is still found, plurals inside are unharmed', () => {
+    const messages = { a: `${FSI}{label}${PDI}: ${FSI}{count}${PDI}`, b: `${FSI}{count, plural, =0 {لا شيء} one {#} other {#}}${PDI}` }
+    const t = translator({ a: '{label}: {count}', b: '{count, plural, =0 {none} one {#} other {#}}' }, messages, 'arb')
+    expect(t('a', { label: 'DOC', count: 3 })).toBe(`${FSI}DOC${PDI}: ${FSI}3${PDI}`)
+    expect(t('b', { count: 0 })).toBe(`${FSI}لا شيء${PDI}`)
+    // a message the formatter could not fill falls back to English, as for any other message: the isolates did not change the placeholder set
+    expect(translator({ a: '{label}: {count}' }, { a: `${FSI}{lable}${PDI}` }, 'arb')('a', { label: 'x', count: 1 })).toBe('x: 1')
+  })
 })

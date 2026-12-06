@@ -7,7 +7,7 @@ use std::collections::{BTreeMap, BTreeSet};
 use std::fs;
 use std::path::{Path, PathBuf};
 
-use doc_l10n::{source_hash, web_drafts, Approval, Message, WebStore, EN_JSON, WEB_AREAS, WEB_EN};
+use doc_l10n::{source_hash, web_drafts, Approval, Arg, Message, WebStore, EN_JSON, WEB_AREAS, WEB_EN};
 
 /// The languages that have web drafts: read from the directories (`build.rs` carries the same list), so a batch of languages adds files only. Every area must hold the same set.
 fn draft_languages() -> Vec<String> {
@@ -417,4 +417,27 @@ fn regex_lite_calls() -> impl Fn(&str) -> Vec<(usize, String)> {
         }
         out
     }
+}
+
+/// Decision G8 of the right-to-left plan: a right-to-left draft may wrap each placeholder in the Unicode isolates U+2068 and U+2069 (`<U+2068>{label}<U+2069>`), so a number or a name from the
+/// data cannot reorder the sentence around it. The gate that reads a draft compares the placeholder *names* of the ICU syntax tree with the English message's, and the isolates are
+/// plain text to it: this pins that they change neither the names (a draft with isolates is readable) nor the formatted text (the value sits between them), for the
+/// plural form too, in the Arabic plural locale.
+#[test]
+fn isolates_around_a_placeholder_leave_the_placeholders_and_the_formatting_alone() {
+    let sorted = |m: &Message| {
+        let mut names = m.placeholders().unwrap();
+        names.sort();
+        names
+    };
+    let english = Message::new("{label}: {count}");
+    let isolated = Message::new("\u{2068}{label}\u{2069}: \u{2068}{count}\u{2069}");
+    assert_eq!(sorted(&english), sorted(&isolated), "the isolates are text, not placeholders");
+    assert_eq!(isolated.format("arb", &[("label", Arg::Str("DOC")), ("count", Arg::Int(3))]).unwrap(), "\u{2068}DOC\u{2069}: \u{2068}3\u{2069}");
+
+    let plural_en = Message::new("{count, plural, =0 {none} one {# item} other {# items}}");
+    let plural_ar = Message::new("\u{2068}{count, plural, =0 {لا شيء} one {#} two {#} few {#} many {#} other {#}}\u{2069}");
+    assert_eq!(sorted(&plural_en), sorted(&plural_ar));
+    assert_eq!(plural_ar.format("arb", &[("count", Arg::Int(0))]).unwrap(), "\u{2068}لا شيء\u{2069}");
+    assert_eq!(plural_ar.format("arb", &[("count", Arg::Int(11))]).unwrap(), "\u{2068}11\u{2069}");
 }

@@ -36,7 +36,7 @@
     @apply transition-all duration-300 ease-in-out absolute top-1 start-1 w-5 h-5 bg-[#343434] rounded-full;
   }
   input[type='checkbox']:checked ~ .thumb {
-    @apply transform translate-x-4;
+    @apply transform translate-x-4 rtl:-translate-x-4;
   }
   input[type='checkbox']:checked ~ .track {
     @apply transform transition-colors;
