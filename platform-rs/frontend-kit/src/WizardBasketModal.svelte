@@ -49,8 +49,8 @@
           on:click={() => dialog.close()}
         >
           <div class="flex items-center">
-            <span class="ml-2"><CloseIcon /></span>
-            <span class="ml-2">{$t('common_close')}</span>
+            <span class="ms-2"><CloseIcon /></span>
+            <span class="ms-2">{$t('common_close')}</span>
           </div>
         </button>
       </div>

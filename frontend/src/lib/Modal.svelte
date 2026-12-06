@@ -23,7 +23,7 @@
               m-auto flex-col flex border-2
               border-[#e5e8eb] rounded-lg shadow-xl"
   >
-    <h3 class="font-bold text-xl text-[#33445C] ml-4 mt-4">{title}</h3>
+    <h3 class="font-bold text-xl text-[#33445C] ms-4 mt-4">{title}</h3>
     <div class="content">
       <slot name="body" />
     </div>
@@ -31,15 +31,15 @@
       <!-- svelte-ignore a11y-autofocus -->
       <button
         autofocus
-        class="rounded-md w-[115px] h-[48px] ml-4 mb-4 bg-white text-[#33445C]
+        class="rounded-md w-[115px] h-[48px] ms-4 mb-4 bg-white text-[#33445C]
                      text-xl font-medium leading-tight border-2
                      border-[#e5e8eb] transition
                      duration-150 ease-in-out"
         on:click={() => dialog.close()}
       >
         <div class="flex items-center">
-          <span class="ml-2"><CloseIcon /></span>
-          <span class="ml-2">{$t('common_close')}</span>
+          <span class="ms-2"><CloseIcon /></span>
+          <span class="ms-2">{$t('common_close')}</span>
         </div>
       </button>
     </div>
