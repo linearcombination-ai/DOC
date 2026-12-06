@@ -1035,7 +1035,8 @@ jobs:
       - name: draft, right to left on the three apps (a stubbed Arabic language, no Arabic file is served) at 360, 640 and 1200 px, with screenshots
         run: |
           set +e
-          mkdir -p -m 0777 e2e-results/rtl-screenshots
+          mkdir -p e2e-results/rtl-screenshots
+          chmod 0777 e2e-results/rtl-screenshots
           docker run --rm --network host --ipc host -e CI=true -e EXPECT_APPROVAL=draft -e RTL_SHOTS_DIR=/results/rtl-screenshots -e PLAYWRIGHT_JUNIT_OUTPUT_NAME=/results/junit-rtl.xml -v "$PWD/e2e-results:/results" -v "$PWD/platform-rs/e2e-ui:/app/tests/rs:ro" wycliffeassociates/doc-ui-tests:local \
             sh -c 'exec npx playwright test --reporter=list,junit rtl_web_test' 2>&1 | tee ci-out/playwright-rtl.txt
           code=${PIPESTATUS[0]}
