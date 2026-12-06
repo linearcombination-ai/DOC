@@ -60,10 +60,17 @@ export function translator<Id extends string>(english: Record<Id, string>, serve
 
 // ---------------------------------------------------------------- which language, which direction
 
-const RTL_LANGUAGES = new Set(['ar', 'arc', 'ckb', 'dv', 'fa', 'he', 'ks', 'ku', 'ps', 'sd', 'ug', 'ur', 'yi'])
+/**
+ * Languages written right to left. The ISO 639-3 codes of Arabic-script languages are listed too (`arb` is the code the language API and our gateway set use for Standard
+ * Arabic; `pes`, `prs`, `pbt`, `pnb`, `apd`, `ary`, `arz` are the Persian, Dari, Pashto, Punjabi (Shahmukhi) and Arabic-variety codes of the API): they are three letters,
+ * so only this set, never a script subtag, tells them apart from a left-to-right language. A tag with a script subtag (`ur-Deva`) is decided by the script, not by this set.
+ */
+const RTL_LANGUAGES = new Set([
+  'ar', 'arb', 'arc', 'apd', 'ary', 'arz', 'ckb', 'dv', 'fa', 'he', 'ks', 'ku', 'pbt', 'pes', 'pnb', 'prs', 'ps', 'sd', 'ug', 'ur', 'yi'
+])
 const RTL_SCRIPTS = new Set(['arab', 'hebr', 'thaa', 'syrc', 'adlm', 'nkoo', 'rohg'])
 
-/** `ltr` or `rtl` for a language tag: the script subtag decides when there is one, else the language. All six test languages are left to right. */
+/** `ltr` or `rtl` for a language tag: the script subtag decides when there is one, else the language. */
 export function directionOf(tag: string): 'ltr' | 'rtl' {
   const parts = tag.toLowerCase().replace(/_/g, '-').split('-')
   const script = parts.slice(1).find((p) => p.length === 4)

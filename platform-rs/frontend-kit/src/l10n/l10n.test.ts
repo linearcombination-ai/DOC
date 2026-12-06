@@ -1,5 +1,8 @@
 // The message loader of the kit (run by `npm run test:unit` in frontend-stet, whose vitest config includes the kit): per-string fallback, ICU plurals and
 // placeholders, the real catalog files of the Rust crate doc-l10n, the choice of a language, the stored choice, <html lang dir>, a change without a reload.
+import { readFileSync } from 'node:fs'
+import { dirname, resolve } from 'node:path'
+import { fileURLToPath } from 'node:url'
 import { describe, expect, it } from 'vitest'
 import { get } from 'svelte/store'
 import { createL10n } from './createL10n'
@@ -147,6 +150,31 @@ describe('which language', () => {
     expect(['en', 'es-419', 'fr', 'hi', 'id', 'ne', 'nl'].map(directionOf)).toEqual(Array(7).fill('ltr'))
     expect(['ar', 'fa', 'he', 'ur', 'ps-AF', 'pa-Arab', 'ku-Arab'].map(directionOf)).toEqual(Array(7).fill('rtl'))
     expect(directionOf('ur-Latn')).toBe('ltr')
+    expect(directionOf('ur-deva')).toBe('ltr') // the script wins over the language
+  })
+  it('reads the three-letter ISO 639-3 codes of Arabic-script languages as right to left (arb is what the API and our gateway set call Standard Arabic)', () => {
+    expect(['arb', 'ARB', 'pes', 'prs', 'pbt', 'pnb', 'apd', 'ary', 'arz', 'arb-Arab', 'ar-x-dcv'].map(directionOf)).toEqual(Array(11).fill('rtl'))
+    expect(['arb-Latn', 'nl', 'es-419', 'zh', 'plt', 'pa', 'hy', 'ilo'].map(directionOf)).toEqual(Array(8).fill('ltr'))
+  })
+  it('serves the direction the language API flags for every language of the gateway set (the set the resolver reads: the flag file plus members_added), except a reviewed override', () => {
+    // `direction` of the API is wrong for some Arabic-script codes (`pes` is flagged ltr and is Persian). A language the API flags wrongly goes in this list with the reviewed
+    // direction and the reason; the list is checked both ways: an entry the flag file does not contradict is stale and fails, a disagreement not listed fails.
+    const reviewedOverrides: Readonly<Record<string, { direction: 'ltr' | 'rtl'; reason: string }>> = {}
+    const catalog = resolve(dirname(fileURLToPath(import.meta.url)), '../../../crates/doc-l10n/catalog')
+    const flags = JSON.parse(readFileSync(resolve(catalog, 'gateway_flags.json'), 'utf8')).flags as Record<string, { direction: 'ltr' | 'rtl' }>
+    const added = Object.keys(JSON.parse(readFileSync(resolve(catalog, 'gateway_aliases.json'), 'utf8')).members_added as Record<string, string>)
+    const served = [...new Set([...Object.keys(flags), ...added])].sort()
+    expect(served.length).toBeGreaterThanOrEqual(38)
+    const unreviewed: string[] = []
+    for (const code of served) {
+      const api = flags[code]?.direction ?? 'ltr' // a member the API does not flag (nl) is left to right
+      const override = reviewedOverrides[code]
+      if (override && override.direction === api) unreviewed.push(`${code}: stale override (the API already says ${api})`)
+      const wanted = override?.direction ?? api
+      if (directionOf(code) !== wanted) unreviewed.push(`${code}: served ${directionOf(code)}, ${override ? 'reviewed' : 'the API flags'} ${wanted}`)
+    }
+    expect(unreviewed).toEqual([])
+    expect(served.filter((c) => directionOf(c) === 'rtl')).toEqual(['arb', 'fa', 'ur'])
   })
 })
 
