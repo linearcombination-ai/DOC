@@ -1,9 +1,9 @@
 //! Port of python/docx/base_docx.py: the starting document (front matter, license, header and footer parts), written from scratch.
-use doc_look::docx::{numbering_xml, styles_xml, tw};
+use doc_look::docx::{numbering_xml, styles_xml_for, tw};
 use doc_look::table::Look;
 use doc_look::{IMAGE1_PNG, IMAGE2_PNG};
 
-use crate::script;
+use crate::script::{self, LabelLang};
 
 pub const W: &str = r#"xmlns:w="http://schemas.openxmlformats.org/wordprocessingml/2006/main" xmlns:r="http://schemas.openxmlformats.org/officeDocument/2006/relationships" xmlns:wp="http://schemas.openxmlformats.org/drawingml/2006/wordprocessingDrawing""#;
 const REL: &str = "http://schemas.openxmlformats.org/officeDocument/2006/relationships";
@@ -55,10 +55,15 @@ fn anchored_logo(rid: &str, docpr_id: i64) -> String {
 /// A run of plain text, or one run per piece when the text has a script the Latin face lacks (`script.rs`): each such run names a face Word has for it. Latin,
 /// Greek and Cyrillic text is the one run `<w:r><w:t xml:space="preserve">..</w:t></w:r>` as it always was.
 pub fn plain_runs(text: &str) -> String {
+    plain_runs_in(text, None)
+}
+
+/// [`plain_runs`] for a document with a label language: Arabic-script pieces carry the language's face and `w:lang` ([`script::segments_in`]).
+pub fn plain_runs_in(text: &str, label: Option<&'static LabelLang>) -> String {
     if text.is_empty() {
         return r#"<w:r><w:t xml:space="preserve"></w:t></w:r>"#.to_string();
     }
-    script::segments(text)
+    script::segments_in(text, label)
         .into_iter()
         .map(|seg| {
             let inner = script::rpr_inner("", "", seg.script);
@@ -69,10 +74,31 @@ pub fn plain_runs(text: &str) -> String {
 }
 
 pub fn para(style: &str, text: &str, extra_ppr: &str, runs: Option<&str>) -> String {
-    let ppr = format!(r#"<w:pPr><w:pStyle w:val="{style}"/>{extra_ppr}</w:pPr>"#);
+    para_in(style, text, extra_ppr, runs, None)
+}
+
+/// The paragraph property that makes a paragraph right to left (`w:bidi`). The schema puts it after `w:tabs` and before `w:spacing`, `w:ind` and `w:jc`, so it is written
+/// straight after `w:pStyle` (and `w:keepNext`, `w:numPr`), before a `w:jc`.
+pub const BIDI: &str = "<w:bidi/>";
+
+/// [`BIDI`] when the document has a right-to-left label language and the paragraph's text starts in a right-to-left script ([`script::starts_rtl`]), else nothing: a
+/// paragraph of any other document, or a left-to-right paragraph of this one, is written as before.
+pub fn bidi_for(text: &str, label: Option<&'static LabelLang>) -> &'static str {
+    if label.is_some() && script::starts_rtl(text) {
+        BIDI
+    } else {
+        ""
+    }
+}
+
+/// [`para`] for a document with a label language: the runs of `text` carry its face and `w:lang`, and a paragraph that starts right to left is `w:bidi` (`extra_ppr` is
+/// written after it: a `w:jc` follows `w:bidi` in the schema's order, the properties before it, `w:keepNext` and the like, are not given here).
+pub fn para_in(style: &str, text: &str, extra_ppr: &str, runs: Option<&str>, label: Option<&'static LabelLang>) -> String {
+    let bidi = if runs.is_none() { bidi_for(text, label) } else { "" };
+    let ppr = format!(r#"<w:pPr><w:pStyle w:val="{style}"/>{bidi}{extra_ppr}</w:pPr>"#);
     let body = match runs {
         Some(r) => r.to_string(),
-        None if !text.is_empty() => plain_runs(text),
+        None if !text.is_empty() => plain_runs_in(text, label),
         None => String::new(),
     };
     format!("<w:p>{ppr}{body}</w:p>")
@@ -96,9 +122,9 @@ pub fn sect(look: &Look, cover: bool, header: &str, footer: &str, continuous: bo
     )
 }
 
-fn document_xml(look: &Look, title1: &str, title2: &str, title3: &str, year: i32) -> String {
+fn document_xml(look: &Look, title1: &str, title2: &str, title3: &str, year: i32, label: Option<&'static LabelLang>) -> String {
     // the language strings are all Title paragraphs (the second looks like the first); an empty one is an empty Subtitle paragraph
-    let mut body: Vec<String> = [title1, title2, title3].iter().map(|t| if t.is_empty() { para("Subtitle", "", "", None) } else { para("Title", t, "", None) }).collect();
+    let mut body: Vec<String> = [title1, title2, title3].iter().map(|t| if t.is_empty() { para("Subtitle", "", "", None) } else { para_in("Title", t, "", None, label) }).collect();
     body.push(para("Subtitle", "", "", None));
     body.push(para("Subtitle", "", "", None));
     for _ in 0..3 {
@@ -127,9 +153,15 @@ fn hdr(tag: &str, content: &str) -> String {
 
 /// The running header paragraph "Book [tab] resource [tab] chapter". The resource is static text, one header part per resource title (a section per resource run).
 pub fn running_header(book: &str, resource: &str) -> String {
+    running_header_in(book, resource, None)
+}
+
+/// [`running_header`] for a document with a label language: Arabic-script text carries the language's face and `w:lang`. The paragraph itself stays left to right (its
+/// tab stops are physical: where the book name goes in a right-to-left document is a decision for the content step).
+pub fn running_header_in(book: &str, resource: &str, label: Option<&'static LabelLang>) -> String {
     let tab = "<w:r><w:tab/></w:r>";
-    let name = if resource.is_empty() { String::new() } else { plain_runs(resource) };
-    let runs = format!(r#"{}{tab}{name}{tab}{}"#, plain_runs(book), field(r#"STYLEREF  "ULB Chapter Number"  \* MERGEFORMAT"#, "1", ""));
+    let name = if resource.is_empty() { String::new() } else { plain_runs_in(resource, label) };
+    let runs = format!(r#"{}{tab}{name}{tab}{}"#, plain_runs_in(book, label), field(r#"STYLEREF  "ULB Chapter Number"  \* MERGEFORMAT"#, "1", ""));
     para("Header", "", "", Some(&runs))
 }
 
@@ -141,18 +173,28 @@ pub fn header_part(index: usize) -> String {
 /// The base parts in the order the Python writes them (name, bytes).
 /// `resource_books` is the book of the running header written for each resource title (parallel to `resource_titles`; a missing entry: `book`).
 pub fn build_base(look: &Look, title1: &str, title2: &str, title3: &str, book: &str, resource_titles: &[String], resource_books: &[String], year: i32, page_footer: Option<&str>) -> Vec<(String, Vec<u8>)> {
+    build_base_in(look, title1, title2, title3, book, resource_titles, resource_books, year, page_footer, None)
+}
+
+/// [`build_base`] for a document with a right-to-left label language ([`script::label_language`]): the title page, the running headers and the footer name its Arabic-script
+/// face and `w:lang`, a title or footer paragraph that starts right to left is `w:bidi`, and the styles' default bidi language is the language's. With `None` it is
+/// [`build_base`], byte for byte.
+#[allow(clippy::too_many_arguments)]
+pub fn build_base_in(look: &Look, title1: &str, title2: &str, title3: &str, book: &str, resource_titles: &[String], resource_books: &[String], year: i32, page_footer: Option<&str>, label: Option<&'static LabelLang>) -> Vec<(String, Vec<u8>)> {
     // "Page n of N" from the footer text (the catalog message, its counters marked): the words as script-aware runs, the counters as fields. The English text gives the
     // runs this writer has always written ("Page ", the field, " of ", the field).
     let footer_text = page_footer.map_or_else(doc_look::css::english_footer, str::to_string);
     let footer_runs: String = doc_look::css::footer_parts(&footer_text)
         .into_iter()
         .map(|part| match part {
-            doc_look::css::FooterPart::Text(t) => plain_runs(&t),
+            doc_look::css::FooterPart::Text(t) => plain_runs_in(&t, label),
             doc_look::css::FooterPart::Page => field(r"PAGE  \* Arabic  \* MERGEFORMAT", "1", "<w:b/><w:bCs/>"),
             doc_look::css::FooterPart::Pages => field(r"NUMPAGES  \* Arabic  \* MERGEFORMAT", "1", "<w:b/><w:bCs/>"),
         })
         .collect();
-    let page_x_of_y = para("Footer", "", r#"<w:jc w:val="center"/>"#, Some(&format!("{}{footer_runs}", anchored_logo("rIdI2", 2))));
+    // the footer of a right-to-left label set is a right-to-left paragraph, so Word orders "Page n of N" (words and the two counters) from the right
+    let footer_ppr = format!("{}{}", bidi_for(&footer_text, label), r#"<w:jc w:val="center"/>"#);
+    let page_x_of_y = para("Footer", "", &footer_ppr, Some(&format!("{}{footer_runs}", anchored_logo("rIdI2", 2))));
     let x = |s: String| s.into_bytes();
     let header_overrides: String = (0..resource_titles.len()).map(|i| format!(r#"<Override PartName="/word/{}" ContentType="{CT}.header+xml"/>"#, header_part(i))).collect();
     let header_rels: String = (0..resource_titles.len()).map(|i| format!(r#"<Relationship Id="rIdHR{i}" Type="{REL}/header" Target="{}"/>"#, header_part(i))).collect();
@@ -163,19 +205,19 @@ pub fn build_base(look: &Look, title1: &str, title2: &str, title3: &str, book: &
         ("_rels/.rels".into(), x(format!(r#"{rels_head}<Relationship Id="rId1" Type="{REL}/officeDocument" Target="word/document.xml"/><Relationship Id="rId2" Type="http://schemas.openxmlformats.org/package/2006/relationships/metadata/core-properties" Target="docProps/core.xml"/></Relationships>"#))),
         ("docProps/core.xml".into(), x(format!(r#"{decl}<cp:coreProperties xmlns:cp="http://schemas.openxmlformats.org/package/2006/metadata/core-properties" xmlns:dc="http://purl.org/dc/elements/1.1/"><dc:title>DOC</dc:title><dc:creator>DOC</dc:creator><cp:lastModifiedBy>DOC</cp:lastModifiedBy></cp:coreProperties>"#))),
         ("word/_rels/document.xml.rels".into(), x(format!(r#"{rels_head}<Relationship Id="rIdS" Type="{REL}/styles" Target="styles.xml"/><Relationship Id="rIdN" Type="{REL}/numbering" Target="numbering.xml"/><Relationship Id="rIdT" Type="{REL}/settings" Target="settings.xml"/><Relationship Id="rIdH1" Type="{REL}/header" Target="header1.xml"/><Relationship Id="rIdH2" Type="{REL}/header" Target="header2.xml"/>{header_rels}<Relationship Id="rIdF1" Type="{REL}/footer" Target="footer1.xml"/><Relationship Id="rIdF2" Type="{REL}/footer" Target="footer2.xml"/><Relationship Id="rIdL1" Type="{REL}/hyperlink" Target="http://creativecommons.org/licenses/by-sa/4.0/" TargetMode="External"/><Relationship Id="rIdL2" Type="{REL}/hyperlink" Target="https://BibleInEveryLanguage.org" TargetMode="External"/><Relationship Id="rIdI1" Type="{REL}/image" Target="media/image1.png"/></Relationships>"#))),
-        ("word/document.xml".into(), x(document_xml(look, title1, title2, title3, year))),
-        ("word/styles.xml".into(), x(styles_xml(look))),
+        ("word/document.xml".into(), x(document_xml(look, title1, title2, title3, year, label))),
+        ("word/styles.xml".into(), x(styles_xml_for(look, label.map(|l| l.arabic.lang)))),
         ("word/numbering.xml".into(), x(numbering_xml())),
         ("word/settings.xml".into(), x(format!(r#"{decl}<w:settings {W}><w:defaultTabStop w:val="720"/></w:settings>"#))),
         ("word/header1.xml".into(), x(hdr("hdr", &para("Header", "", "", None)))),
-        ("word/header2.xml".into(), x(hdr("hdr", &running_header(book, "")))),
+        ("word/header2.xml".into(), x(hdr("hdr", &running_header_in(book, "", label)))),
         ("word/footer1.xml".into(), x(hdr("ftr", &para("Footer", "", r#"<w:jc w:val="center"/>"#, Some(&anchored_logo("rIdI3", 3)))))),
         ("word/_rels/footer1.xml.rels".into(), x(format!(r#"{rels_head}<Relationship Id="rIdI3" Type="{REL}/image" Target="media/image2.png"/></Relationships>"#))),
         ("word/footer2.xml".into(), x(hdr("ftr", &page_x_of_y))),
         ("word/_rels/footer2.xml.rels".into(), x(format!(r#"{rels_head}<Relationship Id="rIdI2" Type="{REL}/image" Target="media/image2.png"/></Relationships>"#))),
     ];
     for (i, title) in resource_titles.iter().enumerate() {
-        parts.push((format!("word/{}", header_part(i)), x(hdr("hdr", &running_header(resource_books.get(i).map_or(book, String::as_str), title)))));
+        parts.push((format!("word/{}", header_part(i)), x(hdr("hdr", &running_header_in(resource_books.get(i).map_or(book, String::as_str), title, label)))));
     }
     parts.push(("word/media/image1.png".into(), IMAGE1_PNG.to_vec()));
     parts.push(("word/media/image2.png".into(), IMAGE2_PNG.to_vec()));

@@ -11,16 +11,16 @@ use crate::model::JobError;
 use crate::runner::JobCtx;
 use crate::seam::{validate_docx_file, DocxJob, DocxResult, SeamReport};
 
-/// What the writer is given: the parts' `content` strings, each with its `book_name` ("" when it has none; a part without a string `content` is skipped,
-/// as the Python does).
-fn contents(job: &DocxJob) -> Result<Vec<(&str, &str)>, JobError> {
+/// What the writer is given: the parts' `content` strings, each with its `book_name` ("" when it has none) and its `is_rtl` (false when the key is absent or not a
+/// boolean); a part without a string `content` is skipped, as the Python does.
+fn contents(job: &DocxJob) -> Result<Vec<(&str, &str, bool)>, JobError> {
     let Some(list) = job.parts.as_array() else { return Err(JobError::permanent("docx_input_rejected", "parts: expected a list of objects")) };
     let mut out = Vec::with_capacity(list.len());
     for p in list {
         let Some(obj) = p.as_object() else { return Err(JobError::permanent("docx_input_rejected", "parts: expected a list of objects")) };
         if let Some(Value::String(c)) = obj.get("content") {
             let book = obj.get("book_name").and_then(Value::as_str).unwrap_or("");
-            out.push((c.as_str(), book));
+            out.push((c.as_str(), book, obj.get("is_rtl").and_then(Value::as_bool).unwrap_or(false)));
         }
     }
     Ok(out)
@@ -40,13 +40,21 @@ async fn build(job: &DocxJob) -> Result<(Vec<u8>, Vec<String>, usize), JobError>
 
 /// [`build`] with the writer given (the tests put a panicking one in).
 async fn build_with(job: &DocxJob, writer: fn(&Job) -> Result<(Vec<u8>, doc_docx::Built), DocxError>) -> Result<(Vec<u8>, Vec<String>, usize), JobError> {
-    let (book, t1, t2, year, footer) = (job.book_name.clone(), job.title1.clone(), job.title2.clone(), job.year, job.page_footer.clone());
+    let (book, t1, t2, year, footer, label) = (job.book_name.clone(), job.title1.clone(), job.title2.clone(), job.year, job.page_footer.clone(), job.label_lang.clone());
     // owned copies cross into the blocking thread; the writer itself borrows
-    let (owned, owned_books): (Vec<String>, Vec<String>) = contents(job)?.into_iter().map(|(c, b)| (c.to_string(), b.to_string())).unzip();
+    let mut owned: Vec<String> = Vec::new();
+    let mut owned_books: Vec<String> = Vec::new();
+    let mut rtl: Vec<bool> = Vec::new();
+    for (c, b, r) in contents(job)? {
+        owned.push(c.to_string());
+        owned_books.push(b.to_string());
+        rtl.push(r);
+    }
     let built = tokio::task::spawn_blocking(move || {
         let parts: Vec<&str> = owned.iter().map(String::as_str).collect();
         let books: Vec<&str> = owned_books.iter().map(String::as_str).collect();
-        writer(&Job { book: &book, title1: &t1, title2: &t2, year, parts: &parts, books: &books, page_footer: (!footer.is_empty()).then_some(footer.as_str()) }).map(|(bytes, b)| (bytes, b.warnings, b.paragraphs))
+        writer(&Job { book: &book, title1: &t1, title2: &t2, year, parts: &parts, books: &books, page_footer: (!footer.is_empty()).then_some(footer.as_str()), label_lang: (!label.is_empty()).then_some(label.as_str()), rtl: &rtl })
+            .map(|(bytes, b)| (bytes, b.warnings, b.paragraphs))
     })
     .await
     .map_err(|e| JobError::transient("docx_render_failed", format!("the docx writer panicked or was cancelled: {e}")))?;
@@ -88,7 +96,7 @@ mod tests {
     use serde_json::json;
 
     fn job(parts: Value) -> DocxJob {
-        DocxJob { version: 2, job_id: "t".into(), request_id: "r".into(), request_key: "k".into(), output_path: std::env::temp_dir().join("docx-core-unit.docx"), book_name: "Luke".into(), title1: "A".into(), title2: "B".into(), year: 2026, parts, page_footer: String::new() }
+        DocxJob { version: 2, job_id: "t".into(), request_id: "r".into(), request_key: "k".into(), output_path: std::env::temp_dir().join("docx-core-unit.docx"), book_name: "Luke".into(), title1: "A".into(), title2: "B".into(), year: 2026, parts, page_footer: String::new(), label_lang: String::new() }
     }
 
     #[tokio::test]

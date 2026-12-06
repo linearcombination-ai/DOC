@@ -32,6 +32,14 @@ pub struct Job<'a> {
     /// The page footer's text with its two counters marked (`doc_look::css::marked_footer` of the document's label set): the words and the order of "Page n of N".
     /// `None`: the English footer, as always before. The PDF in the docx's look is made from the same text, so the two match in every language.
     pub page_footer: Option<&'a str>,
+    /// The language whose words the label paragraphs are in (the title page, the running header's resource name, the footer): the label set's language code
+    /// (`arb`, `fa`, `ur`, `fr`...), any case. `None`: English, or the caller did not say: the writer then reads each run's script only, as it always did.
+    /// Only a right-to-left label language changes the file (see [`script::label_language`]); every other value writes the bytes `None` writes.
+    pub label_lang: Option<&'a str>,
+    /// Whether each part's text is right to left (the interleaver's `Part.is_rtl`, set from the heart language's direction), parallel to `parts`; a missing entry is
+    /// `false`, the empty slice is left to right throughout. The writer counts them ([`Built::rtl_parts`]); the paragraph and table direction of such a part is the
+    /// next step (content direction), not written yet, so a document of right-to-left content is still laid out left to right.
+    pub rtl: &'a [bool],
 }
 
 /// The finished package: its files in the order the Python writes them, and what the writer noticed.
@@ -42,6 +50,8 @@ pub struct Built {
     pub paragraphs: usize,
     pub sections: usize,
     pub header_parts: usize,
+    /// How many of the job's parts were flagged right to left (`Job::rtl`).
+    pub rtl_parts: usize,
     pub links_external: usize,
     pub links_internal: usize,
 }

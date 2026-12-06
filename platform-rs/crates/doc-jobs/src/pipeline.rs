@@ -144,6 +144,24 @@ pub fn footer_of(sets: &BTreeMap<String, LabelSet>, valid: &doc_request::request
     (!set.is_english()).then(|| doc_look::css::marked_footer(set))
 }
 
+/// The language code of the words the label paragraphs of the document are in: the first requested language's label set (the one the footer and the title page come
+/// from), lower case (`arb`, `fa`, `ur`, `fr`); `None` when those words are English. The Word writer reads it (`doc_docx::Job::label_lang`): only a right-to-left label
+/// language changes its output, every other value writes what `None` writes.
+pub fn label_lang_of(sets: &BTreeMap<String, LabelSet>, valid: &doc_request::request::ValidRequest) -> Option<String> {
+    let set = sets.get(valid.resources.first()?.lang_code.as_str())?;
+    (!set.is_english()).then(|| set.language.clone())
+}
+
+/// The direction of a language as the API's lookup gives it (`ltr`, `rtl`, any case): anything but `rtl` is left to right. This is what a heart language's resources are
+/// written in; it reaches the interleaver as the book's `lang_direction` and so the part's `is_rtl`.
+pub fn direction_of(api: &str) -> doc_model::model::Direction {
+    if api.trim().eq_ignore_ascii_case("rtl") {
+        doc_model::model::Direction::Rtl
+    } else {
+        doc_model::model::Direction::Ltr
+    }
+}
+
 /// The language of the PDF's `<html lang>`: Simplified Chinese (`zh-Hans`) when the first requested language's labels are Chinese or the first requested language is
 /// itself Chinese (a Chinese Bible with English labels), else `None`. Every other document gets no `lang` and no font rule, as before: its PDF is byte for byte what it was.
 pub fn document_lang(sets: &BTreeMap<String, LabelSet>, valid: &doc_request::request::ValidRequest) -> Option<&'static str> {
@@ -154,6 +172,14 @@ pub fn document_lang(sets: &BTreeMap<String, LabelSet>, valid: &doc_request::req
         return None; // Traditional (`zh-TW`, `zh-Hant`): its labels read `zh`, but its text is not drawn in Simplified forms
     }
     sets.get(first.lang_code.as_str()).and_then(|set| doc_look::html::han_lang(&set.language)).or_else(|| doc_look::html::han_lang(&first.lang_code))
+}
+
+/// The right-to-left language of the document's label set, as the PDF's `<html lang>` (`ar`, `fa` or `ur`; [`doc_look::html::rtl_label_language`]): the first requested
+/// language's label words (the footer and title page come from the same set) are Arabic, Persian or Urdu. `None` for every other document, whose PDF is then exactly what it was.
+/// Under the approval switch `required` the label words are English (drafts are hidden), so this is `None` too: no Arabic-script language is served until a draft is.
+pub fn document_rtl_lang(sets: &BTreeMap<String, LabelSet>, valid: &doc_request::request::ValidRequest) -> Option<&'static str> {
+    let first = valid.resources.first()?;
+    doc_look::html::rtl_label_language(&sets.get(first.lang_code.as_str())?.language)
 }
 
 fn is_text(path: &str) -> bool {
@@ -367,10 +393,16 @@ pub fn parse(p: &Prepared, infos: &[RepoInfo], readers_by_segment: &HashMap<Stri
             }
             let national = if localized.is_empty() { req.book.english_name().to_string() } else { localized };
             usfm_names.push((req.lang_code.clone(), book.to_lowercase(), national.clone()));
-            usfm_books.push(json!({
+            let mut book_json = json!({
                 "lang_code": req.lang_code, "lang_name": repo.lang_name, "book_code": book,
                 "national_book_name": national, "resource_type_name": rt_name, "resource_type": req.resource_type, "chapters": chapters
-            }));
+            });
+            // the heart language's direction, so the interleaver's part says `is_rtl`; written only when it is right to left (the key's default is left to right), so the books of
+            // every left-to-right language are the JSON they always were
+            if direction_of(&repo.direction).is_rtl() {
+                book_json["lang_direction"] = json!("rtl");
+            }
+            usfm_books.push(book_json);
         } else {
             if seen.insert(repo.segment.clone()) {
                 let files = reader.files();
@@ -389,7 +421,7 @@ pub fn parse(p: &Prepared, infos: &[RepoInfo], readers_by_segment: &HashMap<Stri
                 resource_type: req.resource_type.clone(),
                 resource_type_name: rt_name,
                 book_code: book.to_string(),
-                lang_direction: Default::default(),
+                lang_direction: direction_of(&repo.direction),
                 dir: repo.segment.clone(),
             });
         }
@@ -787,6 +819,7 @@ impl<C: Catalog, A: Acquirer, S: JobStore> DocPipeline<C, A, S> {
                 title2: title2.clone(),
                 year: self.cfg.clock.year(),
                 page_footer: footer_of(&labels, &p.valid).unwrap_or_default(),
+                label_lang: label_lang_of(&labels, &p.valid).unwrap_or_default(),
                 parts,
             };
             let report = self.stage(ctx, &key, "docx", Duration::from_secs(3600), crate::docx_core::run_core(&job, Some(ctx))).await?;
@@ -847,7 +880,8 @@ impl<C: Catalog, A: Acquirer, S: JobStore> DocPipeline<C, A, S> {
         let mut parts = out.parts;
         let book = document_book_name(&parts, &first_book_fallback(first));
         insert_verse_notices(&mut parts, &verse_notices(&labels, &p.valid, &out.empty_verse_langs));
-        Ok(LookData { parts, book, title1: out.title1, title2: out.title2, footer: footer_of(&labels, &p.valid), lang: document_lang(&labels, &p.valid), empty_verse_langs: out.empty_verse_langs })
+        let rtl_lang = document_rtl_lang(&labels, &p.valid);
+        Ok(LookData { parts, book, title1: out.title1, title2: out.title2, footer: footer_of(&labels, &p.valid), lang: document_lang(&labels, &p.valid).or(rtl_lang), rtl: rtl_lang.is_some(), empty_verse_langs: out.empty_verse_langs })
     }
 
     /// HTML to PDF with Prince or WeasyPrint; the PDF is placed under the request key.
@@ -863,8 +897,8 @@ impl<C: Catalog, A: Acquirer, S: JobStore> DocPipeline<C, A, S> {
         // the HTML the engine renders: the docx's look written here from the parts, or DOC's own HTML
         let src = match &look {
             Some(l) => {
-                let body: String = l.parts.as_array().map(|a| a.iter().filter_map(|p| p.get("content").and_then(Value::as_str)).collect()).unwrap_or_default();
-                let doc = doc_look::html::pdf_document_lang(&body, &l.book, &l.title1, &l.title2, year, l.footer.as_deref(), l.lang);
+                let body = look_body(&l.parts, l.rtl);
+                let doc = doc_look::html::pdf_document_dir(&body, &l.book, &l.title1, &l.title2, year, l.footer.as_deref(), l.lang, l.rtl);
                 let path = scratch.join("out.pdf.look.html");
                 tokio::fs::write(&path, doc.as_bytes()).await.map_err(|e| JobError::transient("scratch_io", format!("{}: {e}", path.display())))?;
                 if self.cfg.dump_parts {
@@ -899,6 +933,20 @@ impl<C: Catalog, A: Acquirer, S: JobStore> DocPipeline<C, A, S> {
     }
 }
 
+/// The body of the PDF in the docx's look: the parts' `content` in order, each put in a `div` that sets its direction when it is not the document's ([`doc_look::html::part_html`]:
+/// a left-to-right part of a left-to-right document is its own string, so the body of every document that has no right-to-left part is what it always was). The parts' `is_rtl` is the
+/// interleaver's flag, set from the heart language's direction.
+pub fn look_body(parts: &Value, document_rtl: bool) -> String {
+    let Some(list) = parts.as_array() else { return String::new() };
+    list.iter()
+        .filter_map(|p| {
+            let content = p.get("content").and_then(Value::as_str)?;
+            let rtl = p.get("is_rtl").and_then(Value::as_bool).unwrap_or(false);
+            Some(doc_look::html::part_html(content, rtl, document_rtl, p.get("lang").and_then(Value::as_str)))
+        })
+        .collect()
+}
+
 /// What the PDF in the docx's look is made from: the core's proposed-look parts (the very ones the docx is made from) and the strings around them.
 struct LookData {
     parts: Value,
@@ -907,8 +955,11 @@ struct LookData {
     title2: String,
     /// The page footer's text, counters marked (`None`: English, as always).
     footer: Option<String>,
-    /// The document's `<html lang>` ([`document_lang`]); `None` for every document that is not Simplified Chinese.
+    /// The document's `<html lang>` ([`document_lang`], else the right-to-left label language); `None` for every document that is neither Simplified Chinese nor labelled in
+    /// Arabic, Persian or Urdu.
     lang: Option<&'static str>,
+    /// The label set is right to left ([`document_rtl_lang`]): `<html dir="rtl">`.
+    rtl: bool,
     /// The languages the notice names (the findings file says so).
     empty_verse_langs: Vec<(String, String)>,
 }

@@ -93,6 +93,46 @@ pub fn look_css() -> String {
     .join("\n")
 }
 
+/// The class of the wrapper a right-to-left part of the PDF is put in (`<div class="rtl" dir="rtl">`): every rule of [`rtl_css`] is under it, so a document with no such part is
+/// untouched by it, and a left-to-right part inside a right-to-left document ([`LTR_PART_CLASS`]) keeps the look the table gives it.
+pub const RTL_PART_CLASS: &str = "rtl";
+/// The class of the wrapper of a left-to-right part in a document whose own direction is right to left (`<div class="ltr" dir="ltr">`).
+pub const LTR_PART_CLASS: &str = "ltr";
+
+/// The rules of a right-to-left document or part, to be written **after** [`style_css`] and [`look_css`] (only when the document has one: a left-to-right document is not given
+/// this sheet, so its stylesheet is byte for byte what it was). The look's physical rules say `margin-left`, `text-align: left`, a marker at `left: -0.25in` and a drop-cap
+/// chapter number floated left; under `div.rtl` each is mirrored (the margin and marker to the right, the alignment to the right, the number to the right). They are written
+/// as physical properties on purpose: Prince 16 reads `margin-inline-start`, but WeasyPrint (the fallback engine) does not read the logical properties, and a rule one engine
+/// ignores would make the two engines' PDFs differ. `text-indent` and the default `text-align: start` are direction-relative already and need nothing.
+pub fn rtl_css(p: &Look) -> String {
+    let under = |selector: &str| selector.split(',').map(|s| format!("div.{RTL_PART_CLASS} {}", s.trim())).collect::<Vec<_>>().join(", ");
+    let mut r: Vec<String> = Vec::new();
+    for s in p.styles {
+        let Some(selector) = s.css.filter(|c| !c.is_empty()) else { continue };
+        if s.kind != "paragraph" {
+            continue;
+        }
+        let mut d: Vec<String> = Vec::new();
+        if let Some(l) = s.left_in.filter(|l| *l != 0.0) {
+            d.push("margin-left: 0".to_string());
+            d.push(format!("margin-right: {l}in"));
+        }
+        match s.align {
+            Some("left") => d.push("text-align: right".to_string()),
+            Some("right") => d.push("text-align: left".to_string()),
+            _ => {}
+        }
+        if !d.is_empty() {
+            r.push(format!("{} {{ {}; }}", under(selector), d.join("; ")));
+        }
+    }
+    r.push(format!("div.{RTL_PART_CLASS} ol > li::before, div.{RTL_PART_CLASS} ul > li::before {{ left: auto; right: -0.25in; }}"));
+    r.push(format!("div.{RTL_PART_CLASS} p.ulb-chapter-num {{ float: right; margin-right: 0; margin-left: 0.05in; }}"));
+    // the license block is fixed English text: it stays left to right in a right-to-left document
+    r.push("html[dir=rtl] p.license, html[dir=rtl] p.license-pad { direction: ltr; text-align: left; }".to_string());
+    r.join("\n")
+}
+
 /// A CSS string literal (double quotes) for text.
 pub fn css_string(text: &str) -> String {
     format!("\"{}\"", text.replace('\\', "\\\\").replace('"', "\\\"").replace('\n', " "))

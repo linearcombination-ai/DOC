@@ -4,10 +4,10 @@
 //! written for and the anchors that are linked to), one relationship per distinct external URL, an empty bookmark where a linked id sits (the first holder of
 //! an id wins), and a link whose bookmark is not written is plain text plus a warning.
 
-use crate::base::{build_base, escape, sect, W};
+use crate::base::{bidi_for, build_base_in, escape, sect, W};
 use crate::error::DocxError;
 use crate::html::{tokenize, Tok};
-use crate::script;
+use crate::script::{self, LabelLang};
 use crate::{Built, Job};
 use doc_look::py_strip;
 use doc_look::table::LOOK;
@@ -118,6 +118,8 @@ pub struct Body {
     links_external: usize,
     /// the faces the text's non-Latin scripts name (`script.rs`), for the font table
     fonts: BTreeSet<&'static str>,
+    /// the right-to-left label language of the document (`Job::label_lang`), if it has one
+    label: Option<&'static LabelLang>,
 }
 
 #[derive(Clone, PartialEq)]
@@ -128,8 +130,8 @@ enum Kind {
 }
 
 impl Body {
-    fn new(known_ids: BTreeSet<String>, linked: Option<BTreeSet<String>>) -> Body {
-        Body { known_ids, linked, bookmark_id: 100, next_num_id: 20, ..Body::default() }
+    fn new(known_ids: BTreeSet<String>, linked: Option<BTreeSet<String>>, label: Option<&'static LabelLang>) -> Body {
+        Body { known_ids, linked, bookmark_id: 100, next_num_id: 20, label, ..Body::default() }
     }
 
     fn feed(&mut self, html: &str) {
@@ -272,7 +274,7 @@ impl Body {
             };
             let notice = self.cur.as_ref().is_some_and(|(t, c)| t == "p" && c == doc_look::html::VERSE_NOTICE_CLASS);
             // text of a script the Latin face lacks (Gujarati, Arabic, ...) is a run that names a face Word has for it; Latin, Greek and Cyrillic text is one run as before
-            for seg in script::segments(&text) {
+            for seg in script::segments_in(&text, self.label) {
                 if let Some(s) = seg.script {
                     self.fonts.insert(s.font);
                 }
@@ -315,6 +317,11 @@ impl Body {
             }
         };
         let mut ppr = format!(r#"<w:pStyle w:val="{style}"/>"#);
+        // the paragraphs that are words of the label set (a resource's title, the verse notice) are right to left when the document's label language is and the words start
+        // right to left; nothing else of the body is given a direction here (that is the content's step)
+        if self.label.is_some() && ((style == "Heading1" && cls == "resource-title") || cls == doc_look::html::VERSE_NOTICE_CLASS) {
+            ppr += bidi_for(&self.cur_text.concat(), self.label);
+        }
         if style == "UlbChapterNumber" {
             ppr += &format!("<w:keepNext/>{FRAME}");
         }
@@ -429,12 +436,13 @@ pub fn build(job: &Job) -> Result<Built, DocxError> {
         part_books.push(current);
     }
     // first pass: the ids a bookmark can be written for and the anchors that are linked to
-    let mut probe = Body::new(BTreeSet::new(), None);
+    let label = job.label_lang.and_then(script::label_language);
+    let mut probe = Body::new(BTreeSet::new(), None, label);
     for part in job.parts {
         probe.feed(part);
     }
     let linked: BTreeSet<String> = probe.anchors.intersection(&probe.written).cloned().collect();
-    let mut p = Body::new(probe.written, Some(linked));
+    let mut p = Body::new(probe.written, Some(linked), label);
     for (part, book) in job.parts.iter().zip(&part_books) {
         p.cur_book = (*book).to_string();
         p.feed(part);
@@ -460,10 +468,10 @@ pub fn build(job: &Job) -> Result<Built, DocxError> {
 
     let titles: Vec<String> = headers.iter().map(|(_, t)| t.clone()).collect();
     let books: Vec<String> = headers.iter().map(|(b, _)| b.clone()).collect();
-    let mut files = build_base(look, job.title1, job.title2, "", job.book, &titles, &books, job.year, job.page_footer);
+    let mut files = build_base_in(look, job.title1, job.title2, "", job.book, &titles, &books, job.year, job.page_footer, label);
     // the faces of the titles and running headers (the body's are in `p.fonts`)
     let mut fonts = p.fonts.clone();
-    fonts.extend(script::faces_of([job.title1, job.title2].into_iter().chain(titles.iter().map(String::as_str)).chain(books.iter().map(String::as_str)).chain([job.book]).chain(job.page_footer)));
+    fonts.extend(script::faces_of_in([job.title1, job.title2].into_iter().chain(titles.iter().map(String::as_str)).chain(books.iter().map(String::as_str)).chain([job.book]).chain(job.page_footer), label));
     let font_table = script::font_table(&fonts, W, DECL);
     for (name, data) in files.iter_mut() {
         let text = |d: &Vec<u8>| String::from_utf8(d.clone()).map_err(|e| DocxError::render(format!("{name} is not UTF-8: {e}")));
@@ -512,6 +520,7 @@ pub fn build(job: &Job) -> Result<Built, DocxError> {
         paragraphs: p.xml.len(),
         sections: labels.len(),
         header_parts: headers.len(),
+        rtl_parts: job.rtl.iter().take(job.parts.len()).filter(|r| **r).count(),
         links_external: p.links_external,
         links_internal: p.links_internal,
     })

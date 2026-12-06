@@ -73,6 +73,51 @@ pub const SCRIPTS: &[ScriptInfo] = &[
     info("Armenian", Ha, "Sylfaen", "Mshtakan", "hy-AM"),
 ];
 
+/// A right-to-left label language: the language whose words the label paragraphs of a document are in (`Job::label_lang`), and what that changes in the file.
+///
+/// All Arabic-script text shares one [`ScriptInfo`] ("Arabic": `Arial`, `ar-SA`) because the code points are shared; what differs between Arabic, Persian and Urdu is the
+/// language Word proofs and picks digit and kashida behaviour by (`w:lang w:bidi`), and for Urdu the face readers expect. A document with a label language of one of these
+/// names its Arabic-script runs with [`LabelLang::arabic`] instead of the table's "Arabic" row. **Only these three languages exist here**: every other label language
+/// (French, Chinese, Hindi, `ur-Deva`, ...) answers `None` from [`label_language`] and writes exactly what it always wrote.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub struct LabelLang {
+    /// The primary language subtag the entry answers to (`ar`; the catalog's `arb` and `ar-*` too, see [`label_language`]).
+    pub code: &'static str,
+    /// The Arabic-script row of the table for this language: the face, its macOS alternative and the `w:lang w:bidi` tag.
+    pub arabic: ScriptInfo,
+}
+
+/// Decision G3 (the plan `doc-rs-rtl-zh-plan`): **Urdu keeps the default face** (`Arial`, Naskh style) in Word until the captain has confirmed on a machine that Nastaliq
+/// (`Urdu Typesetting` on Windows, `Noto Nastaliq Urdu` on macOS) is there and reads well. The change is this one row (`font`, `mac_font`); the PDF names Nastaliq already
+/// (`doc_look::html`).
+pub const LABEL_LANGS: &[LabelLang] = &[
+    LabelLang { code: "ar", arabic: info("Arabic", Cs, "Arial", "Geeza Pro", "ar") },
+    LabelLang { code: "fa", arabic: info("Arabic", Cs, "Arial", "Geeza Pro", "fa-IR") },
+    LabelLang { code: "ur", arabic: info("Arabic", Cs, "Arial", "Geeza Pro", "ur-PK") },
+];
+
+/// The right-to-left label language of a language code (`arb`, `ar`, `ar-EG`, `fa`, `fa-IR`, `ur`, `ur-PK`, `ur_arab`; any case), or `None` for every other code, including an
+/// empty one and a tag in another script (`ur-Deva`, `fa-Latn`: those are written left to right).
+pub fn label_language(code: &str) -> Option<&'static LabelLang> {
+    // one rule for the Word writer and the PDF (`doc_look::html::rtl_label_language`), so the two outputs of a document agree on which language it is in
+    let primary = doc_look::html::rtl_label_language(code)?;
+    LABEL_LANGS.iter().find(|l| l.code == primary)
+}
+
+/// The script row the runs of `s` are written with when the document has a label language: the language's own row for Arabic-script text, `s` itself for everything else.
+pub fn for_label(s: &'static ScriptInfo, label: Option<&'static LabelLang>) -> &'static ScriptInfo {
+    match label {
+        Some(l) if s.name == "Arabic" => &l.arabic,
+        _ => s,
+    }
+}
+
+/// Whether a paragraph of `text` is right to left by the first strong character (the rule of Unicode's bidi algorithm for a paragraph with no direction set): its first
+/// letter is in a right-to-left script. Digits, punctuation and spaces before it do not count; text with no letter is not.
+pub fn starts_rtl(text: &str) -> bool {
+    text.chars().find(|c| c.is_alphabetic()).and_then(script_of).is_some_and(is_rtl)
+}
+
 fn by_name(name: &str) -> Option<&'static ScriptInfo> {
     SCRIPTS.iter().find(|s| s.name == name)
 }
@@ -199,9 +244,26 @@ pub fn rpr_inner(before: &str, after: &str, script: Option<&ScriptInfo>) -> Stri
     }
 }
 
+/// [`segments`] for a document with a label language: an Arabic-script piece carries the label language's row ([`for_label`]), so its run names that language's face and
+/// `w:lang`. With `None` it is [`segments`] exactly.
+pub fn segments_in<'a>(text: &'a str, label: Option<&'static LabelLang>) -> Vec<Segment<'a>> {
+    let mut out = segments(text);
+    if label.is_some() {
+        for seg in &mut out {
+            seg.script = seg.script.map(|s| for_label(s, label));
+        }
+    }
+    out
+}
+
 /// The faces the pieces of these texts need, for the font table.
 pub fn faces_of<'a>(texts: impl IntoIterator<Item = &'a str>) -> BTreeSet<&'static str> {
-    texts.into_iter().flat_map(segments).filter_map(|s| s.script.map(|i| i.font)).collect()
+    faces_of_in(texts, None)
+}
+
+/// [`faces_of`] for a document with a label language (its Arabic-script face, [`segments_in`]).
+pub fn faces_of_in<'a>(texts: impl IntoIterator<Item = &'a str>, label: Option<&'static LabelLang>) -> BTreeSet<&'static str> {
+    texts.into_iter().flat_map(|t| segments_in(t, label)).filter_map(|s| s.script.map(|i| i.font)).collect()
 }
 
 /// The font table (`word/fontTable.xml`) for the faces a document names: each face with the macOS face for it as `w:altName`, so Word on a machine without the face

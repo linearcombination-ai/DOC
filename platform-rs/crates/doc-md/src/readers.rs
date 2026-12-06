@@ -496,7 +496,7 @@ fn bc_book(cx: &Ctx<'_>, dto: &Dto) -> Res<BcBook> {
         book_code: BookCode::parse(book).ok_or_else(|| PyError::new("KeyError", format!("'{book}'")))?,
         resource_type_name: dto.resource_type_name.clone(),
         resource_type: dto.resource_type.clone(),
-        lang_direction: Direction::Ltr,
+        lang_direction: dto.lang_direction,
         book_intro,
         chapters: Chapters(chapters),
     })

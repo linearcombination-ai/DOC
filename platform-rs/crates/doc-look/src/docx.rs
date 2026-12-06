@@ -119,10 +119,17 @@ fn rpr(s: &Style) -> String {
 }
 
 pub fn styles_xml(p: &Look) -> String {
+    styles_xml_for(p, None)
+}
+
+/// `styles.xml` for a document whose complex-script language is `bidi_lang` (`w:lang w:bidi` of the document defaults: `fa-IR`, `ur-PK`, `ar`), so text typed or pasted into
+/// it and every run with no language of its own is that language's. `None` writes the table's default (`ar-SA`), exactly [`styles_xml`].
+pub fn styles_xml_for(p: &Look, bidi_lang: Option<&str>) -> String {
+    let bidi = bidi_lang.unwrap_or("ar-SA").replace('&', "&amp;").replace('"', "&quot;").replace('<', "&lt;");
     let w = r#"xmlns:w="http://schemas.openxmlformats.org/wordprocessingml/2006/main""#;
     let mut out = format!(r#"<?xml version="1.0" encoding="UTF-8" standalone="yes"?><w:styles {w}>"#);
     out += &format!(
-        r#"<w:docDefaults><w:rPrDefault><w:rPr><w:rFonts w:ascii="{f}" w:hAnsi="{f}" w:eastAsia="{f}" w:cs="{f}"/><w:sz w:val="{sz}"/><w:szCs w:val="{sz}"/><w:lang w:val="en-US" w:eastAsia="en-US" w:bidi="ar-SA"/></w:rPr></w:rPrDefault><w:pPrDefault><w:pPr><w:spacing w:after="{after}" w:line="{line}" w:lineRule="auto"/></w:pPr></w:pPrDefault></w:docDefaults>"#,
+        r#"<w:docDefaults><w:rPrDefault><w:rPr><w:rFonts w:ascii="{f}" w:hAnsi="{f}" w:eastAsia="{f}" w:cs="{f}"/><w:sz w:val="{sz}"/><w:szCs w:val="{sz}"/><w:lang w:val="en-US" w:eastAsia="en-US" w:bidi="{bidi}"/></w:rPr></w:rPrDefault><w:pPrDefault><w:pPr><w:spacing w:after="{after}" w:line="{line}" w:lineRule="auto"/></w:pPr></w:pPrDefault></w:docDefaults>"#,
         f = p.font,
         sz = hp(p.size_pt),
         after = round(p.after_pt * 20.0),

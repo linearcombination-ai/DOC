@@ -1,0 +1,124 @@
+#![allow(clippy::unwrap_used, clippy::expect_used, clippy::panic)]
+//! Step B0 and B1 of the right-to-left groundwork: the writer is given the label language and each part's direction. Left-to-right output is byte for byte what it was; a
+//! right-to-left label language (Arabic, Persian, Urdu) names its own `w:lang`, makes its label paragraphs `w:bidi` and the footer ordered from the right. Sample strings only
+//! (no catalog draft of any Arabic-script language exists). Not opened in Word: the markup is checked against the schema's element order here, the look in Word is a hand test.
+
+use doc_docx::script::{label_language, starts_rtl};
+use doc_docx::{build_docx, Job};
+
+const FA_TITLE: &str = "فارسی: یادداشت‌های ترجمه";
+const FA_FOOTER: &str = "صفحه \u{1} از \u{2}";
+
+fn build(label: Option<&str>, rtl: &[bool], parts: &[&str], title: &str, footer: Option<&str>) -> Vec<(String, String)> {
+    let (zip, _) = build_docx(&Job { book: "Jude", title1: title, title2: "", year: 2026, parts, books: &[], page_footer: footer, label_lang: label, rtl }).unwrap();
+    let mut z = zip::ZipArchive::new(std::io::Cursor::new(zip)).unwrap();
+    let mut out = Vec::new();
+    for i in 0..z.len() {
+        let mut f = z.by_index(i).unwrap();
+        let mut b = Vec::new();
+        std::io::Read::read_to_end(&mut f, &mut b).unwrap();
+        out.push((f.name().map(|n| n.to_string()).expect("name"), String::from_utf8_lossy(&b).to_string()));
+    }
+    out
+}
+
+fn part<'a>(files: &'a [(String, String)], name: &str) -> &'a str {
+    &files.iter().find(|f| f.0 == name).unwrap_or_else(|| panic!("no {name}")).1
+}
+
+const BODY: &[&str] = &[r#"<h1 class="resource-title">یادداشت‌ها</h1><p class="ulb-text">سلام hello 12</p><p class="verse-notice">این زبان متن آیه ندارد.</p><h1 class="resource-title">Notes</h1>"#];
+
+#[test]
+fn left_to_right_output_is_byte_for_byte_the_same_whatever_label_language_or_direction_flag() {
+    for title in ["Luke (English): Notes", FA_TITLE] {
+        let base = build(None, &[], BODY, title, None);
+        for label in ["en", "fr", "zh", "hi", "ur-Deva", "fa-Latn", "xx", ""] {
+            assert_eq!(build(Some(label), &[], BODY, title, None), base, "{label:?} {title}");
+        }
+        // the per-part flag is carried and counted, never written (the content direction is the next step)
+        assert_eq!(build(None, &[true], BODY, title, None), base);
+        assert_eq!(build(None, &[false, true, true], BODY, title, None), base);
+    }
+}
+
+#[test]
+fn the_part_flags_are_counted() {
+    let (_, built) = build_docx(&Job { book: "J", title1: "", title2: "", year: 2026, parts: &["<p>a</p>", "<p>b</p>", "<p>c</p>"], books: &[], page_footer: None, label_lang: None, rtl: &[true, false, true, true] }).unwrap();
+    assert_eq!(built.rtl_parts, 2, "the flags beyond the parts are ignored");
+}
+
+#[test]
+fn the_label_languages_are_arabic_persian_and_urdu_and_only_in_arabic_script() {
+    for (code, tag) in [("arb", "ar"), ("ar", "ar"), ("ar-EG", "ar"), ("AR_sa", "ar"), ("fa", "fa-IR"), ("fa-IR", "fa-IR"), ("ur", "ur-PK"), ("ur-PK", "ur-PK"), ("ur-Arab", "ur-PK")] {
+        assert_eq!(label_language(code).map(|l| l.arabic.lang), Some(tag), "{code}");
+    }
+    for no in ["en", "fr", "zh", "he", "ur-Deva", "fa-Latn", "pes", "ckb", "", "arbx"] {
+        assert!(label_language(no).is_none(), "{no}");
+    }
+    // Urdu keeps the default face in Word (decision G3): Arial, as Arabic and Persian
+    for c in ["arb", "fa", "ur"] {
+        assert_eq!(label_language(c).unwrap().arabic.font, "Arial", "{c}");
+    }
+}
+
+#[test]
+fn a_paragraph_starts_right_to_left_by_its_first_letter() {
+    assert!(starts_rtl(FA_TITLE));
+    assert!(starts_rtl("12. سلام"));
+    assert!(starts_rtl("\u{1} صفحه"));
+    assert!(!starts_rtl("Luke: فارسی"));
+    assert!(!starts_rtl("12 — 3"));
+    assert!(!starts_rtl(""));
+    assert!(!starts_rtl("日本語"));
+}
+
+#[test]
+fn each_language_names_its_own_w_lang_in_runs_and_in_the_style_defaults() {
+    for (label, tag) in [("arb", "ar"), ("fa", "fa-IR"), ("ur", "ur-PK")] {
+        let f = build(Some(label), &[], BODY, FA_TITLE, Some(FA_FOOTER));
+        let doc = part(&f, "word/document.xml");
+        assert!(doc.contains(&format!(r#"<w:lang w:bidi="{tag}"/>"#)), "{label}");
+        assert!(!doc.contains(r#"w:bidi="ar-SA""#), "{label}: no run keeps the generic tag");
+        assert!(part(&f, "word/styles.xml").contains(&format!(r#"w:bidi="{tag}"/></w:rPr></w:rPrDefault>"#)), "{label}");
+        assert!(part(&f, "word/footer2.xml").contains(&format!(r#"w:bidi="{tag}""#)), "{label}");
+        // the face is in the font table with its macOS alternative
+        assert!(part(&f, "word/fontTable.xml").contains(r#"<w:font w:name="Arial"><w:altName w:val="Geeza Pro"/></w:font>"#));
+    }
+    // no label language: the generic tag, as before
+    let f = build(None, &[], BODY, FA_TITLE, Some(FA_FOOTER));
+    assert!(part(&f, "word/document.xml").contains(r#"<w:lang w:bidi="ar-SA"/>"#));
+}
+
+#[test]
+fn label_paragraphs_that_start_right_to_left_are_bidi_in_the_schemas_order_and_content_is_not() {
+    let f = build(Some("fa"), &[true], BODY, FA_TITLE, Some(FA_FOOTER));
+    let doc = part(&f, "word/document.xml");
+    // the title page paragraph and the resource title, the notice: bidi straight after the style
+    assert!(doc.contains(r#"<w:pPr><w:pStyle w:val="Title"/><w:bidi/></w:pPr>"#), "{doc}");
+    assert!(doc.contains(r#"<w:pPr><w:pStyle w:val="Heading1"/><w:bidi/></w:pPr>"#));
+    assert!(doc.contains(r#"<w:pPr><w:pStyle w:val="Normal"/><w:bidi/>"#), "the notice (a section ends there, so more follows)");
+    // the English resource title of the same document and the verse text are not bidi (content direction is not written in this step), nor the license block
+    assert_eq!(doc.matches("<w:bidi/>").count(), 3, "{doc}");
+    assert!(doc.contains(r#"<w:pPr><w:pStyle w:val="UlbText"/></w:pPr>"#));
+    // the footer: bidi before the alignment, the counters in the order of the words
+    let footer = part(&f, "word/footer2.xml");
+    assert!(footer.contains(r#"<w:pPr><w:pStyle w:val="Footer"/><w:bidi/><w:jc w:val="center"/></w:pPr>"#), "{footer}");
+    assert!(footer.find(r"PAGE  \* Arabic").unwrap() < footer.find("NUMPAGES").unwrap());
+    // the running header stays left to right (its tab stops are physical: a content-step decision)
+    assert!(!part(&f, "word/header2.xml").contains("<w:bidi/>"));
+    // an English title in a Persian-labelled document is not bidi
+    let en = build(Some("fa"), &[], &["<p>x</p>"], "Luke (English): Notes", None);
+    assert!(!part(&en, "word/document.xml").contains("<w:bidi/>"));
+    // a Persian title in a document with no label language: not bidi (that is the content's decision)
+    assert!(!part(&build(None, &[], BODY, FA_TITLE, None), "word/document.xml").contains("<w:bidi/>"));
+}
+
+#[test]
+fn the_run_properties_keep_the_schemas_order_and_the_notice_has_the_complex_script_twins() {
+    let f = build(Some("ur"), &[], BODY, FA_TITLE, None);
+    let doc = part(&f, "word/document.xml");
+    let order = ["<w:rFonts", "<w:i/>", "<w:iCs/>", "<w:color", "<w:sz ", "<w:szCs", "<w:rtl/>", "<w:cs/>", "<w:lang"];
+    let notice = doc.split("<w:p>").find(|p| p.contains("w:i/")).expect("the notice paragraph");
+    let positions: Vec<usize> = order.iter().map(|o| notice.find(o).unwrap_or_else(|| panic!("{o} in {notice}"))).collect();
+    assert!(positions.windows(2).all(|w| w[0] < w[1]), "{positions:?} {notice}");
+}

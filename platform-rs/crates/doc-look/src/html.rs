@@ -1,7 +1,7 @@
 //! The PDF's HTML document (port of python/pdf_look.py `front_matter` and `pdf_document`): the cover and license pages, then the core's proposed-look parts, in
 //! the stylesheet of the table.
 
-use crate::css::{look_css, page_css, style_css};
+use crate::css::{look_css, page_css, rtl_css, style_css, LTR_PART_CLASS, RTL_PART_CLASS};
 use crate::table::LOOK;
 use crate::{html_escape, py_strip};
 
@@ -75,6 +75,64 @@ pub fn han_css() -> String {
 
 /// [`pdf_document_with`] for a document of the language `lang` ([`han_lang`]'s answer): `<html lang="…">` and the Han font stack. `None` writes what it always did.
 pub fn pdf_document_lang(body: &str, book: &str, title1: &str, title2: &str, year: i32, footer: Option<&str>, lang: Option<&str>) -> String {
+    pdf_document_dir(body, book, title1, title2, year, footer, lang, false)
+}
+
+/// The language of an Arabic-script label set whose words are right to left, as the `lang` of the PDF's `<html>` and the key of its font rule: `ar` (for `arb`, `ar`, `ar-EG`),
+/// `fa` (`fa`, `fa-IR`) or `ur` (`ur`, `ur-PK`, `ur-Arab`); any case, `-` or `_`. `None` for every other tag, including `ur-Deva` (Devanagari, left to right) and any other script
+/// subtag. The same rule decides the Word writer's right-to-left label language (`doc_docx::script::label_language`), so the two outputs of one document agree.
+pub fn rtl_label_language(tag: &str) -> Option<&'static str> {
+    let lower = tag.trim().to_lowercase().replace('_', "-");
+    let mut parts = lower.split('-');
+    let primary = match parts.next()? {
+        "arb" | "ar" => "ar",
+        "fa" => "fa",
+        "ur" => "ur",
+        _ => return None,
+    };
+    if parts.any(|p| p.len() == 4 && p != "arab") {
+        return None;
+    }
+    Some(primary)
+}
+
+/// The font rule of Arabic-script text in the PDF: the engines fall back per glyph from Noto Sans (which has no Arabic) to whatever the system offers, so the document names
+/// its faces (the ones `containers/core.Dockerfile` installs with `fonts-noto`): Noto Naskh Arabic for Arabic and Persian (Noto Sans Arabic after it, then Noto Sans for the
+/// Latin and digits), **Noto Nastaliq Urdu for Urdu** (decision G3: the PDF is Nastaliq, Word keeps its default face until the captain confirms Nastaliq on a machine), and a taller
+/// line for Nastaliq, whose letters stand high above and low below the line. The selector outranks the look's own `font-family` rules (it names `body *`) so the face is the
+/// language's whatever the style says. `lang` is `ar`, `fa` or `ur`; anything else: no rule.
+pub fn rtl_font_css(lang: &str) -> String {
+    let (stack, extra) = match lang {
+        "ar" | "fa" => ("'Noto Naskh Arabic', 'Noto Sans Arabic', 'Noto Sans'", ""),
+        "ur" => ("'Noto Nastaliq Urdu', 'Noto Naskh Arabic', 'Noto Sans'", " line-height: 2;"),
+        _ => return String::new(),
+    };
+    format!("html:lang({lang}), html:lang({lang}) body, html:lang({lang}) body * {{ font-family: {stack};{extra} }}")
+}
+
+/// A part's HTML as it goes into the PDF's body: itself when its direction is the document's (a left-to-right part of a left-to-right document is the string it always was),
+/// else a `div` that sets it. A right-to-left part is `<div class="rtl" dir="rtl" lang="…">` (the class carries [`crate::css::rtl_css`]; `lang` is the part's language when it
+/// has one and it is a plain tag, so the Arabic-script font rule applies to it), a left-to-right part of a right-to-left document `<div class="ltr" dir="ltr">`.
+pub fn part_html(content: &str, part_rtl: bool, document_rtl: bool, lang: Option<&str>) -> String {
+    if part_rtl == document_rtl && !part_rtl {
+        return content.to_string();
+    }
+    if !part_rtl {
+        return format!("<div class=\"{LTR_PART_CLASS}\" dir=\"ltr\">{content}</div>");
+    }
+    let lang_attr = lang
+        .map(|l| rtl_label_language(l).map_or_else(|| l.trim().to_string(), str::to_string))
+        .filter(|l| !l.is_empty() && l.chars().all(|c| c.is_ascii_alphanumeric() || c == '-'))
+        .map(|l| format!(" lang=\"{l}\""))
+        .unwrap_or_default();
+    format!("<div class=\"{RTL_PART_CLASS}\" dir=\"rtl\"{lang_attr}>{content}</div>")
+}
+
+/// [`pdf_document_lang`] for a document whose own direction is `rtl` (the label set's language is right to left): `<html dir="rtl">` too. A document that has a right-to-left part
+/// ([`part_html`]) or the direction itself also gets the mirrored rules ([`rtl_css`]), and a document of Arabic, Persian or Urdu text (`lang`, or a part's) the font rule of its
+/// language ([`rtl_font_css`]), written after the look's own sheets. With `rtl` false and no such part the document is [`pdf_document_lang`]'s, byte for byte.
+#[allow(clippy::too_many_arguments)]
+pub fn pdf_document_dir(body: &str, book: &str, title1: &str, title2: &str, year: i32, footer: Option<&str>, lang: Option<&str>, rtl: bool) -> String {
     let title = html_escape(py_strip(&format!("{title1} {title2}")));
     let page = match footer {
         Some(f) => crate::css::page_css_with(book, f),
@@ -84,15 +142,24 @@ pub fn pdf_document_lang(body: &str, book: &str, title1: &str, title2: &str, yea
     if body.contains(&format!("class=\"{VERSE_NOTICE_CLASS}\"")) {
         sheets.push(notice_css());
     }
+    let dir = if rtl { " dir=\"rtl\"" } else { "" };
     let html_open = match lang {
         Some(l) => {
             if l.starts_with("zh") {
                 sheets.push(han_css());
             }
-            format!("<html lang=\"{}\">", html_escape(l))
+            format!("<html lang=\"{}\"{dir}>", html_escape(l))
         }
-        None => "<html>".to_string(),
+        None => format!("<html{dir}>"),
     };
+    if rtl || body.contains(&format!("<div class=\"{RTL_PART_CLASS}\"")) {
+        sheets.push(rtl_css(&LOOK));
+    }
+    for l in ["ar", "fa", "ur"] {
+        if lang == Some(l) || body.contains(&format!(" lang=\"{l}\"")) {
+            sheets.push(rtl_font_css(l));
+        }
+    }
     let style = sheets.join("\n");
     format!("<!doctype html>\n{html_open}<head><meta charset=\"utf-8\"><meta name=\"author\" content=\"DOC\"><title>{title}</title><style>{style}</style></head><body>{}{body}</body></html>\n", front_matter(title1, title2, year))
 }
