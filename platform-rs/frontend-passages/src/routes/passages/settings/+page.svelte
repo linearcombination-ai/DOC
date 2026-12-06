@@ -41,14 +41,14 @@
     </h3>
 
     <!-- mobile basket modal launcher -->
-    <div class="sm:hidden text-right mr-4">
+    <div class="sm:hidden text-end me-4">
       <button on:click={() => (showWizardBasketModal = true)}>
         <div class="relative">
           <CheckIcon />
           {#if $passagesStore}
             <!-- badge -->
             <div
-              class="text-center absolute -top-0.5 -right-0.5
+              class="text-center absolute -top-0.5 -end-0.5
                         bg-neutral-focus text-[#33445C]
                         rounded-full w-7 h-7"
               style="background: linear-gradient(180deg, #1876FD 0%, #015AD9 100%);"
@@ -63,7 +63,7 @@
     <main class="flex-1 overflow-y-auto p-4">
       {#if !$documentReadyStore}
         <h3 class="mb-2 mt-4 text-2xl text-[#33445C]">{$t('common_notification')}</h3>
-        <div class="ml-4">
+        <div class="ms-4">
           <div>
             <input
               id="emailCheckbox"
@@ -72,13 +72,13 @@
               value={showEmail}
               class="checkbox-target checkbox-style"
             />
-            <label for="emailCheckbox" class="pl-1 text-xl text-[#33445C]"
+            <label for="emailCheckbox" class="ps-1 text-xl text-[#33445C]"
               >{$t('common_email_me_copy')}</label
             >
           </div>
           {#if showEmail && !showEmailCaptured}
             <div>
-              <label for="email" class="pl-1 text-xl text-[#33445C]">{$t('common_email_address')}</label>
+              <label for="email" class="ps-1 text-xl text-[#33445C]">{$t('common_email_address')}</label>
             </div>
             <input
               type="text"

@@ -74,22 +74,22 @@
 
 <div class="flex flex-grow flex-row overflow-y-auto overflow-x-hidden">
   <main class="flex flex-1 flex-col bg-white sm:w-2/3">
-    <h3 class="mb-4 ml-4 text-4xl font-normal leading-[48px] text-[#33445C]">{$t('passages_add_passages')}</h3>
-    <div class="ml-4 mt-2 flex items-center bg-white px-2 py-2">
+    <h3 class="mb-4 ms-4 text-4xl font-normal leading-[48px] text-[#33445C]">{$t('passages_add_passages')}</h3>
+    <div class="ms-4 mt-2 flex items-center bg-white px-2 py-2">
       {#if !bookCodesAndNamesLang0 || bookCodesAndNamesLang0.length === 0}
-        <div class="ml-4">
+        <div class="ms-4">
           <ProgressIndicator {labelString} />
         </div>
       {:else}
         <BibleReferenceSelector {bookCodesAndNamesLang0} {bookCodesAndNamesLang1} />
         {#if windowWidth < TAILWIND_SM_MIN_WIDTH}
-          <button class="ml-2" on:click={() => (showWizardBasketModal = true)}>
+          <button class="ms-2" on:click={() => (showWizardBasketModal = true)}>
             <div class="relative">
               <CheckIcon />
               {#if $passagesStore.length > 0}
                 <!-- badge -->
                 <div
-                  class="bg-neutral-focus absolute -right-0.5 -top-0.5
+                  class="bg-neutral-focus absolute -end-0.5 -top-0.5
                            h-7 w-7
                            rounded-full
                            text-center text-xl text-[#33445C]"

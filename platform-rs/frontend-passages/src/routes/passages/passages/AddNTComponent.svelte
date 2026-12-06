@@ -175,7 +175,7 @@
     />
     <label
       for="add-nt-survey-passages-checkbox"
-      class="pl-1 text-xl font-bold text-[#33445C] {isLoadingNTSurvey || ntSurveySuccessMessage
+      class="ps-1 text-xl font-bold text-[#33445C] {isLoadingNTSurvey || ntSurveySuccessMessage
         ? 'text-gray-400'
         : ''}">{$t('passages_add_nt_rg')}</label
     >
@@ -183,7 +183,7 @@
       {#if isLoadingNTSurvey}
         <div class="loader"></div>
       {:else if ntSurveySuccessMessage}
-        <div class="success-message ml-2 text-green-500">
+        <div class="success-message ms-2 text-green-500">
           {@html checkIcon}
         </div>
       {/if}
@@ -209,7 +209,7 @@
     width: 20px;
     height: 20px;
     animation: spin 1s linear infinite;
-    margin-left: 8px;
+    margin-inline-start: 8px;
   }
   @keyframes spin {
     0% {

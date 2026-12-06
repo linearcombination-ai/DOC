@@ -123,7 +123,7 @@
     />
     <label
       for="add-stet-passages-checkbox"
-      class="pl-1 text-xl text-[#33445C] {isLoadingStetPassages || stetSuccessMessage
+      class="ps-1 text-xl text-[#33445C] {isLoadingStetPassages || stetSuccessMessage
         ? 'text-gray-400'
         : ''}">{$t('passages_add_stet')}</label
     >
@@ -131,7 +131,7 @@
       {#if isLoadingStetPassages}
         <div class="loader"></div>
       {:else if stetSuccessMessage}
-        <div class="success-message ml-2 text-green-500">
+        <div class="success-message ms-2 text-green-500">
           {@html checkIcon}
         </div>
       {/if}
@@ -155,7 +155,7 @@
     width: 20px;
     height: 20px;
     animation: spin 1s linear infinite;
-    margin-left: 8px;
+    margin-inline-start: 8px;
   }
   @keyframes spin {
     0% {

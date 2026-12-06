@@ -52,11 +52,11 @@
     {/if}
     {#if turnLangStepOn}
       <span
-        class="sr-only lg:not-sr-only lg:ml-2 text-xl
+        class="sr-only lg:not-sr-only lg:ms-2 text-xl
                    text-[#015ad9]"><a href="/passages/language">{$t('passages_language')}</a></span
       >
     {:else}
-      <span class="sr-only lg:not-sr-only lg:ml-2 text-xl text-[#b3b9c2]">{$t('passages_language')}</span>
+      <span class="sr-only lg:not-sr-only lg:ms-2 text-xl text-[#b3b9c2]">{$t('passages_language')}</span>
     {/if}
   </div>
   <div class="hidden items-center sm:inline-flex">
@@ -74,11 +74,11 @@
     {/if}
     {#if turnPassagesStepOn}
       <span
-        class="sr-only lg:not-sr-only lg:ml-2 text-xl
+        class="sr-only lg:not-sr-only lg:ms-2 text-xl
                    text-[#015ad9]"><a href={`/passages/passages`}>{$t('passages_passages')}</a></span
       >
     {:else}
-      <span class="sr-only lg:not-sr-only lg:ml-2 text-xl text-[#b3b9c2]">{$t('passages_passages')}</span>
+      <span class="sr-only lg:not-sr-only lg:ms-2 text-xl text-[#b3b9c2]">{$t('passages_passages')}</span>
     {/if}
   </div>
   <div class="hidden items-center sm:inline-flex">
@@ -95,9 +95,9 @@
       </div>
     {/if}
     {#if turnSettingsStepOn}
-      <span class="sr-only lg:not-sr-only lg:ml-2 text-xl text-[#015ad9]">{$t('common_review')}</span>
+      <span class="sr-only lg:not-sr-only lg:ms-2 text-xl text-[#015ad9]">{$t('common_review')}</span>
     {:else}
-      <span class="sr-only lg:not-sr-only lg:ml-2 text-xl text-[#b3b9c2]">{$t('common_review')}</span>
+      <span class="sr-only lg:not-sr-only lg:ms-2 text-xl text-[#b3b9c2]">{$t('common_review')}</span>
     {/if}
   </div>
   <!-- next button logic -->

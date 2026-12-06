@@ -49,7 +49,6 @@ EXTENSIONS = (".svelte", ".pcss", ".css", ".html")
 
 # directories (relative to the repository root) not converted yet: the conversion goes in four steps (W1 a to d of the plan) and each removes its directory here; empty at the end
 PENDING: tuple[str, ...] = (
-    "platform-rs/frontend-passages/src",
     "platform-rs/frontend-stet/src",
     "frontend/src",
 )

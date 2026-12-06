@@ -83,9 +83,9 @@
   $: buttonEnabled = Boolean(selectedBookCode && selectedChapter && verseReference)
 </script>
 
-<div class="ml-2 mt-4 block text-xl font-bold text-[#33445C]">{$t('passages_other_passages')}</div>
-<div id="add-other-passages" class="ml-2 flex items-center">
-  <div class="mr-2">
+<div class="ms-2 mt-4 block text-xl font-bold text-[#33445C]">{$t('passages_other_passages')}</div>
+<div id="add-other-passages" class="ms-2 flex items-center">
+  <div class="me-2">
     <label for="book" class="block text-sm font-medium text-gray-700">{$t('passages_bible_book')}</label>
     <select
       id="book"
@@ -102,7 +102,7 @@
       {/each}
     </select>
   </div>
-  <div class="mr-2">
+  <div class="me-2">
     <label for="chapter" class="block text-sm font-medium text-gray-700">{$t('passages_chapter')}</label>
     <select
       id="chapter"
@@ -119,7 +119,7 @@
       {/each}
     </select>
   </div>
-  <div class="mr-2">
+  <div class="me-2">
     <label for="verses" class="block text-sm font-medium text-gray-700">{$t('passages_verses')}</label>
     <input
       id="verses"
@@ -132,7 +132,7 @@
   </div>
   <button
     type="button"
-    class={`ml-2 mt-4 w-1/2 rounded-md
+    class={`ms-2 mt-4 w-1/2 rounded-md
            border border-[#E5E8EB] p-4
            text-center text-xl text-white
            ${buttonEnabled ? 'add-passage-button' : 'add-passage-button-disabled'} `}
@@ -143,7 +143,7 @@
   </button>
   <div class="loader-container">
     {#if passageSuccessMessage}
-      <div class="success-message ml-2 text-green-500">
+      <div class="success-message ms-2 text-green-500">
         {@html checkIcon}
       </div>
     {/if}

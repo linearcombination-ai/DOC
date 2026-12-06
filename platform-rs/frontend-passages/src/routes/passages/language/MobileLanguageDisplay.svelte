@@ -21,7 +21,7 @@
     {#each gatewayCodesAndNames as langCodeAndName, index}
       <label for="lang-code-{index}">
         <div
-          class="target py-2 pl-4"
+          class="target py-2 ps-4"
           style={filteredGatewayCodeAndNames.includes(langCodeAndName) ? '' : 'display: none'}
         >
           <div class="target2 flex items-center justify-between">
@@ -36,10 +36,10 @@
                 disabled={$langCountStore == maxLanguages &&
                   !$langCodesStore.includes(getCode(langCodeAndName))}
               />
-              <span class="pl-1 text-xl text-[#33445C]">{getName(langCodeAndName)}</span>
+              <span class="ps-1 text-xl text-[#33445C]">{getName(langCodeAndName)}</span>
             </div>
           </div>
-          <div class="ml-6 text-xl text-[#33445C]">{getCode(langCodeAndName)}</div>
+          <div class="ms-6 text-xl text-[#33445C]">{getCode(langCodeAndName)}</div>
         </div>
       </label>
     {/each}
@@ -47,7 +47,7 @@
     {#each heartCodesAndNames as langCodeAndName, index}
       <label for="lang-code-{index}">
         <div
-          class="target py-2 pl-4"
+          class="target py-2 ps-4"
           style={filteredHeartCodeAndNames.includes(langCodeAndName) ? '' : 'display: none'}
         >
           <div class="target2 flex items-center justify-between">
@@ -62,10 +62,10 @@
                 disabled={$langCountStore == maxLanguages &&
                   !$langCodesStore.includes(getCode(langCodeAndName))}
               />
-              <span class="pl-1 text-xl text-[#33445C]">{getName(langCodeAndName)}</span>
+              <span class="ps-1 text-xl text-[#33445C]">{getName(langCodeAndName)}</span>
             </div>
           </div>
-          <div class="ml-6 text-xl text-[#33445C]">{getCode(langCodeAndName)}</div>
+          <div class="ms-6 text-xl text-[#33445C]">{getCode(langCodeAndName)}</div>
         </div>
       </label>
     {/each}

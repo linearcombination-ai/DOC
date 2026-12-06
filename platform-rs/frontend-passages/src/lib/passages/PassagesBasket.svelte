@@ -52,13 +52,13 @@
 {#if passagesRegExp.test($page.url.pathname)}
   <div class="my-2 flex items-center">
     <BookIcon />
-    <h2 class="ml-2 text-xl font-semibold text-[#33445C]">{$t('passages_passages')}</h2>
+    <h2 class="ms-2 text-xl font-semibold text-[#33445C]">{$t('passages_passages')}</h2>
   </div>
 {:else}
   <div class="my-2 flex flex-wrap items-center justify-between">
     <div class="flex items-center justify-between">
       <BookIcon />
-      <h2 class="ml-2 text-xl font-semibold text-[#33445C]">{$t('passages_passages')}</h2>
+      <h2 class="ms-2 text-xl font-semibold text-[#33445C]">{$t('passages_passages')}</h2>
     </div>
     <button
       class="flex rounded bg-white px-4 py-2 text-xl text-[#33445c] hover:bg-[#efefef]"
@@ -66,7 +66,7 @@
       disabled={!$langCodesStore}
     >
       <EditIcon />
-      <span class="ml-2"> {$t('common_edit')} </span>
+      <span class="ms-2"> {$t('common_edit')} </span>
     </button>
   </div>
 {/if}

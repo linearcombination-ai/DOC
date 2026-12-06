@@ -627,7 +627,7 @@
       class="checkbox-target checkbox-style"
       on:click={handleSelectAllClick}
     />
-    <label for="add-all-ot-survey-passages-checkbox" class="pl-1 text-xl font-bold text-[#33445C]"
+    <label for="add-all-ot-survey-passages-checkbox" class="ps-1 text-xl font-bold text-[#33445C]"
       >{$t('passages_add_ot_rg_all')}</label
     >
   </div>
@@ -643,7 +643,7 @@
     />
     <label
       for="add-ot-survey-passages-rg1-checkbox"
-      class="pl-1 text-xl text-[#33445C] {isLoadingOTSurveyRG1 || otSurveyRG1SuccessMessage
+      class="ps-1 text-xl text-[#33445C] {isLoadingOTSurveyRG1 || otSurveyRG1SuccessMessage
         ? 'text-gray-400'
         : ''}">{$t('passages_add_ot_rg1')}</label
     >
@@ -651,7 +651,7 @@
       {#if isLoadingOTSurveyRG1}
         <div class="loader"></div>
       {:else if otSurveyRG1SuccessMessage}
-        <div class="success-message ml-2 text-green-500">
+        <div class="success-message ms-2 text-green-500">
           {@html checkIcon}
         </div>
       {/if}
@@ -671,7 +671,7 @@
     />
     <label
       for="add-ot-survey-passages-rg2-checkbox"
-      class="pl-1 text-xl text-[#33445C] {isLoadingOTSurveyRG2 || otSurveyRG2SuccessMessage
+      class="ps-1 text-xl text-[#33445C] {isLoadingOTSurveyRG2 || otSurveyRG2SuccessMessage
         ? 'text-gray-400'
         : ''}">{$t('passages_add_ot_rg2')}</label
     >
@@ -679,7 +679,7 @@
       {#if isLoadingOTSurveyRG2}
         <div class="loader"></div>
       {:else if otSurveyRG2SuccessMessage}
-        <div class="success-message ml-2 text-green-500">
+        <div class="success-message ms-2 text-green-500">
           {@html checkIcon}
         </div>
       {/if}
@@ -699,7 +699,7 @@
     />
     <label
       for="add-ot-survey-passages-rg3-checkbox"
-      class="pl-1 text-xl text-[#33445C] {isLoadingOTSurveyRG3 || otSurveyRG3SuccessMessage
+      class="ps-1 text-xl text-[#33445C] {isLoadingOTSurveyRG3 || otSurveyRG3SuccessMessage
         ? 'text-gray-400'
         : ''}">{$t('passages_add_ot_rg3')}</label
     >
@@ -707,7 +707,7 @@
       {#if isLoadingOTSurveyRG3}
         <div class="loader"></div>
       {:else if otSurveyRG3SuccessMessage}
-        <div class="success-message ml-2 text-green-500">
+        <div class="success-message ms-2 text-green-500">
           {@html checkIcon}
         </div>
       {/if}
@@ -727,7 +727,7 @@
     />
     <label
       for="add-ot-survey-passages-rg4-checkbox"
-      class="pl-1 text-xl text-[#33445C] {isLoadingOTSurveyRG4 || otSurveyRG4SuccessMessage
+      class="ps-1 text-xl text-[#33445C] {isLoadingOTSurveyRG4 || otSurveyRG4SuccessMessage
         ? 'text-gray-400'
         : ''}">{$t('passages_add_ot_rg4')}</label
     >
@@ -735,7 +735,7 @@
       {#if isLoadingOTSurveyRG4}
         <div class="loader"></div>
       {:else if otSurveyRG4SuccessMessage}
-        <div class="success-message ml-2 text-green-500">
+        <div class="success-message ms-2 text-green-500">
           {@html checkIcon}
         </div>
       {/if}
@@ -761,7 +761,7 @@
     width: 20px;
     height: 20px;
     animation: spin 1s linear infinite;
-    margin-left: 8px;
+    margin-inline-start: 8px;
   }
   @keyframes spin {
     0% {
