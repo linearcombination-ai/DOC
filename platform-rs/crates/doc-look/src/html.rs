@@ -99,15 +99,28 @@ pub fn rtl_label_language(tag: &str) -> Option<&'static str> {
 /// The font rule of Arabic-script text in the PDF: the engines fall back per glyph from Noto Sans (which has no Arabic) to whatever the system offers, so the document names
 /// its faces (the ones `containers/core.Dockerfile` installs with `fonts-noto`): Noto Naskh Arabic for Arabic and Persian (Noto Sans Arabic after it, then Noto Sans for the
 /// Latin and digits), **Noto Nastaliq Urdu for Urdu** (decision G3: the PDF is Nastaliq, Word keeps its default face until the captain confirms Nastaliq on a machine), and a taller
-/// line for Nastaliq, whose letters stand high above and low below the line. The selector outranks the look's own `font-family` rules (it names `body *`) so the face is the
-/// language's whatever the style says. `lang` is `ar`, `fa` or `ur`; anything else: no rule.
+/// line for Nastaliq, whose letters stand high above and low below the line. `lang` is `ar`, `fa` or `ur`; anything else: no rule.
+///
+/// **Where it applies** (measured with Prince 17, `crates/doc-look/examples/rtl_label_pdf.rs`): to the document's right-to-left parts (`div.rtl`, with the part's own `lang` or the
+/// document's) and to the title lines of the title page, **not** to every element (`body *`, as the first version had it): a left-to-right part of such a document
+/// (`div.ltr`, the common case of Arabic-script labels round English or other left-to-right content) keeps the look's own face and line, where `body *` gave it twice the line
+/// pitch (24 pt for a list the look sets at 12 pt) and, for Urdu, Nastaliq's own Latin letters, digits and its narrow space. Urdu's stack puts **Noto Sans first**: it has no
+/// Arabic, so every Arabic letter still comes from Nastaliq, and the Latin letters, digits and spaces of a mixed line (DOC, PDF, a URL, 2026) are the look's own.
 pub fn rtl_font_css(lang: &str) -> String {
     let (stack, extra) = match lang {
         "ar" | "fa" => ("'Noto Naskh Arabic', 'Noto Sans Arabic', 'Noto Sans'", ""),
-        "ur" => ("'Noto Nastaliq Urdu', 'Noto Naskh Arabic', 'Noto Sans'", " line-height: 2;"),
+        "ur" => ("'Noto Sans', 'Noto Nastaliq Urdu', 'Noto Naskh Arabic'", " line-height: 2;"),
         _ => return String::new(),
     };
-    format!("html:lang({lang}), html:lang({lang}) body, html:lang({lang}) body * {{ font-family: {stack};{extra} }}")
+    let part = crate::css::RTL_PART_CLASS;
+    let selectors = [
+        format!("html:lang({lang}) div.{part}"),
+        format!("html:lang({lang}) div.{part} *"),
+        format!("html:lang({lang}) div.front h1"),
+        format!("div.{part}:lang({lang})"),
+        format!("div.{part}:lang({lang}) *"),
+    ];
+    format!("{} {{ font-family: {stack};{extra} }}", selectors.join(", "))
 }
 
 /// A part's HTML as it goes into the PDF's body: itself when its direction is the document's (a left-to-right part of a left-to-right document is the string it always was),

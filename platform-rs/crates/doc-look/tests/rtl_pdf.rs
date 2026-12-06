@@ -70,3 +70,25 @@ fn the_mirrored_rules_are_all_under_the_rtl_wrapper_and_mirror_the_physical_ones
     assert!(css.contains("div.rtl ol > li::before, div.rtl ul > li::before { left: auto; right: -0.25in; }"));
     assert!(css.contains("p.license"), "the English license block stays left to right");
 }
+
+#[test]
+fn the_font_rule_is_for_the_right_to_left_parts_and_the_title_not_for_every_element() {
+    // Measured with Prince 17 (examples/rtl_label_pdf.rs): a rule on `body *` gave a left-to-right part of an Urdu-label document twice the look's line pitch (24 pt for a 12 pt list)
+    // and Nastaliq's own Latin letters, digits and narrow space. The rule now names the right-to-left wrappers and the title page's headings only.
+    for lang in ["ar", "fa", "ur"] {
+        let css = rtl_font_css(lang);
+        assert!(!css.contains("body"), "{lang}: {css}");
+        for selector in [format!("html:lang({lang}) div.rtl"), format!("html:lang({lang}) div.rtl *"), format!("html:lang({lang}) div.front h1"), format!("div.rtl:lang({lang})"), format!("div.rtl:lang({lang}) *")] {
+            assert!(css.contains(&selector), "{lang}: {selector}");
+        }
+        assert!(!css.contains("div.ltr") && !css.contains("p.license"), "{lang}: a left-to-right part and the English license block keep the look's face");
+    }
+    // Urdu: Noto Sans first (it has no Arabic, so every Arabic letter is still Nastaliq; Latin letters, digits and spaces are the look's)
+    let ur = rtl_font_css("ur");
+    assert!(ur.find("'Noto Sans'").unwrap() < ur.find("Noto Nastaliq Urdu").unwrap(), "{ur}");
+    // a document with an Urdu-label title page, a right-to-left part and a left-to-right part: only the first two are selected, by structure
+    let body = format!("{}{}", part_html(BODY, true, true, Some("ur")), part_html(BODY, false, true, None));
+    let doc = pdf_document_dir(&body, "luk", "T1", "T2", 2026, None, Some("ur"), true);
+    assert!(doc.contains("<div class=\"rtl\" dir=\"rtl\" lang=\"ur\">") && doc.contains("<div class=\"ltr\" dir=\"ltr\">"));
+    assert!(doc.contains(&rtl_font_css("ur")));
+}
