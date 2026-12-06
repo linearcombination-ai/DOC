@@ -104,7 +104,7 @@ fn label_paragraphs_that_start_right_to_left_are_bidi_in_the_schemas_order_and_c
     let footer = part(&f, "word/footer2.xml");
     assert!(footer.contains(r#"<w:pPr><w:pStyle w:val="Footer"/><w:bidi/><w:jc w:val="center"/></w:pPr>"#), "{footer}");
     assert!(footer.find(r"PAGE  \* Arabic").unwrap() < footer.find("NUMPAGES").unwrap());
-    // the running header stays left to right (its tab stops are physical: a content-step decision)
+    // the running header paragraph stays left to right (its tab stops are physical; the fields are in the other order: tested below)
     assert!(!part(&f, "word/header2.xml").contains("<w:bidi/>"));
     // an English title in a Persian-labelled document is not bidi
     let en = build(Some("fa"), &[], &["<p>x</p>"], "Luke (English): Notes", None);
@@ -146,5 +146,47 @@ fn the_half_space_of_persian_stays_inside_one_run_of_the_word_it_is_in() {
     // nothing escapes or drops it anywhere in the package
     for (name, xml) in &files {
         assert!(!xml.contains("&#x200C;") && !xml.contains("&#8204;"), "{name} escapes the half-space");
+    }
+}
+
+/// Header and page-box sides (decision of the captain: a right-to-left document mirrors them, as the PDF does): the running header's three fields are the book, the resource and
+/// the chapter from the left in a left-to-right document and the chapter, the resource and the book in a right-to-left one (the same physical tab stops, the paragraph is not
+/// `w:bidi`), and the footer's logo is anchored at the right end of the column, as far outside the margin as the left-to-right one is at the left. Left-to-right documents are
+/// byte for byte what they were (the first test of this file, and the goldens).
+#[test]
+fn a_right_to_left_document_has_the_book_at_the_right_of_the_header_and_the_logo_at_the_right_of_the_footer() {
+    use doc_look::docx::tw;
+    use doc_look::table::LOOK;
+    let ltr = build(None, &[], BODY, FA_TITLE, Some(FA_FOOTER));
+    let rtl = build(Some("fa"), &[], BODY, FA_TITLE, Some(FA_FOOTER));
+    // header3.xml is the running header of the first resource title: book, tab, resource, tab, chapter field (left to right); chapter field, tab, resource, tab, book (right to left)
+    let (h_ltr, h_rtl) = (part(&ltr, "word/header3.xml"), part(&rtl, "word/header3.xml"));
+    let pos = |h: &str, needle: &str| h.find(needle).unwrap_or_else(|| panic!("{needle} in {h}"));
+    assert!(pos(h_ltr, "Jude") < pos(h_ltr, "یادداشت") && pos(h_ltr, "یادداشت") < pos(h_ltr, "STYLEREF"), "{h_ltr}");
+    assert!(pos(h_rtl, "STYLEREF") < pos(h_rtl, "یادداشت") && pos(h_rtl, "یادداشت") < pos(h_rtl, "Jude"), "{h_rtl}");
+    assert_eq!(h_ltr.matches("<w:tab/>").count(), 2);
+    assert_eq!(h_rtl.matches("<w:tab/>").count(), 2, "the same two tab characters: the stops of the Header style are physical and unchanged");
+    assert!(!h_rtl.contains("<w:bidi/>"), "the header paragraph stays left to right, so its tab stops mean what they say");
+    // the default header (header2) with no resource name: the same swap
+    let (d_ltr, d_rtl) = (part(&ltr, "word/header2.xml"), part(&rtl, "word/header2.xml"));
+    assert!(pos(d_ltr, "Jude") < pos(d_ltr, "STYLEREF") && pos(d_rtl, "STYLEREF") < pos(d_rtl, "Jude"));
+    // the logo: left-to-right at -29633 EMU from the column's left edge; right-to-left at the column's width less the picture's, plus those 29633
+    let pg = &LOOK.page;
+    let offset = |xml: &str| -> i64 {
+        let needle = "<wp:positionH relativeFrom=\"column\"><wp:posOffset>";
+        let a = xml.find(needle).expect("an anchor") + needle.len();
+        xml[a..a + xml[a..].find('<').unwrap()].parse().unwrap()
+    };
+    assert_eq!(offset(part(&ltr, "word/footer2.xml")), -29633);
+    assert_eq!(offset(part(&ltr, "word/footer1.xml")), -29633);
+    let body_column = (tw(pg.width_in) - tw(pg.left_in) - tw(pg.right_in)) * 635;
+    let cover_column = (11907 - tw(pg.left_in) - tw(pg.right_in)) * 635;
+    assert_eq!(offset(part(&rtl, "word/footer2.xml")), body_column - 1100667 + 29633);
+    assert_eq!(offset(part(&rtl, "word/footer1.xml")), cover_column - 1100667 + 29633);
+    // the right edge of the picture is where the left edge of the left-to-right one was, mirrored: 29633 EMU outside the right margin, in both footers
+    assert_eq!(offset(part(&rtl, "word/footer2.xml")) + 1100667 - body_column, 29633);
+    // nothing else of the two packages differs except the label-language markup the earlier tests describe; the parts without a header or a logo are equal
+    for name in ["word/numbering.xml", "word/settings.xml"] {
+        assert_eq!(part(&ltr, name), part(&rtl, name), "{name}");
     }
 }

@@ -2,7 +2,7 @@
 //! Step P1: the PDF source's direction, mirrored rules and Arabic-script fonts. A left-to-right document is byte for byte what it was; a right-to-left one has `lang` and `dir`,
 //! its parts in direction wrappers and the rules written after the look's own. Rendered by neither Prince nor WeasyPrint here: the look on paper is a hand test.
 
-use doc_look::css::{rtl_css, RTL_PART_CLASS};
+use doc_look::css::{english_footer, page_css, page_css_dir, page_css_with, rtl_css, RTL_PART_CLASS};
 use doc_look::html::{part_html, pdf_document_dir, pdf_document_lang, pdf_document_with, rtl_font_css, rtl_label_language};
 use doc_look::table::LOOK;
 
@@ -37,7 +37,8 @@ fn a_right_to_left_label_set_has_lang_dir_the_mirrored_rules_and_its_font() {
         assert!(rtl_font_css(lang).contains(face));
         // the rules come after the look's own, so they win at equal specificity; nothing else of the document changed
         let base = pdf_document_with(BODY, "luk", "", "", 2026, None);
-        let stripped = doc.replace(&format!("<html lang=\"{lang}\" dir=\"rtl\">"), "<html>").replace(&format!("\n{}", rtl_css(&LOOK)), "").replace(&format!("\n{}", rtl_font_css(lang)), "");
+        // (and the margin boxes are mirrored: `page_css_dir(.., true)`, tested below, is the one sheet that differs)
+        let stripped = doc.replace(&format!("<html lang=\"{lang}\" dir=\"rtl\">"), "<html>").replace(&format!("\n{}", rtl_css(&LOOK)), "").replace(&format!("\n{}", rtl_font_css(lang)), "").replace(&page_css_dir("luk", &english_footer(), true), &page_css("luk"));
         assert_eq!(stripped, base, "{lang}");
     }
     assert!(rtl_font_css("ur").contains("line-height: 2"), "Nastaliq needs a taller line");
@@ -91,4 +92,33 @@ fn the_font_rule_is_for_the_right_to_left_parts_and_the_title_not_for_every_elem
     let doc = pdf_document_dir(&body, "luk", "T1", "T2", 2026, None, Some("ur"), true);
     assert!(doc.contains("<div class=\"rtl\" dir=\"rtl\" lang=\"ur\">") && doc.contains("<div class=\"ltr\" dir=\"ltr\">"));
     assert!(doc.contains(&rtl_font_css("ur")));
+}
+
+/// Header and page-box sides (decision of the captain after the first look at right-to-left PDFs): in a right-to-left document the start edge, the right, carries the book name
+/// and the logo, and the chapter is at the left; a left-to-right document's margin boxes are byte for byte what they were.
+#[test]
+fn the_margin_boxes_of_a_right_to_left_document_are_mirrored_and_a_left_to_right_one_is_not() {
+    let footer = english_footer();
+    assert_eq!(page_css_dir("luk", &footer, false), page_css_with("luk", &footer));
+    assert_eq!(page_css_dir("luk", &footer, false), page_css("luk"));
+    let ltr = page_css_dir("luk", &footer, false);
+    let rtl = page_css_dir("luk", &footer, true);
+    let box_of = |css: &str, name: &str| css.lines().find(|l| l.trim_start().starts_with(&format!("@{name} "))).unwrap_or_else(|| panic!("no @{name}")).trim().to_string();
+    // the book is at the left of an LTR page and the right of an RTL one; the chapter the other way; the centre boxes do not move
+    assert!(box_of(&ltr, "top-left").contains("string(book)") && box_of(&ltr, "top-right").contains("string(chapter, first)"));
+    assert!(box_of(&rtl, "top-right").contains("string(book)") && box_of(&rtl, "top-left").contains("string(chapter, first)"));
+    assert_eq!(box_of(&ltr, "top-center"), box_of(&rtl, "top-center"));
+    assert_eq!(box_of(&ltr, "bottom-center"), box_of(&rtl, "bottom-center"));
+    // the logo: in the left box at 0 in a left-to-right document, in the right box flush right (100%) in a right-to-left one, the other corner empty, the same size and height
+    let (l, r) = (box_of(&ltr, "bottom-left"), box_of(&rtl, "bottom-right"));
+    assert!(l.contains("base64,") && l.contains("no-repeat 0 ") && r.contains("base64,") && r.contains("no-repeat 100% "));
+    assert_eq!(l.replace("no-repeat 0 ", "no-repeat 100% "), r.replace("@bottom-right", "@bottom-left"));
+    assert_eq!(box_of(&rtl, "bottom-left"), "@bottom-left { content: \"\"; width: 1.3in; }");
+    assert_eq!(box_of(&ltr, "bottom-right"), "@bottom-right { content: \"\"; width: 1.3in; }");
+    // the front matter's rule and the string-set rules are the same in both
+    assert_eq!(ltr.lines().filter(|l| l.contains("string-set") || l.contains("@page front") || l.contains("div.front")).collect::<Vec<_>>(), rtl.lines().filter(|l| l.contains("string-set") || l.contains("@page front") || l.contains("div.front")).collect::<Vec<_>>());
+    // pdf_document_dir uses it for a right-to-left document only
+    assert!(pdf_document_dir(BODY, "luk", "", "", 2026, None, Some("ar"), true).contains(&rtl));
+    assert!(pdf_document_dir(BODY, "luk", "", "", 2026, Some(&footer), Some("fa"), true).contains(&rtl));
+    assert!(pdf_document_dir(BODY, "luk", "", "", 2026, None, None, false).contains(&ltr));
 }

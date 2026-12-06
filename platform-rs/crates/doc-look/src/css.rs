@@ -220,6 +220,15 @@ pub fn page_css(book: &str) -> String {
 
 /// [`page_css`] with the footer text given ([`marked_footer`] of the document's label set).
 pub fn page_css_with(book: &str, footer: &str) -> String {
+    page_css_dir(book, footer, false)
+}
+
+/// [`page_css_with`] for a document of either direction. In a right-to-left document (`rtl`) the margin boxes are mirrored so the **start edge** (the right) carries what the
+/// left carries in a left-to-right document: the book name at the top right, the chapter at the top left and the Wycliffe logo at the bottom right (its box is the right one and
+/// the picture is flush to that box's right side, as it is flush to the left side of the left box). `@top-left` and the other corner boxes are physical in CSS paged media, Prince
+/// and WeasyPrint do not mirror them under `direction: rtl`, so the swap is written out; the centre boxes (resource, "Page n of N") stay. With `rtl` false the text is the one
+/// [`page_css_with`] always wrote, byte for byte.
+pub fn page_css_dir(book: &str, footer: &str, rtl: bool) -> String {
     let pg = &LOOK.page;
     let logo = base64(IMAGE2_PNG);
     // the logo is anchored in the footer paragraph (wp:anchor, 1100667 x 266223 EMU = 1.2 x 0.29 in, 0.03 in below the paragraph's top), behind the text
@@ -232,12 +241,13 @@ pub fn page_css_with(book: &str, footer: &str) -> String {
         "h1.resource-title { string-set: resource content(); }".to_string(),
         "p.ulb-chapter-num { string-set: chapter content(); }".to_string(),
         "@page {".to_string(),
-        format!("  @top-left {{ content: string(book); {head} }}"),
+        format!("  @top-{} {{ content: string(book); {head} }}", if rtl { "right" } else { "left" }),
         format!("  @top-center {{ content: string(resource, start); {head} }}"),
-        format!("  @top-right {{ content: string(chapter, first); {head} }}"),
-        format!("  @bottom-left {{ content: \"\"; width: 1.3in; background: url(\"data:image/png;base64,{logo}\") no-repeat 0 {logo_top:.1}pt / 1.2in auto; }}"),
+        format!("  @top-{} {{ content: string(chapter, first); {head} }}", if rtl { "left" } else { "right" }),
+        // the logo box: the picture sits at the box's start side (0 from the left; 100% = flush to the right side in a right-to-left document)
+        format!("  @bottom-{} {{ content: \"\"; width: 1.3in; background: url(\"data:image/png;base64,{logo}\") no-repeat {} {logo_top:.1}pt / 1.2in auto; }}", if rtl { "right" } else { "left" }, if rtl { "100%" } else { "0" }),
         format!("  @bottom-center {{ content: {}; {foot} }}", page_footer_content(footer)),
-        "  @bottom-right { content: \"\"; width: 1.3in; }".to_string(),
+        format!("  @bottom-{} {{ content: \"\"; width: 1.3in; }}", if rtl { "left" } else { "right" }),
         "}".to_string(),
         // the front matter has no running header or footer text of its own (the docx's first section: an empty header, the logo footer)
         "@page front { @top-left { content: none; } @top-center { content: none; } @top-right { content: none; }  @bottom-center { content: none; } }".to_string(),

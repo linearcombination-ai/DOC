@@ -45,10 +45,19 @@ fn inline_picture(rid: &str, cx: i64, cy: i64, name: &str) -> String {
     )
 }
 
-fn anchored_logo(rid: &str, docpr_id: i64) -> String {
-    let (cx, cy) = (1100667, 266223);
+/// The logo's width and height (EMU) and its horizontal offset from the column's left edge in a left-to-right document: 0.03 in outside the margin.
+const LOGO_CX: i64 = 1100667;
+const LOGO_LEFT_OFFSET: i64 = -29633;
+
+/// The footer's logo. `mirror` is `Some(column width in EMU)` for a right-to-left document: the picture is then anchored at the **right** end of the column, as far outside the
+/// margin (0.03 in) as the left-to-right one is at the left (`posOffset` from the column's left edge: the column width less the picture's width, plus that 0.03 in). The anchor is
+/// physical (`relativeFrom="column"` and an offset from its left edge, not the `inside`/`outside` or `align` values that follow the paragraph's direction), so the footer paragraph
+/// being `w:bidi` does not move it again.
+fn anchored_logo_at(rid: &str, docpr_id: i64, mirror: Option<i64>) -> String {
+    let (cx, cy) = (LOGO_CX, 266223);
+    let x_offset = mirror.map_or(LOGO_LEFT_OFFSET, |column| column - cx - LOGO_LEFT_OFFSET);
     format!(
-        r#"<w:r><w:drawing><wp:anchor distT="0" distB="0" distL="114300" distR="114300" simplePos="0" relativeHeight="251658240" behindDoc="1" locked="0" layoutInCell="1" allowOverlap="1"><wp:simplePos x="0" y="0"/><wp:positionH relativeFrom="column"><wp:posOffset>-29633</wp:posOffset></wp:positionH><wp:positionV relativeFrom="paragraph"><wp:posOffset>28575</wp:posOffset></wp:positionV><wp:extent cx="{cx}" cy="{cy}"/><wp:effectExtent l="0" t="0" r="4445" b="635"/><wp:wrapNone/><wp:docPr id="{docpr_id}" name="Logo"/><wp:cNvGraphicFramePr/><a:graphic xmlns:a="{A}"><a:graphicData uri="http://schemas.openxmlformats.org/drawingml/2006/picture"><pic:pic xmlns:pic="http://schemas.openxmlformats.org/drawingml/2006/picture"><pic:nvPicPr><pic:cNvPr id="{docpr_id}" name="Logo"/><pic:cNvPicPr/></pic:nvPicPr><pic:blipFill><a:blip r:embed="{rid}"/><a:stretch><a:fillRect/></a:stretch></pic:blipFill><pic:spPr><a:xfrm><a:off x="0" y="0"/><a:ext cx="{cx}" cy="{cy}"/></a:xfrm><a:prstGeom prst="rect"><a:avLst/></a:prstGeom></pic:spPr></pic:pic></a:graphicData></a:graphic></wp:anchor></w:drawing></w:r>"#
+        r#"<w:r><w:drawing><wp:anchor distT="0" distB="0" distL="114300" distR="114300" simplePos="0" relativeHeight="251658240" behindDoc="1" locked="0" layoutInCell="1" allowOverlap="1"><wp:simplePos x="0" y="0"/><wp:positionH relativeFrom="column"><wp:posOffset>{x_offset}</wp:posOffset></wp:positionH><wp:positionV relativeFrom="paragraph"><wp:posOffset>28575</wp:posOffset></wp:positionV><wp:extent cx="{cx}" cy="{cy}"/><wp:effectExtent l="0" t="0" r="4445" b="635"/><wp:wrapNone/><wp:docPr id="{docpr_id}" name="Logo"/><wp:cNvGraphicFramePr/><a:graphic xmlns:a="{A}"><a:graphicData uri="http://schemas.openxmlformats.org/drawingml/2006/picture"><pic:pic xmlns:pic="http://schemas.openxmlformats.org/drawingml/2006/picture"><pic:nvPicPr><pic:cNvPr id="{docpr_id}" name="Logo"/><pic:cNvPicPr/></pic:nvPicPr><pic:blipFill><a:blip r:embed="{rid}"/><a:stretch><a:fillRect/></a:stretch></pic:blipFill><pic:spPr><a:xfrm><a:off x="0" y="0"/><a:ext cx="{cx}" cy="{cy}"/></a:xfrm><a:prstGeom prst="rect"><a:avLst/></a:prstGeom></pic:spPr></pic:pic></a:graphicData></a:graphic></wp:anchor></w:drawing></w:r>"#
     )
 }
 
@@ -156,12 +165,18 @@ pub fn running_header(book: &str, resource: &str) -> String {
     running_header_in(book, resource, None)
 }
 
-/// [`running_header`] for a document with a label language: Arabic-script text carries the language's face and `w:lang`. The paragraph itself stays left to right (its
-/// tab stops are physical: where the book name goes in a right-to-left document is a decision for the content step).
+/// [`running_header`] for a document with a label language: Arabic-script text carries the language's face and `w:lang`, and the book name goes to the right-hand tab stop and
+/// the chapter to the start of the line (the mirror of the left-to-right order). The paragraph itself stays left to right, on purpose: its tab stops (`Header` style: centre
+/// 4513, right 9026 twips) are measured from the left margin and mean what they say, whereas in a `w:bidi` paragraph Word reads tab positions and `left`/`right` alignment from
+/// the right margin and as start/end, which this writer cannot check without Word. A left-to-right paragraph with the fields in the other order puts the same text in the same
+/// places whichever way Word would have read the tabs.
 pub fn running_header_in(book: &str, resource: &str, label: Option<&'static LabelLang>) -> String {
     let tab = "<w:r><w:tab/></w:r>";
     let name = if resource.is_empty() { String::new() } else { plain_runs_in(resource, label) };
-    let runs = format!(r#"{}{tab}{name}{tab}{}"#, plain_runs_in(book, label), field(r#"STYLEREF  "ULB Chapter Number"  \* MERGEFORMAT"#, "1", ""));
+    let chapter = field(r#"STYLEREF  "ULB Chapter Number"  \* MERGEFORMAT"#, "1", "");
+    // a right-to-left document (the label set has a label language) has the book at the right, the start edge, and the chapter at the left: the same two tabs, the fields in the
+    // other order
+    let runs = if label.is_some() { format!("{chapter}{tab}{name}{tab}{}", plain_runs_in(book, label)) } else { format!("{}{tab}{name}{tab}{chapter}", plain_runs_in(book, label)) };
     para("Header", "", "", Some(&runs))
 }
 
@@ -194,7 +209,9 @@ pub fn build_base_in(look: &Look, title1: &str, title2: &str, title3: &str, book
         .collect();
     // the footer of a right-to-left label set is a right-to-left paragraph, so Word orders "Page n of N" (words and the two counters) from the right
     let footer_ppr = format!("{}{}", bidi_for(&footer_text, label), r#"<w:jc w:val="center"/>"#);
-    let page_x_of_y = para("Footer", "", &footer_ppr, Some(&format!("{}{footer_runs}", anchored_logo("rIdI2", 2))));
+    // a right-to-left document has its logo at the right end of the footer (the column's width in EMU, 635 per twip: the cover is A4, the rest the look's page)
+    let column = |page_width_tw: i64| label.map(|_| (page_width_tw - tw(look.page.left_in) - tw(look.page.right_in)) * 635);
+    let page_x_of_y = para("Footer", "", &footer_ppr, Some(&format!("{}{footer_runs}", anchored_logo_at("rIdI2", 2, column(tw(look.page.width_in))))));
     let x = |s: String| s.into_bytes();
     let header_overrides: String = (0..resource_titles.len()).map(|i| format!(r#"<Override PartName="/word/{}" ContentType="{CT}.header+xml"/>"#, header_part(i))).collect();
     let header_rels: String = (0..resource_titles.len()).map(|i| format!(r#"<Relationship Id="rIdHR{i}" Type="{REL}/header" Target="{}"/>"#, header_part(i))).collect();
@@ -211,7 +228,7 @@ pub fn build_base_in(look: &Look, title1: &str, title2: &str, title3: &str, book
         ("word/settings.xml".into(), x(format!(r#"{decl}<w:settings {W}><w:defaultTabStop w:val="720"/></w:settings>"#))),
         ("word/header1.xml".into(), x(hdr("hdr", &para("Header", "", "", None)))),
         ("word/header2.xml".into(), x(hdr("hdr", &running_header_in(book, "", label)))),
-        ("word/footer1.xml".into(), x(hdr("ftr", &para("Footer", "", r#"<w:jc w:val="center"/>"#, Some(&anchored_logo("rIdI3", 3)))))),
+        ("word/footer1.xml".into(), x(hdr("ftr", &para("Footer", "", r#"<w:jc w:val="center"/>"#, Some(&anchored_logo_at("rIdI3", 3, column(11907))))))),
         ("word/_rels/footer1.xml.rels".into(), x(format!(r#"{rels_head}<Relationship Id="rIdI3" Type="{REL}/image" Target="media/image2.png"/></Relationships>"#))),
         ("word/footer2.xml".into(), x(hdr("ftr", &page_x_of_y))),
         ("word/_rels/footer2.xml.rels".into(), x(format!(r#"{rels_head}<Relationship Id="rIdI2" Type="{REL}/image" Target="media/image2.png"/></Relationships>"#))),
