@@ -30,7 +30,7 @@ pub static BRIDGE_NOTES: [(&str, &str); 13] = [
     ("en", "Text of the bridge {}."),
     ("es-419", "Texto de los vers\u{ed}culos unidos {}."),
     ("fr", "Texte des versets joints {}."),
-    ("gu", "\u{0a38}\u{0a82}\u{0aaf}\u{0ac1}\u{0a95}\u{0acd}\u{0aa4} \u{0a95}\u{0ab2}\u{0aae}\u{0acb}\u{0aa8}\u{0acb} \u{0aaa}\u{0abe}\u{0aa0} {}."),
+    ("gu", "\u{0ab8}\u{0a82}\u{0aaf}\u{0ac1}\u{0a95}\u{0acd}\u{0aa4} \u{0a95}\u{0ab2}\u{0aae}\u{0acb}\u{0aa8}\u{0acb} \u{0aaa}\u{0abe}\u{0aa0} {}."),
     ("id", "Teks ayat gabungan {}."),
     ("pt-br", "Texto dos vers\u{ed}culos unidos {}."),
     ("ru", "\u{422}\u{435}\u{43a}\u{441}\u{442} \u{43e}\u{431}\u{44a}\u{435}\u{434}\u{438}\u{43d}\u{451}\u{43d}\u{43d}\u{44b}\u{445} \u{441}\u{442}\u{438}\u{445}\u{43e}\u{432} {}."),
