@@ -140,3 +140,25 @@ fn the_verse_notice_is_upright_in_a_right_to_left_document_and_italic_in_any_oth
     let mixed = pdf_document_dir(&part, "luk", "", "", 2026, None, None, false);
     assert!(mixed.contains(upright) && mixed.contains("<html><head>"));
 }
+
+/// Verse-number order in right-to-left text (problem 5 of the Prince check): a verse number is digits, which join a left-to-right neighbour, so after a verse that ends in a Latin
+/// run the number and the full stop land on the wrong side, and before a verse that begins with one the number reads after the word. In a right-to-left part each number is
+/// fenced by a right-to-left mark on each side (the same fence the Word writer writes); nothing else of the markup changes, and no other part has them.
+#[test]
+fn a_verse_number_in_a_right_to_left_part_is_fenced_and_nowhere_else() {
+    use doc_look::html::{fence_verse_number, fence_verse_numbers_in_html, VERSE_NUMBER_MARK};
+    assert_eq!(VERSE_NUMBER_MARK, '\u{200F}');
+    assert_eq!(fence_verse_number("12"), "\u{200F}12\u{200F}");
+    let text = r#"<p class="ulb-text"><sup class="vn">1</sup>a USFM. <sup class="vn">2</sup>Word <sup class="vn">3-4</sup>b</p><sup class="other">9</sup><sup class="vn">5"#;
+    let fenced = fence_verse_numbers_in_html(text);
+    assert_eq!(fenced, "<p class=\"ulb-text\"><sup class=\"vn\">\u{200F}1\u{200F}</sup>a USFM. <sup class=\"vn\">\u{200F}2\u{200F}</sup>Word <sup class=\"vn\">\u{200F}3-4\u{200F}</sup>b</p><sup class=\"other\">9</sup><sup class=\"vn\">5");
+    assert_eq!(fence_verse_numbers_in_html("no numbers <b>here</b>"), "no numbers <b>here</b>");
+    assert_eq!(fenced.replace('\u{200F}', ""), text, "only the marks were added");
+    // a right-to-left part is fenced, in a left-to-right document and in a right-to-left one; a left-to-right part never is
+    let part = r#"<p class="ulb-text"><sup class="vn">1</sup>x</p>"#;
+    for document_rtl in [false, true] {
+        assert!(part_html(part, true, document_rtl, Some("fa")).contains("<sup class=\"vn\">\u{200F}1\u{200F}</sup>"), "{document_rtl}");
+    }
+    assert!(!part_html(part, false, true, None).contains('\u{200F}'));
+    assert_eq!(part_html(part, false, false, None), part);
+}

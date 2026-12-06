@@ -62,3 +62,18 @@ fn the_label_language_of_a_document_is_the_first_languages_words_and_none_for_en
     assert_eq!(labels_of("en"), None);
     assert_eq!(labels_of("qxr"), None);
 }
+
+#[test]
+fn a_reviewed_override_wins_over_the_api_flag_for_the_language_and_its_regions_only() {
+    // Western Persian is flagged left to right by the API (the plan's example); its own name is Arabic script, so the reviewed override says right to left
+    let wrong = parts_for("pes", "ltr");
+    assert!(wrong.iter().any(|p| p["is_rtl"] == json!(true)), "the override reached the parts: {wrong:?}");
+    let region = parts_for("pes-IR", "ltr");
+    assert!(region.iter().any(|p| p["is_rtl"] == json!(true)));
+    // a language with no entry is the API's: a made-up one left to right stays so, and the API's `rtl` still wins where no entry says otherwise
+    assert!(parts_for("qxr", "ltr").iter().all(|p| p["is_rtl"] == json!(false)));
+    assert!(parts_for("qxr", "rtl").iter().any(|p| p["is_rtl"] == json!(true)));
+    // the same text with and without the override (the flag the API gave): only the flag differs
+    let contents = |v: &[Value]| v.iter().map(|p| p["content"].clone()).collect::<Vec<_>>();
+    assert_eq!(contents(&parts_for("pes", "ltr")), contents(&parts_for("pes", "rtl")));
+}

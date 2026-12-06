@@ -4,7 +4,7 @@
 //! written for and the anchors that are linked to), one relationship per distinct external URL, an empty bookmark where a linked id sits (the first holder of
 //! an id wins), and a link whose bookmark is not written is plain text plus a warning.
 
-use crate::base::{bidi_for, build_base_in, escape, sect, W};
+use crate::base::{bidi_for, build_base_in, escape, sect, BIDI, W};
 use crate::error::DocxError;
 use crate::html::{tokenize, Tok};
 use crate::script::{self, LabelLang};
@@ -120,6 +120,9 @@ pub struct Body {
     fonts: BTreeSet<&'static str>,
     /// the right-to-left label language of the document (`Job::label_lang`), if it has one
     label: Option<&'static LabelLang>,
+    /// whether the part being fed is right to left (`Job::rtl`, from the heart language's direction): every paragraph of it is `w:bidi`, and its verse numbers are fenced
+    /// with right-to-left marks (see [`doc_look::html::VERSE_NUMBER_MARK`])
+    part_rtl: bool,
 }
 
 #[derive(Clone, PartialEq)]
@@ -273,8 +276,12 @@ impl Body {
                 ""
             };
             let notice = self.cur.as_ref().is_some_and(|(t, c)| t == "p" && c == doc_look::html::VERSE_NOTICE_CLASS);
+            // a verse number in right-to-left text is fenced by a right-to-left mark on each side: the number is a run of digits, a weak character that the bidi algorithm joins to a
+            // left-to-right neighbour (W7), so after a verse that ends in Latin letters (a name, a URL, a numeral run) the number would sit on the wrong side of that run's
+            // full stop, and before a verse that begins with Latin letters it would read after them. The marks are strong right-to-left and invisible; see `VERSE_NUMBER_MARK`
+            let run_text = if self.part_rtl && self.sup && !py_strip(&text).is_empty() { doc_look::html::fence_verse_number(&text) } else { text.clone() };
             // text of a script the Latin face lacks (Gujarati, Arabic, ...) is a run that names a face Word has for it; Latin, Greek and Cyrillic text is one run as before
-            for seg in script::segments_in(&text, self.label) {
+            for seg in script::segments_in(&run_text, self.label) {
                 if let Some(s) = seg.script {
                     self.fonts.insert(s.font);
                 }
@@ -321,17 +328,22 @@ impl Body {
             }
         };
         let mut ppr = format!(r#"<w:pStyle w:val="{style}"/>"#);
-        // the paragraphs that are words of the label set (a resource's title, the verse notice) are right to left when the document's label language is and the words start
-        // right to left; nothing else of the body is given a direction here (that is the content's step)
-        if self.label.is_some() && ((style == "Heading1" && cls == "resource-title") || cls == doc_look::html::VERSE_NOTICE_CLASS) {
-            ppr += bidi_for(&self.cur_text.concat(), self.label);
-        }
         if style == "UlbChapterNumber" {
             ppr += &format!("<w:keepNext/>{FRAME}");
         }
         if tag == "li" {
             let num = if self.list_kind == "ol" { self.list_num_id } else { 3 };
             ppr += &format!(r#"<w:numPr><w:ilvl w:val="0"/><w:numId w:val="{num}"/></w:numPr>"#);
+        }
+        // Direction. Every paragraph of a right-to-left part is `w:bidi` (the part's own text direction: Word then reads the styles' `w:ind left`, `w:firstLine` and a list's
+        // `lvlJc left` as start edges, which is the mirror image the PDF writes out by hand; no style of the table has a `w:jc` of left or right, only centre). Otherwise the
+        // paragraphs that are words of the label set (a resource's title, the verse notice) are `w:bidi` when the document's label language is right to left and the words
+        // start right to left. `w:bidi` goes after `w:keepNext`, `w:framePr` and `w:numPr` and before `w:spacing`, `w:ind` and `w:jc` (the schema's order; none of those three
+        // is written here, a section's `w:sectPr` is added after it)
+        if self.part_rtl {
+            ppr += BIDI;
+        } else if self.label.is_some() && ((style == "Heading1" && cls == "resource-title") || cls == doc_look::html::VERSE_NOTICE_CLASS) {
+            ppr += bidi_for(&self.cur_text.concat(), self.label);
         }
         let mut runs = self.runs.concat();
         if style == "LineSpace" {
@@ -447,8 +459,9 @@ pub fn build(job: &Job) -> Result<Built, DocxError> {
     }
     let linked: BTreeSet<String> = probe.anchors.intersection(&probe.written).cloned().collect();
     let mut p = Body::new(probe.written, Some(linked), label);
-    for (part, book) in job.parts.iter().zip(&part_books) {
+    for (i, (part, book)) in job.parts.iter().zip(&part_books).enumerate() {
         p.cur_book = (*book).to_string();
+        p.part_rtl = job.rtl.get(i).copied().unwrap_or(false);
         p.feed(part);
     }
 

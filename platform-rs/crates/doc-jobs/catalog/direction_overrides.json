@@ -1,0 +1,11 @@
+{
+  "_status": "UNREVIEWED DRAFT",
+  "_owner": "",
+  "_reviewed_on": null,
+  "_note": "The reviewer's overrides of the direction of a heart language's CONTENT (decision G6 of the right-to-left plan: the API's `direction` plus a reviewed override file, like the gateway exceptions). `code: {direction, national_name, reason}`; an entry wins over the API's `direction` for that language and its regional tags (`pes`, `pes-IR`; looked up by the tag, then by its parents), never for a tag with a script subtag (`pes-Latn` is read as the API says). `national_name` is the language's own name as the API gives it and is the evidence: crates/doc-jobs/tests/direction_override.rs checks that the script of that name agrees with the entry's direction, and lists every language of the gateway flag file whose own name disagrees with the API's flag (there is one today: Hausa `ha`, whose own name in the API is the Ajami spelling while its text and its flag are Latin and left to right: accepted in the test, no entry). A reviewer adds an entry when a language is flagged `ltr` and its own name is Arabic-script, Hebrew, Syriac or Thaana, or the other way round; an entry the API already agrees with is stale and fails the test. Seeded from the plan's example (Western Persian `pes` is flagged left to right) and the other Arabic-script codes whose own names are Arabic script; none of them has been looked up in the API (no network from the worker): the review is the open item.",
+  "overrides": {
+    "pbt": {"direction": "rtl", "national_name": "پښتو", "reason": "Southern Pashto is written in the Arabic script"},
+    "pes": {"direction": "rtl", "national_name": "فارسی", "reason": "Western Persian (Iran) is written in the Arabic script; the plan found it flagged ltr"},
+    "prs": {"direction": "rtl", "national_name": "دری", "reason": "Dari is written in the Arabic script"}
+  }
+}

@@ -41,6 +41,44 @@ pub const VERSE_NOTICE_CLASS: &str = "verse-notice";
 pub const NOTICE_COLOR: &str = "767676";
 pub const NOTICE_HALF_POINTS: u32 = 18;
 
+/// The right-to-left mark (U+200F): a strong right-to-left character with no glyph. A verse number in right-to-left text is fenced with one on each side ([`fence_verse_number`]).
+///
+/// Why: the number is digits, and digits are weak characters: after a left-to-right letter a digit becomes left-to-right too (rule W7 of the bidi algorithm) and the neutrals between
+/// the two (the full stop and the space that end the verse before it) join that run. A verse that ends in a Latin name, a URL or a numeral run (`…USFM.`) followed by the
+/// number of the next verse therefore draws the full stop and the number on the wrong side of the run, and a verse that *begins* with a Latin run reads `2Word` as one left-to-right
+/// word with the number on the wrong side. One mark before the number makes the number's preceding strong character right to left (the number stays a number, drawn left to right,
+/// the neutrals before it take the paragraph's direction); one after it ends the number's run before a Latin letter. It does the work of an isolate (U+2068 … U+2069, or `<bdi>`)
+/// in the two cases that occur, with a character every bidi engine knows: Word's own algorithm and both PDF engines (Prince, WeasyPrint) implement it, whereas the isolates are
+/// newer than Word's bidi and not all of its versions are known to read them. Only in right-to-left parts; a left-to-right part has no marks.
+pub const VERSE_NUMBER_MARK: char = '\u{200F}';
+
+/// The text of a verse number fenced with [`VERSE_NUMBER_MARK`] on each side.
+pub fn fence_verse_number(number: &str) -> String {
+    format!("{VERSE_NUMBER_MARK}{number}{VERSE_NUMBER_MARK}")
+}
+
+/// The HTML of a right-to-left part with each verse number (`<sup class="vn">N</sup>`) fenced ([`fence_verse_number`]); the rest of the markup is untouched.
+pub fn fence_verse_numbers_in_html(content: &str) -> String {
+    const OPEN: &str = "<sup class=\"vn\">";
+    let mut out = String::with_capacity(content.len() + 16);
+    let mut rest = content;
+    while let Some(at) = rest.find(OPEN) {
+        let (before, after_open) = rest.split_at(at + OPEN.len());
+        out.push_str(before);
+        match after_open.find("</sup>") {
+            Some(end) => {
+                out.push_str(&fence_verse_number(&after_open[..end]));
+                rest = &after_open[end..];
+            }
+            None => {
+                rest = after_open;
+            }
+        }
+    }
+    out.push_str(rest);
+    out
+}
+
 /// The CSS rule of the notice paragraph.
 pub fn notice_css() -> String {
     format!("p.{VERSE_NOTICE_CLASS} {{ font-style: italic; font-size: {}pt; color: #{NOTICE_COLOR}; }}", NOTICE_HALF_POINTS / 2)
@@ -138,7 +176,7 @@ pub fn part_html(content: &str, part_rtl: bool, document_rtl: bool, lang: Option
         .filter(|l| !l.is_empty() && l.chars().all(|c| c.is_ascii_alphanumeric() || c == '-'))
         .map(|l| format!(" lang=\"{l}\""))
         .unwrap_or_default();
-    format!("<div class=\"{RTL_PART_CLASS}\" dir=\"rtl\"{lang_attr}>{content}</div>")
+    format!("<div class=\"{RTL_PART_CLASS}\" dir=\"rtl\"{lang_attr}>{}</div>", fence_verse_numbers_in_html(content))
 }
 
 /// [`pdf_document_lang`] for a document whose own direction is `rtl` (the label set's language is right to left): `<html dir="rtl">` too. A document that has a right-to-left part

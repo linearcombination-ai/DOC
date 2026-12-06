@@ -399,7 +399,7 @@ pub fn parse(p: &Prepared, infos: &[RepoInfo], readers_by_segment: &HashMap<Stri
             });
             // the heart language's direction, so the interleaver's part says `is_rtl`; written only when it is right to left (the key's default is left to right), so the books of
             // every left-to-right language are the JSON they always were
-            if direction_of(&repo.direction).is_rtl() {
+            if crate::direction::content_direction(&req.lang_code, &repo.direction).is_rtl() {
                 book_json["lang_direction"] = json!("rtl");
             }
             usfm_books.push(book_json);
@@ -421,7 +421,7 @@ pub fn parse(p: &Prepared, infos: &[RepoInfo], readers_by_segment: &HashMap<Stri
                 resource_type: req.resource_type.clone(),
                 resource_type_name: rt_name,
                 book_code: book.to_string(),
-                lang_direction: direction_of(&repo.direction),
+                lang_direction: crate::direction::content_direction(&req.lang_code, &repo.direction),
                 dir: repo.segment.clone(),
             });
         }

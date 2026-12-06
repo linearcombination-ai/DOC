@@ -73,6 +73,8 @@ fn main() {
         let mut body = String::new();
         let mut rtl_part = format!("<h1 class=\"resource-title\">{}</h1><p class=\"line-space\"></p>", escape(&labels.text("doc_resource_name_ulb")));
         rtl_part.push_str(&format!("<p class=\"ulb-chapter-num\">1</p><p class=\"ulb-text\"><sup class=\"vn\">1</sup>{} <sup class=\"vn\">2</sup>{} <sup class=\"vn\">3</sup>{}</p>", escape(verses[0]), escape(verses[1]), escape(verses[2])));
+        // the verse-number hazard: verse 4 ends in a Latin run and a full stop, verse 5 begins with a Latin word, verse 6 ends in digits (the marks round the numbers cure the order)
+        rtl_part.push_str(&format!("<p class=\"ulb-text\"><sup class=\"vn\">4</sup>{} See USFM. <sup class=\"vn\">5</sup>Alkitab {} <sup class=\"vn\">6</sup>{} 2026 <sup class=\"vn\">7</sup>{}</p>", escape(verses[0]), escape(verses[1]), escape(verses[2]), escape(verses[0])));
         rtl_part.push_str(&format!("<p class=\"ulb-text\">{}</p>", escape(mixed)));
         rtl_part.push_str(&format!("<h4 class=\"tn-note\">{}</h4><p class=\"indented\">{}</p>", escape(&labels.text("doc_resource_name_tn")), escape(note)));
         rtl_part.push_str(&format!("<ul><li class=\"bullet-3\">{}</li><li class=\"bullet-3\">{}</li></ul>", escape(items[0]), escape(items[1])));
@@ -81,6 +83,8 @@ fn main() {
         // a left-to-right part (English commentary) of the same document: wrapped in dir=ltr
         body.push_str(&part_html("<h1 class=\"resource-title\">Translation Notes (English part)</h1><p class=\"ulb-text\"><sup class=\"vn\">1</sup>In the beginning was the Word, DOC PDF USFM 2026.</p><ul><li class=\"bullet-3\">One</li><li class=\"bullet-3\">Two</li></ul>", false, true, None));
         let html = pdf_document_dir(&body, book, &title1, book, 2026, Some(&footer), Some(lang), true);
+        // the same document without the marks round the verse numbers: what the order was before the fence
+        std::fs::write(out.join(format!("{code}-nofence.html")), html.replace(doc_look::html::VERSE_NUMBER_MARK, "")).unwrap();
         std::fs::write(out.join(format!("{code}.html")), html).unwrap();
         // the control: the same text in a left-to-right document with English labels (no wrapper, no direction): what the page boxes and header do without any right-to-left rule
         let control = doc_look::html::pdf_document_with(&rtl_part, book, "Control (English labels): same text", book, 2026, None);

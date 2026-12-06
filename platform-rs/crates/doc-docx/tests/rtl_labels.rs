@@ -1,7 +1,7 @@
 #![allow(clippy::unwrap_used, clippy::expect_used, clippy::panic)]
 //! Step B0 and B1 of the right-to-left groundwork: the writer is given the label language and each part's direction. Left-to-right output is byte for byte what it was; a
 //! right-to-left label language (Arabic, Persian, Urdu) names its own `w:lang`, makes its label paragraphs `w:bidi` and the footer ordered from the right. Sample strings only
-//! (no catalog draft of any Arabic-script language exists). Not opened in Word: the markup is checked against the schema's element order here, the look in Word is a hand test.
+//! (no catalog draft of any Arabic-script language existed then). Not opened in Word: the markup is checked against the schema's element order here, the look in Word is a hand test.
 
 use doc_docx::script::{label_language, starts_rtl};
 use doc_docx::{build_docx, Job};
@@ -35,9 +35,9 @@ fn left_to_right_output_is_byte_for_byte_the_same_whatever_label_language_or_dir
         for label in ["en", "fr", "zh", "hi", "ur-Deva", "fa-Latn", "xx", ""] {
             assert_eq!(build(Some(label), &[], BODY, title, None), base, "{label:?} {title}");
         }
-        // the per-part flag is carried and counted, never written (the content direction is the next step)
-        assert_eq!(build(None, &[true], BODY, title, None), base);
-        assert_eq!(build(None, &[false, true, true], BODY, title, None), base);
+        // a part flagged left to right (or no flag at all) is the same bytes; the flag of a right-to-left part is written (tests/rtl_content.rs)
+        assert_eq!(build(None, &[false], BODY, title, None), base);
+        assert_eq!(build(None, &[false, false, false], BODY, title, None), base);
     }
 }
 
@@ -91,7 +91,7 @@ fn each_language_names_its_own_w_lang_in_runs_and_in_the_style_defaults() {
 
 #[test]
 fn label_paragraphs_that_start_right_to_left_are_bidi_in_the_schemas_order_and_content_is_not() {
-    let f = build(Some("fa"), &[true], BODY, FA_TITLE, Some(FA_FOOTER));
+    let f = build(Some("fa"), &[], BODY, FA_TITLE, Some(FA_FOOTER));
     let doc = part(&f, "word/document.xml");
     // the title page paragraph and the resource title, the notice: bidi straight after the style
     assert!(doc.contains(r#"<w:pPr><w:pStyle w:val="Title"/><w:bidi/></w:pPr>"#), "{doc}");
