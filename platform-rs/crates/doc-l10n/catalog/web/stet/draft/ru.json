@@ -1,0 +1,10 @@
+{
+  "stet_increase_line_spacing": "Увеличить межстрочный интервал вдвое, чтобы между строками можно было писать",
+  "stet_optional_settings": "Дополнительные параметры",
+  "stet_select_source_language": "Выберите исходный язык",
+  "stet_select_target_language": "Выберите язык перевода",
+  "stet_selections_empty_source": "Выбранное появится здесь после выбора исходного языка",
+  "stet_selections_empty_target": "Выбранное появится здесь после выбора языка перевода",
+  "stet_source_language": "Исходный язык",
+  "stet_target_language": "Язык перевода"
+}

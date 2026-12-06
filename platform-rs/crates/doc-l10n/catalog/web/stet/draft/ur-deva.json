@@ -1,0 +1,10 @@
+{
+  "stet_increase_line_spacing": "सतरों के बीच लिखने की जगह के लिए सतरों का फ़ासला दोगुना कर दें",
+  "stet_optional_settings": "इख़्तियारी सेटिंग्ज़",
+  "stet_select_source_language": "माख़ज़ की ज़बान चुनें",
+  "stet_select_target_language": "मक़सूद ज़बान चुनें",
+  "stet_selections_empty_source": "माख़ज़ की ज़बान चुनने पर इंतिख़ाबात यहाँ नज़र आएँगे",
+  "stet_selections_empty_target": "मक़सूद ज़बान चुनने पर इंतिख़ाबात यहाँ नज़र आएँगे",
+  "stet_source_language": "माख़ज़ की ज़बान",
+  "stet_target_language": "मक़सूद ज़बान"
+}

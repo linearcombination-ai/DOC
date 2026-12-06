@@ -113,7 +113,7 @@ fn drafts(on: bool) -> Labeler {
 #[test]
 fn the_switch_leaves_stets_approved_labels_alone_and_a_draft_notice_marks_the_set_and_moves_the_key() {
     let compat = Compat::as_built();
-    for lang in ["es-419", "fr", "id", "ceb", "gu", "pt-br", "sw", "tl", "tpi", "vi"] {
+    for lang in ["es-419", "fr", "id", "ceb", "gu", "pt-br", "ru", "sw", "tl", "tpi", "vi"] {
         let (off, on) = (labels_for(&drafts(false), lang).unwrap(), labels_for(&drafts(true), lang).unwrap());
         // the seven approved labels and the bridge note are as they were (the bridge note stays the approved text or the legacy table, never a draft)
         assert_eq!((&on.header, &on.footer, &on.date_format, &on.columns, &on.bridge_note), (&off.header, &off.footer, &off.date_format, &off.columns, &off.bridge_note), "{lang}");
@@ -129,8 +129,8 @@ fn the_switch_leaves_stets_approved_labels_alone_and_a_draft_notice_marks_the_se
         assert_eq!(on.set.findings(Group::Stet)[0]["code"], "labels_used_draft");
         assert!(off.set.findings(Group::Stet).is_empty());
     }
-    // a language with no draft notice (bg, ru: no batch has drafted them) and English: no change at all
-    for lang in ["bg", "ru", "en"] {
+    // a language with no draft notice (bg: no batch has drafted it) and English: no change at all
+    for lang in ["bg", "en"] {
         let (off, on) = (labels_for(&drafts(false), lang).unwrap(), labels_for(&drafts(true), lang).unwrap());
         assert_eq!(on.set, off.set, "{lang}");
         assert_eq!(on.no_verse_note, off.no_verse_note, "{lang}");

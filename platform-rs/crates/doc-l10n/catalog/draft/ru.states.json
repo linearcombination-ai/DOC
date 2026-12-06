@@ -1,0 +1,122 @@
+{
+  "common_bridge_note": {
+    "en": "6f881182",
+    "state": "draft"
+  },
+  "common_list_separator": {
+    "en": "0a07f659",
+    "state": "draft"
+  },
+  "common_stet_no_verse_text": {
+    "en": "d83a2d9c",
+    "state": "draft"
+  },
+  "doc_chapter_label": {
+    "en": "a4738fb0",
+    "state": "draft"
+  },
+  "doc_page_footer": {
+    "en": "240ab6d8",
+    "state": "draft"
+  },
+  "doc_resource_name_ayt": {
+    "en": "a55b7de4",
+    "state": "draft"
+  },
+  "doc_resource_name_bc": {
+    "en": "1ac03739",
+    "state": "draft"
+  },
+  "doc_resource_name_blv": {
+    "en": "ae690045",
+    "state": "draft"
+  },
+  "doc_resource_name_bpb": {
+    "en": "02214f3b",
+    "state": "draft"
+  },
+  "doc_resource_name_cuv": {
+    "en": "a85692bd",
+    "state": "draft"
+  },
+  "doc_resource_name_f10": {
+    "en": "4f290d09",
+    "state": "draft"
+  },
+  "doc_resource_name_nav": {
+    "en": "62472352",
+    "state": "draft"
+  },
+  "doc_resource_name_reg": {
+    "en": "b455784a",
+    "state": "draft"
+  },
+  "doc_resource_name_rg": {
+    "en": "b07a6b58",
+    "state": "draft"
+  },
+  "doc_resource_name_tbi": {
+    "en": "39f62afc",
+    "state": "draft"
+  },
+  "doc_resource_name_tn": {
+    "en": "c688d824",
+    "state": "draft"
+  },
+  "doc_resource_name_tn_condensed": {
+    "en": "7e4b6b35",
+    "state": "draft"
+  },
+  "doc_resource_name_tq": {
+    "en": "6b4dd073",
+    "state": "draft"
+  },
+  "doc_resource_name_tw": {
+    "en": "d625f013",
+    "state": "draft"
+  },
+  "doc_resource_name_ugnt": {
+    "en": "504519af",
+    "state": "draft"
+  },
+  "doc_resource_name_uhb": {
+    "en": "23ce6989",
+    "state": "draft"
+  },
+  "doc_resource_name_ulb": {
+    "en": "be4ea545",
+    "state": "draft"
+  },
+  "doc_testament_both": {
+    "en": "77c9282f",
+    "state": "draft"
+  },
+  "doc_testament_new": {
+    "en": "437120bb",
+    "state": "draft"
+  },
+  "doc_testament_old": {
+    "en": "a9c5c78f",
+    "state": "draft"
+  },
+  "doc_title_page_line": {
+    "en": "7f253baf",
+    "state": "draft"
+  },
+  "passages_generated_on": {
+    "en": "720ceff8",
+    "state": "draft"
+  },
+  "passages_header_pair": {
+    "en": "2324c99c",
+    "state": "draft"
+  },
+  "passages_header_single": {
+    "en": "46707516",
+    "state": "draft"
+  },
+  "passages_title": {
+    "en": "4413ab06",
+    "state": "draft"
+  }
+}

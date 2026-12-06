@@ -1,0 +1,10 @@
+{
+  "stet_increase_line_spacing": "เพิ่มระยะห่างระหว่างบรรทัดเป็นสองเท่า เพื่อให้มีที่ว่างสำหรับเขียนระหว่างบรรทัด",
+  "stet_optional_settings": "การตั้งค่าทางเลือก",
+  "stet_select_source_language": "เลือกภาษาต้นทาง",
+  "stet_select_target_language": "เลือกภาษาปลายทาง",
+  "stet_selections_empty_source": "ตัวเลือกจะแสดงที่นี่เมื่อเลือกภาษาต้นทาง",
+  "stet_selections_empty_target": "ตัวเลือกจะแสดงที่นี่เมื่อเลือกภาษาปลายทาง",
+  "stet_source_language": "ภาษาต้นทาง",
+  "stet_target_language": "ภาษาปลายทาง"
+}

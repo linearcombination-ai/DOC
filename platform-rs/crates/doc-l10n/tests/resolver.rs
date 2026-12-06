@@ -369,16 +369,17 @@ fn no_relative(st: &Store, lang: &str) -> Vec<String> {
 fn under_draft_a_heart_language_reads_its_resolved_gateways_words_and_under_required_it_does_not() {
     let draft = Labeler::with_store(store(Approval::Draft));
     let required = Labeler::with_store(store(Approval::Required));
-    // (heart, gateway read): Batanga reads French by the exception (Spanish by the data), Galician es->es-419, Bajjika hi (ne is second), Wakde id (pmy second), Moile id, Angolar pt-br (pt is its first relation, read as pt-br)
-    for (heart, gateway) in [("bnm", "fr"), ("gl", "es-419"), ("vjk", "hi"), ("wkd", "id"), ("had-x-moile", "id"), ("aoa", "pt-br")] {
+    // (heart, gateway read): Batanga reads French by the exception (Spanish by the data), Galician es->es-419, Bajjika hi (ne is second), Wakde id (pmy second), Moile id, Angolar pt-br (pt is its first relation, read as pt-br), Abkhaz ru (drafted in batch 3)
+    for (heart, gateway) in [("bnm", "fr"), ("gl", "es-419"), ("vjk", "hi"), ("wkd", "id"), ("had-x-moile", "id"), ("aoa", "pt-br"), ("ab", "ru")] {
         let set = draft.resolve(Group::Doc, heart);
         assert_eq!((set.language.as_str(), set.step, set.draft), (gateway, Step::Gateway, true), "{heart}");
         assert!(!set.messages.is_empty());
         assert!(required.resolve(Group::Doc, heart).is_english(), "{heart}: nothing is read under required");
     }
     // Dzongkha (exception: none) and the Pakistani Urdu-script languages stay English; so do languages whose first relation is in the set but has no drafts yet
-    // (Abkhaz reads Russian, which no batch has drafted yet; Angolar read Portuguese, now `pt-br`, in the batch of Latin-script languages)
-    for heart in ["dz", "kls", "mve", "ab", "ms", "zlm"] {
+    // (Kalasha and Maiwa read Urdu `ur`, which no batch has drafted: batch 3 drafted `ur-deva`, the Devanagari script, which is not `ur`; Angolar read Portuguese, now `pt-br`, and Abkhaz
+    // read Russian, now `ru`)
+    for heart in ["dz", "kls", "mve", "ms", "zlm"] {
         let set = draft.resolve(Group::Doc, heart);
         assert!(set.is_english(), "{heart}: {set:?}");
     }
