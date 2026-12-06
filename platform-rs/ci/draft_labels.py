@@ -37,6 +37,18 @@ GROUP_PREFIXES = ("doc_", "passages_")
 GROUP_IDS = ("common_list_separator", "common_bridge_note", "common_stet_no_verse_text")
 PLACEHOLDER = re.compile(r"\{\s*([A-Za-z_][A-Za-z0-9_]*)\s*[,}]")
 MAX_UNTRANSLATED = 4
+# Characters that draw nothing. A draft written in the Arabic script may carry the isolates U+2068/U+2069 and, in Persian (`fa`) only, the half-space U+200C; no other invisible
+# character (a no-break space draws a space and is not in the set). The same rule as `crates/doc-l10n/tests/web.rs::an_arabic_script_draft_has_no_invisible_character_...`.
+INVISIBLE = re.compile("[\u00ad\u061c\u180e\u200b-\u200f\u2028-\u202e\u2060-\u2064\u2066-\u206f\ufeff]")
+ISOLATES = "\u2068\u2069"
+
+
+def invisible_allowed(lang: str) -> str:
+    return ISOLATES + ("\u200c" if lang.split("-")[0] == "fa" else "")
+
+
+def is_arabic_script(text: str) -> bool:
+    return any("\u0600" <= c <= "\u06ff" for c in text)
 
 
 def group_ids(english: dict[str, str]) -> set[str]:
@@ -63,6 +75,11 @@ def check(lang: str, translations: dict[str, str], english: dict[str, str], exis
             problems.append(f"{lang}: `{i}` is empty")
         if placeholders(text) != placeholders(english[i]):
             problems.append(f"{lang}: `{i}` uses {sorted(placeholders(text))}, the English uses {sorted(placeholders(english[i]))}")
+    if any(is_arabic_script(t) for t in merged.values()):
+        for i, text in sorted(merged.items()):
+            for c in sorted(set(INVISIBLE.findall(text))):
+                if c not in invisible_allowed(lang):
+                    problems.append(f"{lang}: `{i}` has the invisible character U+{ord(c):04X} (an Arabic-script draft may have the isolates, and Persian also U+200C)")
     same = sorted(i for i, text in merged.items() if i in english and text == english[i])
     if len(same) > MAX_UNTRANSLATED:
         problems.append(f"{lang}: {len(same)} messages are the English text ({same}); at most {MAX_UNTRANSLATED} may be")

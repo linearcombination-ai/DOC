@@ -512,6 +512,8 @@ describe('the search of the language picker', () => {
     expect(fold('العربية')).toBe(fold('العربيه')) // teh marbuta typed as heh
     expect(fold('الْعَرَبِيَّةُ')).toBe(fold('العربية')) // the vowel marks and the shadda
     expect(fold('الـعـربية')).toBe(fold('العربية')) // tatweel
+    expect(fold('می\u200cشود')).toBe(fold('میشود')) // the half-space (ZWNJ) of Persian: typed with or without it, the same word
+    expect(fold('زبان\u200cها')).toBe(fold('زبانها'))
     expect(fold('أحمد')).toBe(fold('احمد')) // alef with hamza, and with maddah or hamza below:
     expect(fold('آب')).toBe(fold('اب'))
     expect(fold('إسلام')).toBe(fold('اسلام'))

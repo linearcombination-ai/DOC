@@ -3,11 +3,11 @@
 // none for a few languages such as Ilocano), or its code ("fr", "es-419"),
 // ignoring case and the accents of Latin letters ("francais" finds "Français"). Only the Latin combining marks (U+0300 to U+036F) are dropped: the vowel signs of
 // Devanagari and other scripts are letters of the word, so a query in the script stays exact. The Arabic script is folded too, because the same word is typed with different keys:
-// the vowel marks (harakat, U+064B to U+065F and U+0670), the tatweel (U+0640) and the Quranic marks are dropped, the Arabic, Persian and Urdu forms of yeh (ي ى ی), kaf (ك ک),
+// the vowel marks (harakat, U+064B to U+065F and U+0670), the tatweel (U+0640), the Quranic marks and the half-space (the zero width non-joiner, U+200C, which Persian writes inside a word: a name or a query with it and without it is the same) are dropped, the Arabic, Persian and Urdu forms of yeh (ي ى ی), kaf (ك ک),
 // heh (ه ة ہ ھ ۃ) and the alef with a mark (أ إ آ ٱ) are one letter, and the Arabic-Indic and Persian digits are 0 to 9, so `اردو` finds the API's `اُردُو` and `فارسي` finds `فارسی`.
 import type { WebLanguage } from './createL10n'
 
-const ARABIC_MARKS = /[\u064B-\u065F\u0670\u0640\u06D6-\u06ED]/g // harakat, superscript alef, tatweel, Quranic marks
+const ARABIC_MARKS = /[\u064B-\u065F\u0670\u0640\u06D6-\u06ED\u200C]/g // harakat, superscript alef, tatweel, Quranic marks, the half-space (ZWNJ, U+200C: Persian writes it inside a word, a query is typed without it)
 // one letter for the forms of the same letter: yeh, kaf, heh, alef wasla (a letter with a hamza or maddah mark decomposes to its base letter and a mark that is dropped above)
 const ARABIC_LETTERS: Readonly<Record<string, string>> = {
   '\u0649': '\u064A', // alef maksura ى

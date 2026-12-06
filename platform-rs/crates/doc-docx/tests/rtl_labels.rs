@@ -122,3 +122,29 @@ fn the_run_properties_keep_the_schemas_order_and_the_notice_has_the_complex_scri
     let positions: Vec<usize> = order.iter().map(|o| notice.find(o).unwrap_or_else(|| panic!("{o} in {notice}"))).collect();
     assert!(positions.windows(2).all(|w| w[0] < w[1]), "{positions:?} {notice}");
 }
+
+/// Persian writes the half-space (the zero width non-joiner U+200C) inside a word, and a label message carries it from the catalog into a Word run. The test follows it: the
+/// segmenter treats it as neutral (it is not a letter and has no script), so it stays inside the run of the Arabic-script letters round it, and the word is not cut in two
+/// runs (a cut would stop the joining of the letters before it: the half-space does its work by being between the letters in one shaped run). The footer, the title line and
+/// the notice of a Persian document all keep it, in `w:t` text, escaped by nothing (it is a legal XML character). Whether Word draws it right is the hand test, but the
+/// OOXML carries it exactly as the message has it.
+#[test]
+fn the_half_space_of_persian_stays_inside_one_run_of_the_word_it_is_in() {
+    let files = build(Some("fa"), &[], BODY, "کتاب\u{200C}ها: یادداشت\u{200C}های ترجمه", Some("صفحه \u{1} از \u{2} فایل\u{200C}ها"));
+    let doc = part(&files, "word/document.xml");
+    for word in ["کتاب\u{200C}ها", "یادداشت\u{200C}های"] {
+        let at = doc.find(word).unwrap_or_else(|| panic!("{word} is in the title line as it is"));
+        let run_start = doc[..at].rfind("<w:r>").or_else(|| doc[..at].rfind("<w:r ")).expect("a run");
+        let run_end = at + doc[at..].find("</w:r>").unwrap();
+        assert!(doc[run_start..run_end].matches("<w:t").count() == 1, "{word} is in one run of one text element: {}", &doc[run_start..run_end]);
+    }
+    // the title line's Arabic-script letters on either side of the half-space are one segment (`segments`), so one run and one font
+    let segs = doc_docx::script::segments("کتاب\u{200C}ها: یادداشت");
+    assert_eq!(segs.len(), 1, "{segs:?}");
+    let footer = files.iter().filter(|f| f.0.starts_with("word/footer")).map(|f| f.1.as_str()).collect::<String>();
+    assert!(footer.contains("فایل\u{200C}ها"), "the footer message keeps its half-space: {footer}");
+    // nothing escapes or drops it anywhere in the package
+    for (name, xml) in &files {
+        assert!(!xml.contains("&#x200C;") && !xml.contains("&#8204;"), "{name} escapes the half-space");
+    }
+}

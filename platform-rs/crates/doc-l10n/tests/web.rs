@@ -444,3 +444,51 @@ fn isolates_around_a_placeholder_leave_the_placeholders_and_the_formatting_alone
     assert_eq!(plural_ar.format("arb", &[("count", Arg::Int(0))]).unwrap(), "\u{2068}لا شيء\u{2069}");
     assert_eq!(plural_ar.format("arb", &[("count", Arg::Int(11))]).unwrap(), "\u{2068}11\u{2069}");
 }
+
+/// A character that draws nothing: the format characters (bidi controls, zero width space, joiners, the word joiner, the BOM, the soft hyphen) and the line and paragraph
+/// separators. A no-break space is not one (it draws a space), nor are the ordinary spaces.
+fn is_invisible(c: char) -> bool {
+    matches!(c as u32, 0x00AD | 0x061C | 0x180E | 0x200B..=0x200F | 0x2028..=0x202E | 0x2060..=0x2064 | 0x2066..=0x206F | 0xFEFF)
+}
+
+/// The invisible characters of the right-to-left drafts. A draft written in the Arabic script (its own name, `common_language_name`, has Arabic letters) writes no invisible
+/// character except the isolates U+2068 and U+2069 of decision G8, and Persian (`fa`) also the half-space, the zero width non-joiner U+200C (decision of the captain: Persian
+/// orthography writes it in verb prefixes, between a noun and its plural `ها` and in compounds, so the draft carries it; no other Arabic-script language does, and a stray one in
+/// Arabic or Urdu would be a mistake that draws nothing). The Indic drafts have their own joiners and `fr` its no-break spaces, so the rule is the Arabic script's, found by the
+/// name, and a new Arabic-script language comes under it without a change here.
+#[test]
+fn an_arabic_script_draft_has_no_invisible_character_but_the_isolates_and_persian_its_half_space() {
+    let catalog = Path::new(env!("CARGO_MANIFEST_DIR")).join("catalog");
+    let mut checked = BTreeSet::new();
+    let mut half_spaces = 0usize;
+    for lang in draft_languages() {
+        let name = flat(&fs::read_to_string(catalog.join("web/common/draft").join(format!("{lang}.json"))).unwrap()).remove("common_language_name").unwrap_or_default();
+        if !name.chars().any(|c| matches!(c as u32, 0x0600..=0x06FF)) {
+            continue;
+        }
+        checked.insert(lang.clone());
+        let mut files: Vec<PathBuf> = WEB_AREAS.iter().map(|a| catalog.join("web").join(a).join("draft").join(format!("{lang}.json"))).collect();
+        files.push(catalog.join("draft").join(format!("{lang}.json")));
+        for file in files {
+            for (id, text) in flat(&fs::read_to_string(&file).unwrap()) {
+                for c in text.chars().filter(|c| is_invisible(*c)) {
+                    let allowed = matches!(c, '\u{2068}' | '\u{2069}') || (c == '\u{200C}' && lang == "fa");
+                    assert!(allowed, "{lang}: `{id}` in {} has the invisible character U+{:04X}", file.display(), c as u32);
+                    half_spaces += usize::from(c == '\u{200C}');
+                }
+            }
+        }
+    }
+    assert!(["arb", "fa", "ur"].iter().all(|l| checked.contains(*l)), "the rule reaches arb, fa and ur: {checked:?}");
+    assert!(half_spaces > 0, "the Persian draft carries its half-spaces (a draft that lost them reads without the orthography)");
+}
+
+/// The half-space of Persian is text for the formatter and for the placeholder gate: it changes neither the placeholder names nor the text round a value.
+#[test]
+fn a_half_space_in_a_persian_message_leaves_the_placeholders_and_the_formatting_alone() {
+    let m = Message::new("\u{2068}{count}\u{2069} کتاب\u{200C}های {count, plural, one {زبان\u{200C}ها} other {زبان\u{200C}ها}}");
+    let mut names = m.placeholders().unwrap();
+    names.sort();
+    assert_eq!(names, vec!["count".to_string()]);
+    assert_eq!(m.format("fa", &[("count", Arg::Int(2))]).unwrap(), "\u{2068}2\u{2069} کتاب\u{200C}های زبان\u{200C}ها");
+}
