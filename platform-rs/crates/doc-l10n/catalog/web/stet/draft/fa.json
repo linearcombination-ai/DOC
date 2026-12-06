@@ -1,0 +1,10 @@
+{
+  "stet_increase_line_spacing": "فاصله سطرها را دو برابر کنید تا بین سطرها جای نوشتن باشد",
+  "stet_optional_settings": "تنظیمات اختیاری",
+  "stet_select_source_language": "زبان مبدأ را انتخاب کنید",
+  "stet_select_target_language": "زبان مقصد را انتخاب کنید",
+  "stet_selections_empty_source": "پس از انتخاب زبان مبدأ، انتخابها در اینجا نمایش داده خواهند شد",
+  "stet_selections_empty_target": "پس از انتخاب زبان مقصد، انتخابها در اینجا نمایش داده خواهند شد",
+  "stet_source_language": "زبان مبدأ",
+  "stet_target_language": "زبان مقصد"
+}

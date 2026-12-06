@@ -140,3 +140,43 @@ fn the_languages_with_more_than_one_form_are_the_expected_ones() {
         assert_eq!(used(l), "ox", "{l}");
     }
 }
+
+/// The plural message of the Passages web catalog (`passages_loading_books`) as the Arabic-script drafts write it: every category the language has has its own branch (Arabic six,
+/// Persian and Urdu two), and the message formats for every number the table covers. The branch is found by the words (the Arabic dual says `للغتين`, the singular `للغة`).
+#[test]
+fn the_arabic_script_drafts_write_every_category_their_language_has() {
+    let drafts: [(&str, &str, &[&str]); 3] = [
+        ("arb", include_str!("../catalog/web/passages/draft/arb.json"), &["zero", "one", "two", "few", "many", "other"]),
+        ("fa", include_str!("../catalog/web/passages/draft/fa.json"), &["one", "other"]),
+        ("ur", include_str!("../catalog/web/passages/draft/ur.json"), &["one", "other"]),
+    ];
+    let t = table();
+    for (lang, json, categories) in drafts {
+        let messages: std::collections::BTreeMap<String, String> = serde_json::from_str(json).unwrap();
+        let text = &messages["passages_loading_books"];
+        for c in categories {
+            assert!(text.contains(&format!("{c} {{")), "{lang}: the message has no `{c}` branch: {text}");
+        }
+        let m = Message::new(text.clone());
+        m.check().unwrap();
+        // the categories the table says are used within 0..=200 are the ones written (no branch is missing for a number a person can reach)
+        let used: std::collections::BTreeSet<char> = t["languages"][lang]["categories"].as_str().unwrap().chars().collect();
+        let written: std::collections::BTreeSet<char> = categories.iter().map(|c| match *c { "zero" => 'z', "one" => 'o', "two" => 't', "few" => 'f', "many" => 'm', _ => 'x' }).collect();
+        assert!(used.is_subset(&written), "{lang}: used {used:?}, written {written:?}");
+        // and `ur` has `one` for 1 only (0 is other), `fa` for 0 and 1: both formats differ between one and many
+        let one = m.format(lang, &[("count", Arg::Int(1))]).unwrap();
+        let many = m.format(lang, &[("count", Arg::Int(5))]).unwrap();
+        assert_ne!(one, many, "{lang}: one and many read differently");
+        for n in 0..=200 {
+            let s = m.format(lang, &[("count", Arg::Int(n))]).unwrap();
+            assert!(!s.is_empty() && !s.contains('{'), "{lang} {n}: {s}");
+        }
+    }
+    // Arabic: the dual is its own word, the zero is the plural
+    let arb: std::collections::BTreeMap<String, String> = serde_json::from_str(include_str!("../catalog/web/passages/draft/arb.json")).unwrap();
+    let m = Message::new(arb["passages_loading_books"].clone());
+    let say = |n: i64| m.format("arb", &[("count", Arg::Int(n))]).unwrap();
+    assert!(say(1).contains("للغة المختارة") && !say(1).contains("للغات"));
+    assert!(say(2).contains("للغتين المختارتين"));
+    assert!(say(0).contains("للغات المختارة") && say(11).contains("للغات المختارة") && say(100).contains("للغات المختارة"));
+}

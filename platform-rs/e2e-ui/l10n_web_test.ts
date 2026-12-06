@@ -241,7 +241,7 @@ test.describe('draft: the test languages', () => {
 
   test('Amharic, Khmer, Lao, Burmese, Russian, Thai and Urdu in Devanagari are found by their English name and by their own name typed in the script (Ethiopic, Khmer, Lao, Myanmar, Cyrillic, Thai, Devanagari), one option each; Russian by its Cyrillic name too', async ({ page }) => {
     const list = await offered(page)
-    const english: [string, string][] = [['am', 'amharic'], ['km', 'khmer'], ['lo', 'lao'], ['my', 'burmese'], ['ru', 'russian'], ['th', 'thai'], ['ur-deva', 'urdu']]
+    const english: [string, string][] = [['am', 'amharic'], ['km', 'khmer'], ['lo', 'lao'], ['my', 'burmese'], ['ru', 'russian'], ['th', 'thai'], ['ur-deva', 'devanagari']]
     for (const [code, query] of english) {
       const entry = list.find((l) => l.code === code)
       expect(entry, `${code} is offered`).toBeDefined()
@@ -258,6 +258,45 @@ test.describe('draft: the test languages', () => {
     await box.click()
     await box.fill('РУССКИЙ') // capitals fold too
     await expect(page.getByRole('option')).toHaveText([list.find((l) => l.code === 'ru')!.name])
+  })
+
+  test('Standard Arabic, Persian and Urdu (Arabic script, right to left) are found by their own name typed with or without marks and with either yeh or kaf, by their English name and by their code; "urdu" finds Urdu and Urdu in Devanagari, the own name only its own', async ({ page }) => {
+    const list = await offered(page)
+    const nameOf = (code: string): string => {
+      const entry = list.find((l) => l.code === code)
+      expect(entry, `${code} is offered`).toBeDefined()
+      return entry!.name
+    }
+    const only: [string, string[]][] = [
+      ['arb', ['العربية', 'العربيه', 'عربي', 'الْعَرَبِيَّة', 'arabic', 'ARABIC', 'standard', 'Arabic (Standard)', 'arb']],
+      ['fa', ['فارسی', 'فارسي', 'فارس', 'persian', 'farsi', 'Persian (Farsi)']],
+      ['ur', ['اردو', 'اُردُو', 'اُردو']],
+      ['ur-deva', ['devanagari', 'उर्दू']]
+    ]
+    for (const [code, queries] of only) {
+      for (const query of queries) {
+        await page.goto(STET_SOURCE)
+        const box = picker(page)
+        await box.click()
+        await box.fill(query)
+        await expect(page.getByRole('option'), `${code}: ${query}`).toHaveText([nameOf(code)])
+      }
+    }
+    // the code: the language whose code starts with it comes first (others may contain the letters in a name)
+    for (const code of ['fa', 'ur']) {
+      await page.goto(STET_SOURCE)
+      const box = picker(page)
+      await box.click()
+      await box.fill(code)
+      await expect(page.getByRole('option').first(), `code ${code}`).toHaveText(nameOf(code))
+    }
+    // "urdu" is the one query where two languages answer: Urdu in the Arabic script and Urdu in Devanagari
+    await page.goto(STET_SOURCE)
+    const box = picker(page)
+    await box.click()
+    await box.fill('urdu')
+    await expect(page.getByRole('option')).toHaveCount(2)
+    expect([...(await page.getByRole('option').allTextContents())].map((t) => t.trim()).sort()).toEqual([nameOf('ur'), nameOf('ur-deva')].sort())
   })
 
   test('Chinese (Simplified) is found by its English name, by its own name typed in Han characters (the whole name, a part of it, one character) and by its code, one option each; choosing it shows the page in Chinese with lang zh', async ({ page }) => {

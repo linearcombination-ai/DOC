@@ -135,7 +135,10 @@ fn the_draft_files_are_all_draft_with_the_english_hash_and_the_english_placehold
         let dir = root().join("crates/doc-l10n/catalog/web").join(area);
         let mut files: Vec<String> = fs::read_dir(dir.join("draft")).unwrap().flatten().map(|e| e.file_name().to_string_lossy().to_string()).filter(|n| !n.ends_with(".states.json")).collect();
         files.sort();
-        assert_eq!(files, draft_languages().iter().map(|l| format!("{l}.json")).collect::<Vec<_>>(), "{area}: the draft files");
+        // file names sort by bytes ("ur-deva.json" before "ur.json": `-` is before `.`), the languages by tag
+        let mut want: Vec<String> = draft_languages().iter().map(|l| format!("{l}.json")).collect();
+        want.sort();
+        assert_eq!(files, want, "{area}: the draft files");
         let approved: Vec<String> = fs::read_dir(&dir).unwrap().flatten().map(|e| e.file_name().to_string_lossy().to_string()).filter(|n| n != "en.json" && n != "draft").collect();
         assert!(approved.is_empty(), "{area}: approved web files are not wired into the build yet: {approved:?}");
     }

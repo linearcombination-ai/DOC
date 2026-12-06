@@ -1,0 +1,10 @@
+{
+  "stet_increase_line_spacing": "زيادة تباعد الأسطر إلى الضعف ليتوفر مكان للكتابة بين الأسطر",
+  "stet_optional_settings": "إعدادات اختيارية",
+  "stet_select_source_language": "اختر لغة المصدر",
+  "stet_select_target_language": "اختر لغة الهدف",
+  "stet_selections_empty_source": "ستظهر الاختيارات هنا بعد اختيار لغة المصدر",
+  "stet_selections_empty_target": "ستظهر الاختيارات هنا بعد اختيار لغة الهدف",
+  "stet_source_language": "لغة المصدر",
+  "stet_target_language": "لغة الهدف"
+}
