@@ -203,3 +203,39 @@ fn a_stale_or_bad_draft_is_not_read() {
     store.add_draft(Catalog::translation("qr", r#"{"doc_chapter_label": "Hoofdstuk {number}"}"#, None).unwrap());
     assert!(store.readable("qr", "doc_chapter_label").is_none());
 }
+
+#[test]
+fn an_explicit_request_for_traditional_chinese_is_not_answered_with_the_simplified_words() {
+    use doc_l10n::{parent, WebStore};
+    // the parent chain stops at the region of Traditional Chinese and at the Hant script; Simplified tags keep their parent
+    for tag in ["zh-tw", "zh-hk", "zh-mo", "cmn-tw", "yue-hk", "zh-hant", "zh-hant-tw", "zh-hant-hk"] {
+        assert_ne!(parent(tag).as_deref(), Some("zh"), "{tag}");
+    }
+    assert_eq!(parent("zh-cn").as_deref(), Some("zh"));
+    assert_eq!(parent("zh-sg").as_deref(), Some("zh"));
+    assert_eq!(parent("zh-hans-cn").as_deref(), Some("zh-hans"));
+    assert_eq!(parent("zh-hans").as_deref(), Some("zh"), "Simplified by script is a child of zh");
+    assert_eq!(parent("ur-deva"), None, "every other script still stands alone");
+    assert_eq!(parent("sr-latn"), None);
+    assert_eq!(parent("en-tw").as_deref(), Some("en"), "only the Chinese languages are touched");
+    // under the draft switch: labels and web pages
+    let l = on();
+    for tag in ["zh-TW", "zh-HK", "zh-MO", "zh_TW", "zh-Hant", "zh-Hant-TW", "cmn-TW", "yue-HK"] {
+        for g in [Group::Doc, Group::Passages, Group::Stet] {
+            let s = l.resolve(g, tag);
+            assert_eq!(s.language, "en", "{tag} {g:?}: English, as before the zh draft");
+        }
+        let web = WebStore::new(Approval::Draft);
+        assert_eq!(web.served(tag).language, "en", "{tag}: web");
+        assert!(web.served(tag).messages.is_empty(), "{tag}: web");
+        let (rel, _) = web.served_related(tag).unwrap();
+        assert_eq!(rel.language, "en", "{tag}: related");
+    }
+    // Simplified: still zh
+    for tag in ["zh", "zh-CN", "zh-SG", "zh-Hans", "zh-Hans-CN", "cmn"] {
+        assert_eq!(l.resolve(Group::Doc, tag).language, "zh", "{tag}");
+        assert_eq!(WebStore::new(Approval::Draft).served_related(tag).unwrap().0.language, "zh", "{tag}: related");
+    }
+    assert_eq!(WebStore::new(Approval::Draft).served("zh-CN").language, "zh");
+    assert_eq!(WebStore::new(Approval::Draft).served("zh-SG").language, "zh");
+}

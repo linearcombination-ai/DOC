@@ -106,12 +106,21 @@ pub fn parent(tag: &str) -> Option<String> {
     }
     let last = parts.pop().unwrap_or("");
     if last.len() == 4 && last.chars().all(|c| c.is_ascii_alphabetic()) {
+        // Simplified Chinese by script is the one script that is a child of its language: the Chinese drafts are Simplified, so `zh-Hans` and `cmn-Hans` read `zh` and `cmn`
+        if last.eq_ignore_ascii_case("hans") && matches!(parts.as_slice(), ["zh"] | ["cmn"]) {
+            return Some(parts.join("-"));
+        }
         return None;
     }
     if parts.last() == Some(&"x") {
         parts.pop();
     }
     if parts.is_empty() {
+        return None;
+    }
+    // Traditional Chinese by region (`zh-TW`, `zh-HK`, `zh-MO`, and Mandarin or Cantonese in them) is not a child of Simplified `zh`: the words of the Chinese drafts are Simplified
+    // only, and a reader (or a document) that asked for Taiwan's or Hong Kong's Chinese reads English, as before the drafts. `zh-Hant` and `zh-Hant-TW` already stop at the script.
+    if matches!(parts.as_slice(), ["zh"] | ["cmn"] | ["yue"]) && matches!(last, "tw" | "hk" | "mo") {
         return None;
     }
     Some(parts.join("-"))

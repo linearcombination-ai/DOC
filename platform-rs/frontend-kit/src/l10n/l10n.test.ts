@@ -142,6 +142,13 @@ describe('which language', () => {
     expect(matchLanguage(['zh-TW', 'fr'], gateways)).toBe('fr') // the next of the reader's languages is looked at
     expect(isTraditionalChinese('zh-CN')).toBe(false)
     expect(isTraditionalChinese('en-TW')).toBe(false)
+    // what the browser sends for Simplified Chinese is answered by zh, in any case: the server's parent chain agrees (zh-TW and zh-HK read English there, zh-CN and zh-SG read zh)
+    for (const tag of ['zh-CN', 'zh-SG', 'zh-Hans', 'zh-Hans-CN', 'zh-cn', 'zh']) {
+      expect(matchLanguage([tag], gateways), tag).toBe('zh')
+    }
+    for (const tag of ['zh-tw', 'zh-hk', 'zh-mo', 'zh-hant-hk']) {
+      expect(matchLanguage([tag], gateways), tag).toBeNull()
+    }
   })
   it('stays English when English comes first among the reader\'s languages', () => {
     expect(matchLanguage(['en-GB', 'fr'], offered)).toBeNull()
