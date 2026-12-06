@@ -239,6 +239,27 @@ test.describe('draft: the test languages', () => {
     }
   })
 
+  test('Amharic, Khmer, Lao, Burmese, Russian, Thai and Urdu in Devanagari are found by their English name and by their own name typed in the script (Ethiopic, Khmer, Lao, Myanmar, Cyrillic, Thai, Devanagari), one option each; Russian by its Cyrillic name too', async ({ page }) => {
+    const list = await offered(page)
+    const english: [string, string][] = [['am', 'amharic'], ['km', 'khmer'], ['lo', 'lao'], ['my', 'burmese'], ['ru', 'russian'], ['th', 'thai'], ['ur-deva', 'urdu']]
+    for (const [code, query] of english) {
+      const entry = list.find((l) => l.code === code)
+      expect(entry, `${code} is offered`).toBeDefined()
+      await page.goto(STET_SOURCE)
+      const box = picker(page)
+      await box.click()
+      await box.fill(query) // the English name
+      await expect(page.getByRole('option'), `${code}: ${query}`).toHaveText([entry!.name])
+      await box.fill(entry!.name) // its own name, as a reader types it
+      await expect(page.getByRole('option'), `${code}: ${entry!.name}`).toHaveText([entry!.name])
+    }
+    await page.goto(STET_SOURCE)
+    const box = picker(page)
+    await box.click()
+    await box.fill('РУССКИЙ') // capitals fold too
+    await expect(page.getByRole('option')).toHaveText([list.find((l) => l.code === 'ru')!.name])
+  })
+
   test('typing a code and pressing Enter chooses it', async ({ page }) => {
     await page.goto(STET_SOURCE)
     const box = picker(page)
