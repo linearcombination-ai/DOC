@@ -659,3 +659,110 @@ for (const width of [360, 640, 1200, 1440]) {
     })
   })
 }
+
+// The Passages and the STET wizards have their own copies of the wizard row and the basket (frontend-passages/src/lib/passages, frontend-stet/src/lib/stet; the DOC frontend has a third pair). The CI
+// Passages and STET Playwright jobs (DOC's own frontend/tests/e2e files) assert no widths, so the width of these pages is checked here, where the job runs against the real stack. Two things made them
+// scroll sideways or clip: the row (Back, three numbered steps with their names, Next) was past the screen at 640 px (665 px wide: the Next button), and the "Your Selections" basket (a third of the
+// width from 640 px) clipped its Edit button below about 800 px. The step names are now shown from 1024 px up (below that the numbers stay, the names stay for screen readers) and the basket's heading
+// row wraps.
+const WIZARDS = [
+  { name: 'Passages', start: PASSAGES_LANGUAGE },
+  { name: 'STET', start: STET_SOURCE }
+] as const
+
+/** The document's width, and what is past the screen when it is wider. */
+async function widthOf(page: Page) {
+  return page.evaluate(() => ({
+    scroll: document.documentElement.scrollWidth,
+    past: [...document.body.querySelectorAll('*')]
+      .filter((e) => e.getBoundingClientRect().width > 0 && e.getBoundingClientRect().right > document.documentElement.clientWidth + 0.5)
+      .slice(0, 8)
+      .map((e) => `${e.tagName.toLowerCase()}.${String(e.getAttribute('class') ?? '').slice(0, 40)} ${Math.round(e.getBoundingClientRect().right)}`)
+  }))
+}
+
+/** The basket's Edit buttons that are shown: each one's right edge, and the right edge of what shows it (the screen, or the nearest box that clips). */
+async function editButtons(page: Page) {
+  return page.evaluate(() => {
+    const screen = document.documentElement.clientWidth
+    return [...document.querySelectorAll('button')]
+      .filter((b) => (b.textContent ?? '').trim() === 'Edit' && b.getBoundingClientRect().width > 0)
+      .map((b) => {
+        let visibleTo = screen
+        for (let p = b.parentElement; p; p = p.parentElement) {
+          if (getComputedStyle(p).overflowX !== 'visible') visibleTo = Math.min(visibleTo, p.getBoundingClientRect().right)
+        }
+        const r = b.getBoundingClientRect()
+        return { left: r.left, right: r.right, visibleTo, screen }
+      })
+  })
+}
+
+for (const width of [360, 640, 1200, 1440]) {
+  test.describe(`The Passages and STET pages do not scroll sideways, ${width} px wide`, () => {
+    test.skip(EXPECTED !== 'draft', 'the switch is `required` in this run')
+    test.use({ viewport: { width, height: 800 } })
+
+    for (const wizard of WIZARDS) {
+      test(`${wizard.name}: both pages of the wizard are no wider than the screen, in English and in Indonesian`, async ({ page }) => {
+        test.setTimeout(240_000)
+        async function check(what: string) {
+          const wide = await widthOf(page)
+          expect(wide.scroll, `${wizard.name}, ${what}: the page scrolls sideways; past the screen: ${wide.past.join(' | ')}`).toBeLessThanOrEqual(width)
+        }
+        await page.goto(wizard.start)
+        await expect(page.getByText('Tiếng Việt (Vietnamese)')).toBeVisible({ timeout: 90_000 })
+        await check('language page, English')
+        await page.getByText('Tiếng Việt (Vietnamese)').click()
+        await check('language page with a language chosen, English')
+        await page.locator('button.next-button:visible').click()
+        await page.waitForURL((u) => u.pathname !== new URL(wizard.start).pathname, { timeout: 90_000 }) // the second page
+        await check('second page, English')
+
+        await pick(page, 'id', /^Bahasa/)
+        await expect(page.locator('html')).toHaveAttribute('lang', 'id')
+        await check('second page, Indonesian')
+      })
+    }
+  })
+}
+
+for (const width of [640, 700]) {
+  test.describe(`The basket's Edit button is inside the screen, ${width} px wide`, () => {
+    test.skip(EXPECTED !== 'draft', 'the switch is `required` in this run')
+    test.use({ viewport: { width, height: 800 } })
+
+    /** Every Edit button shown ends inside the screen and inside the box that clips it. */
+    async function inside(page: Page, what: string) {
+      await expect.poll(async () => (await editButtons(page)).length, { message: `${what}: an Edit button is shown`, timeout: 30_000 }).toBeGreaterThan(0)
+      for (const b of await editButtons(page)) {
+        expect(b.left, `${what}: Edit starts on screen`).toBeGreaterThanOrEqual(0)
+        expect(b.right, `${what}: Edit ends on screen`).toBeLessThanOrEqual(b.screen + 0.5)
+        expect(b.right, `${what}: Edit is not clipped by its basket (${b.visibleTo})`).toBeLessThanOrEqual(b.visibleTo + 0.5)
+      }
+    }
+
+    for (const wizard of WIZARDS) {
+      test(`${wizard.name}: the Edit buttons are whole`, async ({ page }) => {
+        test.setTimeout(240_000)
+        await page.goto(wizard.start)
+        await expect(page.getByText('Tiếng Việt (Vietnamese)')).toBeVisible({ timeout: 90_000 })
+        await inside(page, `${wizard.name} language page`)
+        await page.getByText('Tiếng Việt (Vietnamese)').click()
+        await page.locator('button.next-button:visible').click()
+        await page.waitForURL((u) => u.pathname !== new URL(wizard.start).pathname, { timeout: 90_000 }) // the second page
+        await inside(page, `${wizard.name} second page`)
+      })
+    }
+
+    test("DOC's own books page: the Edit buttons are whole", async ({ page }) => {
+      test.setTimeout(240_000)
+      await page.goto(DOC_LANGUAGES)
+      await expect(page.getByText('Tiếng Việt (Vietnamese)')).toBeVisible({ timeout: 90_000 })
+      await page.getByText('Tiếng Việt (Vietnamese)').click()
+      await page.locator('button.next-button:visible').click()
+      await expect(page.getByPlaceholder('Search NT books')).toBeVisible({ timeout: 90_000 })
+      await inside(page, "DOC's books page")
+    })
+  })
+}

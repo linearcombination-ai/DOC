@@ -51,11 +51,11 @@
     {/if}
     {#if turnLangStepOn}
       <span
-        class="ml-2 text-xl
+        class="sr-only lg:not-sr-only lg:ml-2 text-xl
                    text-[#015ad9]"><a href="/passages/language">Language</a></span
       >
     {:else}
-      <span class="ml-2 text-xl text-[#b3b9c2]">Language</span>
+      <span class="sr-only lg:not-sr-only lg:ml-2 text-xl text-[#b3b9c2]">Language</span>
     {/if}
   </div>
   <div class="hidden items-center sm:inline-flex">
@@ -73,11 +73,11 @@
     {/if}
     {#if turnPassagesStepOn}
       <span
-        class="ml-2 text-xl
+        class="sr-only lg:not-sr-only lg:ml-2 text-xl
                    text-[#015ad9]"><a href={`/passages/passages`}>Passages</a></span
       >
     {:else}
-      <span class="ml-2 text-xl text-[#b3b9c2]">Passages</span>
+      <span class="sr-only lg:not-sr-only lg:ml-2 text-xl text-[#b3b9c2]">Passages</span>
     {/if}
   </div>
   <div class="hidden items-center sm:inline-flex">
@@ -94,9 +94,9 @@
       </div>
     {/if}
     {#if turnSettingsStepOn}
-      <span class="ml-2 text-xl text-[#015ad9]">Review</span>
+      <span class="sr-only lg:not-sr-only lg:ml-2 text-xl text-[#015ad9]">Review</span>
     {:else}
-      <span class="ml-2 text-xl text-[#b3b9c2]">Review</span>
+      <span class="sr-only lg:not-sr-only lg:ml-2 text-xl text-[#b3b9c2]">Review</span>
     {/if}
   </div>
   <!-- next button logic -->

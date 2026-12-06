@@ -42,7 +42,7 @@
     <h2 class="ml-2 text-xl font-semibold text-[#33445C]">{$t('passages_language')}</h2>
   </div>
 {:else}
-  <div class="my-2 flex items-center justify-between">
+  <div class="my-2 flex flex-wrap items-center justify-between">
     <div class="flex items-center justify-between">
       <GlobeIcon />
       <h2 class="ml-2 text-xl font-semibold text-[#33445C]">{$t('passages_language')}</h2>

@@ -57,11 +57,11 @@
     {/if}
     {#if turnSourceLangStepOn}
       <span
-        class="ml-2 text-xl
+        class="sr-only lg:not-sr-only lg:ml-2 text-xl
                    text-[#015ad9]"><a href="/stet/source_languages">Source Language</a></span
       >
     {:else}
-      <span class="ml-2 text-xl text-[#b3b9c2]">Source Language</span>
+      <span class="sr-only lg:not-sr-only lg:ml-2 text-xl text-[#b3b9c2]">Source Language</span>
     {/if}
   </div>
   <div class="hidden items-center sm:inline-flex">
@@ -79,13 +79,13 @@
     {/if}
     {#if turnTargetLangStepOn}
       <span
-        class="ml-2 text-xl
+        class="sr-only lg:not-sr-only lg:ml-2 text-xl
                    text-[#015ad9]"
         ><a href={`/stet/target_languages/${getCode($lang0CodeAndNameStore)}`}>Target Language</a
         ></span
       >
     {:else}
-      <span class="ml-2 text-xl text-[#b3b9c2]">Target Language</span>
+      <span class="sr-only lg:not-sr-only lg:ml-2 text-xl text-[#b3b9c2]">Target Language</span>
     {/if}
   </div>
   <div class="hidden items-center sm:inline-flex">
@@ -102,9 +102,9 @@
       </div>
     {/if}
     {#if turnSettingsStepOn}
-      <span class="ml-2 text-xl text-[#015ad9]">Review</span>
+      <span class="sr-only lg:not-sr-only lg:ml-2 text-xl text-[#015ad9]">Review</span>
     {:else}
-      <span class="ml-2 text-xl text-[#b3b9c2]">Review</span>
+      <span class="sr-only lg:not-sr-only lg:ml-2 text-xl text-[#b3b9c2]">Review</span>
     {/if}
   </div>
   <!-- next button logic -->
