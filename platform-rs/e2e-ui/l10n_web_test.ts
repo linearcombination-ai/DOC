@@ -557,7 +557,7 @@ for (const code of DRAFTED) {
     test.describe(`tab fit, ${code}, ${name}`, () => {
       test.skip(EXPECTED !== 'draft', 'the switch is `required` in this run')
 
-      test(`the Gateway and Heart tabs hold their labels at 640 and 1200 px, the filter menu at 360 px`, async ({ page, context }) => {
+      test(`the Gateway and Heart tabs hold their labels at 640 and 1200 px, the page is no wider than English`, async ({ page, context }) => {
         const served = (await (await page.request.get(`${API}/l10n/web/catalog/${code}`)).json()) as { messages: Record<string, string> }
         const gateway = served.messages['common_gateway']
         const heart = served.messages['common_heart']
@@ -600,13 +600,18 @@ for (const code of DRAFTED) {
         }
         test.info().annotations.push({ type: 'tab sizes', description: widest.join(' | ') })
         console.log(`TABFIT ${code} ${name}: ${widest.join(' | ')}`)
+      })
 
-        // a phone: no tabs, the filter menu's two radio labels fit their rows and the screen
+      test(`the filter menu's radio labels fit their rows at 360 px`, async ({ page, context }) => {
+        await context.addInitScript((c) => localStorage.setItem('doc.interface_language', c), code)
         await page.setViewportSize({ width: 360, height: 640 })
+        await page.goto(url)
         await expect(page.locator('[role="group"]:has(> button)')).toBeHidden()
         const filter = page.locator('div.flex.sm\\:hidden > button').first()
         await expect(filter).toBeVisible()
         await filter.click()
+        const measured: string[] = []
+        const problems: string[] = []
         for (const id of ['show-gateway-radio-button', 'show-heart-radio-button']) {
           const fits = await page.locator(`#${id}`).evaluate((input) => {
             const row = input.parentElement!.getBoundingClientRect()
@@ -614,11 +619,22 @@ for (const code of DRAFTED) {
             const range = document.createRange()
             range.selectNodeContents(span)
             const t = range.getBoundingClientRect()
-            return { textInside: t.left >= row.left - 0.5 && t.right <= row.right + 0.5 && t.bottom <= row.bottom + 0.5, rowRight: row.right }
+            return {
+              text: span.textContent ?? '',
+              textInside: t.left >= row.left - 0.5 && t.right <= row.right + 0.5 && t.bottom <= row.bottom + 0.5,
+              rowRight: row.right,
+              rowWidth: row.width,
+              rowHeight: row.height,
+              textWidth: t.width,
+              textHeight: t.height
+            }
           })
-          expect(fits.textInside, `${code} ${name} 360 px: ${id} text is inside its row`).toBe(true)
-          expect(fits.rowRight, `${code} ${name} 360 px: ${id} row is on the screen`).toBeLessThanOrEqual(360)
+          measured.push(`${id}: "${fits.text}" text ${Math.round(fits.textWidth)}x${Math.round(fits.textHeight)} in row ${Math.round(fits.rowWidth)}x${Math.round(fits.rowHeight)}`)
+          if (!fits.textInside) problems.push(`${id} text is outside its row`)
+          if (fits.rowRight > 360) problems.push(`${id} row ends at ${fits.rowRight}, past the 360 px screen`)
         }
+        console.log(`FILTERFIT ${code} ${name}: ${measured.join(' | ')}`)
+        expect(problems, `${code} ${name} 360 px: ${measured.join(' | ')}`).toEqual([])
       })
     })
   }
