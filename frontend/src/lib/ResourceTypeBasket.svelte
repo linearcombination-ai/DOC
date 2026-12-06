@@ -25,20 +25,20 @@
   <div class="my-2 flex flex-wrap items-center justify-between">
     <div class="flex items-center justify-between">
       <FileIcon />
-      <h2 class="ml-2 text-xl font-semibold text-[#33445C]">{$t('doc_basket_resource')}</h2>
+      <h2 class="ms-2 text-xl font-semibold text-[#33445C]">{$t('doc_basket_resource')}</h2>
     </div>
     <button
       class="flex rounded bg-white px-4 py-2 text-xl text-[#33445c] hover:bg-[#efefef]"
       on:click={() => goto('/resource_types')}
     >
       <EditIcon />
-      <span class="ml-2"> {$t('common_edit')} </span>
+      <span class="ms-2"> {$t('common_edit')} </span>
     </button>
   </div>
 {:else}
   <div class="my-2 flex items-center">
     <FileIcon />
-    <h2 class="ml-2 text-xl font-semibold text-[#33445C]">{$t('doc_basket_resource')}</h2>
+    <h2 class="ms-2 text-xl font-semibold text-[#33445C]">{$t('doc_basket_resource')}</h2>
   </div>
 {/if}
 {#if $resourceTypesCountStore > 0}

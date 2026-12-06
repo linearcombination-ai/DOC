@@ -60,11 +60,11 @@
       </div>
     {/if}
     {#if turnLangStepOn}
-      <span class="sr-only text-xl text-[#015ad9] lg:not-sr-only lg:ml-2"
+      <span class="sr-only text-xl text-[#015ad9] lg:not-sr-only lg:ms-2"
         ><a href="/languages">{$t('doc_step_languages')}</a></span
       >
     {:else}
-      <span class="sr-only text-xl text-[#b3b9c2] lg:not-sr-only lg:ml-2"
+      <span class="sr-only text-xl text-[#b3b9c2] lg:not-sr-only lg:ms-2"
         >{$t('doc_step_languages')}</span
       >
     {/if}
@@ -83,11 +83,11 @@
       </div>
     {/if}
     {#if turnBookStepOn}
-      <span class="sr-only text-xl text-[#015ad9] lg:not-sr-only lg:ml-2"
+      <span class="sr-only text-xl text-[#015ad9] lg:not-sr-only lg:ms-2"
         ><a href="/books">{$t('doc_step_books')}</a></span
       >
     {:else}
-      <span class="sr-only text-xl text-[#b3b9c2] lg:not-sr-only lg:ml-2"
+      <span class="sr-only text-xl text-[#b3b9c2] lg:not-sr-only lg:ms-2"
         >{$t('doc_step_books')}</span
       >
     {/if}
@@ -106,11 +106,11 @@
       </div>
     {/if}
     {#if turnResourceTypeStepOn}
-      <span class="sr-only text-xl text-[#015ad9] lg:not-sr-only lg:ml-2"
+      <span class="sr-only text-xl text-[#015ad9] lg:not-sr-only lg:ms-2"
         ><a href="/resource_types">{$t('doc_step_resources')}</a></span
       >
     {:else}
-      <span class="sr-only text-xl text-[#b3b9c2] lg:not-sr-only lg:ml-2"
+      <span class="sr-only text-xl text-[#b3b9c2] lg:not-sr-only lg:ms-2"
         >{$t('doc_step_resources')}</span
       >
     {/if}
@@ -129,11 +129,11 @@
       </div>
     {/if}
     {#if turnSettingsStepOn}
-      <span class="sr-only text-xl text-[#015ad9] lg:not-sr-only lg:ml-2"
+      <span class="sr-only text-xl text-[#015ad9] lg:not-sr-only lg:ms-2"
         >{$t('common_review')}</span
       >
     {:else}
-      <span class="sr-only text-xl text-[#b3b9c2] lg:not-sr-only lg:ml-2"
+      <span class="sr-only text-xl text-[#b3b9c2] lg:not-sr-only lg:ms-2"
         >{$t('common_review')}</span
       >
     {/if}

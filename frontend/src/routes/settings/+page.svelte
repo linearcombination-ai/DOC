@@ -182,14 +182,14 @@
     </h3>
 
     <!-- mobile basket modal launcher -->
-    <div class="mr-4 text-right sm:hidden">
+    <div class="me-4 text-end sm:hidden">
       <button on:click={() => (showWizardBasketModal = true)}>
         <div class="relative">
           <CheckIcon />
           {#if $langCountStore > 0 || $bookCountStore > 0 || $resourceTypesCountStore > 0}
             <!-- badge -->
             <div
-              class="bg-neutral-focus absolute -right-0.5 -top-0.5
+              class="bg-neutral-focus absolute -end-0.5 -top-0.5
                         h-7 w-7
                         rounded-full text-center text-[#33445C]"
               style="background: linear-gradient(180deg, #1876FD 0%, #015AD9 100%);"
@@ -204,7 +204,7 @@
     </div>
     <main class="flex-1 overflow-y-auto p-4">
       <h3 class="mb-2 mt-2 text-2xl text-[#33445C]">{$t('doc_file_type')}</h3>
-      <div class="ml-4">
+      <div class="ms-4">
         <div class="mb-2">
           <label>
             <input
@@ -242,7 +242,7 @@
         {#if PUBLIC_TURN_OFF_PDF === 'false' && $docTypeStore === 'pdf'}
           <div class="mb-2 mt-6 flex">
             <Switch bind:checked={$usePrinceStore} id="use-prince" />
-            <span class="ml-2 text-xl text-[#33445C]"
+            <span class="ms-2 text-xl text-[#33445C]"
               >{$t('doc_prince_before')} <a
                 class="text-blue-600 visited:text-purple-600"
                 href="https://www.princexml.com"
@@ -253,7 +253,7 @@
         {/if}
       </div>
       <h3 class="mb-2 mt-4 text-2xl text-[#33445C]">{$t('doc_layout')}</h3>
-      <div class="ml-4">
+      <div class="ms-4">
         <div class="mb-2">
           <label>
             <input
@@ -331,7 +331,7 @@
         {#if limitTWFeatureFlag && $twResourceRequestedStore && $usfmAvailableStore}
           <div class="mb-2 mt-6 flex">
             <Switch bind:checked={$limitTwStore} id="limit-tw-store" />
-            <span class="ml-2 text-xl text-[#33445C]">{$t('doc_limit_tw_words')}</span>
+            <span class="ms-2 text-xl text-[#33445C]">{$t('doc_limit_tw_words')}</span>
           </div>
           <div>
             <span class="text-lg text-[#33445C]"
@@ -351,7 +351,7 @@
       </button>
       {#if showAdvanced}
         <h3 class="mb-2 mt-2 text-2xl text-[#33445C]">{$t('doc_optional_settings')}</h3>
-        <div class="ml-4">
+        <div class="ms-4">
           {#if twoColumnTnNotesFeatureFlag && $assemblyStrategyKindStore !== 'lvo' && $assemblyStrategyKindStore !== 'bvo' && showTnTwoColAsOption}
             <div class="mb-2 mt-6 flex items-center">
               <Switch
@@ -359,7 +359,7 @@
                 id="use-two-column-layout-for-tn"
               />
               {#if $useTwoColumnLayoutForTnNotesStore}
-                <span class="ml-2 text-xl text-[#33445C]">{$t('doc_tn_layout')}</span>
+                <span class="ms-2 text-xl text-[#33445C]">{$t('doc_tn_layout')}</span>
                 <TwoColumnLayoutIcon />
                 <div
                   class="tooltip tooltip-info"
@@ -368,7 +368,7 @@
                   ℹ️
                 </div>
               {:else}
-                <span class="ml-2 text-xl text-[#33445C]">{$t('doc_tn_layout')}</span>
+                <span class="ms-2 text-xl text-[#33445C]">{$t('doc_tn_layout')}</span>
                 <OneColumnLayoutIcon />
                 <div
                   class="tooltip tooltip-info"
@@ -386,7 +386,7 @@
                 id="use-two-column-layout-for-tq"
               />
               {#if $useTwoColumnLayoutForTqNotesStore}
-                <span class="ml-2 text-xl text-[#33445C]">{$t('doc_tq_layout')}</span>
+                <span class="ms-2 text-xl text-[#33445C]">{$t('doc_tq_layout')}</span>
                 <TwoColumnLayoutIcon />
                 <div
                   class="tooltip tooltip-info"
@@ -395,7 +395,7 @@
                   ℹ️
                 </div>
               {:else}
-                <span class="ml-2 text-xl text-[#33445C]">{$t('doc_tq_layout')}</span>
+                <span class="ms-2 text-xl text-[#33445C]">{$t('doc_tq_layout')}</span>
                 <OneColumnLayoutIcon />
                 <div
                   class="tooltip tooltip-info"
@@ -415,19 +415,19 @@
                   userInteracted = true
                 }}
               />
-              <span class="ml-2 text-xl text-[#33445C]">{$t('doc_include_tn_book_intro')}</span>
+              <span class="ms-2 text-xl text-[#33445C]">{$t('doc_include_tn_book_intro')}</span>
             </div>
           {/if}
           {#if showBcBookIntroAsOption}
             <div class="mb-2 mt-6 flex items-center">
               <Switch bind:checked={$showBcBookIntroStore} id="show-bc-book-intro" />
-              <span class="ml-2 text-xl text-[#33445C]">{$t('doc_include_bc_book_intro')}</span>
+              <span class="ms-2 text-xl text-[#33445C]">{$t('doc_include_bc_book_intro')}</span>
             </div>
           {/if}
           {#if showTnChapterIntroAsOption}
             <div class="mb-2 mt-6 flex items-center">
               <Switch bind:checked={$showTnChapterIntroStore} id="show-tn-chapter-intro" />
-              <span class="ml-2 text-xl text-[#33445C]">{$t('doc_include_tn_chapter_intro')}</span>
+              <span class="ms-2 text-xl text-[#33445C]">{$t('doc_include_tn_chapter_intro')}</span>
             </div>
           {/if}
           {#if showBcBookIntroAsOption}
@@ -437,7 +437,7 @@
                   bind:checked={$showBcChapterCommentaryStore}
                   id="show-bc-chapter-commentary"
                 />
-                <span class="ml-2 text-xl text-[#33445C]">{$t('doc_include_bc_chapter_commentary')}</span>
+                <span class="ms-2 text-xl text-[#33445C]">{$t('doc_include_bc_chapter_commentary')}</span>
               </div>
             {/if}
           {/if}
@@ -447,7 +447,7 @@
                 bind:checked={$showBcChapterCommentaryStore}
                 id="show-rg-chapter-commentary"
               />
-              <span class="ml-2 text-xl text-[#33445C]">{$t('doc_include_bc_chapter_commentary')}</span>
+              <span class="ms-2 text-xl text-[#33445C]">{$t('doc_include_bc_chapter_commentary')}</span>
             </div>
           {/if}
         </div>
@@ -455,7 +455,7 @@
       {/if}
       {#if $settingsUpdatedStore || !$documentReadyStore}
         <h3 class="mb-2 mt-4 text-2xl text-[#33445C]">{$t('common_notification')}</h3>
-        <div class="ml-4">
+        <div class="ms-4">
           <div>
             <input
               id="emailCheckbox"
@@ -464,13 +464,13 @@
               value={showEmail}
               class="checkbox-target checkbox-style"
             />
-            <label for="emailCheckbox" class="pl-1 text-xl text-[#33445C]"
+            <label for="emailCheckbox" class="ps-1 text-xl text-[#33445C]"
               >{$t('common_email_me_copy')}</label
             >
           </div>
           {#if showEmail && !showEmailCaptured}
             <div>
-              <label for="email" class="pl-1 text-xl text-[#33445C]">{$t('common_email_address')}</label>
+              <label for="email" class="ps-1 text-xl text-[#33445C]">{$t('common_email_address')}</label>
             </div>
             <input
               type="text"

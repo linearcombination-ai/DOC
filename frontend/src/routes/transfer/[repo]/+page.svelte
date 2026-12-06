@@ -248,7 +248,7 @@
   $: console.log(`$bookCountStore: ${$bookCountStore}`)
 </script>
 
-<div class="ml-8 mt-8 text-[#33445C]">
+<div class="ms-8 mt-8 text-[#33445C]">
   <div class="p-4">
     <p>{message}</p>
   </div>

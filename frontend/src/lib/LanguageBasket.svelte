@@ -30,20 +30,20 @@
 {#if langRegExp.test($page.url.pathname)}
   <div class="my-2 flex items-center">
     <GlobeIcon />
-    <h2 class="ml-2 text-xl font-semibold text-[#33445C]">{$t('doc_basket_language')}</h2>
+    <h2 class="ms-2 text-xl font-semibold text-[#33445C]">{$t('doc_basket_language')}</h2>
   </div>
 {:else}
   <div class="my-2 flex flex-wrap items-center justify-between">
     <div class="flex items-center justify-between">
       <GlobeIcon />
-      <h2 class="ml-2 text-xl font-semibold text-[#33445C]">{$t('doc_basket_language')}</h2>
+      <h2 class="ms-2 text-xl font-semibold text-[#33445C]">{$t('doc_basket_language')}</h2>
     </div>
     <button
       class="flex rounded bg-white px-4 py-2 text-xl text-[#33445c] hover:bg-[#efefef]"
       on:click={() => goto('/languages')}
     >
       <EditIcon />
-      <span class="ml-2"> {$t('common_edit')} </span>
+      <span class="ms-2"> {$t('common_edit')} </span>
     </button>
   </div>
 {/if}
@@ -55,7 +55,7 @@
                  rounded-lg bg-white p-4 text-xl text-[#66768B]"
       >
         <div>
-          <span>{getName(langCodeAndName)}</span><span class="ml-2"
+          <span>{getName(langCodeAndName)}</span><span class="ms-2"
             >({getCode(langCodeAndName)})</span
           >
         </div>
@@ -69,7 +69,7 @@
                  rounded-lg bg-white p-4 text-xl text-[#66768B]"
       >
         <div>
-          <span>{getName(langCodeAndName)}</span><span class="ml-2"
+          <span>{getName(langCodeAndName)}</span><span class="ms-2"
             >({getCode(langCodeAndName)})</span
           >
         </div>

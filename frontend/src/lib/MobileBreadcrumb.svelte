@@ -62,7 +62,7 @@
       <NextButton func={submitResourceTypes} />
     {:else}
       <button
-        class="ml-2 flex cursor-not-allowed items-center rounded-md
+        class="ms-2 flex cursor-not-allowed items-center rounded-md
                  border border-[#E5E8EB] bg-white px-4 py-2 text-xl text-[#33445c]"
         disabled
       >

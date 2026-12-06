@@ -214,14 +214,14 @@
   <div class="mx-4 mb-6 flex flex-1 flex-col bg-white sm:w-2/3">
     <h3 class="mb-4 text-4xl font-normal leading-[48px] text-[#33445C]">{$t('doc_pick_resources')}</h3>
     <!-- mobile basket modal launcher -->
-    <div class="mr-4 text-right sm:hidden">
+    <div class="me-4 text-end sm:hidden">
       <button on:click={() => (showWizardBasketModal = true)}>
         <div class="relative">
           <CheckIcon />
           {#if $langCountStore > 0 || $bookCountStore > 0 || $resourceTypesCountStore > 0}
             <!-- badge -->
             <div
-              class="bg-neutral-focus absolute -right-0.5 -top-0.5
+              class="bg-neutral-focus absolute -end-0.5 -top-0.5
                         h-7 w-7
                         rounded-full text-center text-xl text-[#33445C]"
               style="background: linear-gradient(180deg, #1876FD 0%, #015AD9 100%);"
@@ -249,14 +249,14 @@
       <div>
         {#if lang0ResourceTypesAndNames && lang0ResourceTypesAndNames.length > 0}
           <div>
-            <div class="flex items-center py-2 pl-4">
+            <div class="flex items-center py-2 ps-4">
               <input
                 id="select-all-lang0-resource-types"
                 type="checkbox"
                 class="checkbox-target checkbox-style"
                 on:change={(event) => selectAllLang0ResourceTypes(event)}
               />
-              <label for="select-all-lang0-resource-types" class="pl-1 text-xl text-[#33445C]"
+              <label for="select-all-lang0-resource-types" class="ps-1 text-xl text-[#33445C]"
                 >{$t('doc_select_all')}</label
               >
             </div>
@@ -271,7 +271,7 @@
                       value={lang0ResourceTypeAndName}
                       class="checkbox-target checkbox-style"
                     />
-                    <span class="pl-1 text-xl text-[#33445C]"
+                    <span class="ps-1 text-xl text-[#33445C]"
                       >{getResourceTypeName(lang0ResourceTypeAndName)}</span
                     >
                   </div>
@@ -290,14 +290,14 @@
         {/if}
         {#if lang1ResourceTypesAndNames && lang1ResourceTypesAndNames.length > 0}
           <div>
-            <div class="flex items-center py-2 pl-4">
+            <div class="flex items-center py-2 ps-4">
               <input
                 id="select-all-lang1-resource-types"
                 type="checkbox"
                 class="checkbox-target checkbox-style"
                 on:change={(event) => selectAllLang1ResourceTypes(event)}
               />
-              <label for="select-all-lang1-resource-types" class="pl-1 text-xl text-[#33445C]"
+              <label for="select-all-lang1-resource-types" class="ps-1 text-xl text-[#33445C]"
                 >{$t('doc_select_all')}</label
               >
             </div>
@@ -312,7 +312,7 @@
                       value={lang1ResourceTypeAndName}
                       class="checkbox-target checkbox-style"
                     />
-                    <span class="pl-1 text-xl text-[#33445C]"
+                    <span class="ps-1 text-xl text-[#33445C]"
                       >{getResourceTypeName(lang1ResourceTypeAndName)}</span
                     >
                   </div>
@@ -341,14 +341,14 @@
       <div class="flex flex-shrink-0 flex-grow-0 flex-row">
         {#if lang0ResourceTypesAndNames && lang0ResourceTypesAndNames.length > 0}
           <div class={$langCountStore > 1 ? 'w-1/2' : 'w-full'}>
-            <div class="flex items-center py-2 pl-4">
+            <div class="flex items-center py-2 ps-4">
               <input
                 id="select-all-lang0-resource-types"
                 type="checkbox"
                 class="checkbox-target checkbox-style"
                 on:change={(event) => selectAllLang0ResourceTypes(event)}
               />
-              <label for="select-all-lang0-resource-types" class="pl-1 text-xl text-[#33445C]"
+              <label for="select-all-lang0-resource-types" class="ps-1 text-xl text-[#33445C]"
                 >{$t('doc_select_all')}</label
               >
             </div>
@@ -363,7 +363,7 @@
                       value={lang0ResourceTypeAndName}
                       class="checkbox-target checkbox-style"
                     />
-                    <span class="pl-1 text-xl text-[#33445C]"
+                    <span class="ps-1 text-xl text-[#33445C]"
                       >{getResourceTypeName(lang0ResourceTypeAndName)}</span
                     >
                   </div>
@@ -376,15 +376,15 @@
           </div>
         {/if}
         {#if lang1ResourceTypesAndNames && lang1ResourceTypesAndNames.length > 0}
-          <div class={$langCountStore > 1 ? 'ml-4 w-1/2' : 'ml-4 w-full'}>
-            <div class="flex items-center py-2 pl-4">
+          <div class={$langCountStore > 1 ? 'ms-4 w-1/2' : 'ms-4 w-full'}>
+            <div class="flex items-center py-2 ps-4">
               <input
                 id="select-all-lang1-resource-types"
                 type="checkbox"
                 class="checkbox-target checkbox-style"
                 on:change={(event) => selectAllLang1ResourceTypes(event)}
               />
-              <label for="select-all-lang1-resource-types" class="pl-1 text-xl text-[#33445C]"
+              <label for="select-all-lang1-resource-types" class="ps-1 text-xl text-[#33445C]"
                 >{$t('doc_select_all')}</label
               >
             </div>
@@ -399,7 +399,7 @@
                       value={lang1ResourceTypeAndName}
                       class="checkbox-target checkbox-style"
                     />
-                    <span class="pl-1 text-xl text-[#33445C]"
+                    <span class="ps-1 text-xl text-[#33445C]"
                       >{getResourceTypeName(lang1ResourceTypeAndName)}</span
                     >
                   </div>

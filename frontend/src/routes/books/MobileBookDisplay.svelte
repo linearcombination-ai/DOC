@@ -29,21 +29,21 @@
 <main class="flex-1 overflow-y-auto p-4">
   {#if showOldTestament}
     {#if otBookCodes?.length > 0}
-      <div class="flex items-center py-2 pl-4">
+      <div class="flex items-center py-2 ps-4">
         <input
           id="select-all-old-testament"
           type="checkbox"
           class="checkbox-target checkbox-style"
           on:change={(event) => selectAllOtBookCodes(event)}
         />
-        <label for="select-all-old-testament" class="pl-1 text-xl text-[#33445C]">{$t('doc_select_all')}</label>
+        <label for="select-all-old-testament" class="ps-1 text-xl text-[#33445C]">{$t('doc_select_all')}</label>
       </div>
     {/if}
     {#if otBookCodes?.length > 0}
       {#each otBookCodes as bookCodeAndName, index}
         <label for="bookcode-ot-{index}">
           <div
-            class="target py-2 pl-4"
+            class="target py-2 ps-4"
             style={filteredOtBookCodes.includes(bookCodeAndName) ? '' : 'display: none'}
           >
             <div class="target2 flex items-center justify-between">
@@ -55,17 +55,17 @@
                   value={bookCodeAndName}
                   class="checkbox-target checkbox-style"
                 />
-                <span class="pl-1 text-xl text-[#33445C]">{getName(bookCodeAndName)}</span>
+                <span class="ps-1 text-xl text-[#33445C]">{getName(bookCodeAndName)}</span>
               </div>
             </div>
-            <div class="ml-6 text-xl text-[#33445C]">{getCode(bookCodeAndName)}</div>
+            <div class="ms-6 text-xl text-[#33445C]">{getCode(bookCodeAndName)}</div>
           </div>
         </label>
       {/each}
     {/if}
   {:else}
     {#if ntBookCodes?.length > 0}
-      <div class="flex items-center py-2 pl-4">
+      <div class="flex items-center py-2 ps-4">
         <input
           id="select-all-new-testament"
           type="checkbox"
@@ -74,7 +74,7 @@
         />
         <label
           for="select-all-new-testament"
-          class="pl-1
+          class="ps-1
                                                      text-xl text-[#33445C]">{$t('doc_select_all')}</label
         >
       </div>
@@ -83,7 +83,7 @@
       {#each ntBookCodes as bookCodeAndName, index}
         <label for="bookcode-nt-{index}">
           <div
-            class="target py-2 pl-4"
+            class="target py-2 ps-4"
             style={filteredNtBookCodes.includes(bookCodeAndName) ? '' : 'display: none'}
           >
             <div class="target2 flex items-center justify-between">
@@ -95,10 +95,10 @@
                   value={bookCodeAndName}
                   class="checkbox-target checkbox-style"
                 />
-                <span class="pl-1 text-xl text-[#33445C]">{getName(bookCodeAndName)}</span>
+                <span class="ps-1 text-xl text-[#33445C]">{getName(bookCodeAndName)}</span>
               </div>
             </div>
-            <div class="ml-6 text-xl text-[#33445C]">{getCode(bookCodeAndName)}</div>
+            <div class="ms-6 text-xl text-[#33445C]">{getCode(bookCodeAndName)}</div>
           </div>
         </label>
       {/each}

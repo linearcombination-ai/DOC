@@ -120,14 +120,14 @@
   <!-- center -->
   <div class="flex flex-1 flex-col bg-white sm:w-2/3">
     <h3
-      class="ml-4 text-4xl font-normal leading-[48px]
+      class="ms-4 text-4xl font-normal leading-[48px]
                text-[#33445C]"
     >
       {$t('doc_select_books')}
     </h3>
-    <div class="ml-4 mt-2 flex items-center bg-white px-2 py-2">
+    <div class="ms-4 mt-2 flex items-center bg-white px-2 py-2">
       {#if !$errorStore && (!otBookCodes || !ntBookCodes)}
-        <div class="ml-4">
+        <div class="ms-4">
           <ProgressIndicator
             labelString={$t('doc_books_loading')}
           />
@@ -144,9 +144,9 @@
                 class="search-style"
               />
             </label>
-            <div class="ml-2 hidden min-w-0 sm:flex" role="group">
+            <div class="ms-2 hidden min-w-0 sm:flex" role="group">
               <button
-                class="tab-btn min-h-[2.5rem] min-w-[9rem] max-w-[11rem] px-4 py-1 text-center rounded-l-md border-x-2
+                class="tab-btn min-h-[2.5rem] min-w-[9rem] max-w-[11rem] px-4 py-1 text-center rounded-s-md border-x-2
                               border-b-2 border-t-2 border-[#015ad9]
                               bg-[#015ad9] text-xl font-medium
                               leading-tight text-white transition duration-150 ease-in-out hover:bg-[#015ad9] focus:bg-[#015ad9] focus:outline-none focus:ring-0 active:bg-[#015ad9]"
@@ -155,14 +155,14 @@
                 {$t('doc_old_testament')}
               </button>
               <button
-                class="tab-btn min-h-[2.5rem] min-w-[9rem] max-w-[11rem] px-4 py-1 text-center rounded-r-md border-x-2 border-b-2
+                class="tab-btn min-h-[2.5rem] min-w-[9rem] max-w-[11rem] px-4 py-1 text-center rounded-e-md border-x-2 border-b-2
                        border-t-2 border-[#015ad9] bg-white text-xl font-medium leading-tight text-[#33445c] transition duration-150 ease-in-out hover:bg-white focus:bg-white focus:outline-none focus:ring-0 active:bg-white"
                 on:click={() => (showOldTestament = false)}
               >
                 {$t('doc_new_testament')}
               </button>
             </div>
-            <div class="ml-2 flex sm:hidden">
+            <div class="ms-2 flex sm:hidden">
               <button on:click={() => (showFilterMenu = true)}>
                 {#if showFilterMenu}
                   <BlueSquareWithWhiteFillIcon />
@@ -170,13 +170,13 @@
                   <BlueSquareIcon />
                 {/if}
               </button>
-              <button class="ml-2" on:click={() => (showWizardBasketModal = true)}>
+              <button class="ms-2" on:click={() => (showWizardBasketModal = true)}>
                 <div class="relative">
                   <CheckIcon />
                   {#if $langCountStore > 0 || $bookCountStore > 0}
                     <!-- badge -->
                     <div
-                      class="bg-neutral-focus absolute -right-0.5 -top-0.5
+                      class="bg-neutral-focus absolute -end-0.5 -top-0.5
                                 h-7 w-7
                                 rounded-full text-center text-xl text-[#33445C]"
                       style="background: linear-gradient(180deg, #1876FD 0%, #015AD9 100%);"
@@ -196,7 +196,7 @@
                   <label for="show-ot-radio-button">
                     <div
                       class="radio-target flex min-h-[48px]
-                                items-center py-2 pl-4 pr-8"
+                                items-center py-2 ps-4 pe-8"
                     >
                       <input
                         id="show-ot-radio-button"
@@ -205,13 +205,13 @@
                         bind:group={showOldTestament}
                         class="radio-style"
                       />
-                      <span class="pl-1 text-xl text-[#33445C]">{$t('doc_old_testament')}</span>
+                      <span class="ps-1 text-xl text-[#33445C]">{$t('doc_old_testament')}</span>
                     </div>
                   </label>
                   <label for="show-nt-radio-button">
                     <div
                       class="radio-target flex min-h-[48px]
-                                items-center py-2 pl-4 pr-8"
+                                items-center py-2 ps-4 pe-8"
                     >
                       <input
                         id="show-nt-radio-button"
@@ -220,7 +220,7 @@
                         bind:group={showOldTestament}
                         class="radio-style"
                       />
-                      <span class="pl-1 text-xl text-[#33445C]">{$t('doc_new_testament')}</span>
+                      <span class="ps-1 text-xl text-[#33445C]">{$t('doc_new_testament')}</span>
                     </div>
                   </label>
                 </svelte:fragment>
@@ -236,22 +236,22 @@
                 class="search-style"
               />
             </label>
-            <div class="ml-2 hidden min-w-0 sm:flex" role="group">
+            <div class="ms-2 hidden min-w-0 sm:flex" role="group">
               <button
-                class="tab-btn min-h-[2.5rem] min-w-[9rem] max-w-[11rem] px-4 py-1 text-center rounded-l-md border-x-2 border-b-2 border-t-2 border-[#015ad9] bg-white text-xl font-medium leading-tight text-[#33445c] transition duration-150 ease-in-out hover:bg-white focus:bg-white focus:outline-none focus:ring-0 active:bg-white"
+                class="tab-btn min-h-[2.5rem] min-w-[9rem] max-w-[11rem] px-4 py-1 text-center rounded-s-md border-x-2 border-b-2 border-t-2 border-[#015ad9] bg-white text-xl font-medium leading-tight text-[#33445c] transition duration-150 ease-in-out hover:bg-white focus:bg-white focus:outline-none focus:ring-0 active:bg-white"
                 on:click={() => (showOldTestament = true)}
               >
                 {$t('doc_old_testament')}
               </button>
               <button
-                class="tab-btn min-h-[2.5rem] min-w-[9rem] max-w-[11rem] px-4 py-1 text-center rounded-r-md border-x-2 border-b-2
-                        border-r-2 border-t-2 border-[#015ad9] bg-[#015ad9] text-xl font-medium leading-tight text-white transition duration-150 ease-in-out hover:bg-[#015ad9] focus:bg-[#015ad9] focus:outline-none focus:ring-0 active:bg-[#feeed8]"
+                class="tab-btn min-h-[2.5rem] min-w-[9rem] max-w-[11rem] px-4 py-1 text-center rounded-e-md border-x-2 border-b-2
+                        border-e-2 border-t-2 border-[#015ad9] bg-[#015ad9] text-xl font-medium leading-tight text-white transition duration-150 ease-in-out hover:bg-[#015ad9] focus:bg-[#015ad9] focus:outline-none focus:ring-0 active:bg-[#feeed8]"
                 on:click={() => (showOldTestament = false)}
               >
                 {$t('doc_new_testament')}
               </button>
             </div>
-            <div class="ml-2 flex sm:hidden">
+            <div class="ms-2 flex sm:hidden">
               <button on:click={() => (showFilterMenu = true)}>
                 {#if showFilterMenu}
                   <BlueSquareWithWhiteFillIcon />
@@ -259,13 +259,13 @@
                   <BlueSquareIcon />
                 {/if}
               </button>
-              <button class="ml-2" on:click={() => (showWizardBasketModal = true)}>
+              <button class="ms-2" on:click={() => (showWizardBasketModal = true)}>
                 <div class="relative">
                   <CheckIcon />
                   {#if $langCountStore > 0 || $bookCountStore > 0}
                     <!-- badge -->
                     <div
-                      class="bg-neutral-focus absolute -right-0.5 -top-0.5
+                      class="bg-neutral-focus absolute -end-0.5 -top-0.5
                               h-7 w-7
                               rounded-full
                               text-center text-xl text-[#33445C]"
@@ -286,7 +286,7 @@
                   <label for="show-gateway-radio-button">
                     <div
                       class="radio-target flex min-h-[48px]
-                                items-center py-2 pl-4 pr-8"
+                                items-center py-2 ps-4 pe-8"
                     >
                       <input
                         id="show-gateway-radio-button"
@@ -295,13 +295,13 @@
                         bind:group={showOldTestament}
                         class="radio-style"
                       />
-                      <span class="pl-1 text-xl text-[#33445C]">{$t('doc_old_testament')}</span>
+                      <span class="ps-1 text-xl text-[#33445C]">{$t('doc_old_testament')}</span>
                     </div>
                   </label>
                   <label for="show-heart-radio-button">
                     <div
                       class="radio-target flex min-h-[48px]
-                                items-center py-2 pl-4 pr-8"
+                                items-center py-2 ps-4 pe-8"
                     >
                       <input
                         id="show-heart-radio-button"
@@ -310,7 +310,7 @@
                         bind:group={showOldTestament}
                         class="radio-style"
                       />
-                      <span class="pl-1 text-xl text-[#33445C]">{$t('doc_new_testament')}</span>
+                      <span class="ps-1 text-xl text-[#33445C]">{$t('doc_new_testament')}</span>
                     </div>
                   </label>
                 </svelte:fragment>
@@ -371,7 +371,7 @@
   #filter-ot-books,
   #filter-nt-books {
     text-indent: 17px;
-    padding-left: 5px;
+    padding-inline-start: 5px;
     background-image: url('data:image/svg+xml,<svg width="24" height="24" viewBox="0 0 24 24" fill="none" xmlns="http://www.w3.org/2000/svg"><path d="M15.5014 14.0014H14.7114L14.4314 13.7314C15.0564 13.0054 15.5131 12.1502 15.769 11.2271C16.0248 10.3039 16.0735 9.33559 15.9114 8.39144C15.4414 5.61144 13.1214 3.39144 10.3214 3.05144C9.33706 2.92691 8.33723 3.02921 7.39846 3.35053C6.4597 3.67185 5.60688 4.20366 4.90527 4.90527C4.20366 5.60688 3.67185 6.4597 3.35053 7.39846C3.02921 8.33723 2.92691 9.33706 3.05144 10.3214C3.39144 13.1214 5.61144 15.4414 8.39144 15.9114C9.33559 16.0735 10.3039 16.0248 11.2271 15.769C12.1502 15.5131 13.0054 15.0564 13.7314 14.4314L14.0014 14.7114V15.5014L18.2514 19.7514C18.6614 20.1614 19.3314 20.1614 19.7414 19.7514C20.1514 19.3414 20.1514 18.6714 19.7414 18.2614L15.5014 14.0014ZM9.50144 14.0014C7.01144 14.0014 5.00144 11.9914 5.00144 9.50144C5.00144 7.01144 7.01144 5.00144 9.50144 5.00144C11.9914 5.00144 14.0014 7.01144 14.0014 9.50144C14.0014 11.9914 11.9914 14.0014 9.50144 14.0014Z" fill="%2366768B"/></svg>');
     background-repeat: no-repeat;
     background-position: left center;
