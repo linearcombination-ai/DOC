@@ -115,12 +115,36 @@ fn label_paragraphs_that_start_right_to_left_are_bidi_in_the_schemas_order_and_c
 
 #[test]
 fn the_run_properties_keep_the_schemas_order_and_the_notice_has_the_complex_script_twins() {
-    let f = build(Some("ur"), &[], BODY, FA_TITLE, None);
+    // a document with no label language writes the notice italic, with the complex-script twins for Arabic-script text: the order of the schema
+    let f = build(None, &[], BODY, FA_TITLE, None);
     let doc = part(&f, "word/document.xml");
     let order = ["<w:rFonts", "<w:i/>", "<w:iCs/>", "<w:color", "<w:sz ", "<w:szCs", "<w:rtl/>", "<w:cs/>", "<w:lang"];
     let notice = doc.split("<w:p>").find(|p| p.contains("w:i/")).expect("the notice paragraph");
     let positions: Vec<usize> = order.iter().map(|o| notice.find(o).unwrap_or_else(|| panic!("{o} in {notice}"))).collect();
     assert!(positions.windows(2).all(|w| w[0] < w[1]), "{positions:?} {notice}");
+}
+
+/// Upright verse notice (decision of the captain after seeing the italic Arabic of the PDF): in a document whose label language is right to left the notice's runs have no `w:i` and
+/// no `w:iCs` (Arabic script has no italic; Word would shear the letters), but keep the grey, the 9 pt size and the complex-script size twin, in the schema's order; with no label
+/// language, or one that is left to right, the notice is italic as always.
+#[test]
+fn the_verse_notice_is_upright_in_a_right_to_left_document_and_italic_in_any_other() {
+    for label in ["ar", "arb", "fa", "ur"] {
+        let f = build(Some(label), &[], BODY, FA_TITLE, None);
+        let doc = part(&f, "word/document.xml");
+        let notice = doc.split("<w:p>").find(|p| p.contains("767676")).expect("the notice paragraph");
+        assert!(!notice.contains("<w:i/>") && !notice.contains("<w:iCs/>") && !notice.contains("<w:i "), "{label}: {notice}");
+        let order = ["<w:rFonts", "<w:color w:val=\"767676\"/>", "<w:sz w:val=\"18\"/>", "<w:szCs w:val=\"18\"/>", "<w:rtl/>", "<w:cs/>", "<w:lang"];
+        let positions: Vec<usize> = order.iter().map(|o| notice.find(o).unwrap_or_else(|| panic!("{o} in {notice}"))).collect();
+        assert!(positions.windows(2).all(|w| w[0] < w[1]), "{label}: {positions:?} {notice}");
+        // the other paragraphs of the document never had italic, and still have none
+        assert_eq!(doc.matches("<w:i/>").count(), 0, "{label}");
+    }
+    for label in [None, Some("en"), Some("ur-Deva"), Some("fa-Latn")] {
+        let doc = part(&build(label, &[], BODY, FA_TITLE, None), "word/document.xml").to_string();
+        let notice = doc.split("<w:p>").find(|p| p.contains("767676")).expect("the notice paragraph");
+        assert!(notice.contains("<w:i/>") && notice.contains("<w:iCs/>"), "{label:?}: {notice}");
+    }
 }
 
 /// Persian writes the half-space (the zero width non-joiner U+200C) inside a word, and a label message carries it from the catalog into a Word run. The test follows it: the

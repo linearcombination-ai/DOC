@@ -278,11 +278,15 @@ impl Body {
                 if let Some(s) = seg.script {
                     self.fonts.insert(s.font);
                 }
-                // the notice's quiet look: italic, grey, 9 pt, after `w:rFonts` in the schema's order (the complex-script twins only for text of a complex script, as `doc-wordtable` does)
+                // the notice's quiet look: italic, grey, 9 pt, after `w:rFonts` in the schema's order (the complex-script twins only for text of a complex script, as `doc-wordtable` does).
+                // In a document whose label language is right to left the notice is upright: Arabic script has no italic, and Word would slant the letters by shearing them (the PDF
+                // does the same, `rtl_css`: `html[dir=rtl] p.verse-notice { font-style: normal }`), so there is no `w:i` and no `w:iCs` on its runs; the grey and the size stay.
                 let after = if notice {
                     let complex = seg.script.is_some_and(|s| s.slot == script::Slot::ComplexScript);
                     let h = doc_look::html::NOTICE_HALF_POINTS;
-                    format!(r#"<w:i/>{}<w:color w:val="{}"/><w:sz w:val="{h}"/>{}"#, if complex { "<w:iCs/>" } else { "" }, doc_look::html::NOTICE_COLOR, if complex { format!(r#"<w:szCs w:val="{h}"/>"#) } else { String::new() })
+                    let italic = if self.label.is_some() { "" } else { "<w:i/>" };
+                    let italic_cs = if complex && self.label.is_none() { "<w:iCs/>" } else { "" };
+                    format!(r#"{italic}{italic_cs}<w:color w:val="{}"/><w:sz w:val="{h}"/>{}"#, doc_look::html::NOTICE_COLOR, if complex { format!(r#"<w:szCs w:val="{h}"/>"#) } else { String::new() })
                 } else {
                     String::new()
                 };

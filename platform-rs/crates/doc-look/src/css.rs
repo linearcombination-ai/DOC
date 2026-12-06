@@ -130,6 +130,9 @@ pub fn rtl_css(p: &Look) -> String {
     r.push(format!("div.{RTL_PART_CLASS} p.ulb-chapter-num {{ float: right; margin-right: 0; margin-left: 0.05in; }}"));
     // the license block is fixed English text: it stays left to right in a right-to-left document
     r.push("html[dir=rtl] p.license, html[dir=rtl] p.license-pad { direction: ltr; text-align: left; }".to_string());
+    // the verse notice is words of the label set, so it is Arabic-script text in a document whose label language is right to left; that script has no italic, and the engine would
+    // slant it by shearing the letters (seen in the Prince PDF of the Arabic sample), so it is upright there. In a left-to-right document it stays italic
+    r.push(format!("html[dir=rtl] p.{} {{ font-style: normal; }}", crate::html::VERSE_NOTICE_CLASS));
     r.join("\n")
 }
 

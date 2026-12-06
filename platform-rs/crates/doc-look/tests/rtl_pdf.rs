@@ -122,3 +122,21 @@ fn the_margin_boxes_of_a_right_to_left_document_are_mirrored_and_a_left_to_right
     assert!(pdf_document_dir(BODY, "luk", "", "", 2026, Some(&footer), Some("fa"), true).contains(&rtl));
     assert!(pdf_document_dir(BODY, "luk", "", "", 2026, None, None, false).contains(&ltr));
 }
+
+/// Upright verse notice: the look's rule makes the notice italic (`notice_css`); a right-to-left document (its `<html>` has `dir="rtl"`) writes `font-style: normal` after it, with
+/// a selector that also outranks it. A left-to-right document, and one that only has a right-to-left part, keeps the italic (the rule is under `html[dir=rtl]`).
+#[test]
+fn the_verse_notice_is_upright_in_a_right_to_left_document_and_italic_in_any_other() {
+    let body = format!("{BODY}<p class=\"verse-notice\">x</p>");
+    let upright = "html[dir=rtl] p.verse-notice { font-style: normal; }";
+    assert!(rtl_css(&LOOK).contains(upright));
+    let ltr = pdf_document_with(&body, "luk", "", "", 2026, None);
+    assert!(ltr.contains("p.verse-notice { font-style: italic;") && !ltr.contains(upright));
+    let rtl = pdf_document_dir(&body, "luk", "", "", 2026, None, Some("ar"), true);
+    assert!(rtl.contains("<html lang=\"ar\" dir=\"rtl\">"));
+    assert!(rtl.find("p.verse-notice { font-style: italic;").unwrap() < rtl.find(upright).unwrap(), "the upright rule comes after the look's italic one");
+    // a left-to-right document with a right-to-left part has the rule in its sheet, but no `dir=rtl` on the page, so the selector never matches the notice
+    let part = part_html(&body, true, false, Some("fa"));
+    let mixed = pdf_document_dir(&part, "luk", "", "", 2026, None, None, false);
+    assert!(mixed.contains(upright) && mixed.contains("<html><head>"));
+}
