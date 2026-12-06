@@ -1,0 +1,10 @@
+{
+  "stet_increase_line_spacing": "በመስመሮች መካከል ለመጻፍ ቦታ እንዲኖር የመስመር ክፍተትን ወደ እጥፍ ጨምር",
+  "stet_optional_settings": "አማራጭ ቅንብሮች",
+  "stet_select_source_language": "የምንጭ ቋንቋውን ይምረጡ",
+  "stet_select_target_language": "የመድረሻ ቋንቋውን ይምረጡ",
+  "stet_selections_empty_source": "የምንጭ ቋንቋ ሲመረጥ ምርጫዎች እዚህ ይታያሉ",
+  "stet_selections_empty_target": "የመድረሻ ቋንቋ ሲመረጥ ምርጫዎች እዚህ ይታያሉ",
+  "stet_source_language": "የምንጭ ቋንቋ",
+  "stet_target_language": "የመድረሻ ቋንቋ"
+}

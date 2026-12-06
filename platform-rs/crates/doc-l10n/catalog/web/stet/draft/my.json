@@ -1,0 +1,10 @@
+{
+  "stet_increase_line_spacing": "စာကြောင်းများကြားတွင် ရေးရန်နေရာရှိစေရန် စာကြောင်းအကွာအဝေးကို နှစ်ဆ တိုးရန်",
+  "stet_optional_settings": "ရွေးချယ်နိုင်သော ဆက်တင်များ",
+  "stet_select_source_language": "မူရင်းဘာသာစကားကို ရွေးချယ်ပါ",
+  "stet_select_target_language": "ပန်းတိုင်ဘာသာစကားကို ရွေးချယ်ပါ",
+  "stet_selections_empty_source": "မူရင်းဘာသာစကားရွေးပြီးသည့်အခါ ရွေးချယ်မှုများ ဤနေရာတွင် ပေါ်လာမည်",
+  "stet_selections_empty_target": "ပန်းတိုင်ဘာသာစကားရွေးပြီးသည့်အခါ ရွေးချယ်မှုများ ဤနေရာတွင် ပေါ်လာမည်",
+  "stet_source_language": "မူရင်းဘာသာစကား",
+  "stet_target_language": "ပန်းတိုင်ဘာသာစကား"
+}

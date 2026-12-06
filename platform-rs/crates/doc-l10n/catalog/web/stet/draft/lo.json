@@ -1,0 +1,10 @@
+{
+  "stet_increase_line_spacing": "ເພີ່ມໄລຍະຫ່າງລະຫວ່າງແຖວເປັນສອງເທົ່າ ເພື່ອໃຫ້ມີບ່ອນຂຽນລະຫວ່າງແຖວ",
+  "stet_optional_settings": "ການຕັ້ງຄ່າທາງເລືອກ",
+  "stet_select_source_language": "ເລືອກພາສາຕົ້ນທາງ",
+  "stet_select_target_language": "ເລືອກພາສາປາຍທາງ",
+  "stet_selections_empty_source": "ຕົວເລືອກຈະສະແດງຢູ່ທີ່ນີ້ເມື່ອເລືອກພາສາຕົ້ນທາງ",
+  "stet_selections_empty_target": "ຕົວເລືອກຈະສະແດງຢູ່ທີ່ນີ້ເມື່ອເລືອກພາສາປາຍທາງ",
+  "stet_source_language": "ພາສາຕົ້ນທາງ",
+  "stet_target_language": "ພາສາປາຍທາງ"
+}

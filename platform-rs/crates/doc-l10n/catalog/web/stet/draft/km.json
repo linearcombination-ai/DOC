@@ -1,0 +1,10 @@
+{
+  "stet_increase_line_spacing": "បង្កើនគម្លាតបន្ទាត់ទ្វេដង ដើម្បីឱ្យមានកន្លែងសរសេរនៅចន្លោះបន្ទាត់",
+  "stet_optional_settings": "ការកំណត់ស្រេចចិត្ត",
+  "stet_select_source_language": "ជ្រើសរើសភាសាប្រភព",
+  "stet_select_target_language": "ជ្រើសរើសភាសាគោលដៅ",
+  "stet_selections_empty_source": "ការជ្រើសរើសនឹងបង្ហាញនៅទីនេះ នៅពេលបានជ្រើសរើសភាសាប្រភព",
+  "stet_selections_empty_target": "ការជ្រើសរើសនឹងបង្ហាញនៅទីនេះ នៅពេលបានជ្រើសរើសភាសាគោលដៅ",
+  "stet_source_language": "ភាសាប្រភព",
+  "stet_target_language": "ភាសាគោលដៅ"
+}
