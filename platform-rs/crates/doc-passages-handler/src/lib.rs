@@ -328,9 +328,11 @@ impl<C: Catalog, A: Acquirer, S: JobStore> PassagesHandler<C, A, S> {
         let (year, month, day, hour, minute, second) = self.cfg.clock.parts();
         let mut job = build_job_with(&self.cfg.labeler, &req, &built, &NowParts { year, month, day, hour, minute, second }, compat);
         // right to left: the catalog's direction of each language and the language of the first set's words (nothing is set, and nothing changes, for a document with none)
-        let mut columns: Vec<(&str, bool)> = vec![(req.lang0_code.as_str(), doc_lookup::direction::catalog_rtl(&rows, &req.lang0_code))];
+        // (the language API's direction and the reviewed override list: `doc_jobs::direction::content_direction`)
+        let rtl_of = |code: &str| doc_jobs::direction::content_direction(code, doc_lookup::direction::api_direction(&rows, code)).is_rtl();
+        let mut columns: Vec<(&str, bool)> = vec![(req.lang0_code.as_str(), rtl_of(&req.lang0_code))];
         if let Some(c) = lang1_code.as_deref().filter(|_| job.has_lang1) {
-            columns.push((c, doc_lookup::direction::catalog_rtl(&rows, c)));
+            columns.push((c, rtl_of(c)));
         }
         job.rtl = docx::rtl_layout(&self.cfg.labeler.resolve(doc_l10n::Group::Passages, &req.lang0_code).language, &columns);
 

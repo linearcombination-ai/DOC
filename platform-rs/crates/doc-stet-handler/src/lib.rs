@@ -357,7 +357,9 @@ impl<C: Catalog, A: Acquirer, S: JobStore> StetHandler<C, A, S> {
         let name_of = |code: &str| rows.iter().find(|r| r.language.ietf_code.eq_ignore_ascii_case(code)).map(|r| r.language.english_name.clone());
         let mut job = build_job_named(&self.cfg.labeler, &req, built, &NowParts { year, month, day, hour, minute, second }, compat, &name_of).map_err(|e| JobError::permanent("invalid_request", e.to_string()))?;
         // right to left: the catalog's direction of each language and the language of the document's own words (nothing is set, and nothing changes, for a document with none)
-        let columns = [(req.lang0_code.as_str(), doc_lookup::direction::catalog_rtl(&rows, &req.lang0_code)), (req.lang1_code.as_str(), doc_lookup::direction::catalog_rtl(&rows, &req.lang1_code))];
+        // (the language API's direction and the reviewed override list: `doc_jobs::direction::content_direction`)
+        let rtl_of = |code: &str| doc_jobs::direction::content_direction(code, doc_lookup::direction::api_direction(&rows, code)).is_rtl();
+        let columns = [(req.lang0_code.as_str(), rtl_of(&req.lang0_code)), (req.lang1_code.as_str(), rtl_of(&req.lang1_code))];
         job.rtl = docx::rtl_layout(&labels.set.language, &columns);
         // a verse column with no text anywhere: the document says so under its header; the findings file records that the notice was shown (the cells it covers, the
         // reasons are the findings above: resource_not_in_catalog, usfm_not_found, book_not_loaded, chapter_missing, verse_missing, verse_text_empty)

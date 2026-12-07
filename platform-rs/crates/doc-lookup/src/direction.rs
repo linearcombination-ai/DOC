@@ -1,13 +1,12 @@
-//! Whether a language's text reads right to left, for the table documents (STET, Passages): the catalog's own `direction` of the language (`LangDirEnum`: `ltr` or `rtl`),
-//! read from the rows the shell already has. A language the catalog does not list answers left to right, and so does a spelling the catalog does not know; nothing here
-//! guesses from the script of the text. (The plan's decision G6, a reviewed override list for codes whose API flag is wrong, is not applied in this function: it would
-//! be one more argument here.)
+//! The catalog's own `direction` of a language (`LangDirEnum`: `ltr` or `rtl`), read from the rows the shell already has, for the table documents (STET, Passages): which
+//! way a column's text reads is `doc_jobs::direction::content_direction` of this and the reviewed override list (decision G6 of the right-to-left plan). A language the
+//! catalog does not list answers `ltr`; nothing here guesses from the script of the text.
 
 use crate::catalog::RepoEntry;
 
-/// The API's direction of the language `code` (any case), `true` for `rtl`: the first catalog row of that language decides.
-pub fn catalog_rtl(rows: &[RepoEntry], code: &str) -> bool {
-    rows.iter().find(|r| r.language.ietf_code.eq_ignore_ascii_case(code)).is_some_and(|r| r.language.direction.trim().eq_ignore_ascii_case("rtl"))
+/// The API's direction of the language `code` (any case): the first catalog row of that language decides; `ltr` when there is none.
+pub fn api_direction<'a>(rows: &'a [RepoEntry], code: &str) -> &'a str {
+    rows.iter().find(|r| r.language.ietf_code.eq_ignore_ascii_case(code)).map_or("ltr", |r| r.language.direction.trim())
 }
 
 #[cfg(test)]
@@ -22,7 +21,10 @@ mod tests {
     #[test]
     fn the_catalog_says_and_an_unknown_language_reads_left_to_right() {
         let rows = vec![row("qxr", "rtl"), row("sw", "ltr")];
-        assert!(catalog_rtl(&rows, "qxr") && catalog_rtl(&rows, "QXR"));
-        assert!(!catalog_rtl(&rows, "sw") && !catalog_rtl(&rows, "xx") && !catalog_rtl(&[], "qxr"));
+        assert_eq!(api_direction(&rows, "qxr"), "rtl");
+        assert_eq!(api_direction(&rows, "QXR"), "rtl");
+        assert_eq!(api_direction(&rows, "sw"), "ltr");
+        assert_eq!(api_direction(&rows, "xx"), "ltr");
+        assert_eq!(api_direction(&[], "qxr"), "ltr");
     }
 }

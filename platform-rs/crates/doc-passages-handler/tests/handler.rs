@@ -42,7 +42,9 @@ impl Catalog for FakeCatalog {
                 let rows = [row("https://content.example.org/WycliffeAssociates/en_ulb", "ulb", "en", "English"), row("https://content.example.org/WycliffeAssociates/es-419_ulb", "ulb", "es-419", "Spanish"),
                     // gu: a ULB repository whose books have no verse text, and a regular (per-book) one that has it; hi: both have it
                     row("https://content.example.org/WA-Catalog/gu_ulb", "ulb", "gu", "Gujarati"), row("https://content.example.org/Someone/gu_jud_text_reg", "reg", "gu", "Gujarati"),
-                    row("https://content.example.org/WA-Catalog/hi_ulb", "ulb", "hi", "Hindi"), row("https://content.example.org/Someone/hi_jud_text_reg", "reg", "hi", "Hindi")];
+                    row("https://content.example.org/WA-Catalog/hi_ulb", "ulb", "hi", "Hindi"), row("https://content.example.org/Someone/hi_jud_text_reg", "reg", "hi", "Hindi"),
+                    // qxr: a made-up language the catalog says reads right to left; pes: flagged left to right by the catalog, right to left by the reviewed override list
+                    row("https://content.example.org/WA-Catalog/qxr_ulb", "ulb", "qxr", "Qxr").replace(r#""direction":"ltr""#, r#""direction":"rtl""#), row("https://content.example.org/WA-Catalog/pes_ulb", "ulb", "pes", "Pes")];
                 format!(r#"{{"data":{{"git_repo":[{}]}}}}"#, rows.join(","))
             }
             Query::Augmented => r#"{"data":{"git_repo":[]}}"#.to_string(),
@@ -469,4 +471,30 @@ async fn an_empty_ulb_is_not_offered_so_the_regular_resource_is_the_choice_from_
     let chosen = |lang: &str| findings.iter().find(|f| f["code"] == "resource_type_chosen" && f["lang"] == lang).unwrap_or_else(|| panic!("{findings:?}"))["message"].as_str().unwrap().to_string();
     assert!(chosen("gu").contains("reg resource") && chosen("gu").contains("DOC's choice"), "{}", chosen("gu"));
     assert!(chosen("hi").contains("ulb resource") && chosen("hi").contains("DOC's choice"), "{}", chosen("hi"));
+}
+
+#[tokio::test]
+async fn a_right_to_left_language_reaches_the_job_and_the_table_from_the_catalog_and_from_the_reviewed_override_list() {
+    let dir = tempfile::tempdir().unwrap();
+    let h = handler(dir.path(), Compat::as_built(), FakeGit(Arc::new(AtomicUsize::new(0))));
+    let request = |lang0: &str, lang1: &str| two_lang_payload(lang0, lang1);
+    let docs = Dirs::new(dir.path().to_path_buf());
+    let job_of = |key: &str| -> Value { serde_json::from_slice(&std::fs::read(job_path(&docs, key)).unwrap()).unwrap() };
+    let bidi_visual = |key: &str| {
+        let xml = String::from_utf8(docx_parts(&docx_path(&docs, key)).into_iter().find(|(n, _)| n == "word/document.xml").unwrap().1).unwrap();
+        xml.contains("<w:bidiVisual/>")
+    };
+    // the catalog's own flag: the second language is right to left, the first is not: a left-to-right table, the second column right to left
+    let key = h.make(noop, &request("en", "qxr"), &run()).await.unwrap();
+    let job = job_of(&key);
+    assert_eq!(job["rtl"], json!({"columns": [{"lang": "en", "rtl": false}, {"lang": "qxr", "rtl": true}]}), "{job}");
+    assert!(!bidi_visual(&key));
+    // the override list: `pes` is flagged left to right by the catalog and reads right to left; as the first language it makes the table bidi visual
+    let key = h.make(noop, &request("pes", "en"), &run()).await.unwrap();
+    assert_eq!(job_of(&key)["rtl"], json!({"columns": [{"lang": "pes", "rtl": true}, {"lang": "en", "rtl": false}]}));
+    assert!(bidi_visual(&key));
+    // a left-to-right request has no layout in its job and no markup in its document
+    let key = h.make(noop, &two_lang_payload("en", "es-419"), &run()).await.unwrap();
+    assert!(job_of(&key).get("rtl").is_none());
+    assert!(!bidi_visual(&key));
 }
