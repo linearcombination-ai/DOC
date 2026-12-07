@@ -10,8 +10,8 @@
 import { expect, test } from '@playwright/test'
 import type { Page } from '@playwright/test'
 
-const UI = 'http://localhost:8001'
-const API = 'http://localhost:5005'
+const UI = process.env.UI_BASE ?? 'http://localhost:8001'
+const API = process.env.API_BASE ?? 'http://localhost:5005'
 const EXPECTED = process.env.EXPECT_APPROVAL ?? 'draft'
 
 const NAMES: Record<string, string> = { nl: 'Nederlands', ne: 'नेपाली', 'es-419': 'Español', hi: 'हिन्दी', id: 'Bahasa', fr: 'Français' }
@@ -1069,3 +1069,82 @@ for (const width of [640, 700]) {
     })
   })
 }
+
+// The resource types page (DOC's own, `frontend/src/routes/resource_types`) shows the name of a generic resource type in the page's language, by its code, and the choice of
+// Translation Notes against Condensed Translation Notes goes by the code too. The page's data calls are stubbed (the list of resource types, so the codes are the ones the test
+// knows, and the interface languages and the Chinese catalog, a fixture of the ten `doc_resource_type_*` names as the Chinese draft has them), so the test does not depend on the data of the day or on the
+// approval switch of the stack; the real Chinese and Urdu drafts are checked by the Rust catalog tests and by the manual list of the task report.
+test.describe('the resource types page names the types in the language of the page', () => {
+  const ZH: Record<string, string> = {
+    common_language_name: '简体中文',
+    common_language_english_name: 'Chinese (Simplified)',
+    doc_resource_type_tn: '翻译注释',
+    doc_resource_type_tn_condensed: '精简版翻译注释',
+    doc_resource_type_tq: '翻译问题',
+    doc_resource_type_tw: '翻译词汇'
+  }
+  // the server's answer: English names, and the Chinese Bible with its own title
+  const TYPES = [
+    ['tn-condensed', 'Condensed Translation Notes'],
+    ['tn', 'Translation Notes'],
+    ['tq', 'Translation Questions'],
+    ['tw', 'Translation Words'],
+    ['cuv', '新标点和合本']
+  ]
+
+  async function stub(page: Page) {
+    await page.route('**/l10n/web/languages', (route) =>
+      route.fulfill({ json: { approval: 'draft', languages: [{ code: 'en', name: 'English', english_name: 'English' }, { code: 'zh', name: '简体中文', english_name: 'Chinese (Simplified)' }] } })
+    )
+    await page.route('**/l10n/web/catalog/zh**', (route) => route.fulfill({ json: { requested: 'zh', language: 'zh', approval: 'draft', version: 'fixture', messages: ZH } }))
+    await page.route('**/resource_types/vi/**', (route) => route.fulfill({ json: TYPES }))
+  }
+
+  /** The checkbox of the type with this code (the code is the span at the end of the row). */
+  const box = (page: Page, code: string) => page.locator('label[for^=lang0-resourcetype-]', { has: page.getByText(code, { exact: true }) }).locator('input[type=checkbox]')
+  const row = (page: Page, code: string) => page.locator('label[for^=lang0-resourcetype-]', { has: page.getByText(code, { exact: true }) })
+
+  test('Chinese names by code, the two notes exclude each other by code, a Bible keeps its own title, and English comes back', async ({ page }) => {
+    test.setTimeout(240_000)
+    await stub(page)
+    await page.goto(DOC_LANGUAGES)
+    await expect(page.getByText('Tiếng Việt (Vietnamese)')).toBeVisible({ timeout: 90_000 })
+    await page.getByText('Tiếng Việt (Vietnamese)').click()
+    await page.locator('button.next-button:visible').click()
+    await expect(page.getByPlaceholder('Search NT books')).toBeVisible({ timeout: 90_000 })
+    await page.locator('input[type=checkbox]').first().check({ timeout: 90_000 })
+    await page.locator('button.next-button:visible').click()
+    await page.waitForURL('**/resource_types', { timeout: 90_000 })
+
+    // English: the server's names
+    await expect(row(page, 'tn')).toContainText('Translation Notes')
+    await expect(row(page, 'tn-condensed')).toContainText('Condensed Translation Notes')
+
+    // Chinese: the names of the catalog by code, the Bible's own title as the server gives it
+    await pick(page, 'chinese', /简体中文/)
+    await expect(row(page, 'tn')).toContainText('翻译注释')
+    await expect(row(page, 'tn')).not.toContainText('Translation Notes')
+    await expect(row(page, 'tn-condensed')).toContainText('精简版翻译注释')
+    await expect(row(page, 'tq')).toContainText('翻译问题')
+    await expect(row(page, 'tw')).toContainText('翻译词汇')
+    await expect(row(page, 'cuv')).toContainText('新标点和合本')
+    await expect(page.locator('label[for^=lang0-resourcetype-]')).toHaveCount(5) // the order of the server's list is kept
+
+    // the exclusion, with no English name on the page
+    await box(page, 'tn').check()
+    await box(page, 'tn-condensed').check()
+    await expect(box(page, 'tn-condensed')).toBeChecked()
+    await expect(box(page, 'tn')).not.toBeChecked()
+    await box(page, 'tn').check()
+    await expect(box(page, 'tn')).toBeChecked()
+    await expect(box(page, 'tn-condensed')).not.toBeChecked()
+    // the basket shows the Chinese name of what is selected
+    await expect(page.getByText('翻译注释 (vi)')).toBeVisible()
+
+    // English again: the names are the server's, the choice made is kept
+    await pick(page, 'English', 'English')
+    await expect(row(page, 'tn')).toContainText('Translation Notes')
+    await expect(box(page, 'tn')).toBeChecked()
+    await expect(page.getByText('Translation Notes (vi)')).toBeVisible()
+  })
+})

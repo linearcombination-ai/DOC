@@ -7,7 +7,7 @@ use std::collections::{BTreeMap, BTreeSet};
 use std::fs;
 use std::path::{Path, PathBuf};
 
-use doc_l10n::{source_hash, web_drafts, Approval, Arg, Message, WebStore, EN_JSON, WEB_AREAS, WEB_EN};
+use doc_l10n::{resource_type_name, source_hash, web_drafts, Approval, Arg, Message, WebStore, EN_JSON, RESOURCE_TYPE_CODES, WEB_AREAS, WEB_EN};
 
 /// The languages that have web drafts: read from the directories (`build.rs` carries the same list), so a batch of languages adds files only. Every area must hold the same set.
 fn draft_languages() -> Vec<String> {
@@ -359,6 +359,48 @@ fn every_id_the_frontends_ask_for_exists_every_id_is_used_and_the_placeholders_p
     let unused: Vec<&String> = en.keys().filter(|id| !matches!(id.as_str(), "common_language_name" | "common_language_english_name") && !asked.contains(*id) && !literals.contains(*id)).collect();
     assert!(problems.is_empty(), "{problems:#?}");
     assert!(unused.is_empty(), "in the web catalog but used by no frontend: {unused:?}");
+}
+
+/// The Bibles that carry a title of their own, the same in every language: the resource types page shows them as the server gives them, so they have no web message.
+const OWN_TITLE_TYPES: [&str; 7] = ["ayt", "blv", "bpb", "cuv", "f10", "nav", "tbi"];
+
+/// The resource types page shows the name of a generic type in the page's language (`doc_resource_type_<code>`, a hyphen in the code is an underscore): the English is the
+/// server's name for the code, every drafted language has every one of them, a Bible with a title of its own has none, and the page's table (`frontend/src/lib/resourceTypes.ts`)
+/// names the same ids for the same codes.
+#[test]
+fn the_resource_type_names_of_the_page_cover_the_generic_types_in_every_drafted_language_and_not_the_titles_of_their_own() {
+    let en = english();
+    let table = fs::read_to_string(root().join("../frontend/src/lib/resourceTypes.ts")).unwrap();
+    let mut generic: Vec<String> = Vec::new();
+    for code in RESOURCE_TYPE_CODES {
+        let id = format!("doc_resource_type_{}", code.replace('-', "_"));
+        if OWN_TITLE_TYPES.contains(&code) {
+            assert!(!en.contains_key(&id), "`{id}`: a Bible with a title of its own is shown as the server gives it");
+            continue;
+        }
+        assert_eq!(en.get(&id).map(String::as_str), resource_type_name(code), "`{id}`: the English is the server's name for `{code}`");
+        let key = if code.contains('-') { format!("'{code}'") } else { code.to_string() };
+        assert!(table.contains(&format!("{key}: '{id}'")), "frontend/src/lib/resourceTypes.ts maps `{code}` to `{id}`");
+        generic.push(id);
+    }
+    let ids: BTreeSet<&String> = en.keys().filter(|i| i.starts_with("doc_resource_type_")).collect();
+    assert_eq!(ids, generic.iter().collect::<BTreeSet<_>>(), "no other `doc_resource_type_` id");
+    assert_eq!(generic.len(), RESOURCE_TYPE_CODES.len() - OWN_TITLE_TYPES.len());
+    let languages = draft_languages();
+    assert!(languages.len() >= 37, "the drafted languages: {}", languages.len());
+    let mut checked = 0;
+    for (area, lang, messages, _) in web_drafts() {
+        if area != "doc" {
+            continue;
+        }
+        let messages = flat(messages);
+        for id in &generic {
+            assert!(messages.get(id).is_some_and(|text| !text.trim().is_empty()), "doc/{lang}: `{id}` is drafted");
+        }
+        assert_eq!(messages.keys().filter(|i| i.starts_with("doc_resource_type_")).count(), generic.len(), "doc/{lang}: no other resource type id");
+        checked += 1;
+    }
+    assert_eq!(checked, languages.len(), "every drafted language was read");
 }
 
 fn files_below(dir: &Path, out: &mut Vec<String>, prefix: &str) {

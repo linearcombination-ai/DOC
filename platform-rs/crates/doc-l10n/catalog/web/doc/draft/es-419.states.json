@@ -119,6 +119,46 @@
     "en": "c36d819e",
     "state": "draft"
   },
+  "doc_resource_type_bc": {
+    "en": "1ac03739",
+    "state": "draft"
+  },
+  "doc_resource_type_reg": {
+    "en": "b455784a",
+    "state": "draft"
+  },
+  "doc_resource_type_rg": {
+    "en": "b07a6b58",
+    "state": "draft"
+  },
+  "doc_resource_type_tn": {
+    "en": "c688d824",
+    "state": "draft"
+  },
+  "doc_resource_type_tn_condensed": {
+    "en": "7e4b6b35",
+    "state": "draft"
+  },
+  "doc_resource_type_tq": {
+    "en": "6b4dd073",
+    "state": "draft"
+  },
+  "doc_resource_type_tw": {
+    "en": "d625f013",
+    "state": "draft"
+  },
+  "doc_resource_type_ugnt": {
+    "en": "504519af",
+    "state": "draft"
+  },
+  "doc_resource_type_uhb": {
+    "en": "23ce6989",
+    "state": "draft"
+  },
+  "doc_resource_type_ulb": {
+    "en": "be4ea545",
+    "state": "draft"
+  },
   "doc_resources_loading": {
     "en": "02c6838c",
     "state": "draft"

@@ -1,4 +1,5 @@
 import { browser } from '$app/environment'
+import { splitResourceType } from '$lib/resourceTypes'
 import { goto } from '$app/navigation'
 import { env } from '$env/dynamic/public'
 import { PUBLIC_LANGUAGE_BOOK_ORDER } from '$env/static/public'
@@ -80,14 +81,16 @@ export function getCode(codeAndName: string): string {
   return codeAndName?.split(/, (.*)/s)[0]
 }
 
+// An entry of the resource types is `<language>, <code>, <name>` (see `$lib/resourceTypes`): the name is everything after the second separator, so a name with a comma
+// in it is whole, and the logic reads the code, never the name.
 export function getResourceTypeName(codeAndName: string): string {
-  return codeAndName?.split(', ')[2]
+  return <string>splitResourceType(codeAndName)[2]
 }
 export function getResourceTypeCode(codeAndName: string): string {
-  return codeAndName?.split(', ')[1]
+  return <string>splitResourceType(codeAndName)[1]
 }
 export function getResourceTypeLangCode(codeAndName: string): string {
-  return codeAndName?.split(', ')[0]
+  return <string>splitResourceType(codeAndName)[0]
 }
 
 export function routeToPage(url: string): void {

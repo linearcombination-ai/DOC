@@ -2,7 +2,8 @@
   import { t } from '$lib/l10n'
   import { goto } from '$app/navigation'
   import { page } from '$app/stores'
-  import { resourceTypeRegExp, getResourceTypeName, getResourceTypeLangCode } from '$lib/utils'
+  import { resourceTypeRegExp, getResourceTypeLangCode } from '$lib/utils'
+  import { resourceTypeDisplayName } from '$lib/resourceTypes'
   import { bookCountStore } from '$lib/stores/BooksStore'
   import { resourceTypesStore, resourceTypesCountStore } from '$lib/stores/ResourceTypesStore'
   import FileIcon from './FileIcon.svelte'
@@ -49,7 +50,7 @@
                         justify-between rounded-lg bg-white p-4 text-xl
                         text-[#66768B]"
       >
-        {getResourceTypeName(resourceTypeCodeAndName)} ({getResourceTypeLangCode(
+        {resourceTypeDisplayName(resourceTypeCodeAndName, $t)} ({getResourceTypeLangCode(
           resourceTypeCodeAndName
         )})
         <button on:click={() => uncheckResourceType(resourceTypeCodeAndName)}>
@@ -62,7 +63,7 @@
                         justify-between rounded-lg bg-white p-4 text-xl
                         text-[#66768B]"
       >
-        {getResourceTypeName(resourceTypeCodeAndName)} ({getResourceTypeLangCode(
+        {resourceTypeDisplayName(resourceTypeCodeAndName, $t)} ({getResourceTypeLangCode(
           resourceTypeCodeAndName
         )})
       </div>

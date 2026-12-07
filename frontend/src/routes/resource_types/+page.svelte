@@ -20,13 +20,8 @@
     usfmAvailableStore
   } from '$lib/stores/ResourceTypesStore'
   import ProgressIndicator from '$lib/ProgressIndicator.svelte'
-  import {
-    getCode,
-    getName,
-    getResourceTypeLangCode,
-    getResourceTypeCode,
-    getResourceTypeName
-  } from '$lib/utils'
+  import { getCode, getName, getResourceTypeLangCode, getResourceTypeCode } from '$lib/utils'
+  import { enforceNotesExclusivity, resourceTypeDisplayName } from '$lib/resourceTypes'
   import CheckIcon from '$lib/CheckIcon.svelte'
 
   async function getResourceTypesAndNames(
@@ -101,60 +96,11 @@
   $: {
     // Only run mutual exclusivity checks if the store actually changed
     if (JSON.stringify($resourceTypesStore) !== JSON.stringify(previousResourceTypes)) {
-      let updatedStore = [...$resourceTypesStore]
-      let storeChanged = false
+      // Compared by the resource type code (tn, tn-condensed), not by the name: the name is in the page's language
+      const { items, changed } = enforceNotesExclusivity($resourceTypesStore, previousResourceTypes)
 
-      // Group resources by language code to handle cross-contamination safely
-      const languagesInStore = [
-        ...new Set(updatedStore.map((item) => getResourceTypeLangCode(item)))
-      ]
-
-      for (const lang of languagesInStore) {
-        // Find items in the current selection for this language
-        const langItems = updatedStore.filter((item) => getResourceTypeLangCode(item) === lang)
-        const hasTN = langItems.some((item) => getResourceTypeName(item) === 'Translation Notes')
-        const hasCTN = langItems.some(
-          (item) => getResourceTypeName(item) === 'Condensed Translation Notes'
-        )
-
-        // If both are present, determine which one was added last
-        if (hasTN && hasCTN) {
-          const prevLangItems = previousResourceTypes.filter(
-            (item) => getResourceTypeLangCode(item) === lang
-          )
-          const prevHadTN = prevLangItems.some(
-            (item) => getResourceTypeName(item) === 'Translation Notes'
-          )
-          const prevHadCTN = prevLangItems.some(
-            (item) => getResourceTypeName(item) === 'Condensed Translation Notes'
-          )
-
-          if (prevHadTN && !prevHadCTN) {
-            // "Condensed" was just checked, remove standard "Translation Notes"
-            updatedStore = updatedStore.filter(
-              (item) =>
-                !(
-                  getResourceTypeLangCode(item) === lang &&
-                  getResourceTypeName(item) === 'Translation Notes'
-                )
-            )
-            storeChanged = true
-          } else {
-            // "Translation Notes" was just checked (or it's an ambiguous state), remove "Condensed"
-            updatedStore = updatedStore.filter(
-              (item) =>
-                !(
-                  getResourceTypeLangCode(item) === lang &&
-                  getResourceTypeName(item) === 'Condensed Translation Notes'
-                )
-            )
-            storeChanged = true
-          }
-        }
-      }
-
-      if (storeChanged) {
-        $resourceTypesStore = updatedStore
+      if (changed) {
+        $resourceTypesStore = items
       }
       previousResourceTypes = [...$resourceTypesStore]
     }
@@ -272,7 +218,7 @@
                       class="checkbox-target checkbox-style"
                     />
                     <span class="ps-1 text-xl text-[#33445C]"
-                      >{getResourceTypeName(lang0ResourceTypeAndName)}</span
+                      >{resourceTypeDisplayName(lang0ResourceTypeAndName, $t)}</span
                     >
                   </div>
                   <span class="text-xl text-[#33445C]"
@@ -313,7 +259,7 @@
                       class="checkbox-target checkbox-style"
                     />
                     <span class="ps-1 text-xl text-[#33445C]"
-                      >{getResourceTypeName(lang1ResourceTypeAndName)}</span
+                      >{resourceTypeDisplayName(lang1ResourceTypeAndName, $t)}</span
                     >
                   </div>
                   <span class="text-xl text-[#33445C]"
@@ -364,7 +310,7 @@
                       class="checkbox-target checkbox-style"
                     />
                     <span class="ps-1 text-xl text-[#33445C]"
-                      >{getResourceTypeName(lang0ResourceTypeAndName)}</span
+                      >{resourceTypeDisplayName(lang0ResourceTypeAndName, $t)}</span
                     >
                   </div>
                   <span class="text-xl text-[#33445C]"
@@ -400,7 +346,7 @@
                       class="checkbox-target checkbox-style"
                     />
                     <span class="ps-1 text-xl text-[#33445C]"
-                      >{getResourceTypeName(lang1ResourceTypeAndName)}</span
+                      >{resourceTypeDisplayName(lang1ResourceTypeAndName, $t)}</span
                     >
                   </div>
                   <span class="text-xl text-[#33445C]"
