@@ -498,7 +498,9 @@ test.describe('draft: the test languages', () => {
     await expect(page.getByRole('heading', { name: 'Choisissez vos ressources' })).toBeVisible()
     await expect(page.getByText('Tout sélectionner').first()).toBeVisible({ timeout: 90_000 })
     await expect(page.getByRole('heading', { name: 'Ressource', exact: true })).toBeVisible()
-    await page.getByText('Unlocked Literal Bible').first().click({ timeout: 60_000 }) // a resource name is data too
+    // a generic resource type is named in the page's language (the French draft of `doc_resource_type_ulb`), by its code; a Bible's own title stays as the server gives it
+    await expect(page.getByText('Unlocked Literal Bible')).toHaveCount(0)
+    await page.getByText('Bible littérale déverrouillée').first().click({ timeout: 60_000 })
     await page.getByRole('button', { name: 'Suivant' }).click()
 
     // 4 review
