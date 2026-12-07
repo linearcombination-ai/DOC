@@ -107,6 +107,28 @@ fn a_verse_number_in_a_right_to_left_part_is_fenced_by_right_to_left_marks_and_n
 }
 
 #[test]
+fn a_verse_number_run_in_a_right_to_left_part_is_itself_right_to_left_and_a_left_to_right_one_is_unchanged() {
+    // Word 2013 laid the number out by its run's own direction: with only the marks the 2 sat left of a Latin word that begins the verse. The run carries `w:rtl` (after the style, as the
+    // schema orders them) and keeps its marks; the same condition as the paragraph's `w:bidi`
+    let files = build(&[LTR_TEXT, RTL_TEXT], &[false, true], None);
+    let doc = part(&files, "word/document.xml");
+    let want = format!(r#"<w:r><w:rPr><w:rStyle w:val="VerseNumber"/><w:rtl/></w:rPr><w:t xml:space="preserve">{MARK}2{MARK}</w:t></w:r>"#);
+    assert!(doc.contains(&want), "{doc}");
+    assert_eq!(doc.matches(r#"<w:rStyle w:val="VerseNumber"/><w:rtl/>"#).count(), 4, "each of the part's four numbers, no other run");
+    // the paragraph that holds verse 2 is bidi, and the Latin run after the number has no run properties
+    let at = doc.find(&want).unwrap();
+    assert!(doc[..at].rfind("<w:p>").map(|p| doc[p..at].contains("<w:bidi/>")).unwrap());
+    assert!(doc[at..].contains(r#"<w:r><w:t xml:space="preserve">Alkitab </w:t></w:r>"#));
+    // the left-to-right part's number: the style only, no mark, no w:rtl
+    assert!(doc.contains(r#"<w:r><w:rPr><w:rStyle w:val="VerseNumber"/></w:rPr><w:t xml:space="preserve">1</w:t></w:r>"#));
+    let ltr = build(&[LTR_TEXT], &[false], None);
+    assert!(!part(&ltr, "word/document.xml").contains("<w:rtl/>"));
+    // a right-to-left part's other runs are as before: the Arabic text carries its own w:rtl, the label set's English does not change this
+    let en = build(&[RTL_TEXT], &[true], None);
+    assert_eq!(part(&en, "word/document.xml").matches(r#"<w:rStyle w:val="VerseNumber"/><w:rtl/>"#).count(), 4);
+}
+
+#[test]
 fn the_label_paragraphs_and_the_parts_agree_when_both_are_right_to_left() {
     // a Persian label set with a right-to-left part: the title page keeps its B1 markup, the part is bidi throughout, and nothing is written twice
     let files = build(&[RTL_TEXT], &[true], Some("fa"));

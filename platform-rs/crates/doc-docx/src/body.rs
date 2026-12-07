@@ -279,7 +279,8 @@ impl Body {
             // a verse number in right-to-left text is fenced by a right-to-left mark on each side: the number is a run of digits, a weak character that the bidi algorithm joins to a
             // left-to-right neighbour (W7), so after a verse that ends in Latin letters (a name, a URL, a numeral run) the number would sit on the wrong side of that run's
             // full stop, and before a verse that begins with Latin letters it would read after them. The marks are strong right-to-left and invisible; see `VERSE_NUMBER_MARK`
-            let run_text = if self.part_rtl && self.sup && !py_strip(&text).is_empty() { doc_look::html::fence_verse_number(&text) } else { text.clone() };
+            let verse_rtl = self.part_rtl && self.sup && !py_strip(&text).is_empty();
+            let run_text = if verse_rtl { doc_look::html::fence_verse_number(&text) } else { text.clone() };
             // text of a script the Latin face lacks (Gujarati, Arabic, ...) is a run that names a face Word has for it; Latin, Greek and Cyrillic text is one run as before
             for seg in script::segments_in(&run_text, self.label) {
                 if let Some(s) = seg.script {
@@ -297,7 +298,16 @@ impl Body {
                 } else {
                     String::new()
                 };
-                let inner = script::rpr_inner(style, &after, seg.script);
+                let mut inner = script::rpr_inner(style, &after, seg.script);
+                // the number's run is itself right to left in a right-to-left part (`w:rtl`, the same condition as the paragraph's `w:bidi`): Word 2013 on Windows lays the run out by its own
+                // direction, and with only the marks it put the number on the wrong side of a Latin word that begins the verse. `w:rtl` goes before `w:cs` and `w:lang` in the schema's order
+                // (a number in Arabic-Indic digits already has it from its script's row)
+                if verse_rtl && !inner.contains("<w:rtl/>") {
+                    inner = match inner.find("<w:cs/>") {
+                        Some(at) => format!("{}<w:rtl/>{}", &inner[..at], &inner[at..]),
+                        None => format!("{inner}<w:rtl/>"),
+                    };
+                }
                 let rpr = if inner.is_empty() { String::new() } else { format!("<w:rPr>{inner}</w:rPr>") };
                 self.runs.push(format!(r#"<w:r>{rpr}<w:t xml:space="preserve">{}</w:t></w:r>"#, escape(seg.text)));
             }
