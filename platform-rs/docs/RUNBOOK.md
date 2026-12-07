@@ -267,6 +267,7 @@ its last catalog fetch), `catalog.last_success_unix_s`, `disk`. `status` stays `
 | `core_timeout` / `docx_render_failed` | A hung core child was killed at its deadline, or the writer panicked | If frequent, look at the document that triggers it (the log line has the key and request id); raise the deadline only for genuinely large books. |
 | `stalled recoveries` increasing | Workers dying | Look for OOM kills (`dmesg`), reduce `DOC_JOBD_CONCURRENCY`. |
 | A user says the email never came | `doc_email_total{outcome}` / the document's `findings` | `email_not_sent` (refused for good) or `email_in_doubt` (an attempt died or lost the connection after the message was handed to the server: not resent, by design) are in `<key>.findings.json`. |
+| A user sees English book names (`Rom 12:18`) inside a non-English note, question or word | the document's `<key>.findings.json` | `english_book_name_in_source` (info; one per language, resource and book, with `count` and `samples`). DOC leaves the source text as written by design; the fix is in the tn, tq or tw resource (docs/L10N.md). |
 
 ### Email, exactly
 

@@ -43,7 +43,29 @@ pub struct ReadBooks {
     pub bc: Vec<BcBook>,
     /// Cross-reference findings (only when `xref_links` is on).
     pub findings: Vec<Finding>,
+    /// References written with an English book name in the source text of a non-English tn, tq or tw, one entry per
+    /// (language, resource type, book), in reading order. The text itself is never changed, see [`EnglishRefs`].
+    pub english_refs: Vec<EnglishRefs>,
 }
+
+/// What the readers saw in the source text of one resource: references (`Rom 12:18`, `(Jude 1:8)`) that start with an
+/// English book name, abbreviation or USFM code, in a language that has its own name for that book. The source text is passed
+/// through exactly as written (captain: DOC localizes what it generates, not what the resource says); this is only the
+/// report the pipeline turns into the finding `english_book_name_in_source`.
+#[derive(Clone, Debug, PartialEq, Eq)]
+pub struct EnglishRefs {
+    pub lang: String,
+    /// `tn`, `tq` or `tw` (never `tn-condensed`: English only).
+    pub resource_type: String,
+    /// The note's or question's book (lower case); `None` for Translation Words, whose articles are not book-specific.
+    pub book: Option<String>,
+    pub count: usize,
+    /// The first (at most [`MAX_SAMPLES`]) distinct references as written, each cut to [`SAMPLE_CHARS`] characters.
+    pub samples: Vec<String>,
+}
+
+pub const MAX_SAMPLES: usize = 2;
+pub const SAMPLE_CHARS: usize = 40;
 
 pub struct ReaderSettings {
     pub generate_docx: bool,
@@ -58,11 +80,11 @@ pub struct ReaderSettings {
     /// by the caller (the language's own USFM name, else the shared names list; already fenced for a
     /// right-to-left language, see [`heading_book_name`]). Empty: every heading is English, as built.
     pub heading_names: BTreeMap<(String, String), String>,
-    /// The language's own name for every book it has one for, by `(lang_code, lower-case book code)`: what the book
-    /// names of the references in the text of TN/TNC/TQ (`Rom 12:18`, `(Jude 1:8)`) become, see [`crate::bookrefs`].
-    /// Prepared by the caller like `heading_names` (fenced for a right-to-left language). Empty: the text is as the
-    /// resource wrote it.
-    pub body_names: BTreeMap<(String, String), String>,
+    /// The language's own name for every book it has one for (and that differs from the English one), by `(lang_code,
+    /// lower-case book code)`. Used only to decide whether a reference in the source text written with an English book name
+    /// is worth a finding (`ReadBooks::english_refs`, see [`crate::bookrefs`]): the text itself is never changed. Empty: no
+    /// finding.
+    pub own_names: BTreeMap<(String, String), String>,
 }
 
 /// The name a verse heading shows for `book` in `lang`: the entry of [`ReaderSettings::heading_names`]
@@ -184,6 +206,11 @@ struct Ctx<'a> {
     requests: &'a [Req],
     dirs: &'a [(Req, String)],
     findings: std::rc::Rc<std::cell::RefCell<Vec<Finding>>>,
+    /// `settings.own_names` grouped by language, built once.
+    own_names: BTreeMap<String, BTreeMap<String, String>>,
+    english_refs: std::cell::RefCell<Vec<EnglishRefs>>,
+    /// Translation Words directories already looked at: every request of a language reads the same articles, which are counted once.
+    tw_scanned: std::cell::RefCell<std::collections::BTreeSet<String>>,
 }
 
 impl<'a> Ctx<'a> {
@@ -259,20 +286,38 @@ impl<'a> Ctx<'a> {
         }
     }
 
-    /// The visible text of a note or question with the book names of its references in the language's own names
-    /// (`bookrefs`); English, a language with no names, and everything but the text of a tag are left as they are.
-    fn localized(&self, html: String, lang: &str) -> String {
-        if lang == "en" || lang.starts_with("en-") || self.settings.body_names.is_empty() {
-            return html;
+    /// Look at the references in the visible text of `html` (a verse, an intro, an article) and note the ones written with an
+    /// English book name where the language has its own (`bookrefs`). Reads only: the html is not changed, and neither are
+    /// English (`en`, `en-*`), a language with no names, Condensed Notes (English only) or anything inside a tag.
+    fn note_refs(&self, html: &str, lang: &str, resource: &str, book: Option<&str>) {
+        if resource == "tn-condensed" || lang == "en" || lang.starts_with("en-") {
+            return;
         }
-        let names: BTreeMap<String, String> = self
-            .settings
-            .body_names
-            .range((lang.to_string(), String::new())..)
-            .take_while(|((l, _), _)| l == lang)
-            .map(|((_, b), n)| (b.clone(), n.clone()))
-            .collect();
-        crate::bookrefs::localize_book_refs(&html, &names)
+        let Some(names) = self.own_names.get(lang) else { return };
+        let found = crate::bookrefs::find_english_refs(html);
+        let hits = crate::bookrefs::in_english_where_language_has_a_name(&found, names);
+        if hits.is_empty() {
+            return;
+        }
+        let mut all = self.english_refs.borrow_mut();
+        let book = book.map(str::to_lowercase);
+        let at = match all.iter().position(|e| e.lang == lang && e.resource_type == resource && e.book == book) {
+            Some(i) => i,
+            None => {
+                all.push(EnglishRefs { lang: lang.to_string(), resource_type: resource.to_string(), book, count: 0, samples: Vec::new() });
+                all.len() - 1
+            }
+        };
+        let entry = &mut all[at];
+        for h in hits {
+            entry.count += 1;
+            if entry.samples.len() < MAX_SAMPLES {
+                let sample: String = h.reference.chars().take(SAMPLE_CHARS).collect();
+                if !entry.samples.contains(&sample) {
+                    entry.samples.push(sample);
+                }
+            }
+        }
     }
 
     /// markdown to HTML; with `xref_links` the TN cross-reference anchors get the shared class,
@@ -335,7 +380,7 @@ fn to_u32(n: i64) -> u32 {
 
 // ------------------------------------------------------------------------------ TN / TNC
 
-fn tn_verses_html(cx: &Ctx<'_>, chapter_dir: &str, lang: &str, book: &str, target: bool, tw: &BTreeMap<String, String>) -> Res<Vec<Verse>> {
+fn tn_verses_html(cx: &Ctx<'_>, chapter_dir: &str, resource: &str, lang: &str, book: &str, target: bool, tw: &BTreeMap<String, String>) -> Res<Vec<Verse>> {
     let mut paths = cx.tree.glob(&format!("{chapter_dir}/*[0-9]*.md"));
     if paths.is_empty() {
         paths = cx.tree.glob(&format!("{chapter_dir}/*[0-9]*.txt"));
@@ -346,7 +391,8 @@ fn tn_verses_html(cx: &Ctx<'_>, chapter_dir: &str, lang: &str, book: &str, targe
         let verse_ref = path_stem(&path).to_string();
         let md = cx.read(&path)?;
         let md = transform_ta_and_tn_links(&md, lang, &env)?;
-        let html = cx.localized(cx.html(&md), lang);
+        let html = cx.html(&md);
+        cx.note_refs(&html, lang, resource, Some(book));
         let html = sub_heading(&html, "h1", "h5", cx.settings.compat);
         let chapter_num = py_int(path_stem(chapter_dir))?;
         let verse_num = py_int(&verse_ref)?;
@@ -361,7 +407,7 @@ fn tn_verses_html(cx: &Ctx<'_>, chapter_dir: &str, lang: &str, book: &str, targe
     Ok(verses)
 }
 
-fn tn_chapters(cx: &Ctx<'_>, dir: &str, lang: &str, book: &str, target: bool) -> Res<Chapters<NoteChapter>> {
+fn tn_chapters(cx: &Ctx<'_>, dir: &str, resource: &str, lang: &str, book: &str, target: bool) -> Res<Chapters<NoteChapter>> {
     let mut chapters: Vec<(u32, NoteChapter)> = Vec::new();
     let tw_dir = cx.tw_resource_dir(lang);
     let tw = cx.translation_words_dict(tw_dir.as_deref());
@@ -371,15 +417,16 @@ fn tn_chapters(cx: &Ctx<'_>, dir: &str, lang: &str, book: &str, target: bool) ->
         let mut intro_html = String::new();
         if let Some(raw) = intro.filter(|s| !s.is_empty()) {
             let md = cx.intro_markdown(&raw, lang, &tw)?;
-            intro_html = cx.localized(links::remove_pagination_symbols(&cx.html(&md)), lang);
+            intro_html = links::remove_pagination_symbols(&cx.html(&md));
+            cx.note_refs(&intro_html, lang, resource, Some(book));
         }
-        let verses = tn_verses_html(cx, &chapter_dir, lang, book, target, &tw)?;
+        let verses = tn_verses_html(cx, &chapter_dir, resource, lang, book, target, &tw)?;
         dict_set(&mut chapters, chapter_num, NoteChapter { intro_html, verses });
     }
     Ok(Chapters(chapters))
 }
 
-fn book_intro(cx: &Ctx<'_>, dir: &str, lang: &str, book: &str) -> Res<String> {
+fn book_intro(cx: &Ctx<'_>, dir: &str, resource: &str, lang: &str, book: &str) -> Res<String> {
     if !cx.settings.show_tn_book_intro {
         return Ok(String::new());
     }
@@ -389,7 +436,9 @@ fn book_intro(cx: &Ctx<'_>, dir: &str, lang: &str, book: &str) -> Res<String> {
             let tw_dir = cx.tw_resource_dir(lang);
             let tw = cx.translation_words_dict(tw_dir.as_deref());
             let md = cx.intro_markdown(&raw, lang, &tw)?;
-            Ok(cx.localized(cx.html(&md), lang))
+            let html = cx.html(&md);
+            cx.note_refs(&html, lang, resource, Some(book));
+            Ok(html)
         }
         None => Ok(String::new()),
     }
@@ -423,7 +472,9 @@ fn tq_book(cx: &Ctx<'_>, dto: &Dto) -> Res<NoteBook> {
             let verse_ref = clean_numeric_string(path_stem(&path));
             let md = cx.read(&path)?;
             let md = transform_ta_and_tn_links(&md, lang, &env)?;
-            let html = sub_heading(&cx.localized(cx.html(&md), lang), "h1", "h5", cx.settings.compat);
+            let html = cx.html(&md);
+            cx.note_refs(&html, lang, &dto.resource_type, Some(book));
+            let html = sub_heading(&html, "h1", "h5", cx.settings.compat);
             let formatted = format!("<h4>{} {}:{}</h4>\n{}", heading_name(cx, lang, book)?, chapter_num, py_int(&verse_ref)?, html);
             verse_set(&mut verses, verse_ref, formatted);
             // as built: the chapter entry is (re)assigned inside the verse loop, so a
@@ -441,6 +492,7 @@ fn tw_book(cx: &Ctx<'_>, dto: &Dto) -> Res<TwBook> {
     let tw = cx.translation_words_dict(Some(&dto.dir));
     let env = cx.env(&tw);
     let mut pairs: Vec<TwEntry> = Vec::new();
+    let scan_refs = cx.tw_scanned.borrow_mut().insert(dto.dir.clone());
     for path in cx.translation_word_filepaths(&dto.dir) {
         let mut content = cx.read(&path)?;
         if let Some(rest) = content.strip_prefix("# \"") {
@@ -454,6 +506,9 @@ fn tw_book(cx: &Ctx<'_>, dto: &Dto) -> Res<TwBook> {
         let md = transform_ta_and_tn_links(&md, lang, &env)?;
         let md = transform_tw_links(&md, lang, &env)?;
         let html = cx.html(&md);
+        if scan_refs {
+            cx.note_refs(&html, lang, "tw", None);
+        }
         let html = sub_heading(&html, "h2", "h4", cx.settings.compat);
         let html = sub_heading(&html, "h1", "h3", cx.settings.compat);
         pairs.push(TwEntry { localized_word: word, path, content: html });
@@ -571,7 +626,11 @@ pub fn read_books(dtos: &[Dto], requests: &[Req], tree: &Tree, settings: &Reader
         .iter()
         .map(|d| (Req { lang_code: d.lang_code.clone(), resource_type: d.resource_type.clone(), book_code: d.book_code.clone() }, d.dir.clone()))
         .collect();
-    let cx = Ctx { tree, settings, requests, dirs: &dirs, findings: Default::default() };
+    let mut own_names: BTreeMap<String, BTreeMap<String, String>> = BTreeMap::new();
+    for ((lang, book), name) in &settings.own_names {
+        own_names.entry(lang.clone()).or_default().insert(book.clone(), name.clone());
+    }
+    let cx = Ctx { tree, settings, requests, dirs: &dirs, findings: Default::default(), own_names, english_refs: Default::default(), tw_scanned: Default::default() };
     let mut out = ReadBooks::default();
     for dto in dtos {
         match dto.resource_type.as_str() {
@@ -581,8 +640,8 @@ pub fn read_books(dtos: &[Dto], requests: &[Req], tree: &Tree, settings: &Reader
                     .iter()
                     .find(|r| r.lang_code == dto.lang_code && r.resource_type.contains("tn") && r.book_code == dto.book_code)
                     .is_some_and(|r| r.resource_type == dto.resource_type);
-                let chapters = tn_chapters(&cx, &dto.dir, &dto.lang_code, &dto.book_code, target)?;
-                let intro = book_intro(&cx, &dto.dir, &dto.lang_code, &dto.book_code)?;
+                let chapters = tn_chapters(&cx, &dto.dir, &dto.resource_type, &dto.lang_code, &dto.book_code, target)?;
+                let intro = book_intro(&cx, &dto.dir, &dto.resource_type, &dto.lang_code, &dto.book_code)?;
                 let nb = note_book(dto, chapters, intro)?;
                 if dto.resource_type == "tn" {
                     out.tn.push(nb)
@@ -597,5 +656,6 @@ pub fn read_books(dtos: &[Dto], requests: &[Req], tree: &Tree, settings: &Reader
         }
     }
     out.findings = cx.findings.borrow().clone();
+    out.english_refs = cx.english_refs.take();
     Ok(out)
 }

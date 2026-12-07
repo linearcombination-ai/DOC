@@ -1,5 +1,5 @@
 #![allow(clippy::unwrap_used, clippy::expect_used, clippy::panic)]
-//! A hand check, not a test: the Translation Notes and Questions of Jude in a language whose verse headings and references in the text (`Jude 1:8`, `Rom 12:18`) now carry the language's own book name, written as the
+//! A hand check, not a test: the Translation Notes and Questions of Jude in a language whose verse headings carry the language's own book name (the references in the text, `Jude 1:8`, `Rom 12:18`, stay as the resource wrote them), written as the
 //! PDF's HTML (the docx's look, through the same `look_body` and `pdf_document_dir` the pipeline calls) and as a docx, for Prince and LibreOffice to draw.
 //!
 //!     cargo run -p doc-jobs --example heading_render -- OUT_DIR

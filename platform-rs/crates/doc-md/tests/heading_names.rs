@@ -37,7 +37,7 @@ fn read(lang: &str, direction: Direction, names: &[(&str, &str, &str)]) -> (Note
         .collect();
     let reqs: Vec<Req> = dtos.iter().map(|d| Req { lang_code: d.lang_code.clone(), resource_type: d.resource_type.clone(), book_code: "jud".into() }).collect();
     let heading_names: BTreeMap<(String, String), String> = names.iter().map(|(l, b, n)| (((*l).to_string(), (*b).to_string()), (*n).to_string())).collect();
-    let settings = ReaderSettings { generate_docx: true, show_tn_book_intro: true, compat: ReaderCompat::fixed(), xref_links: false, heading_names, body_names: BTreeMap::new() };
+    let settings = ReaderSettings { generate_docx: true, show_tn_book_intro: true, compat: ReaderCompat::fixed(), xref_links: false, heading_names, own_names: BTreeMap::new() };
     let rb = read_books(&dtos, &reqs, &tree(lang), &settings).expect("reads");
     (rb.tn[0].clone(), rb.tq[0].clone())
 }
@@ -52,7 +52,7 @@ fn a_name_in_the_map_replaces_the_english_name_in_the_heading_of_tn_and_tq_only_
     for h in [html(&tn), html(&tq)] {
         assert!(h.starts_with("<h4>यहूदाह 1:3</h4>"), "{h}");
     }
-    // with no `body_names` the body text and links are as the resource wrote them (see body_refs.rs for the text)
+    // the body text and links are as the resource wrote them (english_refs.rs: found and counted, never changed)
     assert!(html(&tn).contains("[Rom 12:18]") || html(&tn).contains("Rom 12:18"), "{}", html(&tn));
     assert!(html(&tn).contains("Jude 1:8"), "{}", html(&tn));
 }

@@ -436,16 +436,17 @@ pub fn parse(p: &Prepared, infos: &[RepoInfo], readers_by_segment: &HashMap<Stri
     // text and links are as the resource wrote them.
     let book_names = header_book_names(&p.valid.resources, usfm_names, &doc_canon::KitchenCanon::new(), &mut findings);
     let heading_names = heading_names_for(&dtos, &book_names);
-    let body_names = body_names_for(&dtos, &book_names, &doc_canon::KitchenCanon::new());
+    let own_names = own_names_for(&dtos, &book_names, &doc_canon::KitchenCanon::new());
     let settings = ReaderSettings {
         generate_docx,
         show_tn_book_intro: p.valid.options.show_tn_book_intro,
         compat: ReaderCompat::fixed(),
         xref_links: false,
         heading_names,
-        body_names,
+        own_names,
     };
     let rb = readers::read_books(&dtos, &reqs, &tree, &settings).map_err(|e| JobError::permanent("resource_unreadable", format!("{e:?}")))?;
+    findings.extend(english_book_name_findings(&rb.english_refs));
     let titles: Vec<TitleDto> = infos
         .iter()
         .map(|i| {
@@ -481,17 +482,16 @@ fn heading_names_for(dtos: &[Dto], book_names: &[(String, String, String)]) -> B
     out
 }
 
-/// The names the references inside the notes' and questions' text are written with (`doc_md::bookrefs`): for each non-English language among the
-/// resources, every book it has a name for: the name `book_names` holds for a book of the request (the language's own scripture, else kitchen), else
-/// kitchen's name for the language. A name equal to the English one, or none, gives no entry (that book's references stay as written); fenced for a
-/// right-to-left language like the headings. English gives nothing.
-fn body_names_for(dtos: &[Dto], book_names: &[(String, String, String)], kitchen: &dyn doc_model::names::NameProvider) -> BTreeMap<(String, String), String> {
+/// The language's own name for every book it has one for, for each non-English language among the resources: the name `book_names` holds for a book of the
+/// request (the language's own scripture, else kitchen), else kitchen's name for the language. A name equal to the English one, or none, gives no entry.
+/// English gives nothing. Not used to change any text: the readers only compare it with the book names written in the source text of tn, tq and tw
+/// (`english_book_name_findings`); unlike the headings' names these are not fenced for a right-to-left language.
+fn own_names_for(dtos: &[Dto], book_names: &[(String, String, String)], kitchen: &dyn doc_model::names::NameProvider) -> BTreeMap<(String, String), String> {
     let mut out = BTreeMap::new();
     for d in dtos {
         if d.lang_code == "en" || d.lang_code.starts_with("en-") {
             continue;
         }
-        let rtl = d.lang_direction.is_rtl();
         for (code, english, _) in doc_model::tables::BOOKS {
             let key = (d.lang_code.clone(), (*code).to_string());
             if out.contains_key(&key) {
@@ -505,11 +505,32 @@ fn body_names_for(dtos: &[Dto], book_names: &[(String, String, String)], kitchen
                     .map(|p| p.text)
             });
             if let Some(n) = name.filter(|n| n != english) {
-                out.insert(key, readers::heading_book_name(&n, rtl));
+                out.insert(key, n);
             }
         }
     }
     out
+}
+
+/// The findings file's report of the references the source text wrote with an English book name in a language that has its own (captain: DOC localizes what it
+/// generates and leaves the source text as written, so a user who can edit the resource is told where it needs fixing). One info finding per (language, resource
+/// type, book) the readers counted: `code` `english_book_name_in_source`, `lang`, `resource` (`tn`, `tq` or `tw`), `book` (the note's book; absent for Translation
+/// Words, whose articles are not book-specific), `count`, `samples` (the first one or two distinct references as written) and the sentence in `message` and `detail`.
+pub fn english_book_name_findings(found: &[readers::EnglishRefs]) -> Vec<Value> {
+    found
+        .iter()
+        .map(|e| {
+            let message = doc_l10n::fmt(
+                "finding_english_book_name_in_source",
+                &[("count", e.count.to_string().as_str().into()), ("lang", e.lang.as_str().into()), ("resource", e.resource_type.as_str().into()), ("samples", e.samples.join(", ").as_str().into())],
+            );
+            let mut f = json!({"code": "english_book_name_in_source", "severity": "info", "lang": e.lang, "resource": e.resource_type, "count": e.count, "samples": e.samples, "message": message, "detail": message});
+            if let (Some(book), Some(o)) = (&e.book, f.as_object_mut()) {
+                o.insert("book".into(), json!(book));
+            }
+            f
+        })
+        .collect()
 }
 
 /// The names the running header can show: the USFM books' own (`usfm_names`), then, for each requested resource of a language the scripture of

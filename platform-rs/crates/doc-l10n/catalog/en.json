@@ -33,6 +33,7 @@
   "finding_compat_flags_passages": "passages flag set: [{flags}] (differences from as_built)",
   "finding_compat_flags_stet": "stet flag set: [{flags}] (differences from as_built)",
   "finding_email_in_doubt": "an earlier attempt may have sent the email; it was not sent again",
+  "finding_english_book_name_in_source": "{count} reference(s) in the {resource} source text of {lang} are written with an English book name where {lang} has its own (e.g. {samples}); DOC leaves the source text as written, so the resource needs fixing",
   "finding_html_no_verses": "no verses were found in the scripture text; DOC's notice replaces the content",
   "finding_labels_fell_back": "The {document} labels for {requested} are in {language} (answered by the {step} step of the label chain): {requested} has no complete approved label set.",
   "finding_labels_used_draft": "The {document} labels for {requested} include machine-drafted text in {language} that no one has approved (the label approval switch is set to draft, for testing).",

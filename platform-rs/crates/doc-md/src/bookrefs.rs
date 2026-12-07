@@ -1,14 +1,14 @@
-//! Book names inside the text of notes and questions: `Rom 12:18`, `(Jude 1:8)`, `1 John 3:4`.
+//! Book names inside the text of notes, questions and words: `Rom 12:18`, `(Jude 1:8)`, `1 John 3:4`.
 //!
-//! DOC's `localize_non_usfm_book_names` replaces every whole-word, case-insensitive occurrence of the
-//! English name of the note's own book, anywhere in the html (hrefs included, the person "Mark" and the
-//! word "job" included). This is the narrower rule Rust follows: a book name or abbreviation that is
-//! the start of a *reference*, a name followed by `chapter:verse`, in the *visible text* of the html
-//! (never inside a tag, so link targets, anchors and attributes are untouched), for any book of the
-//! Bible the language has a name for (not only the note's own book: `Rom 12:18` in a note on Jude).
-//! Only the name changes: the numbers, the colon, the punctuation after the reference stay as written.
+//! Captain's rule: DOC localizes what it generates itself (verse headings, running headers, the title page,
+//! references it inserts) and leaves every reference that came from the source text exactly as written. This
+//! module therefore only **finds** them: [`find_english_refs`] reads the visible text of a piece of html and returns
+//! the references that start with an English book name, abbreviation or USFM code followed by `chapter:verse`
+//! (tags are never read, so a link's target or any attribute is not a hit; the text of a link is). The readers count
+//! them per (language, resource, book) and the pipeline reports them as the finding `english_book_name_in_source`.
 //!
-//! No name for the language and book, or English: the text is returned as it came in.
+//! The text itself is never changed. (Until commit e9664c4e the same matcher rewrote the name to the language's own
+//! one; that path is gone, see `docs/L10N.md`.)
 
 use std::collections::BTreeMap;
 
@@ -99,8 +99,9 @@ fn match_alias(chars: &[char], at: usize, alias: &Alias) -> Option<usize> {
 }
 
 /// After a name: an optional full stop (abbreviations), then `chapter:verse` (digits of any of the three scripts, spaces
-/// allowed around the colon). Returns the end of the name's own text (past the full stop when it belongs to an abbreviation).
-fn reference_follows(chars: &[char], name_end: usize, full: bool) -> Option<usize> {
+/// allowed around the colon). Returns the end of the name's own text (past the full stop when it belongs to an abbreviation)
+/// and the end of the reference (past the verse digits).
+fn reference_follows(chars: &[char], name_end: usize, full: bool) -> Option<(usize, usize)> {
     if chars.get(name_end).is_some_and(|c| c.is_alphanumeric()) {
         return None;
     }
@@ -133,77 +134,70 @@ fn reference_follows(chars: &[char], name_end: usize, full: bool) -> Option<usiz
     while chars.get(j).is_some_and(|c| is_space(*c)) {
         j += 1;
     }
-    digits(j)?;
-    Some(end_of_name)
+    let end = digits(j)?;
+    Some((end_of_name, end))
 }
 
-fn escape(name: &str) -> String {
-    name.replace('&', "&amp;").replace('<', "&lt;").replace('>', "&gt;")
+/// One reference found in the text: the book it names, the name as written (without a final full stop) and the whole
+/// reference as written (`Rom 12:18`), for a sample.
+#[derive(Clone, Debug, PartialEq, Eq)]
+pub struct BookRef {
+    /// Lower-case USFM code of the book the English name, abbreviation or code stands for.
+    pub code: &'static str,
+    pub written: String,
+    pub reference: String,
 }
 
-/// The visible text of one run (no tags in it) with the book names of its references replaced.
-fn rewrite_text(text: &str, aliases: &[Alias], names: &BTreeMap<String, String>) -> String {
+/// The references of one run of visible text (no tags in it), in reading order.
+fn scan_text(text: &str, aliases: &[Alias], out: &mut Vec<BookRef>) {
     let chars: Vec<char> = text.chars().collect();
-    let mut out = String::with_capacity(text.len() + 16);
     let mut i = 0;
     while i < chars.len() {
         let boundary = i == 0 || !(chars[i - 1].is_alphanumeric() || chars[i - 1] == '_');
         // the longest name that starts a reference decides, whether or not the language has a name for that book: `2 John 1:3`
-        // with no name for 2 John stays as it is and is not read again as `John 1:3`
+        // is one reference to 2 John and is not read again as `John 1:3`
         let found = boundary
             .then(|| {
                 aliases.iter().find_map(|a| {
                     let end = match_alias(&chars, i, a)?;
-                    let after = reference_follows(&chars, end, a.full)?;
-                    Some((after, a.code))
+                    let (name_end, ref_end) = reference_follows(&chars, end, a.full)?;
+                    Some((name_end, ref_end, a.code))
                 })
             })
             .flatten();
         match found {
-            Some((after, code)) => {
-                match names.get(code).filter(|n| !n.trim().is_empty()) {
-                    Some(name) => out.push_str(&escape(name)),
-                    None => out.extend(chars[i..after].iter()),
-                }
-                i = after;
+            Some((name_end, ref_end, code)) => {
+                let written: String = chars[i..name_end].iter().collect();
+                out.push(BookRef { code, written: written.trim_end_matches('.').to_string(), reference: chars[i..ref_end].iter().collect() });
+                i = ref_end;
             }
-            None => {
-                out.push(chars[i]);
-                i += 1;
-            }
+            None => i += 1,
         }
     }
-    out
 }
 
-/// `html` with the English book names of its references replaced by `names` (lower-case book code to name, the name
-/// already fenced for a right-to-left language). Tags are copied as they are, so no `href`, `id` or other attribute can
-/// change; only the text between tags is read. Without a name (an empty map) the input is returned unchanged.
-pub fn localize_book_refs(html: &str, names: &BTreeMap<String, String>) -> String {
-    if names.is_empty() {
-        return html.to_string();
-    }
+/// Every reference in the visible text of `html` that starts with an English book name, abbreviation or USFM code, in reading
+/// order. Tags (and comments) are skipped as they are, so no `href`, `id` or other attribute can be a hit; the text between tags
+/// is read, link text included. Nothing is changed: this only reads.
+pub fn find_english_refs(html: &str) -> Vec<BookRef> {
     static ALIASES: std::sync::OnceLock<Vec<Alias>> = std::sync::OnceLock::new();
     let aliases = ALIASES.get_or_init(aliases);
-    let mut out = String::with_capacity(html.len() + 32);
+    let mut out = Vec::new();
     let mut rest = html;
     while !rest.is_empty() {
         match rest.find('<') {
             None => {
-                out.push_str(&rewrite_text(rest, aliases, names));
+                scan_text(rest, aliases, &mut out);
                 break;
             }
             Some(p) => {
-                out.push_str(&rewrite_text(&rest[..p], aliases, names));
+                scan_text(&rest[..p], aliases, &mut out);
                 let tail = &rest[p..];
                 // a tag or comment runs to the next `>`; a stray `<` with no `>` is text
                 match tail.find('>') {
-                    Some(q) => {
-                        out.push_str(&tail[..=q]);
-                        rest = &tail[q + 1..];
-                    }
+                    Some(q) => rest = &tail[q + 1..],
                     None => {
-                        out.push_str(&rewrite_text(tail, aliases, names));
+                        scan_text(tail, aliases, &mut out);
                         break;
                     }
                 }
@@ -211,4 +205,17 @@ pub fn localize_book_refs(html: &str, names: &BTreeMap<String, String>) -> Strin
         }
     }
     out
+}
+
+/// The references of `refs` the language wrote with an *English* name where it has its own: `names` is the language's own name for each
+/// book it has one for (lower-case USFM code to name; only names that differ from the English one). A book with no own name is not
+/// reported (nothing to say it should read otherwise), and neither is a reference whose written name is the language's own name
+/// (case ignored, the right-to-left mark of a fenced name ignored).
+pub fn in_english_where_language_has_a_name<'a>(refs: &'a [BookRef], names: &BTreeMap<String, String>) -> Vec<&'a BookRef> {
+    refs.iter()
+        .filter(|r| match names.get(r.code).map(|n| n.trim().trim_matches('\u{200F}')).filter(|n| !n.is_empty()) {
+            Some(own) => !own.to_lowercase().eq(&r.written.to_lowercase()),
+            None => false,
+        })
+        .collect()
 }
