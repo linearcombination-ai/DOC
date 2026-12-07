@@ -85,6 +85,8 @@ pub struct StetLabels {
     pub columns: [String; 4],
     /// The note a bridged cell carries, `{}` where the bridge's label goes.
     pub bridge_note: String,
+    /// The line under the reference of a passage whose cell has no text ("No text is available for this passage."), in the label language.
+    pub no_passage_note: String,
     /// The notice a document carries under its header for a language with no verse text, `{}` where the language's name goes.
     pub no_verse_note: String,
     /// The label set the header, footer, date format and columns were read from: the language that answered, the chain step, the catalog version.
@@ -128,6 +130,11 @@ pub fn labels_for(labeler: &Labeler, lang: &str) -> Result<StetLabels, StringsEr
         date_format: set.text("stet_date_format"),
         columns: [set.text("stet_column_source_reference"), set.text("stet_column_target_reference"), set.text("stet_column_status"), set.text("stet_column_ok")],
         bridge_note,
+        no_passage_note: labeler
+            .store()
+            .readable(&set.language, "common_no_passage_text")
+            .and_then(|e| Message::new(e.message.source()).format(&set.language, &[]).ok())
+            .unwrap_or_else(|| doc_l10n::text("common_no_passage_text").to_string()),
         no_verse_note,
         set,
     })

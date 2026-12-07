@@ -42,7 +42,7 @@ fn a_column_with_no_text_in_the_whole_document_is_named_once() {
     let b = built(vec![(Some(passage("", true)), Some(passage("text", true))), (Some(passage("", true)), Some(passage("more", true)))]);
     let job = build_job(&request("gu", Some("en")), &b, &NOW, &Compat::as_built());
     assert_eq!(job.empty_verse_languages, ["gu"]);
-    assert_eq!(job.verse_notices, ["No verse text was found for Gujarati (gu), so its verse cells are empty."]);
+    assert_eq!(job.verse_notices, ["No Bible text is available for Gujarati (gu) in the source catalog, so its verse cells are empty."]);
     let b = built(vec![(Some(passage("", true)), Some(passage("", false)))]);
     let job = build_job_with(&Labeler::shipped(), &request("gu", Some("en")), &b, &NOW, &Compat::as_built());
     assert_eq!(job.empty_verse_languages, ["gu", "en"], "two languages empty: one notice each, the first column first");
@@ -74,4 +74,44 @@ fn a_document_with_text_everywhere_is_the_job_it_was() {
     v.as_object_mut().unwrap().remove("title_text");
     let back: doc_passages::PassagesDocJob = serde_json::from_value(v).unwrap();
     assert!(back.verse_notices.is_empty());
+}
+
+/// The quiet line of one passage with no text: an available passage that has nothing to show carries it in its cell (the label language of its column); a passage with text, or
+/// one that is not available (its reference is already marked), does not; the job file of a document without such a cell has no new key.
+#[test]
+fn an_available_passage_with_no_text_carries_a_line_and_no_other_cell_does() {
+    let b = built(vec![(Some(passage("", true)), Some(passage("text", true))), (Some(passage("a", true)), Some(passage("", false)))]);
+    let job = build_job(&request("gu", Some("en")), &b, &NOW, &Compat::as_built());
+    let note = |row: usize, col: usize| job.rows[row].cells[col].as_ref().unwrap().no_text_note.clone();
+    assert_eq!(note(0, 0).as_deref(), Some("No text is available for this passage."));
+    assert_eq!(note(0, 1), None, "a cell with text has no line");
+    assert_eq!(note(1, 0), None);
+    assert_eq!(note(1, 1), None, "a passage that is not available is already marked by its reference");
+    // partial coverage is no whole-column notice, only the line
+    assert!(job.verse_notices.is_empty());
+    // a column whose every cell is empty has the column notice and the line in each cell
+    let b = built(vec![(Some(passage("", true)), Some(passage("x", true))), (Some(passage("", true)), Some(passage("y", true)))]);
+    let job = build_job(&request("gu", Some("en")), &b, &NOW, &Compat::as_built());
+    assert_eq!(job.verse_notices.len(), 1);
+    assert!(job.rows.iter().all(|r| r.cells[0].as_ref().unwrap().no_text_note.is_some() && r.cells[1].as_ref().unwrap().no_text_note.is_none()));
+    // a marker alone (a verse with no words) is not text; the line says so
+    let b = built(vec![(Some(passage(" ", true)), Some(passage("x", true)))]);
+    assert!(build_job(&request("gu", Some("en")), &b, &NOW, &Compat::as_built()).rows[0].cells[0].as_ref().unwrap().no_text_note.is_some());
+}
+
+#[test]
+fn the_job_of_a_document_with_text_in_every_cell_has_no_line_and_no_new_key() {
+    let b = built(vec![(Some(passage("a", true)), Some(passage("b", true))), (Some(passage("c", true)), None)]);
+    let json = serde_json::to_string(&build_job(&request("gu", Some("en")), &b, &NOW, &Compat::as_built())).unwrap();
+    assert!(!json.contains("no_text_note"), "{json}");
+    // a job file of a cell with the line reads back, and one written before the field existed reads as no line
+    let b = built(vec![(Some(passage("", true)), None)]);
+    let with = serde_json::to_string(&build_job(&request("gu", Some("en")), &b, &NOW, &Compat::as_built())).unwrap();
+    assert!(with.contains(r#""no_text_note":"No text is available for this passage.""#));
+    let back: doc_passages::PassagesDocJob = serde_json::from_str(&with).unwrap();
+    assert_eq!(back.rows[0].cells[0].as_ref().unwrap().no_text_note.as_deref(), Some("No text is available for this passage."));
+    let old = with.replace(r#","no_text_note":"No text is available for this passage.""#, "");
+    assert!(!old.contains("no_text_note"));
+    let back: doc_passages::PassagesDocJob = serde_json::from_str(&old).unwrap();
+    assert_eq!(back.rows[0].cells[0].as_ref().unwrap().no_text_note, None);
 }

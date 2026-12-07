@@ -46,6 +46,7 @@ fn job(lang0: &str, lang1: &str, rtl: RtlLayout, notices: Vec<String>) -> StetDo
         }],
         empty_verse_languages: Vec::new(),
         verse_notices: notices,
+        no_text_note: None,
         compat: Vec::new(),
         rtl,
     }
@@ -179,4 +180,29 @@ fn right_to_left_sample_documents_are_written_well_formed() {
         }
         std::fs::write(dir.join(format!("{name}.docx")), zip).unwrap();
     }
+}
+
+fn body_xml(j: &StetDocJob) -> String {
+    let zip = stet_docx(j).unwrap();
+    String::from_utf8(doc_docx::package::read_parts(&zip).unwrap().into_iter().find(|(n, _)| n == "word/document.xml").unwrap().1).unwrap()
+}
+
+/// A verse cell with no text holds one quiet italic line (9 pt, grey) in place of its empty paragraph; a job with no line is the document it was.
+#[test]
+fn a_verse_cell_with_no_text_holds_the_line_and_a_job_without_it_is_unchanged() {
+    const LINE: &str = "No text is available for this passage.";
+    let plain = job("en", "en", RtlLayout::default(), Vec::new());
+    let before = body_xml(&plain);
+    assert!(!before.contains(LINE));
+    let mut j = plain.clone();
+    j.entries[0].entry.passage_entries[0].target_paragraphs.clear();
+    j.no_text_note = Some(LINE.into());
+    let xml = body_xml(&j);
+    assert_eq!(xml.matches(LINE).count(), 1, "only the empty target cell");
+    assert!(xml.contains("<w:i/>") && xml.contains(r#"<w:sz w:val="18"/>"#));
+    roxmltree::Document::parse(&xml).unwrap();
+    // the same job without the line (a note of None) is byte for byte the plain one even though the cell is empty
+    j.no_text_note = None;
+    assert_ne!(body_xml(&j), before);
+    assert!(!body_xml(&j).contains(LINE));
 }

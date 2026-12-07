@@ -1,7 +1,8 @@
 {
   "common_bridge_note": "Tok bilong ol vas i stap wantaim {label}.",
   "common_list_separator": ", ",
-  "common_stet_no_verse_text": "I no gat tok bilong ves i stap long {language}, olsem na ol ples bilong ves bilong en i no gat wanpela samting.",
+  "common_no_passage_text": "I no gat tok bilong dispela hap.",
+  "common_stet_no_verse_text": "I no gat Baibel tok bilong {language} long katalog bilong sos, olsem na ol bokis bilong ol vas bilong en i nogat samting.",
   "doc_chapter_label": "Sapta {number}",
   "doc_page_footer": "Pes {page} long {pages}",
   "doc_resource_name_ayt": "Alkitab Yang Terbuka (Baibel bilong Indonesia i isi long ritim)",

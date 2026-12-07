@@ -1,7 +1,8 @@
 {
   "common_bridge_note": "Rubutun ayoyin da aka haɗa {label}.",
   "common_list_separator": ", ",
-  "common_stet_no_verse_text": "Ba a sami rubutun aya don {language} ba, don haka ƙwayoyin ayoyinsa ba su da komai.",
+  "common_no_passage_text": "Babu rubutun da ake da shi na wannan nassi.",
+  "common_stet_no_verse_text": "Babu rubutun Littafi Mai Tsarki da ake da shi na {language} a cikin kundin tushe, saboda haka ɗakunan ayoyinsa babu komai a ciki.",
   "doc_chapter_label": "Babi na {number}",
   "doc_page_footer": "Shafi na {page} cikin {pages}",
   "doc_resource_name_ayt": "Alkitab Yang Terbuka (Littafi Mai Tsarki na Indonesiya mai sauƙin karantawa)",

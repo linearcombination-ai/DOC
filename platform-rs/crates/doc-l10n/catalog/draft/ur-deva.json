@@ -1,7 +1,8 @@
 {
   "common_bridge_note": "जुड़ी हुई आयतों {label} की इबारत।",
   "common_list_separator": ", ",
-  "common_stet_no_verse_text": "{language} के लिए आयत की इबारत नहीं मिली, इसलिए उसके आयत वाले ख़ाने ख़ाली हैं।",
+  "common_no_passage_text": "इस हवाले के लिए कोई मतन दस्तयाब नहीं है।",
+  "common_stet_no_verse_text": "स्रोत सूची में {language} के लिए बाइबल का मतन दस्तयाब नहीं है, इसलिए इसके आयत वाले ख़ाने ख़ाली हैं।",
   "doc_chapter_label": "बाब {number}",
   "doc_page_footer": "सफ़ा {page} / {pages}",
   "doc_resource_name_ayt": "Alkitab Yang Terbuka (आसान इंडोनेशियाई बाइबल)",

@@ -1,7 +1,8 @@
 {
   "common_bridge_note": "Texto de los versículos unidos {label}.",
   "common_list_separator": ", ",
-  "common_stet_no_verse_text": "No se encontró texto de versículos para {language}, por lo que sus celdas de versículos están vacías.",
+  "common_no_passage_text": "No hay texto disponible para este pasaje.",
+  "common_stet_no_verse_text": "No hay texto bíblico disponible para {language} en el catálogo de origen, por lo que sus celdas de versículos están vacías.",
   "doc_chapter_label": "Capítulo {number}",
   "doc_page_footer": "Página {page} de {pages}",
   "doc_resource_name_ayt": "Alkitab Yang Terbuka (Biblia indonesia de lectura fácil)",

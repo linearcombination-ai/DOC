@@ -1,7 +1,8 @@
 {
   "common_bridge_note": "ਜੋੜੀਆਂ ਗਈਆਂ ਆਇਤਾਂ ਦਾ {label} ਪਾਠ।",
   "common_list_separator": ", ",
-  "common_stet_no_verse_text": "{language} ਲਈ ਆਇਤ ਦਾ ਪਾਠ ਨਹੀਂ ਮਿਲਿਆ, ਇਸ ਕਰਕੇ ਇਸ ਦੇ ਆਇਤ ਵਾਲੇ ਖ਼ਾਨੇ ਖ਼ਾਲੀ ਹਨ।",
+  "common_no_passage_text": "ਇਸ ਹਵਾਲੇ ਲਈ ਕੋਈ ਪਾਠ ਉਪਲਬਧ ਨਹੀਂ ਹੈ।",
+  "common_stet_no_verse_text": "ਸਰੋਤ ਸੂਚੀ ਵਿੱਚ {language} ਲਈ ਬਾਈਬਲ ਦਾ ਪਾਠ ਉਪਲਬਧ ਨਹੀਂ ਹੈ, ਇਸ ਲਈ ਇਸ ਦੇ ਆਇਤਾਂ ਦੇ ਖਾਨੇ ਖਾਲੀ ਹਨ।",
   "doc_chapter_label": "ਅਧਿਆਇ {number}",
   "doc_page_footer": "ਪੰਨਾ {page} / {pages}",
   "doc_resource_name_ayt": "Alkitab Yang Terbuka (ਸਰਲ ਇੰਡੋਨੇਸ਼ੀਆਈ ਬਾਈਬਲ)",

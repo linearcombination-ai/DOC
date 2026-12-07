@@ -1,7 +1,8 @@
 {
   "common_bridge_note": "ข้อความของข้อที่รวมกัน {label}",
   "common_list_separator": ", ",
-  "common_stet_no_verse_text": "ไม่พบข้อความของข้อสำหรับ {language} ช่องข้อของภาษานี้จึงว่างเปล่า",
+  "common_no_passage_text": "ไม่มีข้อความสำหรับตอนนี้",
+  "common_stet_no_verse_text": "ไม่มีข้อความพระคัมภีร์สำหรับ {language} ในแคตตาล็อกต้นทาง ช่องข้อพระคัมภีร์จึงว่างเปล่า",
   "doc_chapter_label": "บทที่ {number}",
   "doc_page_footer": "หน้า {page} จาก {pages}",
   "doc_resource_name_ayt": "Alkitab Yang Terbuka (พระคัมภีร์อินโดนีเซียฉบับอ่านง่าย)",

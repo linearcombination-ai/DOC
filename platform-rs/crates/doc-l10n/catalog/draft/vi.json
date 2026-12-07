@@ -1,7 +1,8 @@
 {
   "common_bridge_note": "Nội dung của các câu gộp {label}.",
   "common_list_separator": ", ",
-  "common_stet_no_verse_text": "Không tìm thấy nội dung câu nào cho {language}, vì vậy các ô câu của ngôn ngữ này để trống.",
+  "common_no_passage_text": "Không có văn bản cho đoạn này.",
+  "common_stet_no_verse_text": "Không có văn bản Kinh Thánh cho {language} trong danh mục nguồn, nên các ô câu Kinh Thánh của ngôn ngữ này để trống.",
   "doc_chapter_label": "Chương {number}",
   "doc_page_footer": "Trang {page} trên {pages}",
   "doc_resource_name_ayt": "Alkitab Yang Terbuka (Kinh Thánh tiếng Indonesia dễ đọc)",

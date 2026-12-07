@@ -139,6 +139,9 @@ fn content_cell(c: &JobCell, width: u32, page_break_before: bool, lay: &Layout, 
     let style = if c.is_available { AVAILABLE } else { UNAVAILABLE };
     let mut paras = vec![lay.content(col, Paragraph { page_break_before, ..Paragraph::default() })];
     paras.push(lay.content(col, Paragraph { inlines: vec![Inline::Text(c.reference_text.clone(), run_props(|p| p.style = Some(style.to_string())))], ..Paragraph::default() }));
+    if let Some(note) = &c.no_text_note {
+        paras.push(no_text_paragraph(note, col, lay));
+    }
     for p in &c.paragraphs {
         paras.push(lay.content(col, Paragraph { inlines: inlines(p), ..Paragraph::default() }));
     }
@@ -148,6 +151,23 @@ fn content_cell(c: &JobCell, width: u32, page_break_before: bool, lay: &Layout, 
         p.keep_next = i != last;
     }
     Cell { width, paragraphs: paras }
+}
+
+/// The line under the reference of a passage with no text: the notice's quiet look (9 pt, grey, italic) in the column's own paragraph. When the words are in Arabic, Persian or
+/// Urdu (the column's label set) the paragraph is right to left and upright (Arabic script has no italic, as for the notice above the table).
+fn no_text_paragraph(text: &str, col: Col, lay: &Layout) -> Paragraph {
+    let rtl_words = col.lang.is_some() && script::starts_rtl(text);
+    let p = Paragraph {
+        inlines: vec![Inline::Text(text.to_string(), run_props(|p| {
+            p.italic = !rtl_words;
+            p.color = Some(doc_wordtable::BRIDGE_NOTE_COLOR.to_string());
+            p.size_half_points = Some(doc_wordtable::BRIDGE_NOTE_HALF_POINTS);
+        }))],
+        ..Paragraph::default()
+    };
+    let mut p = lay.content(col, p);
+    p.bidi |= rtl_words;
+    p
 }
 
 fn row(r: &JobRow, widths: &[u32], lay: &Layout) -> Row {

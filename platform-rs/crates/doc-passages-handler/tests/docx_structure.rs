@@ -27,7 +27,7 @@ fn now(clock: &str) -> NowParts {
 
 fn cell(p: &Value) -> JobCell {
     let available = p["is_available"].as_bool().unwrap();
-    JobCell { reference_text: p["localized_reference"].as_str().unwrap().to_string(), is_available: available, paragraphs: if available { html_paragraphs(p["passage_text"].as_str().unwrap()) } else { Vec::new() } }
+    JobCell { reference_text: p["localized_reference"].as_str().unwrap().to_string(), is_available: available, paragraphs: if available { html_paragraphs(p["passage_text"].as_str().unwrap()) } else { Vec::new() }, no_text_note: None }
 }
 
 /// DOC's `generate_docx` on the oracle's record, as a job: pairs by position (`zip`), the header with a second name only when `lang1_name` is truthy, one

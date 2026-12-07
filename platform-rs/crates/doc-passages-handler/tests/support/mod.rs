@@ -39,7 +39,7 @@ pub fn unavailable(reference: &str) -> P {
 }
 
 fn cell(p: &P) -> JobCell {
-    JobCell { reference_text: p.reference.clone(), is_available: p.available, paragraphs: p.paragraphs.clone() }
+    JobCell { reference_text: p.reference.clone(), is_available: p.available, paragraphs: p.paragraphs.clone(), no_text_note: None }
 }
 
 /// A job as the core would make it from these passages, planned on **Python's page**: DOC's 16 keep-together tests were written for it (their lengths sit on

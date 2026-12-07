@@ -1,7 +1,8 @@
 {
   "common_bridge_note": "የተጣመሩ ቁጥሮች {label} ጽሑፍ።",
   "common_list_separator": "፣ ",
-  "common_stet_no_verse_text": "ለ{language} የቁጥር ጽሑፍ አልተገኘም፤ ስለዚህ የቁጥር ሕዋሶቹ ባዶ ናቸው።",
+  "common_no_passage_text": "ለዚህ ምንባብ ጽሑፍ የለም።",
+  "common_stet_no_verse_text": "በምንጭ ካታሎጉ ውስጥ ለ{language} የመጽሐፍ ቅዱስ ጽሑፍ ስለሌለ የቁጥር ሴሎቹ ባዶ ናቸው።",
   "doc_chapter_label": "ምዕራፍ {number}",
   "doc_page_footer": "ገጽ {page} ከ{pages}",
   "doc_resource_name_ayt": "Alkitab Yang Terbuka (ቀላል የኢንዶኔዥያ መጽሐፍ ቅዱስ)",

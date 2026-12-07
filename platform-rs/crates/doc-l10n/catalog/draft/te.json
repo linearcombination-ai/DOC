@@ -1,7 +1,8 @@
 {
   "common_bridge_note": "కలిపిన వచనాల {label} పాఠం.",
   "common_list_separator": ", ",
-  "common_stet_no_verse_text": "{language} కు వచన పాఠం కనుగొనబడలేదు, కాబట్టి దాని వచన గడులు ఖాళీగా ఉన్నాయి.",
+  "common_no_passage_text": "ఈ భాగానికి పాఠ్యం అందుబాటులో లేదు.",
+  "common_stet_no_verse_text": "మూల జాబితాలో {language} కోసం బైబిలు పాఠ్యం అందుబాటులో లేదు, కాబట్టి దాని వచన గడులు ఖాళీగా ఉన్నాయి.",
   "doc_chapter_label": "అధ్యాయం {number}",
   "doc_page_footer": "పేజీ {page} / {pages}",
   "doc_resource_name_ayt": "Alkitab Yang Terbuka (సరళ ఇండోనేషియన్ బైబిల్)",

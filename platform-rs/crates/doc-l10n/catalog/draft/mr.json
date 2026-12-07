@@ -1,7 +1,8 @@
 {
   "common_bridge_note": "जोडलेल्या वचनांचा {label} मजकूर.",
   "common_list_separator": ", ",
-  "common_stet_no_verse_text": "{language} साठी वचनाचा मजकूर सापडला नाही, म्हणून त्याचे वचनांचे रकाने रिकामे आहेत.",
+  "common_no_passage_text": "या उताऱ्यासाठी मजकूर उपलब्ध नाही.",
+  "common_stet_no_verse_text": "स्रोत सूचीमध्ये {language} साठी बायबलचा मजकूर उपलब्ध नाही, म्हणून त्याचे वचनांचे रकाने रिकामे आहेत.",
   "doc_chapter_label": "अध्याय {number}",
   "doc_page_footer": "पान {page} / {pages}",
   "doc_resource_name_ayt": "Alkitab Yang Terbuka (सोपी इंडोनेशियन बायबल)",

@@ -62,6 +62,11 @@ pub struct JobCell {
     pub is_available: bool,
     /// The passage's paragraphs after the reference line (none when the passage is not available).
     pub paragraphs: Vec<JobParagraph>,
+    /// The quiet line under the reference of a passage that was asked for as available and has no text (a book the language's text does not have, a verse it does not
+    /// have, a language with no Bible text in the catalog), in the label language of the cell's column. `None` (and left out of the JSON) for every other cell, which is
+    /// then the cell it always was: a document with text in every cell has no such line.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub no_text_note: Option<String>,
 }
 
 #[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize)]
@@ -178,7 +183,10 @@ pub fn cell_paragraphs_with(p: &Passage, labels: &doc_l10n::LabelSet) -> Vec<Job
 }
 
 fn job_cell(p: &Passage, labels: &doc_l10n::LabelSet) -> JobCell {
-    JobCell { reference_text: p.localized_reference.clone(), is_available: p.is_available, paragraphs: if p.is_available { cell_paragraphs_with(p, labels) } else { Vec::new() } }
+    let paragraphs = if p.is_available { cell_paragraphs_with(p, labels) } else { Vec::new() };
+    // an available passage with nothing to show says so under its reference; one that is not available is already marked (its reference is light grey italic)
+    let no_text_note = (p.is_available && !paragraphs.iter().any(|q| q.runs.iter().any(|r| matches!(r, Run::Text(t) if !t.trim().is_empty())))).then(|| doc_l10n::no_passage_text_note(&labels.language));
+    JobCell { reference_text: p.localized_reference.clone(), is_available: p.is_available, paragraphs, no_text_note }
 }
 
 pub fn build_job(req: &PassagesRequest, built: &Built, now: &NowParts, compat: &Compat) -> PassagesDocJob {

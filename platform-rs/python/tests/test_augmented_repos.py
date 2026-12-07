@@ -15,7 +15,7 @@ import refresh_augmented_repos as r  # noqa: E402
 FIX = Path(__file__).resolve().parent.parent.parent / "crates" / "doc-lookup" / "tests" / "fixtures" / "augmented"
 RESPONSE = FIX / "response.json"
 EXPECTED = FIX / "expected.json"
-DATE = "2026-12-04"
+DATE = "2026-12-07"
 
 
 def response_rows() -> list[object]:
@@ -46,11 +46,40 @@ def test_the_override_and_the_deliberate_difference() -> None:
     assert list(py) == ["bg_bpb", "en_tn_condensed", "id_tbi", "id_ayt", "id_tq", "id_tw"]
 
 
+def test_the_rust_only_entry_is_checked_on_its_own() -> None:
+    """`zh_cuv` is not in Python's list: the check accepts it as Rust-only, and complains when it is not the declared kind of row, or when Python adds it."""
+    url = "https://content.bibletranslationtools.org/WA-Catalog/zh_cuv"
+    assert r.RUST_ONLY_URLS == (url,)
+    assert [w[0] for w in r.WANTED] == [w[0] for w in r.PYTHON_WANTED] + [url]
+    assert url not in [e["repo_url"] for e in r.python_entries(r.PYTHON_SRC)], "Python still does not list it"
+    snap = r.as_dict(json.loads(r.DEFAULT_OUT.read_text(encoding="utf-8")), "snapshot")
+    assert r.drift(snap, r.PYTHON_SRC) == []
+    assert [r.as_dict(w, "wanted").get("rust_only") for w in r.as_list(snap["wanted"], "wanted")] == [None] * 6 + [True]
+    # the row says something else than RUST_ONLY: reported
+    bad = json.loads(json.dumps(snap))
+    bad["rows"][6]["resource_type"] = "ulb"
+    assert any("zh_cuv" in p for p in r.drift(bad, r.PYTHON_SRC))
+    bad = json.loads(json.dumps(snap))
+    bad["rows"][6]["language"]["ietf_code"] = "zh-tw"
+    assert any("zh_cuv" in p for p in r.drift(bad, r.PYTHON_SRC))
+
+
+def test_python_adding_the_rust_only_repository_is_reported(tmp_path: Path) -> None:
+    src = r.PYTHON_SRC.read_text(encoding="utf-8")
+    marker = '        make_entry(\n            HttpUrl("https://content.bibletranslationtools.org/WA-Catalog/id_tw"),\n            "tw",\n            id_lang,\n        ),\n'
+    assert src.count(marker) == 1
+    entry = '        make_entry(\n            HttpUrl("https://content.bibletranslationtools.org/WA-Catalog/zh_cuv"),\n            "cuv",\n            id_lang,\n        ),\n'
+    py = tmp_path / "added.py"
+    py.write_text(src.replace(marker, marker + entry), encoding="utf-8")
+    problems = r.check_committed(r.DEFAULT_OUT, py)
+    assert any("no longer Rust-only" in p for p in problems), problems
+
+
 def test_bad_answers_stop_the_run() -> None:
     good = response_rows()
     unwanted = {"repo_url": "https://content.bibletranslationtools.org/WA-Catalog/id_ulb", "content": {"resource_type": "ulb", "language": {"english_name": "x", "ietf_code": "id", "national_name": "x", "direction": "ltr"}}}
     null_language = {"repo_url": str(r.as_dict(good[0], "row")["repo_url"]), "content": {"resource_type": "bpb", "language": None}}
-    for rows in (good[:5], [*good, unwanted], [*good, good[0]], [null_language, *good[1:]]):
+    for rows in (good[:6], [*good, unwanted], [*good, good[0]], [null_language, *good[1:]]):
         with pytest.raises(SystemExit):
             r.snapshot_rows(rows)
     bad_dir = json.loads(json.dumps(good))

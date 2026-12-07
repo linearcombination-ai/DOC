@@ -178,8 +178,8 @@ mod tests {
     #[test]
     fn the_committed_snapshot_parses_and_its_query_is_the_one_sent() {
         let s = parse(SNAPSHOT_TEXT).unwrap();
-        assert_eq!(s.wanted.len(), 6);
-        assert_eq!(s.rows.len(), 6);
+        assert_eq!(s.wanted.len(), 7, "DOC's six and the Rust-only zh_cuv");
+        assert_eq!(s.rows.len(), 7);
         let urls: Vec<&str> = s.wanted.iter().map(|w| w.repo_url.as_str()).collect();
         assert_eq!(build_query(&urls), s.query, "the snapshot records exactly the query the platform sends");
         assert_eq!(query_text(), s.query);
@@ -206,6 +206,8 @@ mod tests {
                 ("id_ayt", "ayt", "id", "Indonesian", "Bahasa Indonesia"),
                 ("id_tq", "tq", "id", "Indonesian", "Bahasa Indonesia"),
                 ("id_tw", "tw", "id", "Indonesian", "Bahasa Indonesia"),
+                // Rust only, not DOC's (docs/AUGMENTED.md, "zh_cuv"): the Chinese Union Version, catalog status Active
+                ("zh_cuv", "cuv", "zh", "Chinese", "中文 - Zhōngwén"),
             ]
         );
         assert!(rows.iter().all(|r| r.language.direction == "ltr"));
@@ -221,7 +223,7 @@ mod tests {
         answer.push(live("https://content.bibletranslationtools.org/WA-Catalog/xx_ulb", "ulb", "xx", "Not offered"));
         let (rows, findings) = resolve(&answer);
         assert!(findings.is_empty());
-        assert_eq!(rows.len(), 6);
+        assert_eq!(rows.len(), 7);
         assert_eq!(rows[1].resource_type, "tn-condensed");
         assert_eq!(rows[3].language.national_name, "Bahasa Baru");
         assert!(rows.iter().all(|r| r.language.ietf_code != "xx" && !r.repo_url.ends_with("id_ulb")), "a row nobody asked for does not enter");
@@ -233,10 +235,20 @@ mod tests {
         let (rows, findings) = resolve(&s.rows[..4]);
         assert_eq!(rows, s.rows);
         assert_eq!(findings.len(), 1);
-        assert!(findings[0].detail.contains("id_tq") && findings[0].detail.contains("id_tw"));
+        assert!(findings[0].detail.contains("id_tq") && findings[0].detail.contains("id_tw") && findings[0].detail.contains("zh_cuv"));
         let (rows, findings) = fallback("timeout");
         assert_eq!(rows, s.rows);
         assert_eq!(findings.len(), 1);
+    }
+
+    #[test]
+    fn the_rust_only_entry_is_marked_in_the_file_and_adds_no_language() {
+        let file: Value = serde_json::from_str(SNAPSHOT_TEXT).unwrap();
+        let marks: Vec<(String, bool)> = file["wanted"].as_array().unwrap().iter().map(|w| (w["repo_url"].as_str().unwrap().rsplit('/').next().unwrap().to_string(), w["rust_only"] == true)).collect();
+        assert_eq!(marks.iter().filter(|(_, m)| *m).map(|(n, _)| n.as_str()).collect::<Vec<_>>(), vec!["zh_cuv"], "{marks:?}");
+        assert!(marks.last().is_some_and(|(n, m)| n == "zh_cuv" && *m), "after DOC's six, in the order the check expects");
+        // zh is a Primary language already: the row brings its repository, not a language
+        assert!(language_rows(&snapshot().rows).iter().all(|r| r.language.ietf_code != "zh"));
     }
 
     #[test]

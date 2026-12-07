@@ -230,11 +230,17 @@ impl Labeler {
         };
         let draft = language != "en" && labels.uses_draft();
         let mut set = LabelSet { group: group.document().to_string(), requested: labels.requested().to_string(), language, step: labels.step(), version: labels.version(), messages, draft };
-        // The notice for a language with no verse text (`common_stet_no_verse_text`) is read outside every group (a language must not lose its approved labels for it), by DOC, Passages
-        // and STET alike. When the approval switch is `draft` and it comes from a draft, the set is marked and its version follows the text, so the cache key does too.
-        if let Some((entry, true)) = store.readable_kind(&set.language, "common_stet_no_verse_text") {
-            set.note_draft_text(&[entry.message.source()]);
-        }
+        // The notice for a language with no verse text (`common_stet_no_verse_text`) and the line of a passage with no text (`common_no_passage_text`) are read outside every group
+        // (a language must not lose its approved labels for them), by DOC, Passages and STET alike. When the approval switch is `draft` and one comes from a draft, the set is marked
+        // and its version follows the text, so the cache key does too.
+        let drafts: Vec<&str> = ["common_stet_no_verse_text", "common_no_passage_text"]
+            .into_iter()
+            .filter_map(|id| match store.readable_kind(&set.language, id) {
+                Some((entry, true)) => Some(entry.message.source()),
+                _ => None,
+            })
+            .collect();
+        set.note_draft_text(&drafts);
         set
     }
 

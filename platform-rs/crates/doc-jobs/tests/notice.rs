@@ -45,7 +45,7 @@ fn the_notice_is_one_quiet_paragraph_after_the_first_part_and_says_the_language(
     let labels = label_sets(&Labeler::shipped(), &p.valid);
     let empty = vec![("gu".to_string(), "Gujarati".to_string()), ("en".to_string(), String::new())];
     let notices = verse_notices(&labels, &p.valid, &empty);
-    assert_eq!(notices, ["No verse text was found for Gujarati (gu), so its verse cells are empty.", "No verse text was found for en, so its verse cells are empty."]);
+    assert_eq!(notices, ["No Bible text is available for Gujarati (gu) in the source catalog, so its verse cells are empty.", "No Bible text is available for en in the source catalog, so its verse cells are empty."]);
     let mut parts = json!([{"content": "<h1 class=\"resource-title\">T</h1>", "book_name": "Jude"}, {"content": "<p class=\"ulb-text\">a</p>"}]);
     let before = parts.clone();
     insert_verse_notices(&mut parts, &notices);
@@ -53,7 +53,7 @@ fn the_notice_is_one_quiet_paragraph_after_the_first_part_and_says_the_language(
     assert_eq!(list.len(), 3);
     assert_eq!(list[0], before[0]);
     assert_eq!(list[2], before[1]);
-    assert_eq!(list[1]["content"], "<p class=\"verse-notice\">No verse text was found for Gujarati (gu), so its verse cells are empty.</p><p class=\"verse-notice\">No verse text was found for en, so its verse cells are empty.</p>");
+    assert_eq!(list[1]["content"], "<p class=\"verse-notice\">No Bible text is available for Gujarati (gu) in the source catalog, so its verse cells are empty.</p><p class=\"verse-notice\">No Bible text is available for en in the source catalog, so its verse cells are empty.</p>");
     assert!(list[1].get("book_name").is_none(), "the notice keeps the book of the part before it");
     // text that is HTML is escaped
     let mut parts = json!([{"content": "x"}]);
@@ -70,5 +70,5 @@ fn the_notice_is_one_quiet_paragraph_after_the_first_part_and_says_the_language(
     let f = verse_notice_findings(&empty);
     assert_eq!(f.len(), 2);
     assert_eq!((f[0]["code"].as_str(), f[0]["severity"].as_str(), f[0]["lang"].as_str()), (Some("no_verse_text_notice"), Some("info"), Some("gu")));
-    assert!(f[0]["message"].as_str().unwrap().starts_with("No verse text was found for gu;"));
+    assert!(f[0]["message"].as_str().unwrap().starts_with("No Bible text is available for gu in the source catalog;"));
 }

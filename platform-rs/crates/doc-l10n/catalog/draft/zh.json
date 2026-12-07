@@ -1,7 +1,8 @@
 {
   "common_bridge_note": "合并经节{label}的文本。",
   "common_list_separator": "、",
-  "common_stet_no_verse_text": "未找到{language}的任何经节文本，因此该语言的经节单元格为空。",
+  "common_no_passage_text": "此段落没有可用的文本。",
+  "common_stet_no_verse_text": "源目录中没有{language}的圣经文本，因此其经文单元格为空。",
   "doc_chapter_label": "第{number}章",
   "doc_page_footer": "第{page}页，共{pages}页",
   "doc_resource_name_ayt": "Alkitab Yang Terbuka（印尼语易读圣经）",

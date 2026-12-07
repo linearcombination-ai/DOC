@@ -293,11 +293,14 @@ mod tests {
     #[test]
     fn augmentation_only_missing_pairs() {
         let snapshot = &crate::augment::snapshot().rows;
-        assert_eq!(augmentation(&[], snapshot).len(), 6);
-        // a (language, type) pair the catalog already has is not added again: with Primary id/tbi, id/tq, id/tw only three are new
+        assert_eq!(augmentation(&[], snapshot).len(), 7);
+        // a (language, type) pair the catalog already has is not added again: with Primary id/tbi, id/tq, id/tw only four are new (the Rust-only zh/cuv among them)
         let primary: Vec<RepoEntry> = snapshot.iter().filter(|r| ["tbi", "tq", "tw"].contains(&r.resource_type.as_str())).cloned().collect();
         let added = augmentation(&primary, snapshot);
-        assert_eq!(added.iter().map(|e| e.resource_type.as_str()).collect::<Vec<_>>(), vec!["bpb", "tn-condensed", "ayt"]);
-        assert_eq!(augmented(&primary, snapshot).len(), 6);
+        assert_eq!(added.iter().map(|e| e.resource_type.as_str()).collect::<Vec<_>>(), vec!["bpb", "tn-condensed", "ayt", "cuv"]);
+        assert_eq!(augmented(&primary, snapshot).len(), 7);
+        // and a Primary zh/cuv row (if the catalog ever promotes it) keeps its own: the wanted zh_cuv row is then not added a second time
+        let promoted = vec![RepoEntry { repo_url: "https://c.org/WA-Catalog/zh_cuv".into(), resource_type: "cuv".into(), language: Language { english_name: "Chinese".into(), ietf_code: "zh".into(), national_name: "x".into(), direction: "ltr".into() } }];
+        assert!(!augmentation(&promoted, snapshot).iter().any(|e| e.resource_type == "cuv"));
     }
 }

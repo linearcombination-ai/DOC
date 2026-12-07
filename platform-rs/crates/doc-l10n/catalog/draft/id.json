@@ -1,7 +1,8 @@
 {
   "common_bridge_note": "Teks ayat gabungan {label}.",
   "common_list_separator": ", ",
-  "common_stet_no_verse_text": "Teks ayat tidak ditemukan untuk {language}, sehingga sel ayatnya kosong.",
+  "common_no_passage_text": "Tidak ada teks yang tersedia untuk perikop ini.",
+  "common_stet_no_verse_text": "Teks Alkitab untuk {language} tidak tersedia di katalog sumber, sehingga sel ayatnya kosong.",
   "doc_chapter_label": "Pasal {number}",
   "doc_page_footer": "Halaman {page} dari {pages}",
   "doc_resource_name_ayt": "Alkitab Yang Terbuka (Alkitab Indonesia dalam bahasa yang mudah dibaca)",

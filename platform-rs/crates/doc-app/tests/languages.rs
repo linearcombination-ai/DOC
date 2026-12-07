@@ -206,24 +206,27 @@ async fn nothing_outside_the_primary_languages_and_the_wanted_rows_can_enter() {
         assert_eq!(got.iter().filter(|e| e.0 == "bg").count(), 1);
     }
 
-    // the same for the repositories: the Fixed catalog rows are the Primary rows plus exactly the six wanted URLs
+    // the same for the repositories: the Fixed catalog rows are the Primary rows plus exactly the wanted URLs (DOC's six and the Rust-only zh_cuv)
     let (app, _) = app(Answer::Body(v.to_string()));
     let rows = app.catalog_rows(Deadline::after(Duration::from_secs(10))).await.unwrap();
     let primary_count = serde_json::from_str::<Value>(&fixture("primary_languages.json")).unwrap()["data"]["git_repo"].as_array().unwrap().len();
     let added: Vec<&str> = rows[primary_count..].iter().map(|r| r.repo_url.as_str()).collect();
     let wanted: Vec<&str> = augment::snapshot().wanted.iter().map(|w| w.repo_url.as_str()).collect();
-    assert_eq!(rows.len(), primary_count + 6);
+    assert_eq!(rows.len(), primary_count + 7);
     assert_eq!(added, wanted, "in the order of the wanted list, nothing else");
     assert!(rows.iter().all(|r| r.language.ietf_code != "zz" && r.language.ietf_code != "qq"));
     let tn = rows.iter().find(|r| r.repo_url.ends_with("en_tn_condensed")).unwrap();
     assert_eq!(tn.resource_type, "tn-condensed", "the API says tn; DOC's name is the wanted entry's override");
 }
 
-/// With the small query failed the repositories are still DOC's six, from the snapshot, in both modes.
+/// With the small query failed the repositories are still DOC's six and the Rust-only zh_cuv, from the snapshot, in both modes.
 #[tokio::test]
-async fn the_six_repositories_are_offered_when_the_small_query_fails() {
+async fn the_seven_repositories_are_offered_when_the_small_query_fails() {
     let (app, _) = app(Answer::Fail);
     let rows = app.catalog_rows(Deadline::after(Duration::from_secs(10))).await.unwrap();
-    let added: Vec<(&str, &str)> = rows.iter().rev().take(6).rev().map(|r| (r.repo_url.rsplit('/').next().unwrap(), r.resource_type.as_str())).collect();
-    assert_eq!(added, vec![("bg_bpb", "bpb"), ("en_tn_condensed", "tn-condensed"), ("id_tbi", "tbi"), ("id_ayt", "ayt"), ("id_tq", "tq"), ("id_tw", "tw")]);
+    let added: Vec<(&str, &str)> = rows.iter().rev().take(7).rev().map(|r| (r.repo_url.rsplit('/').next().unwrap(), r.resource_type.as_str())).collect();
+    assert_eq!(added, vec![("bg_bpb", "bpb"), ("en_tn_condensed", "tn-condensed"), ("id_tbi", "tbi"), ("id_ayt", "ayt"), ("id_tq", "tq"), ("id_tw", "tw"), ("zh_cuv", "cuv")]);
+    // zh has no Primary Bible text in the fixture's catalog; the Rust-only row gives it a USFM type
+    let zh: Vec<&str> = rows.iter().filter(|r| r.language.ietf_code == "zh").map(|r| r.resource_type.as_str()).collect();
+    assert!(zh.contains(&"cuv"), "{zh:?}");
 }

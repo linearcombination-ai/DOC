@@ -179,6 +179,16 @@ pub fn no_verse_text_notice(label_language: &str, shown: &str) -> String {
         .unwrap_or_else(|| fmt("common_stet_no_verse_text", &[("language", shown.into())]))
 }
 
+/// The line under the reference of one passage that has no text (`common_no_passage_text`): the approved message of `label_language` when the catalog has one
+/// (none is yet; a draft is read only under the approval switch), else English. Read outside every label group, like [`no_verse_text_notice`] (a language must
+/// not lose its approved labels for it).
+pub fn no_passage_text_note(label_language: &str) -> String {
+    store()
+        .readable(label_language, "common_no_passage_text")
+        .and_then(|e| Message::new(e.message.source()).format(label_language, &[]).ok())
+        .unwrap_or_else(|| text("common_no_passage_text").to_string())
+}
+
 /// The type codes of the resources whose names the catalog holds (`doc_resource_name_<code>`, a hyphen in the code is an underscore in the id): the same 17 as
 /// the lookup table `RESOURCE_TYPE_CODES_AND_NAMES`, which a test holds equal. `udb` is not one of them, and so has no name, as before.
 pub const RESOURCE_TYPE_CODES: [&str; 17] = ["ayt", "bc", "blv", "bpb", "cuv", "f10", "nav", "reg", "rg", "tbi", "tn", "tn-condensed", "tq", "tw", "ugnt", "uhb", "ulb"];

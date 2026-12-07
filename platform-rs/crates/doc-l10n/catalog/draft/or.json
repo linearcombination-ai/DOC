@@ -1,7 +1,8 @@
 {
   "common_bridge_note": "ମିଳିତ ପଦଗୁଡ଼ିକର {label} ପାଠ।",
   "common_list_separator": ", ",
-  "common_stet_no_verse_text": "{language} ପାଇଁ ପଦର ପାଠ ମିଳିଲା ନାହିଁ, ତେଣୁ ଏହାର ପଦ ଘରଗୁଡ଼ିକ ଖାଲି।",
+  "common_no_passage_text": "ଏହି ଅଂଶ ପାଇଁ କୌଣସି ପାଠ୍ୟ ଉପଲବ୍ଧ ନାହିଁ।",
+  "common_stet_no_verse_text": "ଉତ୍ସ ତାଲିକାରେ {language} ପାଇଁ ବାଇବଲ ପାଠ୍ୟ ଉପଲବ୍ଧ ନାହିଁ, ତେଣୁ ଏହାର ପଦ କୋଷଗୁଡ଼ିକ ଖାଲି ଅଛି।",
   "doc_chapter_label": "ଅଧ୍ୟାୟ {number}",
   "doc_page_footer": "ପୃଷ୍ଠା {page} / {pages}",
   "doc_resource_name_ayt": "Alkitab Yang Terbuka (ସରଳ ଇଣ୍ଡୋନେସିଆନ୍ ବାଇବଲ)",

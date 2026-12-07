@@ -44,7 +44,10 @@ impl Catalog for FakeCatalog {
                     row("https://content.example.org/WA-Catalog/gu_ulb", "ulb", "gu", "Gujarati"), row("https://content.example.org/Someone/gu_jud_text_reg", "reg", "gu", "Gujarati"),
                     row("https://content.example.org/WA-Catalog/hi_ulb", "ulb", "hi", "Hindi"), row("https://content.example.org/Someone/hi_jud_text_reg", "reg", "hi", "Hindi"),
                     // qxr: a made-up language the catalog says reads right to left; pes: flagged left to right by the catalog, right to left by the reviewed override list
-                    row("https://content.example.org/WA-Catalog/qxr_ulb", "ulb", "qxr", "Qxr").replace(r#""direction":"ltr""#, r#""direction":"rtl""#), row("https://content.example.org/WA-Catalog/pes_ulb", "ulb", "pes", "Pes")];
+                    row("https://content.example.org/WA-Catalog/qxr_ulb", "ulb", "qxr", "Qxr").replace(r#""direction":"ltr""#, r#""direction":"rtl""#), row("https://content.example.org/WA-Catalog/pes_ulb", "ulb", "pes", "Pes"),
+                    // zh: only notes and questions are Primary (its Bible text, WA-Catalog/zh_cuv, is the Rust-only augmented row of the snapshot); my: a ULB; zq: notes only, no Bible text anywhere
+                    row("https://content.example.org/WA-Catalog/zh_tn", "tn", "zh", "Chinese"), row("https://content.example.org/WA-Catalog/zh_tq", "tq", "zh", "Chinese"),
+                    row("https://content.example.org/WA-Catalog/my_ulb", "ulb", "my", "Burmese"), row("https://content.example.org/WA-Catalog/zq_tn", "tn", "zq", "Zq")];
                 format!(r#"{{"data":{{"git_repo":[{}]}}}}"#, rows.join(","))
             }
             Query::Augmented => r#"{"data":{"git_repo":[]}}"#.to_string(),
@@ -72,6 +75,8 @@ impl Acquirer for FakeGit {
                     "gu_jud_text_reg" => jude("gu-reg"),
                     "hi_ulb" => jude("hi-ulb"),
                     "hi_jud_text_reg" => jude("hi-reg"),
+                    "zh_cuv" => jude("zh-cuv"),
+                    "my_ulb" => jude("my-ulb"),
                     _ => jude(tag),
                 };
                 Acquired { url: r.url.clone(), segment: r.segment.clone(), reader: Arc::new(MemRepo::new().with("66-JUD.usfm", &usfm)), freshness: Freshness::Fetched, age_secs: 0, refresh_error: None, root: None }
@@ -497,4 +502,72 @@ async fn a_right_to_left_language_reaches_the_job_and_the_table_from_the_catalog
     let key = h.make(noop, &two_lang_payload("en", "es-419"), &run()).await.unwrap();
     assert!(job_of(&key).get("rtl").is_none());
     assert!(!bidi_visual(&key));
+}
+
+/// Chinese has Bible text only as `WA-Catalog/zh_cuv` (catalog status Active, not Primary): the augmented row gives it a `cuv` type, so a Chinese + Burmese request now has text in
+/// both columns and no notice; before, the Chinese column had the reference lines only.
+#[tokio::test]
+async fn a_chinese_and_burmese_request_has_chinese_text_from_the_augmented_cuv_repository() {
+    let dir = tempfile::tempdir().unwrap();
+    let h = handler(dir.path(), Compat::as_built(), FakeGit(Arc::new(AtomicUsize::new(0))));
+    let key = h.make(noop, &two_lang_payload("zh", "my"), &run()).await.unwrap();
+    let dirs = Dirs::new(dir.path().to_path_buf());
+    let job: Value = serde_json::from_slice(&std::fs::read(job_path(&dirs, &key)).unwrap()).unwrap();
+    let rows = job["rows"].as_array().unwrap();
+    assert!(cell_text(&rows[0]["cells"][0]).contains("zh-cuv one"), "zh is read from zh_cuv: {}", cell_text(&rows[0]["cells"][0]));
+    assert!(cell_text(&rows[0]["cells"][1]).contains("my-ulb one"), "{}", cell_text(&rows[0]["cells"][1]));
+    assert!(job.get("empty_verse_languages").is_none() && job.get("verse_notices").is_none(), "text in both columns: no notice");
+    assert!(rows[0]["cells"][0].get("no_text_note").is_none());
+    let findings: Vec<Value> = serde_json::from_slice(&std::fs::read(dirs.findings_path(&key)).unwrap()).unwrap();
+    assert!(!findings.iter().any(|f| f["code"] == "no_usfm_resource" || f["code"] == "no_verse_text_notice"), "{findings:?}");
+    let chosen = findings.iter().find(|f| f["code"] == "resource_type_chosen" && f["lang"] == "zh").unwrap_or_else(|| panic!("{findings:?}"));
+    assert!(chosen["message"].as_str().unwrap().contains("cuv resource"), "{chosen}");
+}
+
+/// A language with no Bible text anywhere (here `zq`, notes only) still says so: the notice above the table in plain words, the line under every reference of its column, the
+/// findings file's notice record; the other column is untouched. An English request with text everywhere has neither.
+#[tokio::test]
+async fn a_language_with_no_bible_text_says_so_above_the_table_and_under_each_reference() {
+    let dir = tempfile::tempdir().unwrap();
+    let h = handler(dir.path(), Compat::as_built(), FakeGit(Arc::new(AtomicUsize::new(0))));
+    let key = h.make(noop, &two_lang_payload("zq", "my"), &run()).await.unwrap();
+    let dirs = Dirs::new(dir.path().to_path_buf());
+    let job: Value = serde_json::from_slice(&std::fs::read(job_path(&dirs, &key)).unwrap()).unwrap();
+    assert_eq!(job["empty_verse_languages"], json!(["zq"]));
+    assert_eq!(job["verse_notices"], json!(["No Bible text is available for zq in the source catalog, so its verse cells are empty."]));
+    let rows = job["rows"].as_array().unwrap();
+    assert_eq!(rows[0]["cells"][0]["no_text_note"], "No text is available for this passage.");
+    assert!(rows[0]["cells"][1].get("no_text_note").is_none());
+    let xml = String::from_utf8(docx_parts(&docx_path(&dirs, &key)).into_iter().find(|(n, _)| n == "word/document.xml").unwrap().1).unwrap();
+    assert!(xml.contains("No Bible text is available for zq in the source catalog, so its verse cells are empty."));
+    assert_eq!(xml.matches("No text is available for this passage.").count(), 1);
+    let findings: Vec<Value> = serde_json::from_slice(&std::fs::read(dirs.findings_path(&key)).unwrap()).unwrap();
+    assert!(findings.iter().any(|f| f["code"] == "no_usfm_resource" && f["lang"] == "zq"), "the reason stays in the findings: {findings:?}");
+    assert!(findings.iter().any(|f| f["code"] == "no_verse_text_notice" && f["lang"] == "zq"), "{findings:?}");
+    // control: English and Spanish, text in every cell: neither the notice nor the line, and no new key in the job
+    let key = h.make(noop, &two_lang_payload("en", "es-419"), &run()).await.unwrap();
+    let job: Value = serde_json::from_slice(&std::fs::read(job_path(&dirs, &key)).unwrap()).unwrap();
+    assert!(job.get("verse_notices").is_none() && !job.to_string().contains("no_text_note"));
+    let xml = String::from_utf8(docx_parts(&docx_path(&dirs, &key)).into_iter().find(|(n, _)| n == "word/document.xml").unwrap().1).unwrap();
+    assert!(!xml.contains("No text is available") && !xml.contains("No Bible text"));
+}
+
+/// For a person to open in Word or LibreOffice: with `DOC_PASSAGES_NOTICE_SAMPLES_OUT` set, the documents of the two tests above and a partial-coverage one are copied there.
+#[tokio::test]
+async fn the_empty_column_and_empty_cell_samples_are_kept_when_asked() {
+    let Ok(out) = std::env::var("DOC_PASSAGES_NOTICE_SAMPLES_OUT") else { return };
+    std::fs::create_dir_all(&out).unwrap();
+    let dir = tempfile::tempdir().unwrap();
+    let h = handler(dir.path(), Compat::as_built(), FakeGit(Arc::new(AtomicUsize::new(0))));
+    let dirs = Dirs::new(dir.path().to_path_buf());
+    for (name, body) in [("zh-my", two_lang_payload("zh", "my")), ("zq-my-no-bible-text", two_lang_payload("zq", "my")), ("my-es-partial", payload_two_books())] {
+        let key = h.make(noop, &body, &run()).await.unwrap();
+        std::fs::copy(docx_path(&dirs, &key), std::path::Path::new(&out).join(format!("{name}.docx"))).unwrap();
+    }
+}
+
+/// my and es-419, Jude 1:1-2 and Matthew 1:1: the fake catalogs have Jude only, so the Matthew cells have no text (partial coverage) in both columns.
+fn payload_two_books() -> String {
+    let r = |lang: &str, book: &str, name: &str, v: &str| json!({"is_available": true, "reference": {"book_code": book, "book_name": name, "end_chapter": null, "end_chapter_verse_ref": null, "lang_code": lang, "start_chapter": 1, "start_chapter_verse_ref": v}});
+    json!({"bible_references": [r("my", "jud", "Jude", "1-2"), r("es-419", "jud", "Jude", "1-2"), r("my", "mat", "Matthew", "1"), r("es-419", "mat", "Matthew", "1")], "lang0_code": "my", "lang0_name": "my", "lang1_code": "es-419", "lang1_name": "es-419"}).to_string()
 }

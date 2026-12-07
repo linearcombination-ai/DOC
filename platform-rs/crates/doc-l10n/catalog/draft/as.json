@@ -1,7 +1,8 @@
 {
   "common_bridge_note": "সংযুক্ত পদবোৰৰ {label} পাঠ।",
   "common_list_separator": ", ",
-  "common_stet_no_verse_text": "{language}ৰ বাবে পদৰ পাঠ পোৱা নগ’ল, সেয়ে ইয়াৰ পদৰ কোঠাবোৰ খালী।",
+  "common_no_passage_text": "এই অংশটোৰ বাবে কোনো পাঠ উপলব্ধ নাই।",
+  "common_stet_no_verse_text": "উৎস তালিকাত {language}ৰ বাবে বাইবেলৰ কোনো পাঠ উপলব্ধ নাই, সেয়েহে ইয়াৰ পদৰ ঘৰবোৰ খালী।",
   "doc_chapter_label": "অধ্যায় {number}",
   "doc_page_footer": "পৃষ্ঠা {page} / {pages}",
   "doc_resource_name_ayt": "Alkitab Yang Terbuka (সহজবোধ্য ইণ্ডোনেচিয়ান বাইবেল)",

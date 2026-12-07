@@ -336,11 +336,18 @@ jobs:
           restore-keys: cargo-verse-${{ runner.os }}-${{ env.RUST_VERSION }}-
       - name: The pinned repositories (34, each at the commit the oracle was made from)
         run: bash ci/fetch_pins.sh fixtures/stet-passages/pins.json "$RUNNER_TEMP/pins"
+      - name: The Chinese Union Version (WA-Catalog/zh_cuv, the Rust-only augmented repository; one more pinned checkout, read by its own test)
+        run: bash ci/fetch_pins.sh fixtures/zh_cuv_pin.json "$RUNNER_TEMP/pins"
       - name: The corpus test (doc-verse)
         run: |
           mkdir -p ../ci-out
           DOC_VERSE_PINS="$RUNNER_TEMP/pins" DOC_VERSE_REPORT="$PWD/../ci-out/verse-report.txt" DOC_VERSE_DUMP="$PWD/../ci-out/verse-differences.jsonl" \
             cargo test -p doc-verse --locked --test corpus -- --nocapture 2>&1 | tee ../ci-out/verse-test.log | tail -40
+      - name: "zh_cuv (real repository, 66 books): chapters and verse numbers against the verse tables, every verse with text, the known differences listed"
+        run: |
+          mkdir -p ../ci-out
+          set -o pipefail
+          DOC_VERSE_PINS="$RUNNER_TEMP/pins" DOC_ZH_CUV_REPORT="$PWD/../ci-out/zh-cuv-report.txt" cargo test -p doc-verse --locked --test zh_cuv -- --nocapture 2>&1 | tee ../ci-out/zh-cuv-test.log | tail -40
       - name: "fr f10 (real repository, 27 New Testament books): the text of DOC's docx chapter against the verse maps DOC's Python left"
         run: |
           mkdir -p ../ci-out

@@ -1,7 +1,8 @@
 {
   "common_bridge_note": "جڑی ہوئی آیات {label} کا متن۔",
   "common_list_separator": "، ",
-  "common_stet_no_verse_text": "{language} کے لیے آیات کا کوئی متن نہیں ملا، اس لیے اس کے آیات والے خانے خالی ہیں۔",
+  "common_no_passage_text": "اس حوالے کے لیے کوئی متن دستیاب نہیں۔",
+  "common_stet_no_verse_text": "ماخذ کیٹلاگ میں {language} کے لیے بائبل کا متن دستیاب نہیں، اس لیے اس کے آیات والے خانے خالی ہیں۔",
   "doc_chapter_label": "باب {number}",
   "doc_page_footer": "صفحہ {page} از {pages}",
   "doc_resource_name_ayt": "Alkitab Yang Terbuka (آسان انڈونیشیائی بائبل)",

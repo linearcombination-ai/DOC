@@ -1,7 +1,8 @@
 {
   "common_bridge_note": "Tekst van de samengevoegde verzen {label}.",
   "common_list_separator": ", ",
-  "common_stet_no_verse_text": "Voor {language} is geen verstekst gevonden, daarom zijn de verscellen leeg.",
+  "common_no_passage_text": "Voor deze passage is geen tekst beschikbaar.",
+  "common_stet_no_verse_text": "Voor {language} is geen bijbeltekst beschikbaar in de broncatalogus, dus de versvakken zijn leeg.",
   "doc_chapter_label": "Hoofdstuk {number}",
   "doc_page_footer": "Pagina {page} van {pages}",
   "doc_resource_name_ayt": "Alkitab Yang Terbuka (Indonesische Bijbel in eenvoudig Indonesisch)",

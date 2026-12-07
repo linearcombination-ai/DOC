@@ -72,6 +72,18 @@
       "direction": "ltr"
      }
     }
+   },
+   {
+    "repo_url": "https://content.bibletranslationtools.org/WA-Catalog/zh_cuv",
+    "content": {
+     "resource_type": "cuv",
+     "language": {
+      "english_name": "Chinese",
+      "ietf_code": "zh",
+      "national_name": "中文 - Zhōngwén",
+      "direction": "ltr"
+     }
+    }
    }
   ]
  }

@@ -1,7 +1,8 @@
 {
   "common_bridge_note": "Teksto dagiti nagkaykaysa a bersikulo {label}.",
   "common_list_separator": ", ",
-  "common_stet_no_verse_text": "Awan ti nasarakan a teksto ti bersikulo para iti {language}, isu a awan laman dagiti cell ti bersikulona.",
+  "common_no_passage_text": "Awan ti teksto a magun-od para iti daytoy a paset.",
+  "common_stet_no_verse_text": "Awan ti teksto ti Biblia a magun-od para iti {language} iti gubuayan a katalogo, isu a awan ti laman dagiti selda ti bersikulona.",
   "doc_chapter_label": "Kapitulo {number}",
   "doc_page_footer": "Panid {page} iti {pages}",
   "doc_resource_name_ayt": "Alkitab Yang Terbuka (Nalaka a Basaen a Biblia ti Indonesia)",

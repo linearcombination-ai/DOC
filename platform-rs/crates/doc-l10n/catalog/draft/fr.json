@@ -1,7 +1,8 @@
 {
   "common_bridge_note": "Texte des versets joints {label}.",
   "common_list_separator": ", ",
-  "common_stet_no_verse_text": "Aucun texte de verset n'a été trouvé pour {language}, ses cellules de versets sont donc vides.",
+  "common_no_passage_text": "Aucun texte n'est disponible pour ce passage.",
+  "common_stet_no_verse_text": "Aucun texte biblique n'est disponible pour {language} dans le catalogue source, ses cellules de versets sont donc vides.",
   "doc_chapter_label": "Chapitre {number}",
   "doc_page_footer": "Page {page} sur {pages}",
   "doc_resource_name_ayt": "Alkitab Yang Terbuka (Bible indonésienne en langage simple)",

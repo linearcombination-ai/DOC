@@ -118,7 +118,7 @@ fn the_switch_leaves_stets_approved_labels_alone_and_a_draft_notice_marks_the_se
         // the seven approved labels and the bridge note are as they were (the bridge note stays the approved text or the legacy table, never a draft)
         assert_eq!((&on.header, &on.footer, &on.date_format, &on.columns, &on.bridge_note), (&off.header, &off.footer, &off.date_format, &off.columns, &off.bridge_note), "{lang}");
         // off: the English notice and the approved set's key; on: the language's draft notice, a marked set and another version
-        assert_eq!(off.no_verse_note, "No verse text was found for {}, so its verse cells are empty.", "{lang}");
+        assert_eq!(off.no_verse_note, "No Bible text is available for {} in the source catalog, so its verse cells are empty.", "{lang}");
         assert!(!off.set.draft && on.set.draft, "{lang}");
         assert_ne!(on.no_verse_note, off.no_verse_note, "{lang}");
         assert!(on.no_verse_note.contains("{}"), "{lang}: the language's name goes where the placeholder is");

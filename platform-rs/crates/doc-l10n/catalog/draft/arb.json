@@ -1,7 +1,8 @@
 {
   "common_bridge_note": "نص الآيات المدمجة {label}.",
   "common_list_separator": "، ",
-  "common_stet_no_verse_text": "لم يُعثر على نص الآيات للغة {language}، لذا فإن خلايا الآيات فيها فارغة.",
+  "common_no_passage_text": "لا يتوفر نص لهذا المقطع.",
+  "common_stet_no_verse_text": "لا يتوفر نص الكتاب المقدس للغة {language} في الفهرس المصدر، لذا فإن خلايا الآيات فيها فارغة.",
   "doc_chapter_label": "الأصحاح {number}",
   "doc_page_footer": "الصفحة {page} من {pages}",
   "doc_resource_name_ayt": "Alkitab Yang Terbuka (الكتاب المقدس الإندونيسي السهل القراءة)",

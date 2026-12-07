@@ -1,7 +1,8 @@
 {
   "common_bridge_note": "ຂໍ້ຄວາມຂອງຂໍ້ທີ່ລວມກັນ {label}.",
   "common_list_separator": ", ",
-  "common_stet_no_verse_text": "ບໍ່ພົບຂໍ້ຄວາມຂອງຂໍ້ສຳລັບ {language} ດັ່ງນັ້ນຊ່ອງຂໍ້ຂອງມັນຈຶ່ງວ່າງ.",
+  "common_no_passage_text": "ບໍ່ມີຂໍ້ຄວາມສຳລັບຕອນນີ້.",
+  "common_stet_no_verse_text": "ບໍ່ມີຂໍ້ຄວາມພຣະຄຳພີສຳລັບ {language} ໃນລາຍການຕົ້ນສະບັບ, ດັ່ງນັ້ນຊ່ອງຂໍ້ພຣະຄຳພີຂອງມັນຈຶ່ງຫວ່າງເປົ່າ.",
   "doc_chapter_label": "ບົດທີ {number}",
   "doc_page_footer": "ໜ້າ {page} ຈາກ {pages}",
   "doc_resource_name_ayt": "Alkitab Yang Terbuka (ພຣະຄຳພີອິນໂດເນເຊຍອ່ານງ່າຍ)",

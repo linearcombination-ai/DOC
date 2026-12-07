@@ -1,7 +1,8 @@
 {
   "common_bridge_note": "ပေါင်းစပ်ထားသော အပိုဒ်များ {label} ၏ စာသား။",
   "common_list_separator": "၊ ",
-  "common_stet_no_verse_text": "{language} အတွက် အပိုဒ်စာသား မတွေ့ရသဖြင့် ၎င်း၏ အပိုဒ်ကွက်များ ဗလာဖြစ်နေသည်။",
+  "common_no_passage_text": "ဤကျမ်းပိုဒ်အတွက် စာသား မရရှိနိုင်ပါ။",
+  "common_stet_no_verse_text": "ရင်းမြစ်စာရင်းတွင် {language} အတွက် သမ္မာကျမ်းစာ စာသား မရရှိနိုင်သဖြင့် ၎င်း၏ ကျမ်းချက်ဆဲလ်များ ဗလာဖြစ်နေသည်။",
   "doc_chapter_label": "အခန်း {number}",
   "doc_page_footer": "စာမျက်နှာ {page} / {pages}",
   "doc_resource_name_ayt": "Alkitab Yang Terbuka (ဖတ်ရလွယ်သော အင်ဒိုနီးရှားကျမ်းစာ)",

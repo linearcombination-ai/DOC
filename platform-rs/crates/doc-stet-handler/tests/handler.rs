@@ -533,7 +533,7 @@ impl Acquirer for GitWithEmptyVerses {
     }
 }
 
-const NOTICE_ES: &str = "No verse text was found for Spanish (es-419), so its verse cells are empty.";
+const NOTICE_ES: &str = "No Bible text is available for Spanish (es-419) in the source catalog, so its verse cells are empty.";
 
 #[tokio::test]
 async fn a_language_whose_verses_are_all_empty_gets_a_notice_under_the_header_and_its_cells_stay_empty() {

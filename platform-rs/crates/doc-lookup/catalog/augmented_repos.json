@@ -1,15 +1,16 @@
 {
   "_source": "https://api.bibleineverylanguage.org/v1/graphql (table git_repo; read only; DOC's two headers, no login)",
-  "_query": "\nquery MyQuery {\n  git_repo(\n    where: {repo_url: {_in: [\"https://content.bibletranslationtools.org/WA-Catalog/bg_bpb\", \"https://content.bibletranslationtools.org/WycliffeAssociates/en_tn_condensed\", \"https://content.bibletranslationtools.org/WA-Catalog/id_tbi\", \"https://content.bibletranslationtools.org/WA-Catalog/id_ayt\", \"https://content.bibletranslationtools.org/WA-Catalog/id_tq\", \"https://content.bibletranslationtools.org/WA-Catalog/id_tw\"]}}\n  ) {\n    repo_url\n    content {\n      resource_type\n      language {\n        english_name\n        ietf_code\n        national_name\n        direction\n      }\n    }\n  }\n}\n    ",
-  "_date": "2026-12-04",
-  "_note": "wanted is DOC's policy (ci/refresh_augmented_repos.py WANTED); resource_type overrides the API's only where DOC names the type differently; language_row marks the row whose language also goes into the language lists. rows is what the API answered on _date, served when the live query fails. Checked against backend/doc/domain/resource_lookup.py add_data_not_supplied_by_data_api by `--check`.",
+  "_query": "\nquery MyQuery {\n  git_repo(\n    where: {repo_url: {_in: [\"https://content.bibletranslationtools.org/WA-Catalog/bg_bpb\", \"https://content.bibletranslationtools.org/WycliffeAssociates/en_tn_condensed\", \"https://content.bibletranslationtools.org/WA-Catalog/id_tbi\", \"https://content.bibletranslationtools.org/WA-Catalog/id_ayt\", \"https://content.bibletranslationtools.org/WA-Catalog/id_tq\", \"https://content.bibletranslationtools.org/WA-Catalog/id_tw\", \"https://content.bibletranslationtools.org/WA-Catalog/zh_cuv\"]}}\n  ) {\n    repo_url\n    content {\n      resource_type\n      language {\n        english_name\n        ietf_code\n        national_name\n        direction\n      }\n    }\n  }\n}\n    ",
+  "_date": "2026-12-07",
+  "_note": "wanted is DOC's policy (ci/refresh_augmented_repos.py WANTED); resource_type overrides the API's only where DOC names the type differently; language_row marks the row whose language also goes into the language lists; rust_only marks a repository the Rust platform adds on its own (not in DOC's list; see docs/AUGMENTED.md). rows is what the API answered on _date, served when the live query fails. The rows that are not rust_only are checked against backend/doc/domain/resource_lookup.py add_data_not_supplied_by_data_api by `--check`.",
   "wanted": [
     {"repo_url": "https://content.bibletranslationtools.org/WA-Catalog/bg_bpb", "language_row": true},
     {"repo_url": "https://content.bibletranslationtools.org/WycliffeAssociates/en_tn_condensed", "resource_type": "tn-condensed"},
     {"repo_url": "https://content.bibletranslationtools.org/WA-Catalog/id_tbi"},
     {"repo_url": "https://content.bibletranslationtools.org/WA-Catalog/id_ayt"},
     {"repo_url": "https://content.bibletranslationtools.org/WA-Catalog/id_tq"},
-    {"repo_url": "https://content.bibletranslationtools.org/WA-Catalog/id_tw"}
+    {"repo_url": "https://content.bibletranslationtools.org/WA-Catalog/id_tw"},
+    {"repo_url": "https://content.bibletranslationtools.org/WA-Catalog/zh_cuv", "rust_only": true}
   ],
   "rows": [
     {"repo_url": "https://content.bibletranslationtools.org/WA-Catalog/bg_bpb", "resource_type": "bpb", "api_resource_type": "bpb", "language": {"english_name": "Bulgarian", "ietf_code": "bg", "national_name": "български език", "direction": "ltr"}},
@@ -17,6 +18,7 @@
     {"repo_url": "https://content.bibletranslationtools.org/WA-Catalog/id_tbi", "resource_type": "tbi", "api_resource_type": "tbi", "language": {"english_name": "Indonesian", "ietf_code": "id", "national_name": "Bahasa Indonesia", "direction": "ltr"}},
     {"repo_url": "https://content.bibletranslationtools.org/WA-Catalog/id_ayt", "resource_type": "ayt", "api_resource_type": "ayt", "language": {"english_name": "Indonesian", "ietf_code": "id", "national_name": "Bahasa Indonesia", "direction": "ltr"}},
     {"repo_url": "https://content.bibletranslationtools.org/WA-Catalog/id_tq", "resource_type": "tq", "api_resource_type": "tq", "language": {"english_name": "Indonesian", "ietf_code": "id", "national_name": "Bahasa Indonesia", "direction": "ltr"}},
-    {"repo_url": "https://content.bibletranslationtools.org/WA-Catalog/id_tw", "resource_type": "tw", "api_resource_type": "tw", "language": {"english_name": "Indonesian", "ietf_code": "id", "national_name": "Bahasa Indonesia", "direction": "ltr"}}
+    {"repo_url": "https://content.bibletranslationtools.org/WA-Catalog/id_tw", "resource_type": "tw", "api_resource_type": "tw", "language": {"english_name": "Indonesian", "ietf_code": "id", "national_name": "Bahasa Indonesia", "direction": "ltr"}},
+    {"repo_url": "https://content.bibletranslationtools.org/WA-Catalog/zh_cuv", "resource_type": "cuv", "api_resource_type": "cuv", "language": {"english_name": "Chinese", "ietf_code": "zh", "national_name": "中文 - Zhōngwén", "direction": "ltr"}}
   ]
 }

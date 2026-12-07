@@ -1,7 +1,8 @@
 {
   "common_bridge_note": "Teksto sa gihiusa nga bersikulo {label}.",
   "common_list_separator": ", ",
-  "common_stet_no_verse_text": "Walay nakitang teksto sa bersikulo para sa {language}, busa walay sulod ang mga cell sa bersikulo niini.",
+  "common_no_passage_text": "Walay teksto nga anaa alang niini nga tudling.",
+  "common_stet_no_verse_text": "Walay teksto sa Bibliya nga anaa alang sa {language} sa gigikanan nga katalogo, busa walay sulod ang mga selda sa bersikulo niini.",
   "doc_chapter_label": "Kapitulo {number}",
   "doc_page_footer": "Panid {page} sa {pages}",
   "doc_resource_name_ayt": "Alkitab Yang Terbuka (Sayon Basahon nga Bibliya sa Indonesia)",

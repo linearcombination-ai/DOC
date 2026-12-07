@@ -1,7 +1,8 @@
 {
   "common_bridge_note": "Текст объединённых стихов {label}.",
   "common_list_separator": ", ",
-  "common_stet_no_verse_text": "Текст стихов для языка {language} не найден, поэтому ячейки со стихами пусты.",
+  "common_no_passage_text": "Для этого отрывка текст недоступен.",
+  "common_stet_no_verse_text": "Текст Библии для языка {language} отсутствует в исходном каталоге, поэтому ячейки его стихов пусты.",
   "doc_chapter_label": "Глава {number}",
   "doc_page_footer": "Страница {page} из {pages}",
   "doc_resource_name_ayt": "Alkitab Yang Terbuka (индонезийская Библия простым языком)",

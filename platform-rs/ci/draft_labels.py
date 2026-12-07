@@ -12,8 +12,8 @@ Checks, each a reason to write nothing: every id of the group is there and none 
 `{name}` and `{name, plural, ...}`); no message is empty; a message that differs from the English only by being the English is counted (more than four untranslated is refused:
 the separator and script-only names are the usual few).
 
-The group (what `crates/doc-l10n/tests/draft.rs` asks of every draft): every English id starting with `doc_` or `passages_`, plus `common_list_separator`, `common_bridge_note` and
-`common_stet_no_verse_text`: 30 messages. (A language whose STET labels are approved keeps them in `catalog/<lang>.json`; the draft never repeats them, and the group above holds no
+The group (what `crates/doc-l10n/tests/draft.rs` asks of every draft): every English id starting with `doc_` or `passages_`, plus `common_list_separator`, `common_bridge_note`,
+`common_stet_no_verse_text` and `common_no_passage_text`: 31 messages. (A language whose STET labels are approved keeps them in `catalog/<lang>.json`; the draft never repeats them, and the group above holds no
 `stet_` id.)
 
 The states file is written by `gen_label_states.py`'s rule (state `draft`, the hash of the English text); run `python ci/gen_label_states.py` afterwards to see it agree.
@@ -34,7 +34,7 @@ from pathlib import Path
 from gen_label_states import CATALOG, expected_states, read_flat, render
 
 GROUP_PREFIXES = ("doc_", "passages_")
-GROUP_IDS = ("common_list_separator", "common_bridge_note", "common_stet_no_verse_text")
+GROUP_IDS = ("common_list_separator", "common_bridge_note", "common_stet_no_verse_text", "common_no_passage_text")
 PLACEHOLDER = re.compile(r"\{\s*([A-Za-z_][A-Za-z0-9_]*)\s*[,}]")
 MAX_UNTRANSLATED = 4
 # Characters that draw nothing. A draft written in the Arabic script may carry the isolates U+2068/U+2069 and, in Persian (`fa`) only, the half-space U+200C; no other invisible

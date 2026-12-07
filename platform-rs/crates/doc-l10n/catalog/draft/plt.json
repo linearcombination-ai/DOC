@@ -1,7 +1,8 @@
 {
   "common_bridge_note": "Lahatsoratry ny andininy nampiarahina {label}.",
   "common_list_separator": ", ",
-  "common_stet_no_verse_text": "Tsy nahitana lahatsoratry ny andininy ho an'ny {language}, ka tsy misy na inona na inona ny efajoron'ny andininy ao aminy.",
+  "common_no_passage_text": "Tsy misy lahatsoratra ho an'ity fizarana ity.",
+  "common_stet_no_verse_text": "Tsy misy lahatsoratry ny Baiboly ho an'ny {language} ao amin'ny katalaogy loharano, ka foana ny efitra andininy azy.",
   "doc_chapter_label": "Toko {number}",
   "doc_page_footer": "Pejy {page} amin'ny {pages}",
   "doc_resource_name_ayt": "Alkitab Yang Terbuka (Baiboly Indoneziana mora vakiana)",

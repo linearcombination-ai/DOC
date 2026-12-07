@@ -123,6 +123,10 @@ pub struct StetDocJob {
     /// translation exists). Empty for a document with verse text in both columns, which is then the document it always was.
     #[serde(default, skip_serializing_if = "Vec::is_empty")]
     pub verse_notices: Vec<String>,
+    /// The line the writer puts in a verse cell that has no text (a passage the source or the target language does not have), in the label language. `None` (and left
+    /// out of the JSON) for a document in which every verse cell has text, which is then the document it always was.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub no_text_note: Option<String>,
     /// The flags that were on when the job was made (the findings file says too).
     pub compat: Vec<String>,
     /// Right to left: set by the shell after the job is built; absent from the JSON for a document that has none.
@@ -139,18 +143,31 @@ fn default_bridge_note() -> String {
 /// empty. A document with no passage has no empty column to speak of. When both columns are the same language it is named once.
 pub fn empty_verse_columns(entries: &[JobEntry], lang0: &str, lang1: &str) -> Vec<(String, usize)> {
     let passages: Vec<&PassageEntry> = entries.iter().flat_map(|e| e.entry.passage_entries.iter()).collect();
-    let has = |paragraphs: &[String]| paragraphs.iter().any(|p| !py_strip(p).is_empty());
     let mut out: Vec<(String, usize)> = Vec::new();
     if passages.is_empty() {
         return out;
     }
-    if !passages.iter().any(|p| has(&p.source_paragraphs) || p.source_text_with_bolding.as_deref().is_some_and(|m| !m.is_empty())) {
+    if !passages.iter().any(|p| source_has_text(p)) {
         out.push((lang0.to_string(), passages.len()));
     }
-    if !passages.iter().any(|p| has(&p.target_paragraphs)) && !out.iter().any(|(l, _)| l == lang1) {
+    if !passages.iter().any(|p| target_has_text(p)) && !out.iter().any(|(l, _)| l == lang1) {
         out.push((lang1.to_string(), passages.len()));
     }
     out
+}
+
+fn has_text(paragraphs: &[String]) -> bool {
+    paragraphs.iter().any(|p| !py_strip(p).is_empty())
+}
+
+/// Whether the source cell of a passage has text (a source passage with marked-up text from the Word file has text).
+pub fn source_has_text(p: &PassageEntry) -> bool {
+    has_text(&p.source_paragraphs) || p.source_text_with_bolding.as_deref().is_some_and(|m| !m.is_empty())
+}
+
+/// Whether the target cell of a passage has text.
+pub fn target_has_text(p: &PassageEntry) -> bool {
+    has_text(&p.target_paragraphs)
 }
 
 pub fn heading(entry: &WordEntry, compat: &Compat) -> String {
@@ -178,6 +195,9 @@ pub fn build_job_named(labeler: &doc_l10n::Labeler, req: &StetRequest, built: Bu
     let s = labels_for(labeler, label_language(req))?;
     let entries: Vec<JobEntry> = built.entries.into_iter().zip(built.definition_blocks).map(|(entry, definition_blocks)| JobEntry { heading: heading(&entry, compat), definition_blocks, entry }).collect();
     let empty = empty_verse_columns(&entries, &req.lang0_code, &req.lang1_code);
+    // a verse cell with no text says so (the whole column's notice is above the table; a cell of a column that has text elsewhere has only this line)
+    let any_cell_without_text = entries.iter().flat_map(|e| e.entry.passage_entries.iter()).any(|p| !source_has_text(p) || !target_has_text(p));
+    let no_text_note = any_cell_without_text.then(|| s.no_passage_note.clone());
     let verse_notices = empty
         .iter()
         .map(|(lang, _)| {
@@ -203,6 +223,7 @@ pub fn build_job_named(labeler: &doc_l10n::Labeler, req: &StetRequest, built: Bu
         entries,
         empty_verse_languages: empty.into_iter().map(|(l, _)| l).collect(),
         verse_notices,
+        no_text_note,
         compat: compat.on().into_iter().map(str::to_string).collect(),
         rtl: RtlLayout::default(),
     })
@@ -265,8 +286,8 @@ mod tests {
     #[test]
     fn the_notice_is_a_catalog_message_in_english_for_every_label_language() {
         // `fmt` answers with the id itself when the message does not exist or does not format: this is the sentence, so it exists and parses
-        assert_eq!(doc_l10n::fmt("common_stet_no_verse_text", &[("language", "Gujarati (gu)".into())]), "No verse text was found for Gujarati (gu), so its verse cells are empty.");
-        assert_eq!(doc_l10n::fmt("common_stet_no_verse_text", &[("language", "{}".into())]), "No verse text was found for {}, so its verse cells are empty.");
+        assert_eq!(doc_l10n::fmt("common_stet_no_verse_text", &[("language", "Gujarati (gu)".into())]), "No Bible text is available for Gujarati (gu) in the source catalog, so its verse cells are empty.");
+        assert_eq!(doc_l10n::fmt("common_stet_no_verse_text", &[("language", "{}".into())]), "No Bible text is available for {} in the source catalog, so its verse cells are empty.");
         let built = |lang0: &str| {
             let req = StetRequest { lang0_code: lang0.into(), lang1_code: "en".into(), use_increased_line_spacing: false };
             let b = BuildOutput { entries: entries(vec![passage(&["a"], &[], None)]).into_iter().map(|j| j.entry).collect(), definition_blocks: vec![Vec::new()], findings: Vec::new() };
@@ -275,7 +296,7 @@ mod tests {
         };
         for lang0 in ["en", "es-419", "gu"] {
             let job = built(lang0);
-            assert_eq!(job.verse_notices, vec!["No verse text was found for English (en), so its verse cells are empty.".to_string()], "{lang0}: English words");
+            assert_eq!(job.verse_notices, vec!["No Bible text is available for English (en) in the source catalog, so its verse cells are empty.".to_string()], "{lang0}: English words");
             assert_eq!(job.empty_verse_languages, vec!["en".to_string()]);
         }
         // a name that is the code itself, or none, is the code alone
@@ -283,7 +304,7 @@ mod tests {
         let b = BuildOutput { entries: entries(vec![passage(&[], &[], None)]).into_iter().map(|j| j.entry).collect(), definition_blocks: vec![Vec::new()], findings: Vec::new() };
         let now = NowParts { year: 2026, month: 12, day: 4, hour: 0, minute: 0, second: 0 };
         let job = build_job_named(&doc_l10n::Labeler::shipped(), &req, b, &now, &Compat::as_built(), &|_| None).unwrap();
-        assert_eq!(job.verse_notices, vec!["No verse text was found for en, so its verse cells are empty.".to_string()]);
+        assert_eq!(job.verse_notices, vec!["No Bible text is available for en in the source catalog, so its verse cells are empty.".to_string()]);
     }
 
     #[test]

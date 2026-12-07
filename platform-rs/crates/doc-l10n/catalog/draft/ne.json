@@ -1,7 +1,8 @@
 {
   "common_bridge_note": "जोडिएका पदहरू {label} को पाठ।",
   "common_list_separator": ", ",
-  "common_stet_no_verse_text": "{language} को पदको पाठ फेला परेन, त्यसैले यसका पद कक्षहरू खाली छन्।",
+  "common_no_passage_text": "यस खण्डका लागि कुनै पाठ उपलब्ध छैन।",
+  "common_stet_no_verse_text": "स्रोत सूचीमा {language} को लागि बाइबलको पाठ उपलब्ध छैन, त्यसैले यसका पदका कक्षहरू खाली छन्।",
   "doc_chapter_label": "अध्याय {number}",
   "doc_page_footer": "{pages} मध्ये पृष्ठ {page}",
   "doc_resource_name_ayt": "Alkitab Yang Terbuka (सजिलो इन्डोनेसियाली बाइबल)",

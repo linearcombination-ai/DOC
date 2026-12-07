@@ -28,10 +28,10 @@ fn off() -> Labeler {
     Labeler::with_store(shipped_store(Approval::Required))
 }
 
-/// The ids a draft set must have: the DOC and Passages groups, the bridge note, the STET notice.
+/// The ids a draft set must have: the DOC and Passages groups, the bridge note, the notice for a language with no verse text, the line of a passage with no text.
 fn wanted() -> BTreeSet<String> {
     let en = doc_l10n::store().english();
-    en.ids().filter(|id| id.starts_with("doc_") || id.starts_with("passages_") || *id == "common_list_separator" || *id == "common_bridge_note" || *id == "common_stet_no_verse_text").map(str::to_string).collect()
+    en.ids().filter(|id| id.starts_with("doc_") || id.starts_with("passages_") || *id == "common_list_separator" || *id == "common_bridge_note" || *id == "common_stet_no_verse_text" || *id == "common_no_passage_text").map(str::to_string).collect()
 }
 
 #[test]
@@ -54,7 +54,7 @@ fn the_switch_reads_draft_and_nothing_else_is_draft() {
 #[test]
 fn every_draft_is_marked_draft_never_approved_and_passes_the_catalog_checks() {
     let want = wanted();
-    assert_eq!(want.len(), 30, "24 DOC ids, 4 Passages ids, the bridge note and the notice: {want:?}");
+    assert_eq!(want.len(), 31, "24 DOC ids, 4 Passages ids, the bridge note, the notice and the passage line: {want:?}");
     let store = shipped_store(Approval::Draft);
     assert_eq!(store.draft_languages(), langs().iter().map(String::as_str).collect::<Vec<_>>());
     assert!(langs().len() >= 6, "the six languages of the first round are still there: {:?}", langs());
@@ -238,4 +238,34 @@ fn an_explicit_request_for_traditional_chinese_is_not_answered_with_the_simplifi
     }
     assert_eq!(WebStore::new(Approval::Draft).served("zh-CN").language, "zh");
     assert_eq!(WebStore::new(Approval::Draft).served("zh-SG").language, "zh");
+}
+
+/// The two messages of an empty column and an empty cell: English words as the captain's wording (no Bible text *available in the source catalog*), read outside every group
+/// (a language does not lose its labels for them), a draft only under the switch, and the draft moves the label set's version (so the cache key follows the text).
+#[test]
+fn the_notice_and_the_line_of_a_passage_with_no_text_are_read_outside_the_group_and_only_as_drafts() {
+    assert_eq!(doc_l10n::fmt("common_stet_no_verse_text", &[("language", "Chinese (zh)".into())]), "No Bible text is available for Chinese (zh) in the source catalog, so its verse cells are empty.");
+    assert_eq!(doc_l10n::text("common_no_passage_text"), "No text is available for this passage.");
+    assert_eq!(doc_l10n::no_verse_text_notice("en", "Chinese (zh)"), doc_l10n::fmt("common_stet_no_verse_text", &[("language", "Chinese (zh)".into())]));
+    assert_eq!(doc_l10n::no_passage_text_note("en"), "No text is available for this passage.");
+    // not in a label group: the groups' ids are the same as before (a language with an approved set keeps it)
+    for group in [Group::Doc, Group::Passages, Group::Stet] {
+        assert!(!group.prefixes().iter().any(|p| "common_no_passage_text".starts_with(p) || "common_stet_no_verse_text".starts_with(p)), "{group:?}");
+    }
+    // with the switch off (the shipped default) a drafted language still gets English words; on, its own draft
+    let on_store = shipped_store(Approval::Draft);
+    let off_store = shipped_store(Approval::Required);
+    for lang in langs() {
+        let lang = lang.as_str();
+        assert!(off_store.readable(lang, "common_no_passage_text").is_none() && off_store.readable(lang, "common_stet_no_verse_text").is_none(), "{lang}: a draft is never read with the switch off");
+        for id in ["common_no_passage_text", "common_stet_no_verse_text"] {
+            let (entry, is_draft) = on_store.readable_kind(lang, id).unwrap_or_else(|| panic!("{lang}: no readable draft of {id}"));
+            assert!(is_draft && entry.state == State::Draft, "{lang} {id}");
+        }
+    }
+    let fr = on_store.readable(&"fr", "common_no_passage_text").unwrap();
+    assert!(fr.message.source().starts_with("Aucun texte"), "{}", fr.message.source());
+    // the set that carries only drafts outside its group is marked draft and has its own version
+    let (a, b) = (on().resolve(Group::Passages, "fr"), off().resolve(Group::Passages, "fr"));
+    assert!(a.draft && !b.draft && a.version != b.version);
 }

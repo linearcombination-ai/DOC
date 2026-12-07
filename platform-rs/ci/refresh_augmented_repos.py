@@ -1,7 +1,8 @@
 """Write (or with --check, verify) `crates/doc-lookup/catalog/augmented_repos.json`: the repositories DOC adds to the data API's "Primary" answer, as the data API describes them.
 
 DOC (`backend/doc/domain/resource_lookup.py`) adds six repositories by hand (`add_data_not_supplied_by_data_api`) and one language, `bg`, by a second query
-(`fetch_non_primary_source_data`). The Rust platform does not copy their metadata. This file holds:
+(`fetch_non_primary_source_data`). The Rust platform adds those six, and **one more of its own, `WA-Catalog/zh_cuv`** (`RUST_ONLY` below: a deliberate, Rust-only visibility
+addition, see `platform-rs/docs/AUGMENTED.md`). The Rust platform does not copy their metadata. This file holds:
 
 * `wanted`: the short literal list of DOC's policy (`WANTED` below): which repository URLs DOC wants, the one resource type the API names differently
   (`en_tn_condensed` is `tn` in the API and `tn-condensed` in DOC), and which row also gives its language to the language lists (`bg_bpb`: `bg` has no Primary content).
@@ -21,6 +22,8 @@ Source of the rows, two ways, both producing the same bytes for the same rows:
 the query is the one `WANTED` gives, `wanted` is `WANTED`, every wanted URL has a row, and **the list matches the Python list** (read with `ast`; nothing of DOC
 is imported): same URLs in the same order, same language code, English name, direction and resource type for each; the national name must also match except for
 the one named, deliberate difference (`DELIBERATE`: the literal "Bahasa Indonesian" against the API's "Bahasa Indonesia"). A change to Python's list fails this check.
+The entries of `RUST_ONLY` follow Python's six, are marked `"rust_only": true` in the file, and are verified separately: each must be the last rows, must have the
+resource type and language `RUST_ONLY` names, and must **not** be in Python's list (when Python adds one, it moves to the compared list and the Rust-only mark goes).
 
 mypy --strict clean, no typing.Any.
 """
@@ -43,7 +46,8 @@ URL = "https://api.bibleineverylanguage.org/v1/graphql"
 BASE = "https://content.bibletranslationtools.org"
 
 # DOC's policy, the only literal: (repo URL, DOC resource type when the API names it differently or None, row also feeds the language lists).
-WANTED: tuple[tuple[str, str | None, bool], ...] = (
+# These six are Python's `add_data_not_supplied_by_data_api` list, in its order; `--check` holds them equal to it.
+PYTHON_WANTED: tuple[tuple[str, str | None, bool], ...] = (
     (f"{BASE}/WA-Catalog/bg_bpb", None, True),
     (f"{BASE}/WycliffeAssociates/en_tn_condensed", "tn-condensed", False),
     (f"{BASE}/WA-Catalog/id_tbi", None, False),
@@ -51,8 +55,14 @@ WANTED: tuple[tuple[str, str | None, bool], ...] = (
     (f"{BASE}/WA-Catalog/id_tq", None, False),
     (f"{BASE}/WA-Catalog/id_tw", None, False),
 )
+# Rust only, deliberate and not in Python's list: the repositories the Rust platform offers on top of DOC's six, so that a language with Bible text under a
+# non-Primary catalog status is not left with an empty column (`zh`: the Chinese Union Version, status Active; the same kind of addition as `bg`/`id`).
+# Licensing is NOT confirmed; pulling one back is deleting its line here and refreshing the file. Each: (URL, resource type, language code, English name, direction).
+RUST_ONLY: tuple[tuple[str, str, str, str, str], ...] = ((f"{BASE}/WA-Catalog/zh_cuv", "cuv", "zh", "Chinese", "ltr"),)
+WANTED: tuple[tuple[str, str | None, bool], ...] = PYTHON_WANTED + tuple((u, None, False) for u, *_ in RUST_ONLY)
 # The deliberate differences from Python's literals: (language code, Python's national name) -> what the API says and the platform now uses.
 DELIBERATE: dict[tuple[str, str], str] = {("id", "Bahasa Indonesian"): "Bahasa Indonesia"}
+RUST_ONLY_URLS = tuple(e[0] for e in RUST_ONLY)
 LANG_KEYS = ("english_name", "ietf_code", "national_name", "direction")
 
 
@@ -130,8 +140,8 @@ def render(rows: list[dict[str, object]], date: str) -> str:
         (
             "_note",
             "wanted is DOC's policy (ci/refresh_augmented_repos.py WANTED); resource_type overrides the API's only where DOC names the type differently; language_row marks the row whose "
-            "language also goes into the language lists. rows is what the API answered on _date, served when the live query fails. Checked against backend/doc/domain/resource_lookup.py "
-            "add_data_not_supplied_by_data_api by `--check`.",
+            "language also goes into the language lists; rust_only marks a repository the Rust platform adds on its own (not in DOC's list; see docs/AUGMENTED.md). rows is what the API "
+            "answered on _date, served when the live query fails. The rows that are not rust_only are checked against backend/doc/domain/resource_lookup.py add_data_not_supplied_by_data_api by `--check`.",
         ),
     ]
     for key, value in head:
@@ -143,6 +153,8 @@ def render(rows: list[dict[str, object]], date: str) -> str:
             entry["resource_type"] = override
         if language_row:
             entry["language_row"] = True
+        if url in RUST_ONLY_URLS:
+            entry["rust_only"] = True
         lines.append(f"    {json.dumps(entry, ensure_ascii=False)}{',' if i + 1 < len(WANTED) else ''}")
     lines.append("  ],")
     lines.append('  "rows": [')
@@ -237,9 +249,24 @@ def drift(snapshot: dict[str, object], python: Path) -> list[str]:
     """Every way the committed file differs from DOC's Python list; empty when they agree (up to `DELIBERATE`)."""
     problems: list[str] = []
     py = python_entries(python)
-    rows = [as_dict(r, "row") for r in as_list(snapshot.get("rows"), "rows")]
+    all_rows = [as_dict(r, "row") for r in as_list(snapshot.get("rows"), "rows")]
+    # the Rust-only rows are the last ones and are checked on their own (below); the rest is Python's list
+    rows = [r for r in all_rows if str(r["repo_url"]) not in RUST_ONLY_URLS]
+    now_python = [u for u in RUST_ONLY_URLS if u in [e["repo_url"] for e in py]]
+    if now_python:
+        return [f"{u} is now in Python's list: it is no longer Rust-only (move it to PYTHON_WANTED, in Python's order)" for u in now_python]
     if [e["repo_url"] for e in py] != [str(r["repo_url"]) for r in rows]:
         return [f"the URLs differ: Python has {[e['repo_url'] for e in py]}, the snapshot {[r['repo_url'] for r in rows]}"]
+    if [str(r["repo_url"]) for r in all_rows[len(rows):]] != list(RUST_ONLY_URLS):
+        problems.append(f"the Rust-only rows {list(RUST_ONLY_URLS)} are not the last rows of the snapshot")
+    for url, rtype, code, english, direction in RUST_ONLY:
+        mine = next((r for r in all_rows if str(r["repo_url"]) == url), None)
+        if mine is None:
+            problems.append(f"{url}: Rust-only row missing")
+            continue
+        lang = as_dict(mine["language"], "language")
+        if str(mine["resource_type"]) != rtype or (str(lang["ietf_code"]), str(lang["english_name"]), str(lang["direction"])) != (code, english, direction):
+            problems.append(f"{url}: expected {rtype}/{code}/{english}/{direction}, the snapshot has {mine['resource_type']}/{lang['ietf_code']}/{lang['english_name']}/{lang['direction']}")
     for e, r in zip(py, rows, strict=True):
         lang = as_dict(r["language"], "language")
         url = e["repo_url"]
@@ -251,7 +278,7 @@ def drift(snapshot: dict[str, object], python: Path) -> list[str]:
         want_national = DELIBERATE.get((e["ietf_code"], e["national_name"]), e["national_name"])
         if str(lang["national_name"]) != want_national:
             problems.append(f"{url}: national_name {lang['national_name']!r} against Python's {e['national_name']!r} (allowed difference: {want_national!r})")
-    flagged = [str(as_dict(r["language"], "language")["ietf_code"]) for r, w in zip(rows, WANTED, strict=True) if w[2]]
+    flagged = [str(as_dict(r["language"], "language")["ietf_code"]) for r, w in zip(all_rows, WANTED, strict=True) if w[2]]
     if flagged != ["bg"] or not python_bg_query_is_bg(python):
         problems.append(f"the language_row rows are {flagged}, or Python's second query no longer asks for bg")
     return problems
@@ -262,7 +289,7 @@ def check_committed(path: Path, python: Path) -> list[str]:
     problems: list[str] = []
     if snap.get("_query") != build_query([w[0] for w in WANTED]):
         problems.append("_query is not the query WANTED gives")
-    want = [{"repo_url": u, **({"resource_type": o} if o else {}), **({"language_row": True} if lr else {})} for u, o, lr in WANTED]
+    want = [{"repo_url": u, **({"resource_type": o} if o else {}), **({"language_row": True} if lr else {}), **({"rust_only": True} if u in RUST_ONLY_URLS else {})} for u, o, lr in WANTED]
     if snap.get("wanted") != want:
         problems.append("wanted is not WANTED")
     if snap.get("rows") is None or len(as_list(snap.get("rows"), "rows")) != len(WANTED):

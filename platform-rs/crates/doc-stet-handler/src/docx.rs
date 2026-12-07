@@ -395,10 +395,14 @@ fn table(job: &StetDocJob, entry: &JobEntry, lay: &Layout) -> w::Table {
         let badge = (p.occurrence_total > 1).then(|| format!(" ({}/{})", p.occurrence_index, p.occurrence_total));
         rows.push(w::Row { cells: vec![reference_cell(&p.source_reference, badge.clone(), wa, lay, lay.source), reference_cell(&p.target_reference, badge, wb, lay, lay.target), bold_cell(&job.column_headers[3], wc, Some(Align::Center), lay)], header: false, cant_split: false });
         let checkbox = w::Cell { width: wc, centered: true, paragraphs: vec![w::Paragraph { align: Some(Align::Center), inlines: vec![run("\u{2610}", w::RunProps::default())], ..w::Paragraph::default() }] };
+        // a cell with no text holds one quiet line instead of an empty paragraph (only when the job carries the line: a document with text in every cell has none)
+        let no_text = |text: &Option<String>, has: bool, width: u32| -> Option<w::Cell> {
+            text.as_deref().filter(|_| !has).map(|t| w::Cell { width, centered: false, paragraphs: vec![verse_notice_paragraph(t, lay)] })
+        };
         rows.push(w::Row {
             cells: vec![
-                text_cell(source_runs(entry, p), bridge_note_paragraph(&job.bridge_note, &p.source_bridges, lay), wa, job.use_increased_line_spacing, lay, lay.source),
-                text_cell(target_runs(p, spaced), bridge_note_paragraph(&job.bridge_note, &p.target_bridges, lay), wb, job.use_increased_line_spacing, lay, lay.target),
+                no_text(&job.no_text_note, doc_stet::source_has_text(p), wa).unwrap_or_else(|| text_cell(source_runs(entry, p), bridge_note_paragraph(&job.bridge_note, &p.source_bridges, lay), wa, job.use_increased_line_spacing, lay, lay.source)),
+                no_text(&job.no_text_note, doc_stet::target_has_text(p), wb).unwrap_or_else(|| text_cell(target_runs(p, spaced), bridge_note_paragraph(&job.bridge_note, &p.target_bridges, lay), wb, job.use_increased_line_spacing, lay, lay.target)),
                 checkbox,
             ],
             header: false,

@@ -1,7 +1,8 @@
 {
   "common_bridge_note": "ಸೇರಿಸಿದ ವಚನಗಳ {label} ಪಠ್ಯ.",
   "common_list_separator": ", ",
-  "common_stet_no_verse_text": "{language} ಗೆ ವಚನದ ಪಠ್ಯ ಸಿಗಲಿಲ್ಲ, ಆದ್ದರಿಂದ ಅದರ ವಚನದ ಕೋಶಗಳು ಖಾಲಿಯಾಗಿವೆ.",
+  "common_no_passage_text": "ಈ ವಿಭಾಗಕ್ಕೆ ಪಠ್ಯ ಲಭ್ಯವಿಲ್ಲ.",
+  "common_stet_no_verse_text": "ಮೂಲ ಪಟ್ಟಿಯಲ್ಲಿ {language} ಭಾಷೆಗೆ ಬೈಬಲ್ ಪಠ್ಯ ಲಭ್ಯವಿಲ್ಲ, ಆದ್ದರಿಂದ ಅದರ ವಚನದ ಕೋಶಗಳು ಖಾಲಿಯಾಗಿವೆ.",
   "doc_chapter_label": "ಅಧ್ಯಾಯ {number}",
   "doc_page_footer": "ಪುಟ {page} / {pages}",
   "doc_resource_name_ayt": "Alkitab Yang Terbuka (ಸರಳ ಇಂಡೋನೇಷ್ಯನ್ ಬೈಬಲ್)",

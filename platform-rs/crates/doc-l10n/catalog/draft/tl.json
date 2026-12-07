@@ -1,7 +1,8 @@
 {
   "common_bridge_note": "Teksto ng pinagsamang talata {label}.",
   "common_list_separator": ", ",
-  "common_stet_no_verse_text": "Walang nakitang teksto ng talata para sa {language}, kaya walang laman ang mga cell ng talata nito.",
+  "common_no_passage_text": "Walang available na teksto para sa sipi na ito.",
+  "common_stet_no_verse_text": "Walang available na tekstong biblikal para sa {language} sa katalogong pinagmulan, kaya walang laman ang mga selda ng talata nito.",
   "doc_chapter_label": "Kabanata {number}",
   "doc_page_footer": "Pahina {page} ng {pages}",
   "doc_resource_name_ayt": "Alkitab Yang Terbuka (Madaling Basahing Bibliyang Indones)",
