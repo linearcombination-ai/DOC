@@ -88,6 +88,7 @@ pub fn read_json(input: &str) -> String {
         show_tn_book_intro: parsed.show_tn_book_intro,
         compat,
         xref_links: parsed.xref_links,
+        heading_names: BTreeMap::new(),
     };
     let fail = |e: links::PyError| json!({"ok": false, "error": e.to_string()}).to_string();
     let pre = match readers::read_books(&parsed.dtos, &requests, &tree, &settings) {

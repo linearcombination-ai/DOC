@@ -53,6 +53,46 @@ pub struct ReaderSettings {
     /// Option: TN cross-references become working links (`<a class="doc-xref" href="#id">`)
     /// and the matching notes carry the `id`. Off: plain text, exactly as built.
     pub xref_links: bool,
+    /// The heading language's own name for a book, by `(lang_code, lower-case book code)`: what the
+    /// verse heading of a TN/TNC/TQ verse (`Jude 1:3`) shows in place of the English name. Prepared
+    /// by the caller (the language's own USFM name, else the shared names list; already fenced for a
+    /// right-to-left language, see [`heading_book_name`]). Empty: every heading is English, as built.
+    pub heading_names: BTreeMap<(String, String), String>,
+}
+
+/// The name a verse heading shows for `book` in `lang`: the entry of [`ReaderSettings::heading_names`]
+/// when the language is not English and has a (non-empty) name there, else the English name. Only the
+/// heading goes through here; the body text and its links are never touched.
+fn heading_name(cx: &Ctx<'_>, lang: &str, book: &str) -> Res<String> {
+    let english = english_name(book)?;
+    if lang == "en" || lang.starts_with("en-") {
+        return Ok(english.to_string());
+    }
+    Ok(cx
+        .settings
+        .heading_names
+        .get(&(lang.to_string(), book.to_lowercase()))
+        .filter(|n| !n.trim().is_empty())
+        .cloned()
+        .unwrap_or_else(|| english.to_string()))
+}
+
+/// A book name as it goes into a verse heading of a heading language that reads `rtl`: a name that
+/// ends in a Latin (or other left-to-right) run would pull the number after it into that run
+/// (`Name 1:3` read left to right: the number on the wrong side), so such a name is followed by one
+/// right-to-left mark, the same invisible strong character that fences verse numbers in Word and in
+/// the PDF (`doc_look::html::VERSE_NUMBER_MARK`). A name that ends right to left, and every
+/// left-to-right language, is returned as it is.
+pub fn heading_book_name(name: &str, rtl: bool) -> String {
+    const RLM: char = '\u{200F}';
+    if !rtl {
+        return name.to_string();
+    }
+    let is_rtl_char = |c: char| matches!(c as u32, 0x0590..=0x08FF | 0xFB1D..=0xFDFF | 0xFE70..=0xFEFF | 0x10800..=0x10FFF | 0x1E800..=0x1EFFF);
+    match name.chars().rev().find(|c| c.is_alphabetic() || *c == RLM) {
+        Some(c) if c != RLM && !is_rtl_char(c) => format!("{name}{RLM}"),
+        _ => name.to_string(),
+    }
 }
 
 fn english_name(code: &str) -> Res<&'static str> {
@@ -294,7 +334,7 @@ fn tn_verses_html(cx: &Ctx<'_>, chapter_dir: &str, lang: &str, book: &str, targe
         } else {
             String::new()
         };
-        let formatted = format!("<h4{}>{} {}:{}</h4>\n{}", id, english_name(book)?, chapter_num, verse_num, html);
+        let formatted = format!("<h4{}>{} {}:{}</h4>\n{}", id, heading_name(cx, lang, book)?, chapter_num, verse_num, html);
         verse_set(&mut verses, verse_ref, formatted);
     }
     Ok(verses)
@@ -363,7 +403,7 @@ fn tq_book(cx: &Ctx<'_>, dto: &Dto) -> Res<NoteBook> {
             let md = cx.read(&path)?;
             let md = transform_ta_and_tn_links(&md, lang, &env)?;
             let html = sub_heading(&cx.html(&md), "h1", "h5", cx.settings.compat);
-            let formatted = format!("<h4>{} {}:{}</h4>\n{}", english_name(book)?, chapter_num, py_int(&verse_ref)?, html);
+            let formatted = format!("<h4>{} {}:{}</h4>\n{}", heading_name(cx, lang, book)?, chapter_num, py_int(&verse_ref)?, html);
             verse_set(&mut verses, verse_ref, formatted);
             // as built: the chapter entry is (re)assigned inside the verse loop, so a
             // chapter directory without verse files produces no chapter at all

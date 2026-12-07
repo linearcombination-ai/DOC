@@ -431,11 +431,17 @@ pub fn parse(p: &Prepared, infos: &[RepoInfo], readers_by_segment: &HashMap<Stri
         return Err(JobError::permanent("resource_unavailable", "none of the requested resources has content for the requested books".to_string()));
     }
     let reqs: Vec<Req> = p.valid.resources.iter().map(|r| Req { lang_code: r.lang_code.clone(), resource_type: r.resource_type.clone(), book_code: r.book.as_str().to_string() }).collect();
+    // The language's own names, read before the books: the verse headings of the notes and questions use the same names the running header and the
+    // title page show (the language's own scripture, else kitchen's name for it; English when neither has one). Headings only: the notes' own
+    // text and links are as the resource wrote them.
+    let book_names = header_book_names(&p.valid.resources, usfm_names, &doc_canon::KitchenCanon::new(), &mut findings);
+    let heading_names = heading_names_for(&dtos, &book_names);
     let settings = ReaderSettings {
         generate_docx,
         show_tn_book_intro: p.valid.options.show_tn_book_intro,
         compat: ReaderCompat::fixed(),
         xref_links: false,
+        heading_names,
     };
     let rb = readers::read_books(&dtos, &reqs, &tree, &settings).map_err(|e| JobError::permanent("resource_unreadable", format!("{e:?}")))?;
     let titles: Vec<TitleDto> = infos
@@ -448,10 +454,29 @@ pub fn parse(p: &Prepared, infos: &[RepoInfo], readers_by_segment: &HashMap<Stri
     // The title page names its books with the same names the running header shows (the language's own scripture, else kitchen's name for the
     // language, else English): DOC's `get_languages_title_page_strings` only ever looked at the USFM books, so a request with no scripture for a
     // language (a Translation Notes, Questions or Words document alone) named the book in English there.
-    let book_names = header_book_names(&p.valid.resources, usfm_names, &doc_canon::KitchenCanon::new(), &mut findings);
     let (title1, title2) = title_page_strings_with(&titles, &book_names, labels);
     let empty_verse_langs = empty_verse_languages(&p.valid.resources, infos, &usfm_books);
     Ok(Parsed { books: json!({"tn": rb.tn, "tnc": rb.tnc, "tq": rb.tq, "tw": rb.tw, "bc": rb.bc, "usfm": usfm_books}), findings, title1, title2, book_names, empty_verse_langs })
+}
+
+/// The verse-heading names of the notes and questions books to read: for each non-English `(language, book)` among them the name of `book_names`
+/// when it differs from the English one (a name equal to the English one, or none, leaves the heading as built), fenced for a right-to-left
+/// heading language. English and every request with no differing name give an empty map: those headings are byte for byte what they were.
+fn heading_names_for(dtos: &[Dto], book_names: &[(String, String, String)]) -> BTreeMap<(String, String), String> {
+    let mut out = BTreeMap::new();
+    for d in dtos {
+        if d.lang_code == "en" || d.lang_code.starts_with("en-") {
+            continue;
+        }
+        let code = d.book_code.to_lowercase();
+        let Some((_, _, name)) = book_names.iter().find(|(l, b, _)| *l == d.lang_code && *b == code) else { continue };
+        let english = doc_model::tables::BOOKS.iter().find(|(c, _, _)| c.eq_ignore_ascii_case(&code)).map(|(_, n, _)| *n);
+        if name.trim().is_empty() || english == Some(name.as_str()) {
+            continue;
+        }
+        out.insert((d.lang_code.clone(), code), readers::heading_book_name(name, d.lang_direction.is_rtl()));
+    }
+    out
 }
 
 /// The names the running header can show: the USFM books' own (`usfm_names`), then, for each requested resource of a language the scripture of
