@@ -68,6 +68,7 @@ fn job_of(rec: &Value) -> PassagesDocJob {
         empty_verse_languages: Vec::new(),
         verse_notices: Vec::new(),
         compat: Vec::new(),
+        rtl: Default::default(),
     }
 }
 
@@ -78,6 +79,10 @@ fn fifteen_documents_from_pythons_passages_and_decisions_are_written_well_formed
         Err(_) => std::env::temp_dir().join(format!("passages-docx-{}", std::process::id())),
     };
     std::fs::create_dir_all(&out).unwrap();
+    let rtl_out: Option<PathBuf> = std::env::var("DOC_PASSAGES_DOCX_RTL_OUT").ok().map(PathBuf::from);
+    if let Some(d) = &rtl_out {
+        std::fs::create_dir_all(d).unwrap();
+    }
     let oracle = fixture("passages_oracle.json.gz");
     let mut made = 0;
     let mut rows = 0;
@@ -100,6 +105,14 @@ fn fifteen_documents_from_pythons_passages_and_decisions_are_written_well_formed
         assert_eq!(kids(kids(tbl, "tblGrid")[0], "gridCol").len(), if job.has_lang1 { 2 } else { 1 }, "{name}");
         rows += job.rows.len();
         std::fs::write(out.join(format!("{name}.docx")), &docx).unwrap();
+        // the same job with every column right to left (the right-to-left variants `ci/passages_docx_compare.py --rtl-markup` compares with Python's documents: they
+        // differ from them by the right-to-left markup and by nothing else)
+        if let Some(rtl_out) = &rtl_out {
+            let mut rtl_job = job.clone();
+            let columns: Vec<(&str, bool)> = if job.has_lang1 { vec![("ar", true), ("ur", true)] } else { vec![("ar", true)] };
+            rtl_job.rtl = doc_passages_handler::docx::rtl_layout("en", &columns);
+            std::fs::write(rtl_out.join(format!("{name}.docx")), passages_docx(&rtl_job).unwrap()).unwrap();
+        }
         made += 1;
     }
     println!("{made} documents, {rows} rows, written to {}", out.display());

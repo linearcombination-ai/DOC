@@ -70,7 +70,7 @@ fn script_table(phrase: &str, faces: &[&str]) -> Table {
         }
         rows.push(Row { cells, header: false, cant_split: true });
     }
-    Table { indent: -108, grid: GRID.to_vec(), rows }
+    Table { indent: -108, grid: GRID.to_vec(), rows, bidi_visual: false }
 }
 
 /// The diagnostic document.
@@ -88,6 +88,7 @@ pub fn font_diagnostic() -> StetDocument {
     body.push(Block::Paragraph(Paragraph { section: Some(Section { page, header_footer: true }), ..Paragraph::default() }));
     StetDocument {
         title: "Font diagnostic".into(),
+        label: None,
         header: vec![para("Font diagnostic", Some("Header"))],
         footer: vec![Paragraph { style: Some("Footer".into()), inlines: vec![Inline::Tab, Inline::Field { instr: "PAGE".into(), cached: "1".into(), props: RunProps::default() }], ..Paragraph::default() }],
         body,
@@ -237,11 +238,12 @@ pub fn odia_diagnostic() -> StetDocument {
         Block::Paragraph(para("Odia diagnostic: one code point per row", Some("Heading2"))),
         Block::Paragraph(para("Each row is one character of the Odia block (U+0B01 to U+0B77). A sign that cannot stand alone is shown after KA (the first letter of the alphabet). Each column is one font, named to Word in the same way our documents name it; the first column is the control (Noto Sans, which has no Odia), then the candidates, then a column where no font is named, then a column written exactly as a real document is written today.", None)),
         Block::Paragraph(para("Please report back, row by row: which characters show an empty box, and in which columns. The quickest way is the code points that are boxes in each column (for example: Nirmala UI: U+0B35, U+0B71). If every column looks alike, that font is not installed on this machine (Word replaced it); say so, and say which Word and Windows this is.", None)),
-        Block::Table(Table { indent: -108, grid, rows }),
+        Block::Table(Table { indent: -108, grid, rows, bidi_visual: false }),
         Block::Paragraph(Paragraph { section: Some(Section { page, header_footer: true }), ..Paragraph::default() }),
     ];
     StetDocument {
         title: "Odia diagnostic".into(),
+        label: None,
         header: vec![para("Odia diagnostic", Some("Header"))],
         footer: vec![Paragraph { style: Some("Footer".into()), inlines: vec![Inline::Tab, Inline::Field { instr: "PAGE".into(), cached: "1".into(), props: RunProps::default() }], ..Paragraph::default() }],
         body,

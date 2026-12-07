@@ -87,6 +87,7 @@ pub fn job_on(page: Page, lang0: &[P], lang1: &[P]) -> PassagesDocJob {
         empty_verse_languages: Vec::new(),
         verse_notices: Vec::new(),
         compat: Vec::new(),
+        rtl: Default::default(),
     }
 }
 

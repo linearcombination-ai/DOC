@@ -326,7 +326,13 @@ impl<C: Catalog, A: Acquirer, S: JobStore> PassagesHandler<C, A, S> {
         let built = build(&req, &LangInput { usfm_type: &l0.usfm_type, books: &l0.books }, &LangInput { usfm_type: &l1.usfm_type, books: &l1.books }, compat).map_err(|e| JobError::permanent("invalid_request", format!("{e:?}")))?;
         findings.extend(built.findings.iter().map(finding_json));
         let (year, month, day, hour, minute, second) = self.cfg.clock.parts();
-        let job = build_job_with(&self.cfg.labeler, &req, &built, &NowParts { year, month, day, hour, minute, second }, compat);
+        let mut job = build_job_with(&self.cfg.labeler, &req, &built, &NowParts { year, month, day, hour, minute, second }, compat);
+        // right to left: the catalog's direction of each language and the language of the first set's words (nothing is set, and nothing changes, for a document with none)
+        let mut columns: Vec<(&str, bool)> = vec![(req.lang0_code.as_str(), doc_lookup::direction::catalog_rtl(&rows, &req.lang0_code))];
+        if let Some(c) = lang1_code.as_deref().filter(|_| job.has_lang1) {
+            columns.push((c, doc_lookup::direction::catalog_rtl(&rows, c)));
+        }
+        job.rtl = docx::rtl_layout(&self.cfg.labeler.resolve(doc_l10n::Group::Passages, &req.lang0_code).language, &columns);
 
         // a column with no verse text anywhere: the document says so above its table; the findings file records that the notice was shown (the cells it covers; the
         // reasons are the findings above: resource_not_in_catalog, usfm_not_found, verse_text_empty, ...)

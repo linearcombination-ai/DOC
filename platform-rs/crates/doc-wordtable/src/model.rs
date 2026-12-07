@@ -1,6 +1,8 @@
 //! The document model: plain data, built by the caller (a shell crate mapping an app's job), written by [`crate::write`]. Every length is in twips (1/20 pt),
 //! every font size in half-points, as WordprocessingML has them; converting from EMU or points is the mapping's business.
 
+use doc_docx::script::LabelLang;
+
 /// Properties of a run. Only what the table documents need; the serialisation writes them in the order the schema requires.
 #[derive(Clone, Debug, Default, PartialEq, Eq)]
 pub struct RunProps {
@@ -47,6 +49,12 @@ pub struct Paragraph {
     pub keep_lines: bool,
     pub page_break_before: bool,
     pub tabs: Vec<TabStop>,
+    /// `w:bidi`: the paragraph's base direction is right to left (its text starts at the right, its tab stops and its alignment are read from the right). Written
+    /// only when true, so a left-to-right document is written exactly as before.
+    pub bidi: bool,
+    /// The right-to-left language (`ar`, `fa`, `ur`) of the paragraph's text, when it is one of them: its Arabic-script runs carry that language's face and `w:lang`
+    /// instead of the table's "Arabic" row (`doc_docx::script::segments_in`). `None` for every other language: the runs are written as they always were.
+    pub lang: Option<&'static LabelLang>,
     pub inlines: Vec<Inline>,
 }
 
@@ -70,6 +78,8 @@ pub struct Table {
     /// The column widths (`w:tblGrid`).
     pub grid: Vec<u32>,
     pub rows: Vec<Row>,
+    /// `w:bidiVisual`: the table's columns run right to left, the first column of the grid at the right margin. Written only when true.
+    pub bidi_visual: bool,
 }
 
 #[derive(Clone, Debug, PartialEq, Eq)]
@@ -154,6 +164,9 @@ pub struct Document {
     pub look: Look,
     /// Character styles the caller adds to the look's (Passages: the two reference styles).
     pub char_styles: Vec<CharStyle>,
+    /// The right-to-left label language of the document (`ar`, `fa`, `ur`), if it has one: the document defaults' `w:lang w:bidi` is its tag (so text typed into the
+    /// document is that language's). `None` writes `ar-SA` as always.
+    pub label: Option<&'static LabelLang>,
     pub header: Vec<Paragraph>,
     pub footer: Vec<Paragraph>,
     /// Paragraphs above the table, in the body (Passages: the notice for a language with no verse text). Empty for a document that has none, which is then

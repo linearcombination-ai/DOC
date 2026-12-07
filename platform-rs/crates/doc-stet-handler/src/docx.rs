@@ -22,7 +22,8 @@
 use doc_stet::job::JobEntry;
 use doc_stet::markdown::{Block, Inline as Md};
 use doc_stet::pytext::{is_py_word, py_strip};
-use doc_stet::{PassageEntry, StetDocJob};
+use doc_stet::{PassageEntry, RtlColumn, RtlLayout, StetDocJob};
+use doc_wordtable::script::{self, LabelLang};
 use doc_wordtable::stet::{self as w, Align, Leader, LineRule, Section, Spacing, StetDocument, Tab};
 use doc_wordtable::{Look, Page, TabKind, WordTableError};
 use regex::{Regex, RegexBuilder};
@@ -80,6 +81,80 @@ fn para(inlines: Vec<w::Inline>) -> w::Paragraph {
     w::Paragraph { inlines, ..w::Paragraph::default() }
 }
 
+// --- right to left --------------------------------------------------------------------------------------------------------------------------
+
+/// The right-to-left layout of a job's table columns: whether the column's language reads right to left (its paragraphs are `w:bidi`) and which of `ar`, `fa`, `ur` it is
+/// (its Arabic-script runs name that language).
+#[derive(Clone, Copy, Debug, Default)]
+struct Col {
+    rtl: bool,
+    lang: Option<&'static LabelLang>,
+}
+
+/// What a job's right-to-left layout means for each kind of paragraph. A job none of whose languages reads right to left has the default layout, which changes nothing:
+/// the document is written byte for byte as it always was.
+#[derive(Clone, Copy, Debug, Default)]
+struct Layout {
+    /// The language of the document's own words (header, footer, column titles, notices), when it is `ar`, `fa` or `ur`.
+    label: Option<&'static LabelLang>,
+    /// The source column's language: the heading and the definition of a word are in it too.
+    source: Col,
+    target: Col,
+}
+
+impl Layout {
+    fn of(job: &StetDocJob) -> Layout {
+        let col = |i: usize| match job.rtl.columns.get(i) {
+            Some(c) if c.rtl => Col { rtl: true, lang: script::label_language(&c.lang) },
+            _ => Col::default(),
+        };
+        Layout { label: job.rtl.label.as_deref().and_then(script::label_language), source: col(0), target: col(1) }
+    }
+
+    /// A paragraph of the document's own words: right to left when the label language is and the text starts in a right-to-left script (the first strong letter, as
+    /// the title page of a DOC document); its Arabic-script runs are the label language's.
+    fn label(&self, mut p: w::Paragraph) -> w::Paragraph {
+        p.lang = self.label;
+        p.bidi = self.label.is_some() && starts_rtl(&p);
+        p
+    }
+
+    /// A paragraph of a language's own text (a cell of its column, the word's heading and definition): right to left when the column is, whatever its first letter.
+    fn content(&self, col: Col, mut p: w::Paragraph) -> w::Paragraph {
+        p.bidi = col.rtl;
+        p.lang = col.lang;
+        p
+    }
+
+    /// A header or footer paragraph: right to left in a document whose label language is, so that the style's tab stops (centre and the right margin) are read from the
+    /// right and the page's two sides are mirrored.
+    fn running(&self, mut p: w::Paragraph) -> w::Paragraph {
+        p.lang = self.label;
+        p.bidi = self.label.is_some();
+        p
+    }
+
+    /// Whether the text of a document's own words is set upright rather than italic: Arabic-script text has no italic (the verse notice is upright in a right-to-left document).
+    fn upright(&self, text: &str) -> bool {
+        self.label.is_some() && script::starts_rtl(text)
+    }
+}
+
+fn starts_rtl(p: &w::Paragraph) -> bool {
+    let text: String = p.inlines.iter().filter_map(|i| if let w::Inline::Text(t, _) = i { Some(t.as_str()) } else { None }).collect();
+    script::starts_rtl(&text)
+}
+
+/// The right-to-left layout of a document, for the shell to set on the job: `label_set_language` is the language the label set resolved to (`ar`, `fa-IR`, English...), and
+/// each column is `(code, rtl by the catalog)`. A language whose own label set is Arabic, Persian or Urdu reads right to left whatever the catalog says. Default (and so
+/// absent from the job's JSON) when nothing is right to left.
+pub fn rtl_layout(label_set_language: &str, columns: &[(&str, bool)]) -> RtlLayout {
+    let label = script::label_language(label_set_language).map(|l| l.code.to_string());
+    let columns: Vec<RtlColumn> = columns.iter().map(|(code, api)| RtlColumn { lang: (*code).to_string(), rtl: *api || script::label_language(code).is_some() }).collect();
+    let any = label.is_some() || columns.iter().any(|c| c.rtl);
+    RtlLayout { label, columns: if any { columns } else { Vec::new() } }
+}
+
 // --- the definition -------------------------------------------------------------------------------------------------------------------------
 
 /// White space as `re` `\s` has it (what `html4docx` collapses, the no-break space too): a run of it is one space (what a browser, and `html4docx`, make of the text of a definition).
@@ -116,7 +191,7 @@ fn md_inlines(items: &[Md], bold: bool, italic: bool, out: &mut Vec<w::Inline>) 
 
 /// `html4docx` over `mistune`'s HTML: a paragraph per `<p>` and one `List Bullet` paragraph per item, `<strong>` bold, `<em>` italic. A list at the very start of
 /// the definition is preceded by an empty paragraph (html4docx's own, kept as built).
-fn definition(blocks: &[Block]) -> Vec<w::Paragraph> {
+fn definition(blocks: &[Block], lay: &Layout) -> Vec<w::Paragraph> {
     let mut out = Vec::new();
     if matches!(blocks.first(), Some(Block::List { .. })) {
         out.push(w::Paragraph::default());
@@ -126,13 +201,13 @@ fn definition(blocks: &[Block]) -> Vec<w::Paragraph> {
             Block::Paragraph { inlines } => {
                 let mut v = Vec::new();
                 md_inlines(inlines, false, false, &mut v);
-                out.push(para(v));
+                out.push(lay.content(lay.source, para(v)));
             }
             Block::List { items, .. } => {
                 for item in items {
                     let mut v = Vec::new();
                     md_inlines(item, false, false, &mut v);
-                    out.push(w::Paragraph { style: Some("ListBullet".into()), inlines: v, ..w::Paragraph::default() });
+                    out.push(lay.content(lay.source, w::Paragraph { style: Some("ListBullet".into()), inlines: v, ..w::Paragraph::default() }));
                 }
             }
         }
@@ -280,55 +355,64 @@ fn target_runs(p: &PassageEntry, spaced: bool) -> Vec<w::Inline> {
 
 // --- the table ------------------------------------------------------------------------------------------------------------------------------
 
-fn bold_cell(text: &str, width: u32, align: Option<Align>) -> w::Cell {
-    w::Cell { width, centered: false, paragraphs: vec![w::Paragraph { align, inlines: vec![run(text, props(Some(true), false))], ..w::Paragraph::default() }] }
+/// A cell of the document's own words in bold (a column title, the OK of a row).
+fn bold_cell(text: &str, width: u32, align: Option<Align>, lay: &Layout) -> w::Cell {
+    w::Cell { width, centered: false, paragraphs: vec![lay.label(w::Paragraph { align, inlines: vec![run(text, props(Some(true), false))], ..w::Paragraph::default() })] }
 }
 
-fn reference_cell(reference: &str, badge: Option<String>, width: u32) -> w::Cell {
+fn reference_cell(reference: &str, badge: Option<String>, width: u32, lay: &Layout, col: Col) -> w::Cell {
     let mut inlines = vec![run(reference, props(Some(true), false))];
     if let Some(b) = badge {
         inlines.push(run(&b, props(Some(true), true)));
     }
-    w::Cell { width, centered: false, paragraphs: vec![para(inlines)] }
+    w::Cell { width, centered: false, paragraphs: vec![lay.content(col, para(inlines))] }
 }
 
 /// The note a cell carries when its text is a bridge's: "Text of the bridge 19-20." in the source language's words, quiet (9 pt, grey, upright, not bold: round 12), on a paragraph of its
 /// own under the text (round 10). Several bridges (a reference of several verses) are named together, separated by commas.
-fn bridge_note_paragraph(template: &str, labels: &[String]) -> Option<w::Paragraph> {
+fn bridge_note_paragraph(template: &str, labels: &[String], lay: &Layout) -> Option<w::Paragraph> {
     if labels.is_empty() {
         return None;
     }
     let note = template.replace("{}", &labels.join(", "));
-    Some(para(vec![run(&note, w::RunProps { bold: Some(false), color: Some(doc_wordtable::BRIDGE_NOTE_COLOR.to_string()), size_half_points: Some(doc_wordtable::BRIDGE_NOTE_HALF_POINTS), ..w::RunProps::default() })]))
+    Some(lay.label(para(vec![run(&note, w::RunProps { bold: Some(false), color: Some(doc_wordtable::BRIDGE_NOTE_COLOR.to_string()), size_half_points: Some(doc_wordtable::BRIDGE_NOTE_HALF_POINTS), ..w::RunProps::default() })])))
 }
 
-fn text_cell(inlines: Vec<w::Inline>, note: Option<w::Paragraph>, width: u32, double: bool) -> w::Cell {
+fn text_cell(inlines: Vec<w::Inline>, note: Option<w::Paragraph>, width: u32, double: bool, lay: &Layout, col: Col) -> w::Cell {
     let spacing = if double { Spacing { line: Some((480, LineRule::Auto)), ..Spacing::default() } } else { Spacing::default() };
-    let mut paragraphs = vec![w::Paragraph { spacing, inlines, ..w::Paragraph::default() }];
+    let mut paragraphs = vec![lay.content(col, w::Paragraph { spacing, inlines, ..w::Paragraph::default() })];
     paragraphs.extend(note);
     w::Cell { width, centered: false, paragraphs }
 }
 
-fn table(job: &StetDocJob, entry: &JobEntry) -> w::Table {
+/// The table of a word. In a document whose source language reads right to left the table is `w:bidiVisual`: the source column stands at the right margin, the target
+/// next to it and the status column at the left (the grid and the cells are in the order of the columns, the first is the source).
+fn table(job: &StetDocJob, entry: &JobEntry, lay: &Layout) -> w::Table {
     let [wa, wb, wc] = job_column_widths(job);
     let spaced = job.compat.iter().any(|f| f == "spaced_flat_text");
-    let mut rows = vec![w::Row { cells: vec![bold_cell(&job.column_headers[0], wa, None), bold_cell(&job.column_headers[1], wb, None), bold_cell(&job.column_headers[2], wc, Some(Align::Center))], header: true, cant_split: false }];
+    let mut rows = vec![w::Row { cells: vec![bold_cell(&job.column_headers[0], wa, None, lay), bold_cell(&job.column_headers[1], wb, None, lay), bold_cell(&job.column_headers[2], wc, Some(Align::Center), lay)], header: true, cant_split: false }];
     for p in &entry.entry.passage_entries {
         let badge = (p.occurrence_total > 1).then(|| format!(" ({}/{})", p.occurrence_index, p.occurrence_total));
-        rows.push(w::Row { cells: vec![reference_cell(&p.source_reference, badge.clone(), wa), reference_cell(&p.target_reference, badge, wb), bold_cell(&job.column_headers[3], wc, Some(Align::Center))], header: false, cant_split: false });
+        rows.push(w::Row { cells: vec![reference_cell(&p.source_reference, badge.clone(), wa, lay, lay.source), reference_cell(&p.target_reference, badge, wb, lay, lay.target), bold_cell(&job.column_headers[3], wc, Some(Align::Center), lay)], header: false, cant_split: false });
         let checkbox = w::Cell { width: wc, centered: true, paragraphs: vec![w::Paragraph { align: Some(Align::Center), inlines: vec![run("\u{2610}", w::RunProps::default())], ..w::Paragraph::default() }] };
         rows.push(w::Row {
-            cells: vec![text_cell(source_runs(entry, p), bridge_note_paragraph(&job.bridge_note, &p.source_bridges), wa, job.use_increased_line_spacing), text_cell(target_runs(p, spaced), bridge_note_paragraph(&job.bridge_note, &p.target_bridges), wb, job.use_increased_line_spacing), checkbox],
+            cells: vec![
+                text_cell(source_runs(entry, p), bridge_note_paragraph(&job.bridge_note, &p.source_bridges, lay), wa, job.use_increased_line_spacing, lay, lay.source),
+                text_cell(target_runs(p, spaced), bridge_note_paragraph(&job.bridge_note, &p.target_bridges, lay), wb, job.use_increased_line_spacing, lay, lay.target),
+                checkbox,
+            ],
             header: false,
             cant_split: true,
         });
     }
-    w::Table { indent: -i32::try_from(CELL_MARGIN).unwrap_or(0), grid: [wa, wb, wc].to_vec(), rows }
+    w::Table { indent: -i32::try_from(CELL_MARGIN).unwrap_or(0), grid: [wa, wb, wc].to_vec(), rows, bidi_visual: lay.source.rtl }
 }
 
-/// The notice under the header for a language with no verse text: the bridge note's quiet look (9 pt, grey) in italic, one paragraph, before the first word.
-fn verse_notice_paragraph(text: &str) -> w::Paragraph {
-    para(vec![run(text, w::RunProps { bold: Some(false), italic: true, color: Some(doc_wordtable::BRIDGE_NOTE_COLOR.to_string()), size_half_points: Some(doc_wordtable::BRIDGE_NOTE_HALF_POINTS), ..w::RunProps::default() })])
+/// The notice under the header for a language with no verse text: the bridge note's quiet look (9 pt, grey) in italic, one paragraph, before the first word. In a
+/// right-to-left label language it is upright (Arabic script has no italic: decision of the captain, the plan `doc-rs-rtl-zh-plan`) and right to left.
+fn verse_notice_paragraph(text: &str, lay: &Layout) -> w::Paragraph {
+    let italic = !lay.upright(text);
+    lay.label(para(vec![run(text, w::RunProps { bold: Some(false), italic, color: Some(doc_wordtable::BRIDGE_NOTE_COLOR.to_string()), size_half_points: Some(doc_wordtable::BRIDGE_NOTE_HALF_POINTS), ..w::RunProps::default() })]))
 }
 
 /// The ruled page: one paragraph of tab lines (a right stop at the margin with a line leader), `num_lines - 1` tabs with a break between each.
@@ -354,34 +438,35 @@ fn lined_paragraph() -> w::Paragraph {
 
 /// The document of a job.
 pub fn stet_document(job: &StetDocJob) -> StetDocument {
+    let lay = Layout::of(job);
     // the header and the footer are the Passages document's: `Header` and `Footer` styles with no colour of their own; the footer's page number sits on the style's
     // centre stop and the time (10 pt) on its right stop
     let header = vec![
-        w::Paragraph { style: Some("Header".into()), ..w::Paragraph::default() },
-        w::Paragraph {
+        lay.running(w::Paragraph { style: Some("Header".into()), ..w::Paragraph::default() }),
+        lay.running(w::Paragraph {
             style: Some("Header".into()),
             tabs: vec![Tab { kind: TabKind::Clear, pos: header_center_stop(), leader: None }],
             inlines: vec![run(&job.header_phrase, w::RunProps::default()), w::Inline::Tab, run(&format!("{}/{}", job.lang0_code.to_uppercase(), job.lang1_code.to_uppercase()), w::RunProps::default())],
             ..w::Paragraph::default()
-        },
+        }),
     ];
-    let footer = vec![w::Paragraph {
+    let footer = vec![lay.running(w::Paragraph {
         style: Some("Footer".into()),
         inlines: vec![w::Inline::Tab, w::Inline::Field { instr: "PAGE".into(), cached: "1".into(), props: w::RunProps::default() }, w::Inline::Tab, run(&job.footer_text, w::RunProps { size_half_points: Some(20), ..w::RunProps::default() })],
         ..w::Paragraph::default()
-    }];
+    })];
     let mut body: Vec<w::Block> = Vec::new();
     // nothing for a document with verse text in both columns: its body starts at the first word, as it always did
-    body.extend(job.verse_notices.iter().map(|n| w::Block::Paragraph(verse_notice_paragraph(n))));
+    body.extend(job.verse_notices.iter().map(|n| w::Block::Paragraph(verse_notice_paragraph(n, &lay))));
     for entry in &job.entries {
-        body.push(w::Block::Paragraph(w::Paragraph { style: Some(HEADING_STYLE.into()), spacing: Spacing { before: Some(HEADING_BEFORE), ..Spacing::default() }, inlines: vec![run(&entry.heading, w::RunProps::default())], ..w::Paragraph::default() }));
-        body.extend(definition(&entry.definition_blocks).into_iter().map(w::Block::Paragraph));
-        body.push(w::Block::Table(table(job, entry)));
+        body.push(w::Block::Paragraph(lay.content(lay.source, w::Paragraph { style: Some(HEADING_STYLE.into()), spacing: Spacing { before: Some(HEADING_BEFORE), ..Spacing::default() }, inlines: vec![run(&entry.heading, w::RunProps::default())], ..w::Paragraph::default() })));
+        body.extend(definition(&entry.definition_blocks, &lay).into_iter().map(w::Block::Paragraph));
+        body.push(w::Block::Table(table(job, entry, &lay)));
     }
     // the first section ends here (python-docx's `add_section` leaves an empty paragraph carrying the section's properties), then the ruled page
     body.push(w::Block::Paragraph(w::Paragraph { section: Some(Section { page: look_page(), header_footer: true }), ..w::Paragraph::default() }));
     body.push(w::Block::Paragraph(lined_paragraph()));
-    StetDocument { title: job.header_phrase.clone(), header, footer, body, page: look_page() }
+    StetDocument { title: job.header_phrase.clone(), label: lay.label, header, footer, body, page: look_page() }
 }
 
 /// The docx of a job.

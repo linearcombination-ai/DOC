@@ -235,3 +235,22 @@ def test_keep_together_page_allowance_drops_only_cant_split_and_page_break_befor
     # and the allowance is only for the documents named in PAGE_PLANNED
     assert pdc.PAGE_PLANNED == frozenset({"f7_nt_survey"})
     assert pdc.KEEP_TOGETHER_PAGE.name not in pdc.ALLOWANCE_NAMES
+
+
+def test_rtl_markup_allowance_drops_only_bidi_and_bidi_visual_and_is_off_by_default(tmp_path: Path) -> None:
+    rtl = frozenset({pdc.RTL_MARKUP.name})
+    python = '<w:tbl><w:tblPr><w:tblW w:w="0" w:type="auto"/></w:tblPr><w:tblGrid><w:gridCol w:w="4873"/></w:tblGrid><w:tr><w:tc><w:tcPr><w:tcW w:w="4873" w:type="dxa"/></w:tcPr><w:p><w:pPr><w:keepNext/></w:pPr><w:r><w:t>x</w:t></w:r></w:p></w:tc></w:tr></w:tbl>'
+    rust = python.replace("<w:tblPr>", "<w:tblPr><w:bidiVisual/>").replace("<w:keepNext/>", "<w:keepNext/><w:bidi/>")
+    plain = python.replace("<w:p><w:pPr><w:keepNext/></w:pPr>", "<w:p>")
+    a = pdc.load_docx(docx(tmp_path / "a.docx", rust))
+    b = pdc.load_docx(docx(tmp_path / "b.docx", python))
+    assert pdc.has_rtl_markup(a) and not pdc.has_rtl_markup(b)
+    assert pdc.compare(a, b) != [], "without the allowance (the left-to-right run) any bidi markup is a difference"
+    assert pdc.compare(a, b, pdc.ALLOWANCE_NAMES) != []
+    assert pdc.compare(a, b, rtl) == []
+    # a paragraph that lost another property, or text, is still found, and a bidi paragraph that is a block of its own leaves no empty pPr behind
+    other = pdc.load_docx(docx(tmp_path / "c.docx", rust.replace("<w:keepNext/>", "")))
+    assert pdc.compare(other, b, rtl) != []
+    only_bidi = pdc.load_docx(docx(tmp_path / "d.docx", rust.replace("<w:keepNext/>", "")))
+    assert pdc.compare(only_bidi, pdc.load_docx(docx(tmp_path / "e.docx", plain)), rtl) == []
+    assert pdc.RTL_MARKUP.name not in pdc.ALLOWANCE_NAMES

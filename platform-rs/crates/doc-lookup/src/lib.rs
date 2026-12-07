@@ -10,6 +10,7 @@
 pub mod augment;
 pub mod booklist;
 pub mod catalog;
+pub mod direction;
 pub mod languages;
 pub mod locator;
 pub mod preferred_resources_gen;

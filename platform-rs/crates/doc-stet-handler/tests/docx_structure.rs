@@ -24,6 +24,10 @@ fn eleven_documents_from_pythons_entries_are_written_well_formed() {
         Err(_) => std::env::temp_dir().join(format!("stet-docx-{}", std::process::id())),
     };
     std::fs::create_dir_all(&out).unwrap();
+    let rtl_out: Option<PathBuf> = std::env::var("DOC_STET_DOCX_RTL_OUT").ok().map(PathBuf::from);
+    if let Some(d) = &rtl_out {
+        std::fs::create_dir_all(d).unwrap();
+    }
     let compat = if std::env::var("DOC_STET_AS_PYTHON").is_ok() { Compat::default().with_overrides("-bridge_aware_lookup,-bullet_styles").unwrap() } else { Compat::default() };
     let oracle = Oracle::load();
     let (mut made, mut tables, mut rows) = (0, 0, 0);
@@ -39,6 +43,13 @@ fn eleven_documents_from_pythons_entries_are_written_well_formed() {
         tables += tbls;
         rows += job.entries.iter().map(|e| 1 + 2 * e.entry.passage_entries.len()).sum::<usize>();
         std::fs::write(out.join(format!("{name}.docx")), &docx).unwrap();
+        // the same job as a right-to-left one (an Urdu label set, both columns right to left): `ci/stet_docx_compare.py --rtl-markup` compares these variants with Python's
+        // documents too, and they differ from them by the right-to-left markup and by nothing else
+        if let Some(rtl_out) = &rtl_out {
+            let mut rtl_job = job.clone();
+            rtl_job.rtl = doc_stet_handler::docx::rtl_layout("ur", &[("ur", false), ("ar", false)]);
+            std::fs::write(rtl_out.join(format!("{name}.docx")), stet_docx(&rtl_job).unwrap()).unwrap();
+        }
         made += 1;
     }
     println!("{made} documents, {tables} tables, {rows} rows, written to {}", out.display());

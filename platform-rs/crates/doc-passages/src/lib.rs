@@ -26,7 +26,7 @@ pub mod verse_list;
 
 pub use build::{build, get_passages, pair, plan_language, reference_suffix, BuildError, Built, LangInput, LangPlan, Passage, PassageVerse, Row};
 pub use compat::{Compat, CompatError, FLAG_NAMES};
-pub use job::{build_job, build_job_on, build_job_with, cell_paragraphs, cell_paragraphs_with, empty_verse_columns, JobCell, JobParagraph, JobRow, NowParts, PassagesDocJob, Run};
+pub use job::{build_job, build_job_on, build_job_with, cell_paragraphs, cell_paragraphs_with, empty_verse_columns, JobCell, JobParagraph, JobRow, NowParts, PassagesDocJob, RtlColumn, RtlLayout, Run};
 pub use keys::{passages_key, passages_key_with, python_key};
 pub use labels::DocLabels;
 pub use model::{BibleReference, BibleReferenceWithAvailability, Finding, PassagesRequest, Severity};

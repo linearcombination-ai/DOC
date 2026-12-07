@@ -17,7 +17,7 @@ use std::collections::BTreeSet;
 use crate::body::xml_text;
 use crate::model::{Look, Page, TabKind};
 use crate::parts::{CT, DECL, REL, W};
-use crate::script::{self, ScriptInfo, Slot};
+use crate::script::{self, LabelLang, ScriptInfo, Slot};
 use crate::WordTableError;
 
 /// `w:rPr` of a run. `bold: Some(false)` is an explicit `<w:b w:val="0"/>` (python-docx writes it for `run.bold = False`; the marked-up source column has it).
@@ -138,6 +138,11 @@ pub struct Paragraph {
     pub tabs: Vec<Tab>,
     pub spacing: Spacing,
     pub align: Option<Align>,
+    /// `w:bidi`: the paragraph's base direction is right to left (written after the tabs and before the spacing, as the schema orders them). Only when true.
+    pub bidi: bool,
+    /// The right-to-left language (`ar`, `fa`, `ur`) of the paragraph's text, when it is one of them: its Arabic-script runs name that language's face and `w:lang`
+    /// (`script::segments_in`). `None` writes every run as it always was.
+    pub lang: Option<&'static LabelLang>,
     /// The paragraph carries the end of a section (an empty paragraph, as python-docx's `add_section` leaves it).
     pub section: Option<Section>,
     pub inlines: Vec<Inline>,
@@ -166,6 +171,9 @@ pub struct Table {
     pub indent: i32,
     pub grid: Vec<u32>,
     pub rows: Vec<Row>,
+    /// `w:bidiVisual` (after `w:tblStyle`, before `w:tblW`): the columns run right to left, the first column of the grid at the right margin. Only when true.
+    /// The indent is symmetric (the outline stands one cell margin outside the text on both sides), so it places the table the same way from either margin.
+    pub bidi_visual: bool,
 }
 
 #[derive(Clone, Debug, PartialEq, Eq)]
@@ -178,6 +186,8 @@ pub enum Block {
 pub struct StetDocument {
     /// `dc:title` of the package.
     pub title: String,
+    /// The right-to-left label language of the document (`ar`, `fa`, `ur`), if any: the document defaults' `w:lang w:bidi` is its tag. `None` writes `ar-SA`.
+    pub label: Option<&'static LabelLang>,
     pub header: Vec<Paragraph>,
     pub footer: Vec<Paragraph>,
     pub body: Vec<Block>,
@@ -226,22 +236,22 @@ fn rpr(p: &RunProps, script: Option<&ScriptInfo>) -> String {
     }
 }
 
-fn run_text(text: &str, props: &RunProps) -> String {
+fn run_text(text: &str, props: &RunProps, lang: Option<&'static LabelLang>) -> String {
     let mut out = String::new();
     for (i, line) in text.split('\n').enumerate() {
         if i > 0 {
             out += "<w:r><w:br/></w:r>";
         }
-        for seg in script::segments(line) {
+        for seg in script::segments_in(line, lang) {
             out += &format!(r#"<w:r>{}<w:t xml:space="preserve">{}</w:t></w:r>"#, rpr(props, seg.script), xml_text(seg.text));
         }
     }
     out
 }
 
-fn inline(i: &Inline) -> String {
+fn inline(i: &Inline, lang: Option<&'static LabelLang>) -> String {
     match i {
-        Inline::Text(t, p) => run_text(t, p),
+        Inline::Text(t, p) => run_text(t, p, lang),
         Inline::Tab => "<w:r><w:tab/></w:r>".to_string(),
         Inline::Break => "<w:r><w:br/></w:r>".to_string(),
         Inline::Field { instr, cached, props } => format!(r#"<w:fldSimple w:instr="{}"><w:r>{}<w:t>{}</w:t></w:r></w:fldSimple>"#, escape_attr(instr), rpr(props, None), xml_text(cached)),
@@ -258,7 +268,7 @@ fn sect_pr(s: &Section) -> String {
 }
 
 fn paragraph(p: &Paragraph) -> String {
-    // pPr in schema order: pStyle, tabs, spacing, jc, sectPr
+    // pPr in schema order: pStyle, tabs, bidi, spacing, jc, sectPr
     let mut ppr = String::new();
     if let Some(st) = &p.style {
         ppr += &format!(r#"<w:pStyle w:val="{}"/>"#, escape_attr(st));
@@ -283,6 +293,9 @@ fn paragraph(p: &Paragraph) -> String {
             .collect();
         ppr += &format!("<w:tabs>{tabs}</w:tabs>");
     }
+    if p.bidi {
+        ppr += "<w:bidi/>";
+    }
     if !p.spacing.is_empty() {
         let mut a = String::new();
         if let Some(b) = p.spacing.before {
@@ -305,7 +318,7 @@ fn paragraph(p: &Paragraph) -> String {
         ppr += &sect_pr(s);
     }
     let ppr = if ppr.is_empty() { String::new() } else { format!("<w:pPr>{ppr}</w:pPr>") };
-    let body: String = p.inlines.iter().map(inline).collect();
+    let body: String = p.inlines.iter().map(|i| inline(i, p.lang)).collect();
     format!("<w:p>{ppr}{body}</w:p>")
 }
 
@@ -343,9 +356,10 @@ fn table(t: &Table) -> String {
     let grid: String = t.grid.iter().map(|w| format!(r#"<w:gridCol w:w="{w}"/>"#)).collect();
     let width: u32 = t.grid.iter().sum();
     format!(
-        r#"<w:tbl><w:tblPr><w:tblStyle w:val="TableGrid"/><w:tblW w:w="{width}" w:type="dxa"/><w:tblInd w:w="{}" w:type="dxa"/><w:tblLayout w:type="fixed"/><w:tblLook w:val="04A0" w:firstRow="1" w:lastRow="0" w:firstColumn="1" w:lastColumn="0" w:noHBand="0" w:noVBand="1"/></w:tblPr><w:tblGrid>{grid}</w:tblGrid>{}</w:tbl>"#,
+        r#"<w:tbl><w:tblPr><w:tblStyle w:val="TableGrid"/>{visual}<w:tblW w:w="{width}" w:type="dxa"/><w:tblInd w:w="{}" w:type="dxa"/><w:tblLayout w:type="fixed"/><w:tblLook w:val="04A0" w:firstRow="1" w:lastRow="0" w:firstColumn="1" w:lastColumn="0" w:noHBand="0" w:noVBand="1"/></w:tblPr><w:tblGrid>{grid}</w:tblGrid>{}</w:tbl>"#,
         t.indent,
-        t.rows.iter().map(row).collect::<String>()
+        t.rows.iter().map(row).collect::<String>(),
+        visual = if t.bidi_visual { "<w:bidiVisual/>" } else { "" }
     )
 }
 
@@ -419,8 +433,8 @@ fn document(doc: &StetDocument) -> String {
 
 /// DOC's styles table (`doc_look::docx::styles_xml`, the function DOC's own writer calls) and the one table style STET adds: `Table Grid` (single 0.5 pt borders, no
 /// paragraph spacing inside the table, 108-twip cell margins).
-fn styles() -> String {
-    let mut s = doc_look::docx::styles_xml(&doc_look::table::LOOK);
+fn styles(label: Option<&'static LabelLang>) -> String {
+    let mut s = doc_look::docx::styles_xml_for(&doc_look::table::LOOK, label.map(|l| l.arabic.lang));
     s.truncate(s.len().saturating_sub("</w:styles>".len()));
     s += r#"<w:style w:type="table" w:styleId="TableGrid"><w:name w:val="Table Grid"/><w:basedOn w:val="TableNormal"/><w:uiPriority w:val="59"/><w:pPr><w:spacing w:after="0" w:line="240" w:lineRule="auto"/></w:pPr><w:tblPr><w:tblInd w:w="0" w:type="dxa"/><w:tblBorders><w:top w:val="single" w:sz="4" w:space="0" w:color="auto"/><w:left w:val="single" w:sz="4" w:space="0" w:color="auto"/><w:bottom w:val="single" w:sz="4" w:space="0" w:color="auto"/><w:right w:val="single" w:sz="4" w:space="0" w:color="auto"/><w:insideH w:val="single" w:sz="4" w:space="0" w:color="auto"/><w:insideV w:val="single" w:sz="4" w:space="0" w:color="auto"/></w:tblBorders><w:tblCellMar><w:top w:w="0" w:type="dxa"/><w:left w:w="108" w:type="dxa"/><w:bottom w:w="0" w:type="dxa"/><w:right w:w="108" w:type="dxa"/></w:tblCellMar></w:tblPr></w:style>"#;
     s + "</w:styles>"
@@ -444,9 +458,11 @@ fn used_fonts(doc: &StetDocument) -> BTreeSet<&'static str> {
         }
     }
     let mut used = BTreeSet::new();
-    for i in paras.into_iter().flat_map(|p| p.inlines.iter()) {
-        if let Inline::Text(t, _) = i {
-            used.extend(script::segments(t).into_iter().filter_map(|s| s.script.map(|i| i.font)));
+    for p in paras {
+        for i in &p.inlines {
+            if let Inline::Text(t, _) = i {
+                used.extend(script::faces_of_in([t.as_str()], p.lang));
+            }
         }
     }
     used
@@ -468,7 +484,7 @@ pub fn parts(doc: &StetDocument) -> Result<Vec<(String, Vec<u8>)>, WordTableErro
         ("docProps/core.xml".into(), x(core(&doc.title))),
         ("word/document.xml".into(), x(document(doc))),
         ("word/_rels/document.xml.rels".into(), x(document_rels(fonts))),
-        ("word/styles.xml".into(), x(styles())),
+        ("word/styles.xml".into(), x(styles(doc.label))),
         ("word/numbering.xml".into(), x(doc_look::docx::numbering_xml())),
         ("word/settings.xml".into(), x(settings())),
     ];

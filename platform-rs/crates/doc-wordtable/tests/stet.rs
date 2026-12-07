@@ -31,6 +31,7 @@ fn cell(width: u32, paragraphs: Vec<Paragraph>) -> Cell {
 fn doc(body: Vec<Block>) -> StetDocument {
     StetDocument {
         title: "T & <U>".into(),
+        label: None,
         header: vec![Paragraph { style: Some("Header".into()), ..Paragraph::default() }, Paragraph { style: Some("Header".into()), tabs: vec![Tab { kind: TabKind::Clear, pos: 4513, leader: None }], inlines: vec![text("STET", RunProps::default()), Inline::Tab, text("EN/ES", RunProps::default())], ..Paragraph::default() }],
         footer: vec![Paragraph {
             style: Some("Footer".into()),
@@ -58,7 +59,7 @@ fn table() -> Table {
         header: false,
         cant_split: true,
     };
-    Table { indent: -108, grid: vec![4159, 4159, 924], rows: vec![header, text_row] }
+    Table { indent: -108, grid: vec![4159, 4159, 924], rows: vec![header, text_row], bidi_visual: false }
 }
 
 #[test]
@@ -199,6 +200,6 @@ fn what_the_package_does_not_declare_or_cannot_hold_is_refused() {
     d.body = vec![Block::Table(t)];
     assert!(matches!(write(&d), Err(WordTableError::Invalid(m)) if m.contains("row 0")));
     // a table without a row is one empty paragraph, not an invalid table
-    d.body = vec![Block::Table(Table { indent: 0, grid: vec![1], rows: vec![] })];
+    d.body = vec![Block::Table(Table { indent: 0, grid: vec![1], rows: vec![], bidi_visual: false })];
     assert!(part(&write(&d).unwrap(), "word/document.xml").contains("<w:body><w:p/>"));
 }

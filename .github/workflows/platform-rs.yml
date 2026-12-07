@@ -367,9 +367,11 @@ jobs:
       - name: "Passages Word documents, the Rust writer: the 16 keep-together XML assertions, the look and footer tests, the 15 documents from Python's passages and decisions, and their structure against Python's (the look differences as an explicit allow-list)"
         shell: bash
         run: |
-          mkdir -p ../ci-out/docx/rust ../ci-out/docx/python
-          DOC_PASSAGES_DOCX_OUT="$RUNNER_TEMP/rs-docx" cargo test -p doc-passages-handler --locked --test keep_together --test docx_structure --test look -- --nocapture 2>&1 | tee ../ci-out/passages-docx-test.log | grep -E '^(test |test result|[0-9]+ documents|error|failures)'
+          mkdir -p ../ci-out/docx/rust ../ci-out/docx/python ../ci-out/passages-rtl-samples
+          DOC_PASSAGES_RTL_SAMPLES_OUT="$PWD/../ci-out/passages-rtl-samples" DOC_PASSAGES_DOCX_OUT="$RUNNER_TEMP/rs-docx" DOC_PASSAGES_DOCX_RTL_OUT="$RUNNER_TEMP/rs-docx-rtl" cargo test -p doc-passages-handler --locked --test keep_together --test docx_structure --test look --test rtl_docx -- --nocapture 2>&1 | tee ../ci-out/passages-docx-test.log | grep -E '^(test |test result|[0-9]+ documents|error|failures)'
           python ci/passages_docx_compare.py "$RUNNER_TEMP/rs-docx" "$RUNNER_TEMP/py-docx" --expect-identical 15 | tee ../ci-out/passages-docx-compare.txt
+          # the same 15 documents as right-to-left variants (bidiVisual and bidi): they differ from Python's by that markup only; the left-to-right run above has no such allowance
+          python ci/passages_docx_compare.py "$RUNNER_TEMP/rs-docx-rtl" "$RUNNER_TEMP/py-docx" --expect-identical 15 --rtl-markup | tee ../ci-out/passages-docx-compare-rtl.txt
           cp "$RUNNER_TEMP"/rs-docx/*.docx ../ci-out/docx/rust/
           cp "$RUNNER_TEMP"/py-docx/*.docx ../ci-out/docx/python/
       - name: "Passages sample documents for the captain's Word check (the real USFM of the pins through the core, the job and the Rust writer: as_built, fixed, and as built with Python's bridge)"
@@ -385,12 +387,14 @@ jobs:
       - name: "STET Word documents, the Rust writer: the STET writer's unit tests (table, header row repeat, cantSplit, checkbox, runs, closing section, footer), the handler tests (documents, cache, email on a fresh run and on a cache hit), the 11 documents from Python's entries (default set, and as Python with the bridge flag off) and their structure against Python's (A4 and white space in source cells as the explicit allow-list)"
         shell: bash
         run: |
-          mkdir -p ../ci-out/stet-docx/rust ../ci-out/stet-docx/python ../ci-out/stet-docx/rust-as-python
+          mkdir -p ../ci-out/stet-docx/rust ../ci-out/stet-docx/python ../ci-out/stet-docx/rust-as-python ../ci-out/stet-rtl-samples
           cargo test -p doc-wordtable --locked --test stet -- --nocapture 2>&1 | tee ../ci-out/stet-writer-test.log | grep -E '^(test |test result|error|failures)'
           cargo test -p doc-stet-handler --locked --lib --test handler -- --nocapture 2>&1 | tee ../ci-out/stet-handler-test.log | grep -E '^(test |test result|error|failures)'
-          DOC_STET_DOCX_OUT="$RUNNER_TEMP/rs-stet-docx" cargo test -p doc-stet-handler --locked --test docx_structure -- --nocapture 2>&1 | tee ../ci-out/stet-docx-test.log | grep -E '^(test |test result|[0-9]+ documents|error|failures)'
+          DOC_STET_RTL_SAMPLES_OUT="$PWD/../ci-out/stet-rtl-samples" DOC_STET_DOCX_OUT="$RUNNER_TEMP/rs-stet-docx" DOC_STET_DOCX_RTL_OUT="$RUNNER_TEMP/rs-stet-docx-rtl" cargo test -p doc-stet-handler --locked --test docx_structure --test rtl_docx -- --nocapture 2>&1 | tee ../ci-out/stet-docx-test.log | grep -E '^(test |test result|[0-9]+ documents|error|failures)'
           DOC_STET_AS_PYTHON=1 DOC_STET_DOCX_OUT="$RUNNER_TEMP/rs-stet-docx-as-python" cargo test -p doc-stet-handler --locked --test docx_structure -- --nocapture 2>&1 | grep -E '^(test result|error|failures)'
           python ci/stet_docx_compare.py "$RUNNER_TEMP/rs-stet-docx" "$RUNNER_TEMP/py-stet-docx" --expect-identical 11 | tee ../ci-out/stet-docx-compare.txt
+          # the same 11 documents as right-to-left variants (bidiVisual and bidi): they differ from Python's by that markup only; the left-to-right runs have no such allowance
+          python ci/stet_docx_compare.py "$RUNNER_TEMP/rs-stet-docx-rtl" "$RUNNER_TEMP/py-stet-docx" --expect-identical 11 --rtl-markup | tee ../ci-out/stet-docx-compare-rtl.txt
           python ci/stet_docx_compare.py "$RUNNER_TEMP/rs-stet-docx-as-python" "$RUNNER_TEMP/py-stet-docx" --expect-identical 11 | tee ../ci-out/stet-docx-compare-as-python.txt
           cp "$RUNNER_TEMP"/rs-stet-docx/*.docx ../ci-out/stet-docx/rust/
           cp "$RUNNER_TEMP"/rs-stet-docx-as-python/*.docx ../ci-out/stet-docx/rust-as-python/

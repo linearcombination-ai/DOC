@@ -10,7 +10,8 @@
 //! colour, as DOC's own header and footer: no grey chrome). DOC's own paragraph rules (its styles for body
 //! paragraphs, its interleaving) are not applied to the table (captain's Q7): cell paragraphs are `Normal`.
 
-use doc_passages::{JobCell, JobParagraph, JobRow, PassagesDocJob, Run};
+use doc_passages::{JobCell, JobParagraph, JobRow, PassagesDocJob, RtlColumn, RtlLayout, Run};
+use doc_wordtable::script::{self, LabelLang};
 use doc_wordtable::{CharStyle, Cell, Document, Inline, Look, Paragraph, Row, RunProps, Table, WordTableError};
 
 const UNAVAILABLE_GREY: &str = "C8C8C8";
@@ -42,6 +43,64 @@ fn column_widths(job_widths: &[i64], usable: u32) -> Vec<u32> {
         out.push(width);
     }
     out
+}
+
+// --- right to left --------------------------------------------------------------------------------------------------------------------------
+
+/// A table column's language: whether it reads right to left (its paragraphs are `w:bidi`) and which of `ar`, `fa`, `ur` it is (its Arabic-script runs name that language).
+#[derive(Clone, Copy, Debug, Default)]
+struct Col {
+    rtl: bool,
+    lang: Option<&'static LabelLang>,
+}
+
+/// What a job's right-to-left layout means for each kind of paragraph. A job none of whose languages reads right to left has the default layout, which changes nothing:
+/// the document is written byte for byte as it always was.
+#[derive(Clone, Copy, Debug, Default)]
+struct Layout {
+    /// The language of the document's own words (header, footer), the first language's label set, when it is `ar`, `fa` or `ur`.
+    label: Option<&'static LabelLang>,
+    columns: [Col; 2],
+}
+
+impl Layout {
+    fn of(job: &PassagesDocJob) -> Layout {
+        let col = |i: usize| match job.rtl.columns.get(i) {
+            Some(c) if c.rtl => Col { rtl: true, lang: script::label_language(&c.lang) },
+            _ => Col::default(),
+        };
+        Layout { label: job.rtl.label.as_deref().and_then(script::label_language), columns: [col(0), col(1)] }
+    }
+
+    fn column(&self, i: usize) -> Col {
+        self.columns.get(i).copied().unwrap_or_default()
+    }
+
+    /// A paragraph of a column's own text (the reference line, the passage, the bridge note, which is in the column's language): right to left when the column is,
+    /// whatever its first letter.
+    fn content(&self, col: Col, mut p: Paragraph) -> Paragraph {
+        p.bidi = col.rtl;
+        p.lang = col.lang;
+        p
+    }
+
+    /// A header or footer paragraph: right to left in a document whose label language is, so that the style's tab stops (centre and the right margin) are read from the
+    /// right and the page's two sides are mirrored.
+    fn running(&self, mut p: Paragraph) -> Paragraph {
+        p.lang = self.label;
+        p.bidi = self.label.is_some();
+        p
+    }
+}
+
+/// The right-to-left layout of a document, for the shell to set on the job: `first_label_language` is the language the first language's label set resolved to (`ar`,
+/// `fa-IR`, English...), and each column is `(code, rtl by the catalog)`. A language whose own label set is Arabic, Persian or Urdu reads right to left whatever the catalog
+/// says. Default (and so absent from the job's JSON) when nothing is right to left.
+pub fn rtl_layout(first_label_language: &str, columns: &[(&str, bool)]) -> RtlLayout {
+    let label = script::label_language(first_label_language).map(|l| l.code.to_string());
+    let columns: Vec<RtlColumn> = columns.iter().map(|(code, api)| RtlColumn { lang: (*code).to_string(), rtl: *api || script::label_language(code).is_some() }).collect();
+    let any = label.is_some() || columns.iter().any(|c| c.rtl);
+    RtlLayout { label, columns: if any { columns } else { Vec::new() } }
 }
 
 fn run_props(f: impl FnOnce(&mut RunProps)) -> RunProps {
@@ -76,12 +135,12 @@ fn inlines(p: &JobParagraph) -> Vec<Inline> {
 
 /// The paragraphs of a cell with content: the cell's leading empty paragraph (python-docx's), the reference line, the passage. Kept together from the
 /// reference line on; the leading empty one carries only the page break, when the row needs one.
-fn content_cell(c: &JobCell, width: u32, page_break_before: bool) -> Cell {
+fn content_cell(c: &JobCell, width: u32, page_break_before: bool, lay: &Layout, col: Col) -> Cell {
     let style = if c.is_available { AVAILABLE } else { UNAVAILABLE };
-    let mut paras = vec![Paragraph { page_break_before, ..Paragraph::default() }];
-    paras.push(Paragraph { inlines: vec![Inline::Text(c.reference_text.clone(), run_props(|p| p.style = Some(style.to_string())))], ..Paragraph::default() });
+    let mut paras = vec![lay.content(col, Paragraph { page_break_before, ..Paragraph::default() })];
+    paras.push(lay.content(col, Paragraph { inlines: vec![Inline::Text(c.reference_text.clone(), run_props(|p| p.style = Some(style.to_string())))], ..Paragraph::default() }));
     for p in &c.paragraphs {
-        paras.push(Paragraph { inlines: inlines(p), ..Paragraph::default() });
+        paras.push(lay.content(col, Paragraph { inlines: inlines(p), ..Paragraph::default() }));
     }
     let last = paras.len() - 1;
     for (i, p) in paras.iter_mut().enumerate().skip(1) {
@@ -91,24 +150,30 @@ fn content_cell(c: &JobCell, width: u32, page_break_before: bool) -> Cell {
     Cell { width, paragraphs: paras }
 }
 
-fn row(r: &JobRow, widths: &[u32]) -> Row {
+fn row(r: &JobRow, widths: &[u32], lay: &Layout) -> Row {
     let cells = widths
         .iter()
         .enumerate()
         .map(|(i, &w)| match r.cells.get(i).and_then(Option::as_ref) {
-            Some(c) => content_cell(c, w, r.plan.page_break_before),
+            Some(c) => content_cell(c, w, r.plan.page_break_before, lay, lay.column(i)),
             // a passage with no counterpart in the other language: an empty cell (one empty paragraph)
-            None => Cell { width: w, paragraphs: vec![Paragraph { page_break_before: r.plan.page_break_before, ..Paragraph::default() }] },
+            None => Cell { width: w, paragraphs: vec![lay.content(lay.column(i), Paragraph { page_break_before: r.plan.page_break_before, ..Paragraph::default() })] },
         })
         .collect();
     Row { cells, cant_split: r.plan.cant_split }
 }
 
-/// The notice above the table for a language with no verse text: the bridge note's quiet look (9 pt, grey) in italic, one paragraph each (as the STET document's).
-fn notice_paragraph(text: &str) -> Paragraph {
+/// The notice above the table for a language with no verse text: the bridge note's quiet look (9 pt, grey) in italic, one paragraph each (as the STET document's). The
+/// notice is in the language's own label set: when that is Arabic, Persian or Urdu the paragraph is right to left and upright (Arabic script has no italic: decision of
+/// the captain, the plan `doc-rs-rtl-zh-plan`).
+fn notice_paragraph(text: &str, code: &str) -> Paragraph {
+    let lang = script::label_language(code);
+    let rtl = lang.is_some() && script::starts_rtl(text);
     Paragraph {
+        bidi: rtl,
+        lang,
         inlines: vec![Inline::Text(text.to_string(), run_props(|p| {
-            p.italic = true;
+            p.italic = !rtl;
             p.color = Some(doc_wordtable::BRIDGE_NOTE_COLOR.to_string());
             p.size_half_points = Some(doc_wordtable::BRIDGE_NOTE_HALF_POINTS);
         }))],
@@ -118,15 +183,16 @@ fn notice_paragraph(text: &str) -> Paragraph {
 
 /// The document of a job.
 pub fn passages_document(job: &PassagesDocJob) -> Document {
+    let lay = Layout::of(job);
     let look = Look::Doc;
     let widths = column_widths(&job.column_widths, look.usable_width());
     let header = vec![
-        Paragraph { style: Some("Header".into()), ..Paragraph::default() },
-        Paragraph { style: Some("Header".into()), inlines: vec![Inline::Text(job.header_text.clone(), RunProps::default())], ..Paragraph::default() },
+        lay.running(Paragraph { style: Some("Header".into()), ..Paragraph::default() }),
+        lay.running(Paragraph { style: Some("Header".into()), inlines: vec![Inline::Text(job.header_text.clone(), RunProps::default())], ..Paragraph::default() }),
     ];
     // the Footer style's centre and right tab stops are half and all of the usable width (`doc-look`); the paragraph adds none, so the page number lands on the
     // centre stop and the time on the right one (stage 3 added a second pair at python-docx's positions, and the time landed on a centre stop next to the number)
-    let footer = vec![Paragraph {
+    let footer = vec![lay.running(Paragraph {
         style: Some("Footer".into()),
         inlines: vec![
             Inline::Tab(RunProps::default()),
@@ -135,7 +201,7 @@ pub fn passages_document(job: &PassagesDocJob) -> Document {
             Inline::Text(job.footer_text.clone(), run_props(|p| p.size_half_points = Some(20))),
         ],
         ..Paragraph::default()
-    }];
+    })];
     Document {
         title: job.title_text.clone().unwrap_or_else(|| doc_l10n::text("passages_title").into()),
         look,
@@ -143,10 +209,11 @@ pub fn passages_document(job: &PassagesDocJob) -> Document {
             CharStyle { id: AVAILABLE.into(), italic: false, color: None },
             CharStyle { id: UNAVAILABLE.into(), italic: true, color: Some(UNAVAILABLE_GREY.into()) },
         ],
+        label: lay.label,
         header,
         footer,
-        notices: job.verse_notices.iter().map(|n| notice_paragraph(n)).collect(),
-        table: Table { grid: widths.clone(), rows: job.rows.iter().map(|r| row(r, &widths)).collect() },
+        notices: job.verse_notices.iter().enumerate().map(|(i, n)| notice_paragraph(n, job.empty_verse_languages.get(i).map_or("", String::as_str))).collect(),
+        table: Table { grid: widths.clone(), rows: job.rows.iter().map(|r| row(r, &widths, &lay)).collect(), bidi_visual: lay.column(0).rtl },
     }
 }
 

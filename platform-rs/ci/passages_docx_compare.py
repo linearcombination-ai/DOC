@@ -196,6 +196,18 @@ KEEP_TOGETHER_PAGE = Allowance(
 )
 PAGE_PLANNED = frozenset({"f7_nt_survey"})
 
+# A right-to-left document differs from Python's (which writes no right-to-left markup at all) by exactly three things, and only the documents of a run started with
+# `--rtl-markup` may differ by them: `w:bidi` in a paragraph's properties (its base direction), `w:bidiVisual` in a table's (the columns run right to left, the first at
+# the right margin), and the script's language and face on its runs (`script-fonts`, already allowed). Nothing else: the table, the grid, the rows, the cells, the
+# paragraphs, the runs and their text, the keep-together properties are all still compared, and the run must find the markup in every document it is given (a document
+# with none would be a left-to-right document, whose differences this allowance would only hide). The left-to-right run (no flag) has no such allowance: any `bidi` in
+# its documents is a failure, which is how CI proves left-to-right output byte for byte unchanged.
+RTL_MARKUP = Allowance(
+    "rtl-markup",
+    "`w:bidi` on the paragraphs of a right-to-left language's text and `w:bidiVisual` on the table of a document whose first language reads right to left (Python writes "
+    "neither); only in a run started with `--rtl-markup`, and only if the document has the markup",
+)
+
 
 @dataclass
 class Look:
@@ -373,6 +385,21 @@ def drop_page_planned(body: El) -> None:
         e.kids = [k for k in e.kids if not (k.tag in ("trPr", "pPr") and not k.kids and not k.attrs)]
 
 
+def drop_rtl_markup(part: El) -> None:
+    """`w:bidi` of paragraphs and `w:bidiVisual` of tables (and the property blocks that were only those)."""
+    for e in walk(part):
+        if e.tag in ("pPr", "tblPr"):
+            e.kids = [k for k in e.kids if k.tag not in ("bidi", "bidiVisual")]
+    for e in walk(part):
+        e.kids = [k for k in e.kids if not (k.tag == "pPr" and not k.kids and not k.attrs)]
+
+
+def has_rtl_markup(doc: Doc) -> bool:
+    """Whether the document has a right-to-left table (`w:bidiVisual`) and a right-to-left paragraph (`w:bidi`) in its body."""
+    tags = {e.tag for e in walk(doc.body)}
+    return "bidiVisual" in tags and "bidi" in tags
+
+
 def drop_page_setup(body: El) -> None:
     for sect in (e for e in walk(body) if e.tag == "sectPr"):
         sect.kids = [k for k in sect.kids if k.tag not in ("pgSz", "pgMar")]
@@ -409,6 +436,9 @@ def prepare(doc: Doc, allow: frozenset[str], rust_side: bool) -> Prepared:
     if "script-fonts" in allow and rust_side:
         for part in (body, header, footer):
             drop_script_fonts(part)
+    if RTL_MARKUP.name in allow and rust_side:
+        for part in (body, header, footer):
+            drop_rtl_markup(part)
     if "footer-tab-stops" in allow:
         drop_footer_tabs(footer)
     if "header-footer-colour" in allow:
@@ -547,6 +577,7 @@ def main(argv: list[str]) -> int:
     ap.add_argument("--expect-identical", type=int, default=0)
     ap.add_argument("--allow", default="", help="comma list of document names that may differ (their differences are printed all the same)")
     ap.add_argument("--strict", action="store_true", help="the look allow-list off: report every difference, as in stage 3")
+    ap.add_argument("--rtl-markup", action="store_true", help="the documents are right-to-left variants: `w:bidi` and `w:bidiVisual` are allowed (and required) on the Rust side")
     a = ap.parse_args(argv)
     allowed = {n for n in a.allow.split(",") if n}
     allow = frozenset() if a.strict else ALLOWANCE_NAMES
@@ -564,7 +595,11 @@ def main(argv: list[str]) -> int:
         rust_doc = load_docx(a.rust / f"{name}.docx")
         py_doc = load_dump(py) if a.python_dumps else load_docx(py)
         doc_allow = allow | {KEEP_TOGETHER_PAGE.name} if allow and name in PAGE_PLANNED else allow
+        if a.rtl_markup:
+            doc_allow = doc_allow | {RTL_MARKUP.name}
         diffs = compare(rust_doc, py_doc, doc_allow)
+        if a.rtl_markup and not has_rtl_markup(rust_doc):
+            diffs.append("no right-to-left markup (`w:bidiVisual` and `w:bidi`) in a document of an `--rtl-markup` run: it is a left-to-right document")
         problems = rust_look_problems(rust_doc, look) if allow else []
         if not python_tabs:
             python_tabs = footer_layout(py_doc)[0]
@@ -588,7 +623,7 @@ def main(argv: list[str]) -> int:
     if allow:
         print(f"look: {len(names) - look_failed} of {len(names)} Rust documents have DOC's look and the footer on its two stops ({look_failed} do not)")
         print("expected look differences from Python's documents (the allow-list; every other difference is a failure):")
-        for al in (*ALLOWANCES, KEEP_TOGETHER_PAGE):
+        for al in (*ALLOWANCES, KEEP_TOGETHER_PAGE, *((RTL_MARKUP,) if a.rtl_markup else ())):
             print(f"  - {al.name} ({used.get(al.name, 0)} of {len(names)} documents differ here): {al.reason}")
         if python_tabs:
             print(f"Python's footer tab stops, for the record: {python_tabs} (Rust's: centre {look.usable // 2}, right {look.usable})")

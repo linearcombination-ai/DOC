@@ -71,6 +71,40 @@ pub struct JobRow {
     pub plan: RowPlan,
 }
 
+
+/// The right-to-left layout of a document, decided by the shell from the catalog's `direction` of each language (the core has no catalog). Everything in it is false or
+/// empty for a document none of whose languages reads right to left, and it is then left out of the job's JSON: the job, and the document written from it, are what
+/// they always were.
+#[derive(Clone, Debug, Default, PartialEq, Eq, Serialize, Deserialize)]
+pub struct RtlLayout {
+    /// The language of the document's own words (header, footer, column titles, notices) when it is one of the right-to-left label languages (`ar`, `fa`, `ur`: the
+    /// first language's resolved label set).
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub label: Option<String>,
+    /// One entry per column of the table that holds a language's text, in the table's order (Passages: the first language, then the second). Empty when no column reads right to left.
+    #[serde(default, skip_serializing_if = "Vec::is_empty")]
+    pub columns: Vec<RtlColumn>,
+}
+
+#[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize)]
+pub struct RtlColumn {
+    /// The language code of the column.
+    pub lang: String,
+    /// Whether the language reads right to left.
+    pub rtl: bool,
+}
+
+impl RtlLayout {
+    pub fn is_none(&self) -> bool {
+        self.label.is_none() && self.columns.iter().all(|c| !c.rtl)
+    }
+
+    /// Whether column `i` reads right to left.
+    pub fn column_rtl(&self, i: usize) -> bool {
+        self.columns.get(i).is_some_and(|c| c.rtl)
+    }
+}
+
 #[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize)]
 pub struct PassagesDocJob {
     pub version: u32,
@@ -95,6 +129,9 @@ pub struct PassagesDocJob {
     pub verse_notices: Vec<String>,
     /// The flags that were on when the job was made (as the findings file says too).
     pub compat: Vec<String>,
+    /// Right to left: set by the shell after the job is built; absent from the JSON for a document that has none.
+    #[serde(default, skip_serializing_if = "RtlLayout::is_none")]
+    pub rtl: RtlLayout,
 }
 
 /// The columns of `rows` with no verse text at all: `(column, number of cells)`. A column is empty when it has cells and none of them has a text run (a verse number
@@ -217,5 +254,6 @@ pub fn build_job_labeled(page: Page, labels: &DocLabels, req: &PassagesRequest, 
         empty_verse_languages,
         verse_notices,
         compat: compat.on().into_iter().map(str::to_string).collect(),
+        rtl: RtlLayout::default(),
     }
 }

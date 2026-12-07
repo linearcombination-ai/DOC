@@ -96,7 +96,7 @@ fn char_style(c: &CharStyle) -> String {
 fn styles(doc: &Document) -> String {
     let mut s = match &doc.look {
         Look::Doc => {
-            let mut s = doc_look::docx::styles_xml(&doc_look::table::LOOK);
+            let mut s = doc_look::docx::styles_xml_for(&doc_look::table::LOOK, doc.label.map(|l| l.arabic.lang));
             s.truncate(s.len().saturating_sub("</w:styles>".len()));
             s
         }
@@ -135,9 +135,11 @@ fn hdr(tag: &str, content: &str) -> String {
 fn used_fonts(doc: &Document) -> BTreeSet<&'static str> {
     let paragraphs = doc.header.iter().chain(doc.footer.iter()).chain(doc.notices.iter()).chain(doc.table.rows.iter().flat_map(|r| r.cells.iter().flat_map(|c| c.paragraphs.iter())));
     let mut used = BTreeSet::new();
-    for i in paragraphs.flat_map(|p| p.inlines.iter()) {
-        if let Inline::Text(t, _) = i {
-            used.extend(script::segments(t).into_iter().filter_map(|s| s.script.map(|i| i.font)));
+    for p in paragraphs {
+        for i in &p.inlines {
+            if let Inline::Text(t, _) = i {
+                used.extend(script::faces_of_in([t.as_str()], p.lang));
+            }
         }
     }
     used

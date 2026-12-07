@@ -123,3 +123,18 @@ def test_a_wider_status_column_is_allowed_and_unequal_reference_columns_are_not(
     assert diffs == []
     unequal = rust_body("a").replace('<w:gridCol w:w="4159"/><w:gridCol w:w="4159"/>', '<w:gridCol w:w="3000"/><w:gridCol w:w="5318"/>')
     assert any("first two must be equal" in p for p in sdc.rust_problems(sdc.load(make(tmp_path / "u.docx", unequal, RUST_HEADER, RUST_FOOTER, RUST_STYLES))))
+
+
+def test_rtl_markup_is_a_difference_unless_the_rtl_allowance_is_on_and_then_only_it_is_allowed(tmp_path: Path) -> None:
+    rtl = sdc.ALLOWANCE_NAMES | {sdc.pdc.RTL_MARKUP.name}
+    rust = rust_body("a").replace('<w:tblStyle w:val="TableGrid"/>', '<w:tblStyle w:val="TableGrid"/><w:bidiVisual/>').replace(
+        '<w:p><w:r><w:t xml:space="preserve">a</w:t></w:r></w:p>', '<w:p><w:pPr><w:bidi/></w:pPr><w:r><w:t xml:space="preserve">a</w:t></w:r></w:p>'
+    )
+    a = sdc.load(make(tmp_path / "rust.docx", rust, RUST_HEADER.replace("<w:tabs>", "<w:bidi/><w:tabs>"), RUST_FOOTER, RUST_STYLES))
+    b = sdc.load(make(tmp_path / "python.docx", py_body("a"), PY_HEADER, PY_FOOTER, PY_STYLES))
+    assert sdc.pdc.has_rtl_markup(a) and not sdc.pdc.has_rtl_markup(b)
+    assert sdc.compare(a, b, sdc.ALLOWANCE_NAMES)[0] != [], "the left-to-right run: any bidi markup is a difference"
+    assert sdc.compare(a, b, rtl)[0] == []
+    # a different word is still found with the allowance on
+    c = sdc.load(make(tmp_path / "other.docx", rust.replace(">a<", ">b<"), RUST_HEADER, RUST_FOOTER, RUST_STYLES))
+    assert sdc.compare(c, b, rtl)[0] != []

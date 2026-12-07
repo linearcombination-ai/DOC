@@ -13,6 +13,7 @@ fn doc(rows: Vec<Row>) -> Document {
     Document {
         title: "T & <U>".into(),
         look: Look::PythonDocx { page: page(), fonts: Fonts { body: "Cambria".into(), size_half_points: 22 }, header_size_half_points: 24 },
+        label: None,
         char_styles: vec![CharStyle { id: "Ref".into(), italic: false, color: None }, CharStyle { id: "Gone".into(), italic: true, color: Some("C8C8C8".into()) }],
         header: vec![Paragraph { style: Some("Header".into()), inlines: vec![Inline::Text("Passages: A/B".into(), RunProps::default())], ..Paragraph::default() }],
         footer: vec![Paragraph {
@@ -22,7 +23,7 @@ fn doc(rows: Vec<Row>) -> Document {
             ..Paragraph::default()
         }],
         notices: Vec::new(),
-        table: Table { grid: vec![4873, 4873], rows },
+        table: Table { grid: vec![4873, 4873], rows, bidi_visual: false },
     }
 }
 
@@ -67,7 +68,7 @@ fn every_part_is_well_formed_and_the_content_types_name_the_parts() {
 
 #[test]
 fn a_row_is_cant_split_and_page_break_and_keep_properties_come_in_schema_order() {
-    let p = Paragraph { style: Some("Header".into()), keep_next: true, keep_lines: true, page_break_before: true, tabs: vec![TabStop { kind: TabKind::Left, pos: 1 }], inlines: vec![], };
+    let p = Paragraph { style: Some("Header".into()), keep_next: true, keep_lines: true, page_break_before: true, tabs: vec![TabStop { kind: TabKind::Left, pos: 1 }], inlines: vec![], ..Paragraph::default() };
     let d = doc(vec![Row { cells: vec![cell(vec![p, text_para("x")]), cell(vec![])], cant_split: true }, Row { cells: vec![cell(vec![]), cell(vec![])], cant_split: false }]);
     let x = part(&write(&d).unwrap(), "word/document.xml");
     assert!(x.contains(r#"<w:tr><w:trPr><w:cantSplit/></w:trPr><w:tc>"#), "{x}");

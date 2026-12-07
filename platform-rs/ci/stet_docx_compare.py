@@ -45,7 +45,7 @@ MARGIN = 1440
 TEXT_WIDTH = A4[0] - 2 * MARGIN
 CELL_MARGIN = 108
 # the order of the children of `w:pPr` in the schema (the ones STET's paragraphs use)
-PPR_ORDER = ("pStyle", "keepNext", "keepLines", "pageBreakBefore", "numPr", "tabs", "spacing", "ind", "contextualSpacing", "jc", "outlineLvl", "rPr", "sectPr")
+PPR_ORDER = ("pStyle", "keepNext", "keepLines", "pageBreakBefore", "numPr", "tabs", "bidi", "spacing", "ind", "contextualSpacing", "jc", "outlineLvl", "rPr", "sectPr")
 # run properties that only carry the font of a non-Latin script (Rust) and have no counterpart in Python's runs
 SCRIPT_RPR = frozenset({"rFonts", "lang", "rtl", "bCs", "iCs", "szCs"})
 WORD_HEADING_STYLES = {"Heading1": "Heading", "Heading2": "Heading"}
@@ -185,6 +185,8 @@ def prepare_body(root: El, allow: frozenset[str]) -> El:
         drop_script_fonts(part)
     if "column-widths" in allow:
         drop_widths(part)
+    if pdc.RTL_MARKUP.name in allow:
+        pdc.drop_rtl_markup(part)
     canon_ppr(part)
     return part
 
@@ -201,6 +203,8 @@ def prepare_chrome(root: El, allow: frozenset[str]) -> El:
     if "header-footer-look" in allow:
         return text_only(part)
     drop_script_fonts(part)
+    if pdc.RTL_MARKUP.name in allow:
+        pdc.drop_rtl_markup(part)
     canon_ppr(part)
     return part
 
@@ -335,8 +339,11 @@ def main(argv: list[str]) -> int:
     ap.add_argument("python", type=Path)
     ap.add_argument("--expect-identical", type=int, default=0)
     ap.add_argument("--strict", action="store_true", help="the allow-list off: report every difference")
+    ap.add_argument("--rtl-markup", action="store_true", help="the documents are right-to-left variants: `w:bidi` and `w:bidiVisual` are allowed (and required) on the Rust side; without it any is a difference")
     a = ap.parse_args(argv)
     allow = frozenset() if a.strict else ALLOWANCE_NAMES
+    if a.rtl_markup:
+        allow = allow | {pdc.RTL_MARKUP.name}
     names = sorted(p.stem for p in a.rust.glob("*.docx"))
     identical, failed, not_as_allowed = 0, 0, 0
     white_space_cells = 0
@@ -349,6 +356,8 @@ def main(argv: list[str]) -> int:
             continue
         rust_doc, py_doc = load(a.rust / f"{name}.docx"), load(py)
         diffs, ws = compare(rust_doc, py_doc, allow)
+        if a.rtl_markup and not pdc.has_rtl_markup(rust_doc):
+            diffs.append("no right-to-left markup (`w:bidiVisual` and `w:bidi`) in a document of an `--rtl-markup` run: it is a left-to-right document")
         problems = rust_problems(rust_doc) if allow else []
         if not diffs:
             identical += 1
@@ -370,7 +379,7 @@ def main(argv: list[str]) -> int:
     if allow:
         print(f"look: {len(names) - not_as_allowed} of {len(names)} Rust documents are as the allowances say ({not_as_allowed} are not)")
         print("accepted differences from Python's documents (the allow-list; every other difference is a failure):")
-        for al in ALLOWANCES:
+        for al in (*ALLOWANCES, *((pdc.RTL_MARKUP,) if a.rtl_markup else ())):
             extra = f" ({white_space_cells} cells in {white_space_docs} documents)" if al.name == "source-white-space" else (f" ({len(names)} of {len(names)} documents)" if al.name != "script-fonts" else "")
             print(f"  - {al.name}{extra}: {al.reason}")
     if identical < a.expect_identical:
