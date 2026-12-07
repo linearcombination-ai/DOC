@@ -59,7 +59,7 @@ class Allowance:
     reason: str
 
 
-ALLOWANCES = (
+ALLOWANCES: tuple[Allowance, ...] = (
     Allowance("page-setup", "the page is A4 exactly with DOC's 1 inch margins in both sections (the captain's calls, rounds 6 and 9); Python's is A4 (8.27 x 11.69 in, 3 twips wider and 4 shorter) with 1 inch margins on the words and 0.75 inch on the ruled page"),
     Allowance("column-widths", "the table is the text column of DOC's page and a cell margin each side, not Python's 6.77 inches; its first two columns are equal and the third (status and OK) is 10 % of it, or wider when a header word of its language does not fit 10 % (round 10: 'Status' broke after 'Statu' at 10 %; the width is measured per language, `header_fit`). Widths are not compared; `rust_problems` checks them"),
     Allowance("table-placement", "the table is as wide as its grid, left aligned, its outline one cell margin outside the text column so the cell text starts on the margin like the heading (round 9: flush left); Python centres a table wider than the text column"),
@@ -69,6 +69,9 @@ ALLOWANCES = (
     Allowance("styles", "the styles are DOC's look (Noto Sans 12 pt, 4 pt after) plus Table Grid; Python's are the python-docx template's (Cambria, Heading 1, 10 pt after). The style ids the body uses are compared, not their definitions"),
     Allowance("script-fonts", "a run of non-Latin text names a face Word has for it (`w:rFonts`, `w:lang`, `w:rtl` and the complex-script twins of bold, italic and size); Python names none, and Gujarati and the other scripts showed as empty boxes in Word on Windows"),
     Allowance("source-white-space", "a cell with Python's text but for white space inside it: the `<br/>` breaks and nested paragraphs of the English files that the verse layer does not carry"),
+)
+ALLOWANCES = ALLOWANCES + (
+    Allowance("no-text-line", f"a verse cell with no text holds one quiet line, 9 pt grey italic, \"{pdc.NO_TEXT_LINE}\", in place of Python's empty paragraph; only that exact run is dropped from the Rust side (the paragraph and its properties are compared); a document whose cells all have text has none"),
 )
 ALLOWANCE_NAMES = frozenset(a.name for a in ALLOWANCES)
 
@@ -193,8 +196,18 @@ def prepare_body(root: El, allow: frozenset[str]) -> El:
         drop_widths(part)
     if pdc.RTL_MARKUP.name in allow:
         pdc.drop_rtl_markup(part)
+    if "no-text-line" in allow:
+        drop_no_text_line(part)
     canon_ppr(part)
     return part
+
+
+def drop_no_text_line(part: El) -> None:
+    """The quiet line of a verse cell with no text (exactly `NO_TEXT_LINE`, italic, grey 767676, 9 pt): its runs go, the paragraph stays, as Python's empty one."""
+    for p in (e for e in walk(part) if e.tag == "p"):
+        at = pdc.atoms(p)
+        if len(at) == 1 and at[0][1] == pdc.NO_TEXT_LINE and "<i/>" in at[0][0] and 'val="767676"' in at[0][0] and '<sz val="18"/>' in at[0][0]:
+            p.kids = [k for k in p.kids if k.tag == "pPr"]
 
 
 def drop_widths(part: El) -> None:

@@ -152,7 +152,7 @@ def test_every_look_difference_is_reported_without_the_allow_list_and_none_with_
     assert pdc.compare(rust, py, ALL) == []
     # each allowance is needed: take one away and its difference shows
     # (script-fonts is needed only by a document with a non-Latin run: the Arabic one of the corpus, checked by the comparison itself)
-    assert sorted(pdc.allowances_used(rust, py)) == sorted(ALL - {"script-fonts"})
+    assert sorted(pdc.allowances_used(rust, py)) == sorted(ALL - {"script-fonts", "no-text-line"})
 
 
 def test_the_allow_list_does_not_hide_the_table_or_the_keep_together_properties(tmp_path: Path) -> None:
@@ -254,3 +254,20 @@ def test_rtl_markup_allowance_drops_only_bidi_and_bidi_visual_and_is_off_by_defa
     only_bidi = pdc.load_docx(docx(tmp_path / "d.docx", rust.replace("<w:keepNext/>", "")))
     assert pdc.compare(only_bidi, pdc.load_docx(docx(tmp_path / "e.docx", plain)), rtl) == []
     assert pdc.RTL_MARKUP.name not in pdc.ALLOWANCE_NAMES
+
+
+def test_the_no_text_line_of_an_empty_cell_is_an_allowed_difference_and_nothing_else_is(tmp_path: Path) -> None:
+    ref = '<w:p><w:pPr><w:keepNext/><w:keepLines/></w:pPr><w:r><w:t>Jude 1:3</w:t></w:r></w:p>'
+    ref_last = '<w:p><w:pPr><w:keepLines/></w:pPr><w:r><w:t>Jude 1:3</w:t></w:r></w:p>'
+
+    def line(text: str, color: str = "767676") -> str:
+        return f'<w:p><w:pPr><w:keepLines/></w:pPr><w:r><w:rPr><w:i/><w:color w:val="{color}"/><w:sz w:val="18"/></w:rPr><w:t>{text}</w:t></w:r></w:p>'
+
+    python = docx(tmp_path / "py.docx", table(ref_last))
+    rust = docx(tmp_path / "rs.docx", table(ref + line(pdc.NO_TEXT_LINE)))
+    r, p = pdc.load_docx(rust), pdc.load_docx(python)
+    assert pdc.compare(r, p, pdc.ALLOWANCE_NAMES) == []
+    assert pdc.compare(r, p, frozenset()), "without the allowance the line is a difference"
+    # another sentence, another colour, or text where Python has none: still differences
+    for body in (ref + line("Something else."), ref + line(pdc.NO_TEXT_LINE, "FF0000")):
+        assert pdc.compare(pdc.load_docx(docx(tmp_path / "x.docx", table(body))), p, pdc.ALLOWANCE_NAMES)

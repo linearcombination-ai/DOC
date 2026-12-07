@@ -396,8 +396,10 @@ fn table(job: &StetDocJob, entry: &JobEntry, lay: &Layout) -> w::Table {
         rows.push(w::Row { cells: vec![reference_cell(&p.source_reference, badge.clone(), wa, lay, lay.source), reference_cell(&p.target_reference, badge, wb, lay, lay.target), bold_cell(&job.column_headers[3], wc, Some(Align::Center), lay)], header: false, cant_split: false });
         let checkbox = w::Cell { width: wc, centered: true, paragraphs: vec![w::Paragraph { align: Some(Align::Center), inlines: vec![run("\u{2610}", w::RunProps::default())], ..w::Paragraph::default() }] };
         // a cell with no text holds one quiet line instead of an empty paragraph (only when the job carries the line: a document with text in every cell has none)
+        // (the paragraph keeps the cell's line spacing, so the cell is the one Python's empty cell is but for the line's words)
         let no_text = |text: &Option<String>, has: bool, width: u32| -> Option<w::Cell> {
-            text.as_deref().filter(|_| !has).map(|t| w::Cell { width, centered: false, paragraphs: vec![verse_notice_paragraph(t, lay)] })
+            let spacing = if job.use_increased_line_spacing { Spacing { line: Some((480, LineRule::Auto)), ..Spacing::default() } } else { Spacing::default() };
+            text.as_deref().filter(|_| !has).map(|t| w::Cell { width, centered: false, paragraphs: vec![w::Paragraph { spacing, ..verse_notice_paragraph(t, lay) }] })
         };
         rows.push(w::Row {
             cells: vec![

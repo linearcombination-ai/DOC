@@ -170,7 +170,7 @@ class Allowance:
     reason: str
 
 
-ALLOWANCES = (
+ALLOWANCES: tuple[Allowance, ...] = (
     Allowance("page-setup", "the margins are DOC's (doc-look, Proposed DOC format.docx: 1 inch all round, header and footer 0.5 inch) on an A4 page; Python's Passages page is A4 with 54 pt margins"),
     Allowance("column-widths", "the columns share the usable width of DOC's page (A4 less 2 inches of margins), not Python's (A4 less 108 pt); the proportions (50/50, or one column) are the planner's and are compared"),
     Allowance("body-font-and-size", "the body font and size are DOC's (Noto Sans 12 pt, doc-look); Python's are python-docx's template (Cambria 11 pt)"),
@@ -182,6 +182,11 @@ ALLOWANCES = (
               "Python's run has none of these and shows empty boxes where the default font lacks the script (stage 7)"),
     Allowance("footer-tab-stops", "the footer paragraph has no tab stops of its own: the Footer style's centre and right stops are the page number's and the time's (Python's paragraph "
               "adds a second pair at A4 positions, and the time lands on a centre stop next to the number: the defect fixed in stage 3b); the stops are checked on their own"),
+)
+NO_TEXT_LINE = "No text is available for this passage."
+ALLOWANCES = ALLOWANCES + (
+    Allowance("no-text-line", f"a cell of an available passage with no text carries one quiet line, 9 pt grey italic, \"{NO_TEXT_LINE}\", under its reference (and the reference line is kept with it); "
+              "Python's cell has the reference line only. Only that exact paragraph is dropped from the Rust side (with the `keepNext` of the line above it); a document whose cells all have text has none"),
 )
 ALLOWANCE_NAMES = frozenset(a.name for a in ALLOWANCES)
 
@@ -385,6 +390,25 @@ def drop_page_planned(body: El) -> None:
         e.kids = [k for k in e.kids if not (k.tag in ("trPr", "pPr") and not k.kids and not k.attrs)]
 
 
+def drop_no_text_line(body: El) -> None:
+    """The quiet line of a cell with no text (exactly `NO_TEXT_LINE`, italic, grey 767676, 9 pt) and the `keepNext` it gave the line above it."""
+    for tc in (e for e in walk(body) if e.tag == "tc"):
+        keep: list[El] = []
+        for p in tc.kids:
+            at = atoms(p) if p.tag == "p" else []
+            line = len(at) == 1 and at[0][1] == NO_TEXT_LINE and "<i/>" in at[0][0] and 'val="767676"' in at[0][0] and '<sz val="18"/>' in at[0][0]
+            if line:
+                above = keep[-1] if keep else None
+                ppr = above.find("pPr") if above is not None else None
+                if ppr is not None:
+                    ppr.kids = [k for k in ppr.kids if k.tag != "keepNext"]
+                continue
+            keep.append(p)
+        tc.kids = keep
+    for e in walk(body):
+        e.kids = [k for k in e.kids if not (k.tag == "pPr" and not k.kids and not k.attrs)]
+
+
 def drop_rtl_markup(part: El) -> None:
     """`w:bidi` of paragraphs and `w:bidiVisual` of tables (and the property blocks that were only those)."""
     for e in walk(part):
@@ -431,6 +455,8 @@ def prepare(doc: Doc, allow: frozenset[str], rust_side: bool) -> Prepared:
     if "verse-number-style" in allow and rust_side:
         for part in (body, header, footer):
             verse_style_to_superscript(part)
+    if "no-text-line" in allow and rust_side:
+        drop_no_text_line(body)
     if KEEP_TOGETHER_PAGE.name in allow:
         drop_page_planned(body)
     if "script-fonts" in allow and rust_side:
