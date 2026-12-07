@@ -1,5 +1,5 @@
 #![allow(clippy::unwrap_used, clippy::expect_used, clippy::panic)]
-//! A hand check, not a test: the Translation Notes and Questions of Jude in a language whose verse headings now carry the language's own book name, written as the
+//! A hand check, not a test: the Translation Notes and Questions of Jude in a language whose verse headings and references in the text (`Jude 1:8`, `Rom 12:18`) now carry the language's own book name, written as the
 //! PDF's HTML (the docx's look, through the same `look_body` and `pdf_document_dir` the pipeline calls) and as a docx, for Prince and LibreOffice to draw.
 //!
 //!     cargo run -p doc-jobs --example heading_render -- OUT_DIR
@@ -29,7 +29,7 @@ fn build(lang: &str, direction: &str, usfm_name: Option<&str>, note: &str, quest
     if let Some(n) = usfm_name {
         add("ulb", MemRepo::new().with("51-JUD.usfm", &format!("\\id JUD\n\\h {n}\n\\toc1 {n}\n\\mt {n}\n\\c 1\n\\p\n\\v 1 {note}\n\\v 3 {question}\n")));
     }
-    add("tn", MemRepo::new().with("jud/01/01.md", &format!("# {note}\n\n{note} (Jude 1:8)\n")).with("jud/01/03.md", &format!("# {note}\n\n{note} [Rom 12:18](../../rom/12/17.md)\n")));
+    add("tn", MemRepo::new().with("jud/01/01.md", &format!("# {note}\n\n{note} (Jude 1:8; Matt 5:3, 1 John 3:4). The same in a link: [Rom 12:18](../../rom/12/17.md)\n")).with("jud/01/03.md", &format!("# {note}\n\n{note} [Rom 12:18](../../rom/12/17.md)\n")));
     add("tq", MemRepo::new().with("jud/01/03.md", &format!("# {question}\n\n{question}\n")));
     let raw = json!({"assembly_strategy_kind": "lbo", "document_request_source": "ui", "resource_requests": resources});
     let valid = doc_request::request::validate(&raw).unwrap();

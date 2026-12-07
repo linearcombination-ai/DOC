@@ -67,10 +67,10 @@ fn the_languages_own_usfm_name_is_the_heading_of_tn_and_tq() {
     let h = h4s(&p);
     assert!(h.len() >= 2, "a tn and a tq heading: {h:?} in {p}");
     assert!(h.iter().all(|x| x == "यहूदाह का खत 1:3"), "{h:?}");
-    // the notes' own text and their references stay as the resource wrote them
-    assert!(p.contains("Jude 1:8"), "body text untouched");
-    assert!(p.contains("Rom 12:18"), "link text untouched");
-    assert!(!p.contains("यहूदाह का खत 1:8"));
+    // the reference to the language's own book in the text takes the same name (body_refs.rs); a book it has no name for (Rom) stays as written
+    assert!(!p.contains("Jude 1:8"), "the reference to Jude is localized");
+    assert!(p.contains("यहूदाह का खत 1:8"));
+    assert!(p.contains("Rom 12:18"), "no name for Romans: link text untouched");
 }
 
 #[test]
@@ -102,4 +102,40 @@ fn english_and_a_language_with_no_name_source_stay_english() {
         assert!(h.len() >= 2, "{lang}: {h:?}");
         assert!(h.iter().all(|x| x == "Jude 1:3"), "{lang}: {h:?}");
     }
+}
+
+fn kitchen(lang: &str, book: &str) -> String {
+    let p = doc_model::names::NameProvider::national_name(&doc_canon::KitchenCanon::new(), lang, doc_model::model::BookCode::parse(book).unwrap()).expect("kitchen holds the language");
+    assert!(!p.is_fallback && !p.text.is_empty());
+    p.text
+}
+
+#[test]
+fn ur_deva_references_in_the_notes_text_take_the_shared_names_list_and_link_targets_stay() {
+    let (jude, rom) = (kitchen("ur-deva", "jud"), kitchen("ur-deva", "rom"));
+    assert_ne!((jude.as_str(), rom.as_str()), ("Jude", "Romans"));
+    let p = parts("ur-deva", "ltr", None);
+    // `See Jude 1:8 and [Rom 12:18](../../rom/12/17.md).` in tn and in tq
+    assert!(p.contains(&format!("{jude} 1:8")), "Jude 1:8 became {jude} 1:8");
+    assert!(p.contains(&format!("{rom} 12:18")), "link text Rom 12:18 became {rom} 12:18");
+    assert!(!p.contains("Jude 1:8") && !p.contains(">Rom 12:18<"), "{p}");
+    // the link's target is not text
+    assert!(p.contains("../../rom/12/17.md") || p.contains("rom/12/17"), "link target kept");
+}
+
+#[test]
+fn a_language_with_its_own_usfm_name_uses_it_in_the_text_and_one_without_a_name_keeps_the_text() {
+    let p = parts("qxr", "ltr", Some("यहूदाह का खत"));
+    assert!(p.contains("यहूदाह का खत 1:8") && !p.contains("Jude 1:8"));
+    for (lang, dir) in [("en", "ltr"), ("fa", "rtl"), ("ur", "rtl"), ("qxn", "ltr")] {
+        let p = parts(lang, dir, None);
+        assert!(p.contains("Jude 1:8"), "{lang}: reference stays as written");
+        assert!(p.contains("Rom 12:18"), "{lang}: link text stays as written");
+    }
+}
+
+#[test]
+fn a_right_to_left_name_ending_in_latin_letters_is_fenced_in_the_text_like_in_the_heading() {
+    let p = parts("qxr", "rtl", Some("یہوداہ Jude"));
+    assert!(p.contains("یہوداہ jude\u{200F} 1:8"), "fenced name before the number group in the text: {p}");
 }

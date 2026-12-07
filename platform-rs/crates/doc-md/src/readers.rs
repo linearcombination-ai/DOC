@@ -58,6 +58,11 @@ pub struct ReaderSettings {
     /// by the caller (the language's own USFM name, else the shared names list; already fenced for a
     /// right-to-left language, see [`heading_book_name`]). Empty: every heading is English, as built.
     pub heading_names: BTreeMap<(String, String), String>,
+    /// The language's own name for every book it has one for, by `(lang_code, lower-case book code)`: what the book
+    /// names of the references in the text of TN/TNC/TQ (`Rom 12:18`, `(Jude 1:8)`) become, see [`crate::bookrefs`].
+    /// Prepared by the caller like `heading_names` (fenced for a right-to-left language). Empty: the text is as the
+    /// resource wrote it.
+    pub body_names: BTreeMap<(String, String), String>,
 }
 
 /// The name a verse heading shows for `book` in `lang`: the entry of [`ReaderSettings::heading_names`]
@@ -254,6 +259,22 @@ impl<'a> Ctx<'a> {
         }
     }
 
+    /// The visible text of a note or question with the book names of its references in the language's own names
+    /// (`bookrefs`); English, a language with no names, and everything but the text of a tag are left as they are.
+    fn localized(&self, html: String, lang: &str) -> String {
+        if lang == "en" || lang.starts_with("en-") || self.settings.body_names.is_empty() {
+            return html;
+        }
+        let names: BTreeMap<String, String> = self
+            .settings
+            .body_names
+            .range((lang.to_string(), String::new())..)
+            .take_while(|((l, _), _)| l == lang)
+            .map(|((_, b), n)| (b.clone(), n.clone()))
+            .collect();
+        crate::bookrefs::localize_book_refs(&html, &names)
+    }
+
     /// markdown to HTML; with `xref_links` the TN cross-reference anchors get the shared class,
     /// so one CSS selector (or dropping this one call) switches every link's look or existence.
     fn html(&self, md: &str) -> String {
@@ -325,7 +346,7 @@ fn tn_verses_html(cx: &Ctx<'_>, chapter_dir: &str, lang: &str, book: &str, targe
         let verse_ref = path_stem(&path).to_string();
         let md = cx.read(&path)?;
         let md = transform_ta_and_tn_links(&md, lang, &env)?;
-        let html = cx.html(&md);
+        let html = cx.localized(cx.html(&md), lang);
         let html = sub_heading(&html, "h1", "h5", cx.settings.compat);
         let chapter_num = py_int(path_stem(chapter_dir))?;
         let verse_num = py_int(&verse_ref)?;
@@ -350,7 +371,7 @@ fn tn_chapters(cx: &Ctx<'_>, dir: &str, lang: &str, book: &str, target: bool) ->
         let mut intro_html = String::new();
         if let Some(raw) = intro.filter(|s| !s.is_empty()) {
             let md = cx.intro_markdown(&raw, lang, &tw)?;
-            intro_html = links::remove_pagination_symbols(&cx.html(&md));
+            intro_html = cx.localized(links::remove_pagination_symbols(&cx.html(&md)), lang);
         }
         let verses = tn_verses_html(cx, &chapter_dir, lang, book, target, &tw)?;
         dict_set(&mut chapters, chapter_num, NoteChapter { intro_html, verses });
@@ -368,7 +389,7 @@ fn book_intro(cx: &Ctx<'_>, dir: &str, lang: &str, book: &str) -> Res<String> {
             let tw_dir = cx.tw_resource_dir(lang);
             let tw = cx.translation_words_dict(tw_dir.as_deref());
             let md = cx.intro_markdown(&raw, lang, &tw)?;
-            Ok(cx.html(&md))
+            Ok(cx.localized(cx.html(&md), lang))
         }
         None => Ok(String::new()),
     }
@@ -402,7 +423,7 @@ fn tq_book(cx: &Ctx<'_>, dto: &Dto) -> Res<NoteBook> {
             let verse_ref = clean_numeric_string(path_stem(&path));
             let md = cx.read(&path)?;
             let md = transform_ta_and_tn_links(&md, lang, &env)?;
-            let html = sub_heading(&cx.html(&md), "h1", "h5", cx.settings.compat);
+            let html = sub_heading(&cx.localized(cx.html(&md), lang), "h1", "h5", cx.settings.compat);
             let formatted = format!("<h4>{} {}:{}</h4>\n{}", heading_name(cx, lang, book)?, chapter_num, py_int(&verse_ref)?, html);
             verse_set(&mut verses, verse_ref, formatted);
             // as built: the chapter entry is (re)assigned inside the verse loop, so a

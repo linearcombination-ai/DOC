@@ -4,6 +4,7 @@
 //! Depends on `doc-model` only. Builds for `wasm32-unknown-unknown`.
 
 
+pub mod bookrefs;
 pub mod links;
 pub mod localize;
 pub mod markdown;
@@ -89,6 +90,7 @@ pub fn read_json(input: &str) -> String {
         compat,
         xref_links: parsed.xref_links,
         heading_names: BTreeMap::new(),
+        body_names: BTreeMap::new(),
     };
     let fail = |e: links::PyError| json!({"ok": false, "error": e.to_string()}).to_string();
     let pre = match readers::read_books(&parsed.dtos, &requests, &tree, &settings) {

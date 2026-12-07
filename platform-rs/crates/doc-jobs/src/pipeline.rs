@@ -436,12 +436,14 @@ pub fn parse(p: &Prepared, infos: &[RepoInfo], readers_by_segment: &HashMap<Stri
     // text and links are as the resource wrote them.
     let book_names = header_book_names(&p.valid.resources, usfm_names, &doc_canon::KitchenCanon::new(), &mut findings);
     let heading_names = heading_names_for(&dtos, &book_names);
+    let body_names = body_names_for(&dtos, &book_names, &doc_canon::KitchenCanon::new());
     let settings = ReaderSettings {
         generate_docx,
         show_tn_book_intro: p.valid.options.show_tn_book_intro,
         compat: ReaderCompat::fixed(),
         xref_links: false,
         heading_names,
+        body_names,
     };
     let rb = readers::read_books(&dtos, &reqs, &tree, &settings).map_err(|e| JobError::permanent("resource_unreadable", format!("{e:?}")))?;
     let titles: Vec<TitleDto> = infos
@@ -475,6 +477,37 @@ fn heading_names_for(dtos: &[Dto], book_names: &[(String, String, String)]) -> B
             continue;
         }
         out.insert((d.lang_code.clone(), code), readers::heading_book_name(name, d.lang_direction.is_rtl()));
+    }
+    out
+}
+
+/// The names the references inside the notes' and questions' text are written with (`doc_md::bookrefs`): for each non-English language among the
+/// resources, every book it has a name for: the name `book_names` holds for a book of the request (the language's own scripture, else kitchen), else
+/// kitchen's name for the language. A name equal to the English one, or none, gives no entry (that book's references stay as written); fenced for a
+/// right-to-left language like the headings. English gives nothing.
+fn body_names_for(dtos: &[Dto], book_names: &[(String, String, String)], kitchen: &dyn doc_model::names::NameProvider) -> BTreeMap<(String, String), String> {
+    let mut out = BTreeMap::new();
+    for d in dtos {
+        if d.lang_code == "en" || d.lang_code.starts_with("en-") {
+            continue;
+        }
+        let rtl = d.lang_direction.is_rtl();
+        for (code, english, _) in doc_model::tables::BOOKS {
+            let key = (d.lang_code.clone(), (*code).to_string());
+            if out.contains_key(&key) {
+                continue;
+            }
+            let own = book_names.iter().find(|(l, b, _)| *l == d.lang_code && b == code).map(|(_, _, n)| n.clone());
+            let name = own.filter(|n| !n.trim().is_empty()).or_else(|| {
+                doc_model::model::BookCode::parse(code)
+                    .and_then(|c| kitchen.national_name(&d.lang_code, c))
+                    .filter(|p| !p.is_fallback && !p.text.trim().is_empty())
+                    .map(|p| p.text)
+            });
+            if let Some(n) = name.filter(|n| n != english) {
+                out.insert(key, readers::heading_book_name(&n, rtl));
+            }
+        }
     }
     out
 }
