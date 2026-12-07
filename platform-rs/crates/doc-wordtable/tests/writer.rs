@@ -78,8 +78,23 @@ fn a_row_is_cant_split_and_page_break_and_keep_properties_come_in_schema_order()
 }
 
 #[test]
+fn a_right_to_left_run_property_is_written_once_after_the_style_and_a_fenced_number_stays_one_run() {
+    let rtl = |text: &str| Paragraph { inlines: vec![Inline::Text(text.into(), RunProps { style: Some("Ref".into()), rtl: true, ..RunProps::default() })], ..Paragraph::default() };
+    let d = doc(vec![Row { cells: vec![cell(vec![rtl("\u{200f}2\u{200f}"), rtl("\u{200f}\u{0662}\u{200f}")]), cell(vec![])], cant_split: false }]);
+    let x = part(&write(&d).unwrap(), "word/document.xml");
+    let ascii = "<w:r><w:rPr><w:rStyle w:val=\"Ref\"/><w:rtl/></w:rPr><w:t xml:space=\"preserve\">\u{200f}2\u{200f}</w:t></w:r>";
+    assert!(x.contains(ascii), "digits between two marks: one run, no script row, w:rtl once: {x}");
+    // Arabic-Indic digits: the script's row already has w:rtl (after rFonts, before w:cs and w:lang); it is not written twice, and the fenced number is one run
+    let at = x.find("\u{0662}").unwrap();
+    let run = &x[x[..at].rfind("<w:r>").unwrap()..x[at..].find("</w:r>").unwrap() + at];
+    assert_eq!(run.matches("<w:rtl/>").count(), 1, "{run}");
+    assert!(run.starts_with("<w:r><w:rPr><w:rStyle w:val=\"Ref\"/><w:rFonts") && run.contains("<w:rtl/><w:cs/><w:lang"), "{run}");
+    assert_eq!(x.matches(r#"<w:rStyle w:val="Ref"/>"#).count(), 2, "two numbers, two runs: {x}");
+}
+
+#[test]
 fn run_properties_come_in_schema_order_and_text_is_escaped_and_cleaned() {
-    let props = RunProps { style: Some("Ref".into()), italic: true, color: Some("A9A9A9".into()), size_half_points: Some(20), superscript: true };
+    let props = RunProps { style: Some("Ref".into()), italic: true, color: Some("A9A9A9".into()), size_half_points: Some(20), superscript: true, rtl: false };
     let p = Paragraph { inlines: vec![Inline::Text("a & <b>\u{1}\u{8}c\nd".into(), props.clone()), Inline::Tab(props)], ..Paragraph::default() };
     let d = doc(vec![Row { cells: vec![cell(vec![p]), cell(vec![])], cant_split: false }]);
     let x = part(&write(&d).unwrap(), "word/document.xml");

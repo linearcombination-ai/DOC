@@ -255,6 +255,54 @@ def test_rtl_markup_allowance_drops_only_bidi_and_bidi_visual_and_is_off_by_defa
     assert pdc.compare(only_bidi, pdc.load_docx(docx(tmp_path / "e.docx", plain)), rtl) == []
     assert pdc.RTL_MARKUP.name not in pdc.ALLOWANCE_NAMES
 
+def test_the_rtl_verse_number_allowance_drops_only_w_rtl_and_the_two_marks_of_a_number_run_in_a_bidi_paragraph(tmp_path: Path) -> None:
+    allow = pdc.ALLOWANCE_NAMES | {pdc.RTL_MARKUP.name, pdc.RTL_VERSE_NUMBER.name}
+    mark = "\u200f"
+
+    def cell(ppr: str, num_rpr: str, num: str, after: str = "Alkitab") -> str:
+        return table(f'<w:p><w:pPr><w:keepLines/>{ppr}</w:pPr><w:r>{num_rpr}<w:t>{num}</w:t></w:r><w:r><w:t>{after}</w:t></w:r></w:p>')
+
+    python = cell("", '<w:rPr><w:vertAlign w:val="superscript"/></w:rPr>', "5")
+    style = '<w:rStyle w:val="VerseNumber"/>'
+    rust = cell("<w:bidi/>", f"<w:rPr>{style}<w:rtl/></w:rPr>", f"{mark}5{mark}")
+    py_doc = pdc.load_docx(docx(tmp_path / "py.docx", python))
+
+    def run(name: str, body: str) -> tuple[list[str], list[str]]:
+        d = pdc.load_docx(docx(tmp_path / name, body))
+        return pdc.compare(d, py_doc, allow), [m for part in (d.body, d.header, d.footer) for m in pdc.rtl_verse_number_problems(part)]
+
+    assert run("ok.docx", rust) == ([], []), "exactly the fix: no difference, no problem"
+    assert pdc.rtl_verse_number_problems(pdc.load_docx(docx(tmp_path / "x.docx", python)).body) == [], "Python's own document has none of it"
+    # off by default: without the allowance both the property and the marks are differences (the left-to-right run, the Bible-style compare without the flag)
+    d = pdc.load_docx(docx(tmp_path / "off.docx", rust))
+    assert pdc.compare(d, py_doc, allow - {pdc.RTL_VERSE_NUMBER.name}) != []
+    assert pdc.RTL_VERSE_NUMBER.name not in pdc.ALLOWANCE_NAMES
+    # a number that lost the fix in a bidi paragraph is a problem (the other allowances would have hidden a missing w:rtl)
+    for name, body in {
+        "no_rtl.docx": cell("<w:bidi/>", f"<w:rPr>{style}</w:rPr>", f"{mark}5{mark}"),
+        "no_marks.docx": cell("<w:bidi/>", f"<w:rPr>{style}<w:rtl/></w:rPr>", "5"),
+        "one_mark.docx": cell("<w:bidi/>", f"<w:rPr>{style}<w:rtl/></w:rPr>", f"{mark}5"),
+    }.items():
+        diffs, problems = run(name, body)
+        assert problems, name
+    # the fix in the wrong place: a left-to-right paragraph, a mark in another run, a mark inside the number
+    for name, body in {
+        "ltr_marks.docx": cell("", f"<w:rPr>{style}</w:rPr>", f"{mark}5{mark}"),
+        "ltr_rtl.docx": cell("", f"<w:rPr>{style}<w:rtl/></w:rPr>", "5"),
+        "other_run.docx": cell("<w:bidi/>", f"<w:rPr>{style}<w:rtl/></w:rPr>", f"{mark}5{mark}", f"Alk{mark}itab"),
+        "inside.docx": cell("<w:bidi/>", f"<w:rPr>{style}<w:rtl/></w:rPr>", f"{mark}5{mark}6{mark}"),
+    }.items():
+        diffs, problems = run(name, body)
+        assert diffs or problems, name
+        assert problems or "ltr" in name, name
+    # nothing else is loosened: another run property, other text, or a different number are still differences
+    for name, body in {
+        "bold.docx": cell("<w:bidi/>", f"<w:rPr>{style}<w:b/><w:rtl/></w:rPr>", f"{mark}5{mark}"),
+        "number.docx": cell("<w:bidi/>", f"<w:rPr>{style}<w:rtl/></w:rPr>", f"{mark}6{mark}"),
+        "text.docx": cell("<w:bidi/>", f"<w:rPr>{style}<w:rtl/></w:rPr>", f"{mark}5{mark}", "Alkitabs"),
+    }.items():
+        assert run(name, body)[0] != [], name
+
 
 def test_the_no_text_line_of_an_empty_cell_is_an_allowed_difference_and_nothing_else_is(tmp_path: Path) -> None:
     ref = '<w:p><w:pPr><w:keepNext/><w:keepLines/></w:pPr><w:r><w:t>Jude 1:3</w:t></w:r></w:p>'

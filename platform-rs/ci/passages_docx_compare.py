@@ -213,6 +213,19 @@ RTL_MARKUP = Allowance(
     "neither); only in a run started with `--rtl-markup`, and only if the document has the markup",
 )
 
+# The verse number of a right-to-left column is written by the Rust side with `w:rtl` on its run (right after the VerseNumber style) and a right-to-left mark (U+200F) on each side
+# of its text, so that Word 2013 puts it on the right side of a Latin word that begins the verse (the Bible's Word body does the same); Python writes neither. Exactly that, and
+# only in a run started with `--rtl-markup`: in a paragraph with `w:bidi`, in a run of the VerseNumber style, the run's own `w:rtl` and the marks at the two ends of its text
+# are dropped from the Rust side before comparing. `rtl_verse_number_problems` fails a bidi paragraph's number run that lacks either, and any such property or mark anywhere else
+# (a left-to-right paragraph, another style, a mark inside the text), in every run, so the allowance cannot hide a number that is missing its fix or a fix in the wrong place.
+RTL_VERSE_NUMBER = Allowance(
+    "rtl-verse-number",
+    "the run of a verse number in a `w:bidi` paragraph (a right-to-left column) has `w:rtl` after the VerseNumber style and a right-to-left mark U+200F before and after its text, "
+    "so Word 2013 puts the number on the right side of a Latin word that begins the verse (Python writes neither); only in a run started with `--rtl-markup`, and only in "
+    "VerseNumber runs of `w:bidi` paragraphs: a number there without them, or either of them anywhere else, is a failure",
+)
+RLM = "\u200f"
+
 
 @dataclass
 class Look:
@@ -367,6 +380,61 @@ def drop_script_fonts(part: El) -> None:
         run.kids = [k for k in run.kids if not (k.tag == "rPr" and not k.kids and not k.attrs)]
 
 
+def is_verse_run(run: El) -> bool:
+    rpr = run.find("rPr")
+    return rpr is not None and any(k.tag == "rStyle" and k.attrs.get("val") == "VerseNumber" for k in rpr.kids)
+
+
+def run_text(run: El) -> str:
+    return "".join(k.text for k in run.kids if k.tag == "t")
+
+
+def is_bidi(p: El) -> bool:
+    ppr = p.find("pPr")
+    return ppr is not None and any(k.tag == "bidi" for k in ppr.kids)
+
+
+def drop_rtl_verse_number(part: El) -> None:
+    """The `w:rtl` of the verse-number run and the marks around its text, in a `w:bidi` paragraph, only where both are there (`rtl_verse_number_problems` fails the rest)."""
+    for p in (e for e in walk(part) if e.tag == "p" and is_bidi(e)):
+        for run in (k for k in p.kids if k.tag == "r" and is_verse_run(k)):
+            text = run_text(run)
+            rpr = run.find("rPr")
+            if rpr is None or not any(k.tag == "rtl" for k in rpr.kids) or not (len(text) > 2 and text.startswith(RLM) and text.endswith(RLM)):
+                continue
+            first = True
+            for t in (k for k in run.kids if k.tag == "t"):
+                if first:
+                    t.text = t.text.removeprefix(RLM)
+                    first = False
+            last = [k for k in run.kids if k.tag == "t"][-1]
+            last.text = last.text.removesuffix(RLM)
+            rpr.kids = [k for k in rpr.kids if k.tag != "rtl"]
+
+
+def rtl_verse_number_problems(part: El) -> list[str]:
+    """What the `rtl-verse-number` allowance does not cover: a verse-number run of a `w:bidi` paragraph without `w:rtl` or without its two marks, a verse-number run of any other
+    paragraph with the marks (or with `w:rtl` and no script of its own), and a mark in any other run or inside the text of a number run."""
+    out: list[str] = []
+    for p in (e for e in walk(part) if e.tag == "p"):
+        bidi = is_bidi(p)
+        for run in (k for k in p.kids if k.tag == "r"):
+            text = run_text(run)
+            rpr = run.find("rPr")
+            has_rtl = rpr is not None and any(k.tag == "rtl" for k in rpr.kids)
+            if is_verse_run(run):
+                fenced = len(text) > 2 and text.startswith(RLM) and text.endswith(RLM)
+                if bidi and not (has_rtl and fenced):
+                    out.append(f"the number {text!r} of a right-to-left paragraph lacks " + ("w:rtl" if not has_rtl else "") + (" and " if not has_rtl and not fenced else "") + ("its two marks (U+200F)" if not fenced else ""))
+                elif not bidi and (RLM in text or (has_rtl and not any(k.tag == "rFonts" for k in rpr.kids))):
+                    out.append(f"the number {text!r} of a left-to-right paragraph has w:rtl or a mark (U+200F)")
+                elif bidi and RLM in text[1:-1]:
+                    out.append(f"the number {text!r} has a mark inside its text")
+            elif RLM in text:
+                out.append(f"a mark (U+200F) in a run that is not a verse number: {text[:40]!r}")
+    return out
+
+
 def drop_footer_tabs(footer: El) -> None:
     for p in (e for e in walk(footer) if e.tag == "p"):
         for ppr in (k for k in p.kids if k.tag == "pPr"):
@@ -452,6 +520,9 @@ def prepare(doc: Doc, allow: frozenset[str], rust_side: bool) -> Prepared:
         drop_page_setup(body)
     if "column-widths" in allow:
         widths_to_proportions(body)
+    if RTL_VERSE_NUMBER.name in allow and rust_side:
+        for part in (body, header, footer):
+            drop_rtl_verse_number(part)
     if "verse-number-style" in allow and rust_side:
         for part in (body, header, footer):
             verse_style_to_superscript(part)
@@ -623,7 +694,11 @@ def main(argv: list[str]) -> int:
         doc_allow = allow | {KEEP_TOGETHER_PAGE.name} if allow and name in PAGE_PLANNED else allow
         if a.rtl_markup:
             doc_allow = doc_allow | {RTL_MARKUP.name}
+        if a.rtl_markup:
+            doc_allow = doc_allow | {RTL_VERSE_NUMBER.name}
         diffs = compare(rust_doc, py_doc, doc_allow)
+        if allow:
+            diffs += [f"{part}: {m}" for part, el in (("body", rust_doc.body), ("header", rust_doc.header), ("footer", rust_doc.footer)) for m in rtl_verse_number_problems(el)]
         if a.rtl_markup and not has_rtl_markup(rust_doc):
             diffs.append("no right-to-left markup (`w:bidiVisual` and `w:bidi`) in a document of an `--rtl-markup` run: it is a left-to-right document")
         problems = rust_look_problems(rust_doc, look) if allow else []
@@ -649,7 +724,7 @@ def main(argv: list[str]) -> int:
     if allow:
         print(f"look: {len(names) - look_failed} of {len(names)} Rust documents have DOC's look and the footer on its two stops ({look_failed} do not)")
         print("expected look differences from Python's documents (the allow-list; every other difference is a failure):")
-        for al in (*ALLOWANCES, KEEP_TOGETHER_PAGE, *((RTL_MARKUP,) if a.rtl_markup else ())):
+        for al in (*ALLOWANCES, KEEP_TOGETHER_PAGE, *((RTL_MARKUP, RTL_VERSE_NUMBER) if a.rtl_markup else ())):
             print(f"  - {al.name} ({used.get(al.name, 0)} of {len(names)} documents differ here): {al.reason}")
         if python_tabs:
             print(f"Python's footer tab stops, for the record: {python_tabs} (Rust's: centre {look.usable // 2}, right {look.usable})")

@@ -1,5 +1,5 @@
 //! Serialisation of paragraphs, runs, cells, rows and the table. Property order follows the WordprocessingML schema (a reader may refuse another order):
-//! `pPr`: pStyle, keepNext, keepLines, pageBreakBefore, tabs, bidi; `rPr`: rStyle, i, color, sz, vertAlign; `tblPr`: bidiVisual, tblW, tblLayout, tblLook.
+//! `pPr`: pStyle, keepNext, keepLines, pageBreakBefore, tabs, bidi; `rPr`: rStyle, i, color, sz, vertAlign, rtl; `tblPr`: bidiVisual, tblW, tblLayout, tblLook.
 
 use doc_docx::base::{escape, escape_attr};
 
@@ -41,6 +41,9 @@ fn rpr(p: &RunProps, script: Option<&ScriptInfo>) -> String {
     }
     if p.superscript {
         s += r#"<w:vertAlign w:val="superscript"/>"#;
+    }
+    if p.rtl && !script.is_some_and(script::is_rtl) {
+        s += "<w:rtl/>";
     }
     if let Some(sc) = script {
         s += &script::tail(sc);

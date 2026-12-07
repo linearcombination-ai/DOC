@@ -97,6 +97,54 @@ fn a_catalog_direction_alone_makes_a_column_right_to_left_without_a_language_tag
 
 /// Sample documents for a person to open in Word (`DOC_PASSAGES_RTL_SAMPLES_OUT`, kept by CI; else a temporary directory): an Arabic first language with an English second
 /// (the table is bidi visual), and an English first with a Persian second. The text is a sentence in the code, not a translation of anything.
+/// The verse-number runs of a document part: `(the paragraph is w:bidi, the run's w:rPr children by name, the run's text)`.
+fn verse_number_runs(xml: &str) -> Vec<(bool, Vec<String>, String)> {
+    const W: &str = "http://schemas.openxmlformats.org/wordprocessingml/2006/main";
+    let doc = roxmltree::Document::parse(xml).unwrap();
+    let is = |n: roxmltree::Node, name: &str| n.is_element() && n.tag_name().name() == name && n.tag_name().namespace() == Some(W);
+    let mut out = Vec::new();
+    for r in doc.descendants().filter(|n| is(*n, "r")) {
+        let Some(rpr) = r.children().find(|n| is(*n, "rPr")) else { continue };
+        if !rpr.children().any(|k| is(k, "rStyle") && k.attribute((W, "val")) == Some("VerseNumber")) {
+            continue;
+        }
+        let bidi = r.parent().and_then(|p| p.children().find(|n| is(*n, "pPr"))).is_some_and(|ppr| ppr.children().any(|k| is(k, "bidi")));
+        let kids = rpr.children().filter(|k| k.is_element()).map(|k| k.tag_name().name().to_string()).collect();
+        let text = r.children().filter(|n| is(*n, "t")).filter_map(|n| n.text()).collect::<String>();
+        out.push((bidi, kids, text));
+    }
+    out
+}
+
+#[test]
+fn a_verse_number_of_a_right_to_left_column_is_itself_right_to_left_and_fenced_and_that_of_a_left_to_right_column_is_unchanged() {
+    // Arabic first (its cell is w:bidi), English second; the Arabic verse starts with Latin letters, the shape Word 2013 got wrong
+    let latin_start = JobParagraph { runs: vec![Run::Marker("5".into()), Run::Text("Alkitab ".into()), Run::Text(SENTENCE.into())] };
+    let rows = [passage("Ref 1", vec![JobParagraph { runs: vec![Run::Text("USFM.".into()), Run::Marker("2".into()), Run::Text("Alkitab ".into()), Run::Text(SENTENCE.into())] }, latin_start])];
+    let j = PassagesDocJob { rtl: rtl_layout("arb", &[("arb", false), ("en", false)]), ..job(&rows, &[passage("Ref 2", verse(1))]) };
+    let xml = part(&passages_docx(&j).unwrap(), "word/document.xml");
+    let runs = verse_number_runs(&xml);
+    let (bidi, plain): (Vec<_>, Vec<_>) = runs.iter().partition(|r| r.0);
+    assert_eq!(bidi.len(), 2, "the Arabic cell's two numbers: {xml}");
+    for (_, kids, text) in &bidi {
+        assert_eq!(kids, &["rStyle", "rtl"], "w:rtl right after the style (the superscript is the style's), once: {xml}");
+        assert!(text.starts_with('\u{200f}') && text.ends_with('\u{200f}') && text.chars().count() == 3, "{text:?}");
+    }
+    assert_eq!(bidi.iter().map(|r| r.2.trim_matches('\u{200f}')).collect::<Vec<_>>(), ["2", "5"]);
+    assert_eq!(plain.len(), 1, "the English cell's number");
+    assert_eq!((plain[0].1.as_slice(), plain[0].2.as_str()), (&["rStyle".to_string()][..], "1"), "left to right: as before, no w:rtl, no mark");
+    assert!(!xml.contains("<w:rtl/><w:rtl/>"));
+    // a job none of whose columns is right to left writes no w:rtl and no mark on a number
+    let ltr = job(&[passage("Ref 1", verse(1))], &[passage("Ref 2", verse(2))]);
+    let x = part(&passages_docx(&ltr).unwrap(), "word/document.xml");
+    assert!(!x.contains('\u{200f}') && verse_number_runs(&x).iter().all(|r| !r.0 && r.1 == ["rStyle"]), "{x}");
+    // an English-first job with an Urdu second column: the number of the right column only
+    let en_ur = PassagesDocJob { rtl: rtl_layout("en", &[("en", false), ("ur", false)]), ..job(&[passage("Ref 1", verse(1))], &rows) };
+    let runs = verse_number_runs(&part(&passages_docx(&en_ur).unwrap(), "word/document.xml"));
+    assert_eq!(runs.iter().filter(|r| r.0 && r.1.contains(&"rtl".to_string())).count(), 2);
+    assert!(runs.iter().filter(|r| !r.0).all(|r| !r.1.contains(&"rtl".to_string()) && !r.2.contains('\u{200f}')));
+}
+
 #[test]
 fn right_to_left_sample_documents_are_written_well_formed() {
     let dir = match std::env::var("DOC_PASSAGES_RTL_SAMPLES_OUT") {

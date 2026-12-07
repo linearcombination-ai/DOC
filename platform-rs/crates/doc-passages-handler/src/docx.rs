@@ -111,7 +111,11 @@ fn run_props(f: impl FnOnce(&mut RunProps)) -> RunProps {
 
 /// The runs of one cell paragraph. A verse number is a run of DOC's `VerseNumber` character style (superscript; Python's `html4docx` wrote a direct superscript); the text before a marker ends in a space so
 /// the number does not stick to the word before it, as the spaces in DOC's HTML make it; the bridge note is quiet (grey, 9 pt, upright).
-fn inlines(p: &JobParagraph) -> Vec<Inline> {
+///
+/// In a right-to-left column (`rtl`, the condition that sets the paragraph's `w:bidi`) a verse number is also itself right to left (`w:rtl` after the style) and fenced with a
+/// right-to-left mark on each side, as the Bible's Word body writes it: Word 2013 on Windows put the number on the wrong side of a Latin word that begins the verse when the run had
+/// neither. A left-to-right column's number is written as before.
+fn inlines(p: &JobParagraph, rtl: bool) -> Vec<Inline> {
     let mut out: Vec<Inline> = Vec::new();
     for r in &p.runs {
         match r {
@@ -121,7 +125,12 @@ fn inlines(p: &JobParagraph) -> Vec<Inline> {
                         prev.push(' ');
                     }
                 }
-                out.push(Inline::Text(t.clone(), run_props(|p| p.style = Some(VERSE_NUMBER.to_string()))));
+                let rtl = rtl && !t.trim().is_empty();
+                let text = if rtl { doc_wordtable::fence_verse_number(t) } else { t.clone() };
+                out.push(Inline::Text(text, run_props(|p| {
+                    p.style = Some(VERSE_NUMBER.to_string());
+                    p.rtl = rtl;
+                })));
             }
             Run::Text(t) => out.push(Inline::Text(t.clone(), RunProps::default())),
             Run::Note(t) => out.push(Inline::Text(t.clone(), run_props(|p| {
@@ -143,7 +152,7 @@ fn content_cell(c: &JobCell, width: u32, page_break_before: bool, lay: &Layout, 
         paras.push(no_text_paragraph(note, col, lay));
     }
     for p in &c.paragraphs {
-        paras.push(lay.content(col, Paragraph { inlines: inlines(p), ..Paragraph::default() }));
+        paras.push(lay.content(col, Paragraph { inlines: inlines(p, col.rtl), ..Paragraph::default() }));
     }
     let last = paras.len() - 1;
     for (i, p) in paras.iter_mut().enumerate().skip(1) {

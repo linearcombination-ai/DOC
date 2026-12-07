@@ -12,6 +12,8 @@ pub use doc_docx::script;
 pub mod stet;
 
 pub use model::*;
+/// A verse number fenced with a right-to-left mark on each side, as the Bible's Word writer does it (`doc-look`).
+pub use doc_look::html::fence_verse_number;
 
 /// The visible bridge note of STET and Passages ("Text of the bridge 19-20.") is quiet (round 12: bold and italic 9 pt was too heavy in a cell): upright, not bold, a
 /// mid grey that still reads on white (`767676`, contrast 4.5:1; DOC's `UnavailableReference` grey `C8C8C8` is too light for text that must be read) and 9 pt (body 12 pt).

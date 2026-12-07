@@ -15,6 +15,9 @@ pub struct RunProps {
     pub size_half_points: Option<u32>,
     /// `w:vertAlign` superscript (a verse number).
     pub superscript: bool,
+    /// `w:rtl`: the run is itself right to left (a verse number in a right-to-left column: Word 2013 lays a run out by its own direction). Written after `w:vertAlign`; not
+    /// written twice when the run's script row already has it.
+    pub rtl: bool,
 }
 
 #[derive(Clone, Debug, PartialEq, Eq)]
