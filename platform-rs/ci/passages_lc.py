@@ -55,6 +55,11 @@ EXPECTED_DOC_DIFFERENT: dict[str, tuple[str, str | None]] = {
         "the two languages' passages are listed in different orders; Python pairs them by position (as built), the Rust job by the identity of the reference (register P1)",
         None,
     ),
+    "f8_rtl": (
+        "the request has a right-to-left language: the Rust document writes the right-to-left markup (`w:bidiVisual` on the table when the first column reads right to left, `w:bidi` on the paragraphs of a "
+        "right-to-left column, B3); Python's has none. Only that markup may differ (every other property of the document is compared as for the others)",
+        r"<bidi(Visual)?/>",
+    ),
     "f7_nt_survey": (
         "the verse text is cut into paragraphs elsewhere than html4docx does it in some cells (the verse-corpus job measures it: the text is equal, 8 of 175 cells cut elsewhere), "
         "and a row's keep-together flag follows its paragraphs; only a keepLines against keepNext difference is accepted here (and, by passages_docx_compare.py's "
