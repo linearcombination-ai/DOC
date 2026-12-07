@@ -84,6 +84,12 @@ class Doc:
     fonts: El | None
 
 
+def has_rtl_markup(doc: Doc) -> bool:
+    """Whether the document has a right-to-left table (`w:bidiVisual`) and a right-to-left paragraph (`w:bidi`) in its body."""
+    tags = {e.tag for e in pdc.walk(doc.body)}
+    return "bidiVisual" in tags and "bidi" in tags
+
+
 def load(path: Path) -> Doc:
     z = zipfile.ZipFile(path)
 
@@ -356,7 +362,7 @@ def main(argv: list[str]) -> int:
             continue
         rust_doc, py_doc = load(a.rust / f"{name}.docx"), load(py)
         diffs, ws = compare(rust_doc, py_doc, allow)
-        if a.rtl_markup and not pdc.has_rtl_markup(rust_doc):
+        if a.rtl_markup and not has_rtl_markup(rust_doc):
             diffs.append("no right-to-left markup (`w:bidiVisual` and `w:bidi`) in a document of an `--rtl-markup` run: it is a left-to-right document")
         problems = rust_problems(rust_doc) if allow else []
         if not diffs:

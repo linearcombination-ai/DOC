@@ -10,6 +10,7 @@ from pathlib import Path
 
 HERE = Path(__file__).resolve().parent
 sys.path.insert(0, str(HERE.parent.parent / "ci"))
+import passages_docx_compare as pdc  # noqa: E402
 import stet_docx_compare as sdc  # noqa: E402
 
 NS = 'xmlns:w="http://schemas.openxmlformats.org/wordprocessingml/2006/main" xmlns:r="http://schemas.openxmlformats.org/officeDocument/2006/relationships"'
@@ -126,13 +127,13 @@ def test_a_wider_status_column_is_allowed_and_unequal_reference_columns_are_not(
 
 
 def test_rtl_markup_is_a_difference_unless_the_rtl_allowance_is_on_and_then_only_it_is_allowed(tmp_path: Path) -> None:
-    rtl = sdc.ALLOWANCE_NAMES | {sdc.pdc.RTL_MARKUP.name}
+    rtl = sdc.ALLOWANCE_NAMES | {pdc.RTL_MARKUP.name}
     rust = rust_body("a").replace('<w:tblStyle w:val="TableGrid"/>', '<w:tblStyle w:val="TableGrid"/><w:bidiVisual/>').replace(
         '<w:p><w:r><w:t xml:space="preserve">a</w:t></w:r></w:p>', '<w:p><w:pPr><w:bidi/></w:pPr><w:r><w:t xml:space="preserve">a</w:t></w:r></w:p>'
     )
     a = sdc.load(make(tmp_path / "rust.docx", rust, RUST_HEADER.replace("<w:tabs>", "<w:bidi/><w:tabs>"), RUST_FOOTER, RUST_STYLES))
     b = sdc.load(make(tmp_path / "python.docx", py_body("a"), PY_HEADER, PY_FOOTER, PY_STYLES))
-    assert sdc.pdc.has_rtl_markup(a) and not sdc.pdc.has_rtl_markup(b)
+    assert sdc.has_rtl_markup(a) and not sdc.has_rtl_markup(b)
     assert sdc.compare(a, b, sdc.ALLOWANCE_NAMES)[0] != [], "the left-to-right run: any bidi markup is a difference"
     assert sdc.compare(a, b, rtl)[0] == []
     # a different word is still found with the allowance on
