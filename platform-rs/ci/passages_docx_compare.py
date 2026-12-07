@@ -400,15 +400,11 @@ def drop_rtl_verse_number(part: El) -> None:
         for run in (k for k in p.kids if k.tag == "r" and is_verse_run(k)):
             text = run_text(run)
             rpr = run.find("rPr")
-            if rpr is None or not any(k.tag == "rtl" for k in rpr.kids) or not (len(text) > 2 and text.startswith(RLM) and text.endswith(RLM)):
+            ts = [k for k in run.kids if k.tag == "t"]
+            if rpr is None or not ts or not any(k.tag == "rtl" for k in rpr.kids) or not (len(text) > 2 and text.startswith(RLM) and text.endswith(RLM)):
                 continue
-            first = True
-            for t in (k for k in run.kids if k.tag == "t"):
-                if first:
-                    t.text = t.text.removeprefix(RLM)
-                    first = False
-            last = [k for k in run.kids if k.tag == "t"][-1]
-            last.text = last.text.removesuffix(RLM)
+            ts[0].text = ts[0].text.removeprefix(RLM)
+            ts[-1].text = ts[-1].text.removesuffix(RLM)
             rpr.kids = [k for k in rpr.kids if k.tag != "rtl"]
 
 
@@ -426,7 +422,7 @@ def rtl_verse_number_problems(part: El) -> list[str]:
                 fenced = len(text) > 2 and text.startswith(RLM) and text.endswith(RLM)
                 if bidi and not (has_rtl and fenced):
                     out.append(f"the number {text!r} of a right-to-left paragraph lacks " + ("w:rtl" if not has_rtl else "") + (" and " if not has_rtl and not fenced else "") + ("its two marks (U+200F)" if not fenced else ""))
-                elif not bidi and (RLM in text or (has_rtl and not any(k.tag == "rFonts" for k in rpr.kids))):
+                elif not bidi and (RLM in text or (rpr is not None and has_rtl and not any(k.tag == "rFonts" for k in rpr.kids))):
                     out.append(f"the number {text!r} of a left-to-right paragraph has w:rtl or a mark (U+200F)")
                 elif bidi and RLM in text[1:-1]:
                     out.append(f"the number {text!r} has a mark inside its text")
