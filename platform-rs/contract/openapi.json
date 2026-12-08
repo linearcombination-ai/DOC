@@ -999,18 +999,6 @@
               "null"
             ]
           },
-          "use_two_column_layout_for_tn_notes": {
-            "type": [
-              "boolean",
-              "null"
-            ]
-          },
-          "use_two_column_layout_for_tq_notes": {
-            "type": [
-              "boolean",
-              "null"
-            ]
-          },
           "show_tn_book_intro": {
             "type": [
               "boolean",

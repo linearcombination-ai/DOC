@@ -80,8 +80,8 @@ def request(shape: int, docx: bool, bits: int) -> Json:
     name, strategy, layout, resources, extra = SHAPES[shape]
     body: Json = {
         "assembly_strategy_kind": strategy, "document_request_source": "ui", "generate_docx": docx, "generate_pdf": False,
-        "use_two_column_layout_for_tq_notes": bool(bits & 1), "use_chapter_labels": bool(bits & 2), "show_tn_book_intro": not bits & 4,
-        "use_two_column_layout_for_tn_notes": bool(bits & 8), "show_bc_book_intro": not bits & 16, "show_tn_chapter_intro": not bits & 32,
+        "show_bc_chapter_commentary": not bits & 1, "use_chapter_labels": bool(bits & 2), "show_tn_book_intro": not bits & 4,
+        "use_prince": bool(bits & 8), "show_bc_book_intro": not bits & 16, "show_tn_chapter_intro": not bits & 32,
         "resource_requests": resources,
     }
     if layout:
@@ -371,7 +371,7 @@ def real(a: argparse.Namespace) -> int:
     html_body["generate_docx"] = False
     res["html_after_cold"] = dict(zip(("state", "seconds", "detail", "coalesced"), run_job(stack.bases[0], html_body, False, timeout=300)))
     body2 = dict(body)
-    body2["use_two_column_layout_for_tq_notes"] = True
+    body2["show_bc_chapter_commentary"] = False
     res["warm_distinct_key"] = dict(zip(("state", "seconds", "detail", "coalesced"), run_job(stack.bases[0], body2, True, timeout=300)))
     res["cache_hit"] = dict(zip(("state", "seconds", "detail", "coalesced"), run_job(stack.bases[0], body, True, timeout=300)))
     res["total_s"] = time.perf_counter() - t0

@@ -776,7 +776,7 @@ pub fn insert_verse_notices(parts: &mut Value, notices: &[String]) {
     }
     let content: String = notices.iter().map(|n| format!("<p class=\"{}\">{}</p>", doc_look::html::VERSE_NOTICE_CLASS, html::escape_html(n))).collect();
     let at = list.len().min(1);
-    list.insert(at, json!({"content": content, "is_rtl": false, "contained_in_two_column_section": false, "add_page_break": false}));
+    list.insert(at, json!({"content": content, "is_rtl": false, "add_page_break": false}));
 }
 
 /// The findings file's record that the notices were shown: one info finding per language (a DOC document has no cells to count; the reasons are the findings

@@ -52,7 +52,7 @@ def main(argv: list[str]) -> int:
     identical = text_equal = 0
     for i, (a, b) in enumerate(zip(ours, oracle)):
         ca, cb = a["content"], b["content"]
-        flags_a = {k: a.get(k) for k in ("add_page_break", "contained_in_two_column_section", "is_rtl")}
+        flags_a = {k: a.get(k) for k in ("add_page_break", "is_rtl")}
         flags_b = {k: b.get(k) for k in flags_a}
         if flags_a != flags_b:
             problems.append(f"part {i}: flags differ {flags_a} vs {flags_b}")

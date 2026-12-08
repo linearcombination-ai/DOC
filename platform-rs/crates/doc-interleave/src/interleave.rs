@@ -31,8 +31,6 @@ pub struct BugCompat {
     pub first_book_direction: bool,
     /// D8b: `blo`/`bvo` iterate chapters `1..BOOK_CHAPTERS[book]` only.
     pub static_chapter_table: bool,
-    /// D17: `blo` wraps TQ in two columns using the *TN* flag.
-    pub blo_tq_uses_tn_two_column_flag: bool,
     /// D18: `blo` book intros for Bible Commentary are not heading-demoted and lose `is_rtl`.
     pub blo_bc_intro_quirk: bool,
     /// D31 (P3): the Translation Words matcher uses Python's `\b` (splits inside Khmer, Sinhala
@@ -50,7 +48,6 @@ impl BugCompat {
             notes_missing_chapter_error: true,
             first_book_direction: true,
             static_chapter_table: true,
-            blo_tq_uses_tn_two_column_flag: true,
             blo_bc_intro_quirk: true,
             tw_python_word_boundary: true,
         }
@@ -64,7 +61,6 @@ impl BugCompat {
             notes_missing_chapter_error: false,
             first_book_direction: false,
             static_chapter_table: false,
-            blo_tq_uses_tn_two_column_flag: false,
             blo_bc_intro_quirk: false,
             tw_python_word_boundary: false,
         }
@@ -268,21 +264,12 @@ impl<'a> Ctx<'a> {
 
     /// `tn_chapter_verses` / `tq_chapter_verses` / `tnc_chapter_verses`: all verse
     /// fragments of the chapter in one div; empty string when the chapter is absent.
-    fn notes_div(book: Option<&NoteBook>, n: u32, two_col: bool, tnc_style: bool) -> String {
+    fn notes_div(book: Option<&NoteBook>, n: u32) -> String {
         let Some(chapter) = book.and_then(|b| b.chapters.get(n)) else {
             return String::new();
         };
         let joined: String = chapter.verses.iter().map(|v| v.html.as_str()).collect();
-        let style = if two_col {
-            if tnc_style {
-                "<div style='column-count: 2; padding-top: 2px; padding-bottom: 4px;'>"
-            } else {
-                "<div style='column-count: 2;'>"
-            }
-        } else {
-            "<div>"
-        };
-        format!("{style}{joined}</div>")
+        format!("<div>{joined}</div>")
     }
 
     fn book_intros(
@@ -418,12 +405,12 @@ impl<'a> Ctx<'a> {
         }
     }
 
-    fn notes_parts(&self, book: Option<&NoteBook>, n: u32, rtl: bool, two_col: bool, tnc_style: bool) -> Vec<Part> {
-        let div = Self::notes_div(book, n, two_col, tnc_style);
+    fn notes_parts(&self, book: Option<&NoteBook>, n: u32, rtl: bool) -> Vec<Part> {
+        let div = Self::notes_div(book, n);
         match (div.is_empty(), book) {
             (false, Some(book)) => vec![
                 Part::resource_heading(h1(&book.resource_type_name), &book.resource_type, &book.resource_type_name, rtl),
-                Part::new(div, rtl).two_col(two_col),
+                Part::new(div, rtl),
                 self.hr_trick(),
             ],
             _ => Vec::new(),
@@ -438,13 +425,11 @@ impl<'a> Ctx<'a> {
         bc: Option<&BcBook>,
         n: u32,
         rtl: bool,
-        tn2c: bool,
-        tq2c: bool,
     ) -> Vec<Part> {
         let mut parts = self.commentary_parts(bc, n, rtl);
-        parts.extend(self.notes_parts(tn, n, rtl, tn2c, false));
-        parts.extend(self.notes_parts(tnc, n, rtl, tn2c, true));
-        parts.extend(self.notes_parts(tq, n, rtl, tq2c, false));
+        parts.extend(self.notes_parts(tn, n, rtl));
+        parts.extend(self.notes_parts(tnc, n, rtl));
+        parts.extend(self.notes_parts(tq, n, rtl));
         parts
     }
 
@@ -624,7 +609,7 @@ fn usfm_by_book(ctx: &mut Ctx, lb: &LangBook, usfm: &UsfmBook) -> Res<Vec<Part>>
         let n = *n;
         parts.extend(ctx.chapter_intros(lb.tn, lb.tnc, n, rtl, o.show_tn_chapter_intro));
         parts.extend(ctx.usfm_and_tw(usfm, chapter, lb.tw, rtl));
-        parts.extend(ctx.non_usfm_chapter(lb.tn, lb.tnc, lb.tq, lb.bc, n, rtl, o.use_two_column_layout_for_tn_notes, o.use_two_column_layout_for_tq_notes));
+        parts.extend(ctx.non_usfm_chapter(lb.tn, lb.tnc, lb.tq, lb.bc, n, rtl));
         if let Some(s) = lb.usfm2 {
             if let Some(c2) = s.chapters.get(n) {
                 parts.extend(ctx.usfm_and_tw(s, c2, lb.tw, rtl));
@@ -684,19 +669,18 @@ fn tn_by_book(ctx: &mut Ctx, lb: &LangBook) -> Vec<Part> {
     let mut parts = ctx.book_intros(Some(tn), lb.tnc, lb.bc, rtl, o.show_tn_book_intro, o.show_bc_book_intro);
     for n in tn.chapters.numbers() {
         parts.extend(ctx.chapter_intros(Some(tn), lb.tnc, n, rtl, o.show_tn_chapter_intro));
-        parts.extend(ctx.non_usfm_chapter(Some(tn), lb.tnc, lb.tq, lb.bc, n, rtl, o.use_two_column_layout_for_tn_notes, o.use_two_column_layout_for_tq_notes));
+        parts.extend(ctx.non_usfm_chapter(Some(tn), lb.tnc, lb.tq, lb.bc, n, rtl));
     }
     parts
 }
 
 fn tq_by_book(ctx: &mut Ctx, lb: &LangBook, show_bc: bool) -> Vec<Part> {
-    let o = ctx.req.options.clone();
     let Some(tq) = lb.tq else { return Vec::new() };
     let rtl = tq.lang_direction.is_rtl();
     let mut parts = ctx.book_intros(lb.tn, lb.tnc, lb.bc, rtl, false, show_bc);
     for n in tq.chapters.numbers() {
         parts.extend(ctx.chapter_intros(lb.tn, lb.tnc, n, rtl, false));
-        parts.extend(ctx.non_usfm_chapter(lb.tn, lb.tnc, Some(tq), lb.bc, n, rtl, false, o.use_two_column_layout_for_tq_notes));
+        parts.extend(ctx.non_usfm_chapter(lb.tn, lb.tnc, Some(tq), lb.bc, n, rtl));
     }
     parts
 }
@@ -707,7 +691,7 @@ fn tw_by_book(ctx: &mut Ctx, lb: &LangBook, show_bc: bool) -> Vec<Part> {
     if let Some(bc) = lb.bc {
         for n in bc.chapters.numbers() {
             parts.extend(ctx.chapter_intros(lb.tn, lb.tnc, n, rtl, false));
-            parts.extend(ctx.non_usfm_chapter(lb.tn, lb.tnc, lb.tq, lb.bc, n, rtl, false, false));
+            parts.extend(ctx.non_usfm_chapter(lb.tn, lb.tnc, lb.tq, lb.bc, n, rtl));
         }
     }
     parts
@@ -849,14 +833,13 @@ fn usfm_by_chapter<'a>(ctx: &mut Ctx<'a>, book: BookCode, sel: &BookSel<'a>) -> 
                 }
             }
             for tn in sel.tn.iter().filter(|b| b.lang_code == *lang) {
-                parts.extend(ctx.notes_parts(Some(tn), n, rtl, o.use_two_column_layout_for_tn_notes, false));
+                parts.extend(ctx.notes_parts(Some(tn), n, rtl));
             }
             for tnc in sel.tnc.iter().filter(|b| b.lang_code == *lang) {
-                parts.extend(ctx.notes_parts(Some(tnc), n, rtl, o.use_two_column_layout_for_tn_notes, true));
+                parts.extend(ctx.notes_parts(Some(tnc), n, rtl));
             }
-            let tq_flag = if ctx.compat.blo_tq_uses_tn_two_column_flag { o.use_two_column_layout_for_tn_notes } else { o.use_two_column_layout_for_tq_notes };
             for tq in sel.tq.iter().filter(|b| b.lang_code == *lang) {
-                parts.extend(ctx.notes_parts(Some(tq), n, rtl, tq_flag, false));
+                parts.extend(ctx.notes_parts(Some(tq), n, rtl));
             }
             if let Some(s) = usfm2 {
                 match s.chapters.get(n) {
@@ -898,13 +881,13 @@ fn tn_by_chapter(ctx: &mut Ctx, book: BookCode, sel: &BookSel) -> Vec<Part> {
             let rtl = if ctx.compat.first_book_direction { group_rtl } else { lang_rtl(ctx, sel, lang) };
             parts.extend(ctx.chapter_intros_for_groups(&sel.tn, &sel.tnc, &sel.bc, n, lang, rtl));
             for tn in sel.tn.iter().filter(|b| b.lang_code == *lang) {
-                parts.extend(ctx.notes_parts(Some(tn), n, rtl, o.use_two_column_layout_for_tn_notes, false));
+                parts.extend(ctx.notes_parts(Some(tn), n, rtl));
             }
             for tnc in sel.tnc.iter().filter(|b| b.lang_code == *lang) {
-                parts.extend(ctx.notes_parts(Some(tnc), n, rtl, o.use_two_column_layout_for_tn_notes, true));
+                parts.extend(ctx.notes_parts(Some(tnc), n, rtl));
             }
             for tq in sel.tq.iter().filter(|b| b.lang_code == *lang) {
-                parts.extend(ctx.notes_parts(Some(tq), n, rtl, o.use_two_column_layout_for_tq_notes, false));
+                parts.extend(ctx.notes_parts(Some(tq), n, rtl));
             }
             tag_scope(&mut parts, start, lang, book);
         }
@@ -913,7 +896,6 @@ fn tn_by_chapter(ctx: &mut Ctx, book: BookCode, sel: &BookSel) -> Vec<Part> {
 }
 
 fn tq_by_chapter(ctx: &mut Ctx, book: BookCode, sel: &BookSel) -> Vec<Part> {
-    let o = ctx.req.options.clone();
     let num_chapters = chapter_range(ctx, book, sel);
     let all_tw = ctx.all_tw();
     let lang_codes = collect_lang_codes(&sel.usfm, &sel.tn, &sel.tnc, &sel.tq, &all_tw, &sel.bc);
@@ -928,7 +910,7 @@ fn tq_by_chapter(ctx: &mut Ctx, book: BookCode, sel: &BookSel) -> Vec<Part> {
                 parts.extend(ctx.commentary_parts(Some(bc), n, rtl));
             }
             for tq in sel.tq.iter().filter(|b| b.lang_code == *lang) {
-                parts.extend(ctx.notes_parts(Some(tq), n, rtl, o.use_two_column_layout_for_tq_notes, false));
+                parts.extend(ctx.notes_parts(Some(tq), n, rtl));
             }
             tag_scope(&mut parts, start, lang, book);
         }
@@ -945,7 +927,7 @@ fn tw_by_chapter(ctx: &mut Ctx, sel: &BookSel) -> Vec<Part> {
         parts.extend(ctx.book_intros(None, None, Some(bc), rtl, false, o.show_bc_book_intro));
         for n in bc.chapters.numbers() {
             parts.extend(ctx.chapter_intros(None, None, n, rtl, false));
-            parts.extend(ctx.non_usfm_chapter(None, None, None, Some(bc), n, rtl, false, false));
+            parts.extend(ctx.non_usfm_chapter(None, None, None, Some(bc), n, rtl));
         }
         tag_scope(&mut parts, start, &bc.lang_code, bc.book_code);
     }

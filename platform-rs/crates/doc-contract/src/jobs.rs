@@ -60,8 +60,6 @@ pub struct DocumentRequestBody {
     pub limit_words: Option<bool>,
     pub use_chapter_labels: Option<bool>,
     pub use_prince: Option<bool>,
-    pub use_two_column_layout_for_tn_notes: Option<bool>,
-    pub use_two_column_layout_for_tq_notes: Option<bool>,
     pub show_tn_book_intro: Option<bool>,
     pub show_bc_book_intro: Option<bool>,
     pub show_tn_chapter_intro: Option<bool>,

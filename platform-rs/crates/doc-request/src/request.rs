@@ -142,8 +142,6 @@ pub struct Options {
     pub limit_words: bool,
     pub use_chapter_labels: bool,
     pub use_prince: bool,
-    pub use_two_column_layout_for_tn_notes: bool,
-    pub use_two_column_layout_for_tq_notes: bool,
     pub show_tn_book_intro: bool,
     pub show_bc_book_intro: bool,
     pub show_tn_chapter_intro: bool,
@@ -320,8 +318,6 @@ pub fn validate(json: &Value) -> Result<ValidRequest, Vec<Violation>> {
         limit_words: get_bool(obj, "limit_words", true, &mut errs),
         use_chapter_labels: get_bool(obj, "use_chapter_labels", false, &mut errs),
         use_prince: get_bool(obj, "use_prince", false, &mut errs),
-        use_two_column_layout_for_tn_notes: get_bool(obj, "use_two_column_layout_for_tn_notes", false, &mut errs),
-        use_two_column_layout_for_tq_notes: get_bool(obj, "use_two_column_layout_for_tq_notes", false, &mut errs),
         show_tn_book_intro: get_bool(obj, "show_tn_book_intro", true, &mut errs),
         show_bc_book_intro: get_bool(obj, "show_bc_book_intro", true, &mut errs),
         show_tn_chapter_intro: get_bool(obj, "show_tn_chapter_intro", true, &mut errs),
@@ -532,8 +528,11 @@ pub fn request_key(req: &ValidRequest) -> String {
     settings.insert("show_tn_chapter_intro".into(), Value::Bool(o.show_tn_chapter_intro));
     settings.insert("use_chapter_labels".into(), Value::Bool(o.use_chapter_labels));
     settings.insert("use_prince".into(), Value::Bool(o.use_prince));
-    settings.insert("use_two_column_layout_for_tn_notes".into(), Value::Bool(o.use_two_column_layout_for_tn_notes));
-    settings.insert("use_two_column_layout_for_tq_notes".into(), Value::Bool(o.use_two_column_layout_for_tq_notes));
+    // The two-column TN/TQ layout is gone (stakeholders rejected it; captain, 2026-12-08): TN and TQ are one column in every layout, a request that still carries
+    // `use_two_column_layout_for_tn_notes` / `..._tq_notes` has them ignored, and they are no setting of this platform. DOC's Python still HASHES them (always `false` for a
+    // request that does not send them, which is every request of the web page), so the key keeps them as the constant `false` and every key stays DOC's byte for byte.
+    settings.insert("use_two_column_layout_for_tn_notes".into(), Value::Bool(false));
+    settings.insert("use_two_column_layout_for_tq_notes".into(), Value::Bool(false));
     if has_tw && req.tw_mode.includes_definitions() {
         settings.insert("tw_mode".into(), Value::String(req.tw_mode.code().into()));
     }
@@ -597,6 +596,27 @@ mod tests {
             assert_eq!(v.layout, Layout::OneColumn, "{extra}");
             assert_eq!(request_key(&v), key, "{extra}");
         }
+    }
+
+    /// The two-column TN/TQ layout was rejected by the stakeholders and is gone (captain, 2026-12-08). The web page no longer sends the two fields; a request that does is
+    /// not refused and the values change nothing: not the layout, not the options, not the key (which is DOC's own key for the request without them).
+    #[test]
+    fn the_two_column_note_options_are_gone_and_ignored() {
+        let plain = validate(&base()).unwrap();
+        let key = request_key(&plain);
+        for extra in [
+            json!({"use_two_column_layout_for_tn_notes": true}),
+            json!({"use_two_column_layout_for_tq_notes": true}),
+            json!({"use_two_column_layout_for_tn_notes": true, "use_two_column_layout_for_tq_notes": true}),
+            json!({"use_two_column_layout_for_tn_notes": "not even a boolean", "use_two_column_layout_for_tq_notes": [1]}),
+            json!({"use_two_column_layout_for_tn_notes": null}),
+        ] {
+            let v = validate(&with(extra.clone())).unwrap_or_else(|e| panic!("{extra} rejected: {e:?}"));
+            assert_eq!(v.layout, Layout::OneColumn, "{extra}");
+            assert_eq!(request_key(&v), key, "{extra}");
+        }
+        // DOC's Python still hashes the two settings, as `false`: the golden keys of DOC stay the keys of this platform
+        assert_eq!(request_key(&validate(&json!({"assembly_strategy_kind": "lbo", "resource_requests": [{"lang_code": "en", "resource_type": "ulb", "book_code": "mat"}]})).unwrap()), "en_ulb_mat_51e0ec31fcf6");
     }
 
     #[test]

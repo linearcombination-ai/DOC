@@ -24,6 +24,9 @@ DEFAULTS: dict[str, object] = {
     "use_two_column_layout_for_tq_notes": False,
     "show_tn_book_intro": True, "show_bc_book_intro": True, "show_tn_chapter_intro": True, "show_bc_chapter_commentary": True,
 }
+# The two-column TN/TQ layout was removed from this platform (captain, 2026-12-08). DOC's Python still hashes both as `false`, so DEFAULTS keeps them (the key of every
+# request without them is DOC's key); the generator never sends them.
+REMOVED_OPTIONS = {"use_two_column_layout_for_tn_notes", "use_two_column_layout_for_tq_notes"}
 STRATEGIES = ["lbo", "blo", "lvo", "bvo", "stet"]
 RESOURCE_TYPES = ["ulb", "udb", "reg", "tn", "tn-condensed", "tq", "tw", "bc", "cuv", "nav", "blv", "f10"]
 BOOKS = ["gen", "exo", "mat", "mrk", "luk", "jhn", "act", "rom", "jud", "3jn", "tit", "phm", "rev", "1co", "psa", "isa"]
@@ -97,6 +100,8 @@ def main(argv: list[str]) -> int:
         }
         for f, d in DEFAULTS.items():
             if rnd.random() < 0.3:
+                if f in REMOVED_OPTIONS:
+                    continue  # drawn (the stream of the other fields is the one of the earlier fixture) but never sent: the platform has no such option any more
                 req[f] = (rnd.choice(["1c", "2c_sl_sr", "stet", None]) if f == "assembly_layout_kind" else (not d))
         for f in ("email_address", "generate_pdf", "generate_epub"):
             if rnd.random() < 0.3:

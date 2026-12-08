@@ -158,8 +158,8 @@ fn what_makes_start_relative_marks_right_is_in_the_style_table_alignment_indent_
     assert!(!numbering.contains(r#"<w:lvlJc w:val="right"/>"#));
 }
 
-/// The section's properties are written as before: one column, no `w:bidi`. The Word writer never writes columns (the interleaver's `contained_in_two_column_section` flag is
-/// read by neither the Word nor the PDF writer: grep shows only the model and the interleaver), so there is no column order to mirror; a section `w:bidi` would sit after `w:cols`
+/// The section's properties are written as before: one column, no `w:bidi`. The Word writer never writes columns (and since 2026-12-08 the interleaver makes none: TN and TQ are
+/// one column in every layout, and the parts carry no two-column flag), so there is no column order to mirror; a section `w:bidi` would sit after `w:cols`
 /// (before `w:rtlGutter`) and changes nothing for a single column with no gutter, so it is not written, and a writer that adds columns must add it with them.
 #[test]
 fn the_sections_of_a_right_to_left_document_have_one_column_and_no_section_direction() {

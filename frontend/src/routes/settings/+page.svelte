@@ -18,9 +18,7 @@
     showBcBookIntroStore,
     showBcChapterCommentaryStore,
     showRgChapterCommentaryStore,
-    usePrinceStore,
-    useTwoColumnLayoutForTnNotesStore,
-    useTwoColumnLayoutForTqNotesStore
+    usePrinceStore
   } from '$lib/stores/SettingsStore'
   import { documentReadyStore, errorStore } from '$lib/stores/NotificationStore'
   import {
@@ -35,8 +33,6 @@
   import GenerateDocument from './GenerateDocument.svelte'
   import LogRocket from 'logrocket'
   import CheckIcon from '$lib/CheckIcon.svelte'
-  import OneColumnLayoutIcon from '$lib/OneColumnLayoutIcon.svelte'
-  import TwoColumnLayoutIcon from '$lib/TwoColumnLayoutIcon.svelte'
 
   let showAdvanced = false // Show optional/advanced settings flag
 
@@ -65,16 +61,11 @@
     'usfm'
   ])
   const validTns = new Set(['tn', 'tn-condensed'])
-  const validTqs = new Set(['tq'])
   const validBcs = new Set(['bc'])
   const validTws = new Set(['tw'])
   let showUsfmSettingsAsOption: boolean = false
   let verseByVerseFeatureFlag: boolean = false // For now, 2026-05-18, verse by verse interleaving features have been held by TS
-  let twoColumnTnNotesFeatureFlag: boolean = false // For now, 2026-05-18, two column TN notes feature has been held by TS
-  let twoColumnTqNotesFeatureFlag: boolean = false // For now, 2026-05-18, two column TQ notes feature has been held by TS
   let limitTWFeatureFlag: boolean = false // TS requested to link to TW words online rather than include them
-  let showTnTwoColAsOption: boolean = false
-  let showTqTwoColAsOption: boolean = false
   let showTnBookIntroAsOption: boolean = false
   let showBcBookIntroAsOption: boolean = false
   let showTnChapterIntroAsOption: boolean = false
@@ -85,15 +76,12 @@
       resourceTypes.some((item) => item.split(',').some((code) => validTypes.has(code.trim())))
     const hasUsfm = hasResource(validUsfms)
     const hasTn = hasResource(validTns)
-    const hasTq = hasResource(validTqs)
     const hasBc = hasResource(validBcs)
     const hasTw = hasResource(validTws)
     $usfmAvailableStore = hasUsfm
     showUsfmSettingsAsOption = hasUsfm
-    showTnTwoColAsOption = hasTn
     showTnBookIntroAsOption = hasTn
     showTnChapterIntroAsOption = hasTn
-    showTqTwoColAsOption = hasTq
     showBcBookIntroAsOption = hasBc
     showBcChapterCommentaryAsOption = hasBc
     $twResourceRequestedStore = hasTw
@@ -106,8 +94,6 @@
   // chosen resources (same conditions as the options themselves).
   $: isVersification = $assemblyStrategyKindStore === 'lvo' || $assemblyStrategyKindStore === 'bvo'
   $: hasOptionalSettings =
-    (twoColumnTnNotesFeatureFlag && !isVersification && showTnTwoColAsOption) ||
-    (twoColumnTqNotesFeatureFlag && !isVersification && showTqTwoColAsOption) ||
     showTnBookIntroAsOption ||
     showBcBookIntroAsOption ||
     showTnChapterIntroAsOption ||
@@ -352,60 +338,6 @@
       {#if showAdvanced}
         <h3 class="mb-2 mt-2 text-2xl text-[#33445C]">{$t('doc_optional_settings')}</h3>
         <div class="ms-4">
-          {#if twoColumnTnNotesFeatureFlag && $assemblyStrategyKindStore !== 'lvo' && $assemblyStrategyKindStore !== 'bvo' && showTnTwoColAsOption}
-            <div class="mb-2 mt-6 flex items-center">
-              <Switch
-                bind:checked={$useTwoColumnLayoutForTnNotesStore}
-                id="use-two-column-layout-for-tn"
-              />
-              {#if $useTwoColumnLayoutForTnNotesStore}
-                <span class="ms-2 text-xl text-[#33445C]">{$t('doc_tn_layout')}</span>
-                <TwoColumnLayoutIcon />
-                <div
-                  class="tooltip tooltip-info"
-                  data-tip={$t('doc_tooltip_tn_layout')}
-                >
-                  ℹ️
-                </div>
-              {:else}
-                <span class="ms-2 text-xl text-[#33445C]">{$t('doc_tn_layout')}</span>
-                <OneColumnLayoutIcon />
-                <div
-                  class="tooltip tooltip-info"
-                  data-tip={$t('doc_tooltip_tn_layout')}
-                >
-                  ℹ️
-                </div>
-              {/if}
-            </div>
-          {/if}
-          {#if twoColumnTqNotesFeatureFlag && $assemblyStrategyKindStore !== 'lvo' && $assemblyStrategyKindStore !== 'bvo' && showTqTwoColAsOption}
-            <div class="mb-2 mt-6 flex items-center">
-              <Switch
-                bind:checked={$useTwoColumnLayoutForTqNotesStore}
-                id="use-two-column-layout-for-tq"
-              />
-              {#if $useTwoColumnLayoutForTqNotesStore}
-                <span class="ms-2 text-xl text-[#33445C]">{$t('doc_tq_layout')}</span>
-                <TwoColumnLayoutIcon />
-                <div
-                  class="tooltip tooltip-info"
-                  data-tip={$t('doc_tooltip_columns')}
-                >
-                  ℹ️
-                </div>
-              {:else}
-                <span class="ms-2 text-xl text-[#33445C]">{$t('doc_tq_layout')}</span>
-                <OneColumnLayoutIcon />
-                <div
-                  class="tooltip tooltip-info"
-                  data-tip={$t('doc_tooltip_tn_layout')}
-                >
-                  ℹ️
-                </div>
-              {/if}
-            </div>
-          {/if}
           {#if showTnBookIntroAsOption}
             <div class="mb-2 mt-6 flex items-center">
               <Switch

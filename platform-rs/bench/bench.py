@@ -523,7 +523,7 @@ def body_of(reqs: list[Req], kind: str, key_toggle: bool = False, limit_words: b
         "email_address": None,
         "assembly_strategy_kind": "lbo",
         "assembly_layout_kind": "1c",
-        "use_two_column_layout_for_tq_notes": key_toggle,
+        "show_bc_chapter_commentary": not key_toggle,
         "generate_pdf": kind == "pdf",
         "generate_epub": False,
         "generate_docx": kind == "docx",

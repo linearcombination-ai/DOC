@@ -109,11 +109,10 @@
      }
     ],
     "document_request_source": "ui",
-    "use_two_column_layout_for_tn_notes": true,
     "show_tn_book_intro": false,
     "show_bc_chapter_commentary": false
    },
-   "key": "4langs_udb-tw-tn-f10-nav_rom-tit-phm-jud_57485c1fbcfa"
+   "key": "4langs_udb-tw-tn-f10-nav_rom-tit-phm-jud_90fb5a39d155"
   },
   {
    "name": "random_002",
@@ -191,10 +190,9 @@
     ],
     "document_request_source": "ui",
     "use_chapter_labels": true,
-    "use_prince": true,
-    "use_two_column_layout_for_tn_notes": true
+    "use_prince": true
    },
-   "key": "en-ur_nav-ulb-cuv_exo-isa-mrk_d23d856e7ab8"
+   "key": "en-ur_nav-ulb-cuv_exo-isa-mrk_7bcb578171c7"
   },
   {
    "name": "random_005",
@@ -260,11 +258,10 @@
     ],
     "document_request_source": "test",
     "assembly_layout_kind": "2c_sl_sr",
-    "use_two_column_layout_for_tq_notes": true,
     "show_tn_book_intro": false,
     "generate_epub": false
    },
-   "key": "sw-tpi-ur-hi_bc-tw-blv-ulb_psa-tit-act_f1e55926306c"
+   "key": "sw-tpi-ur-hi_bc-tw-blv-ulb_psa-tit-act_13a97fa35c6e"
   },
   {
    "name": "random_008",
@@ -320,13 +317,12 @@
     "assembly_layout_kind": "1c",
     "generate_docx": true,
     "use_prince": true,
-    "use_two_column_layout_for_tq_notes": true,
     "show_tn_book_intro": false,
     "show_bc_chapter_commentary": false,
     "email_address": "a@b.co",
     "generate_epub": false
    },
-   "key": "3langs_f10-bc_mrk-1co-phm_c04c25dcf68a"
+   "key": "3langs_f10-bc_mrk-1co-phm_9052fb35d006"
   },
   {
    "name": "random_010",
@@ -376,10 +372,9 @@
     "document_request_source": "test",
     "limit_words": false,
     "use_chapter_labels": true,
-    "use_two_column_layout_for_tq_notes": true,
     "show_tn_chapter_intro": false
    },
-   "key": "fr-ach-ss-acholi-ur_ulb-blv-tn-condensed_1co-jhn-exo_4fff00cd74d1"
+   "key": "fr-ach-ss-acholi-ur_ulb-blv-tn-condensed_1co-jhn-exo_4128d904d86d"
   },
   {
    "name": "random_012",
@@ -498,12 +493,11 @@
      }
     ],
     "document_request_source": "biel_ui",
-    "use_two_column_layout_for_tq_notes": true,
     "show_tn_book_intro": false,
     "show_tn_chapter_intro": false,
     "email_address": "a@b.co"
    },
-   "key": "5langs_bc-cuv-tw-nav-tq_rev-act-mat-tit_27a4368641cf"
+   "key": "5langs_bc-cuv-tw-nav-tq_rev-act-mat-tit_d44c060f9e3b"
   },
   {
    "name": "random_016",
@@ -538,11 +532,10 @@
     ],
     "document_request_source": "ui",
     "limit_words": false,
-    "use_two_column_layout_for_tn_notes": true,
     "show_bc_chapter_commentary": false,
     "generate_pdf": true
    },
-   "key": "4langs_reg-tq-tw-bc_mrk-1co-jhn-mat_02f2a00167a2"
+   "key": "4langs_reg-tq-tw-bc_mrk-1co-jhn-mat_23cd3e0b8492"
   },
   {
    "name": "random_017",
@@ -579,11 +572,10 @@
     "assembly_layout_kind": "stet",
     "limit_words": false,
     "use_prince": true,
-    "use_two_column_layout_for_tn_notes": true,
     "generate_pdf": true,
     "generate_epub": false
    },
-   "key": "tpi-zh-sw-hi-fr_4types_exo-rev-isa-phm_a90b3f361396"
+   "key": "tpi-zh-sw-hi-fr_4types_exo-rev-isa-phm_2cde5e7868f5"
   },
   {
    "name": "random_018",
@@ -678,11 +670,10 @@
     ],
     "document_request_source": "biel_ui",
     "generate_docx": true,
-    "use_two_column_layout_for_tn_notes": true,
     "show_tn_chapter_intro": false,
     "generate_epub": false
    },
-   "key": "pt-br-fr-tpi-hi_tq-tn-tw-bc_luk-jud-1co-mrk_70842f409db6"
+   "key": "pt-br-fr-tpi-hi_tq-tn-tw-bc_luk-jud-1co-mrk_d33f84721eec"
   },
   {
    "name": "random_022",
@@ -703,12 +694,11 @@
     "document_request_source": "biel_ui",
     "limit_words": false,
     "use_chapter_labels": true,
-    "use_two_column_layout_for_tn_notes": true,
     "show_bc_chapter_commentary": false,
     "generate_pdf": true,
     "generate_epub": false
    },
-   "key": "ru-ur_tn-reg_mat-jud_bc6d521fe1af"
+   "key": "ru-ur_tn-reg_mat-jud_480d2e4c72ac"
   },
   {
    "name": "random_023",
@@ -743,12 +733,11 @@
     ],
     "document_request_source": "biel_ui",
     "assembly_layout_kind": "1c",
-    "use_two_column_layout_for_tn_notes": true,
     "show_tn_book_intro": false,
     "email_address": "a@b.co",
     "generate_pdf": true
    },
-   "key": "km-hi-arb-ru-fr_f10-tq-udb_jud-rom-gen-1co-tit_e3e091ebc112"
+   "key": "km-hi-arb-ru-fr_f10-tq-udb_jud-rom-gen-1co-tit_c325e5cb0ed2"
   },
   {
    "name": "random_024",
@@ -795,11 +784,9 @@
     "document_request_source": "test",
     "assembly_layout_kind": "2c_sl_sr",
     "limit_words": false,
-    "use_two_column_layout_for_tn_notes": true,
-    "use_two_column_layout_for_tq_notes": true,
     "show_tn_chapter_intro": false
    },
-   "key": "arb_nav_1co_38780b341022"
+   "key": "arb_nav_1co_376971e8d31e"
   },
   {
    "name": "random_026",
@@ -829,13 +816,11 @@
     ],
     "document_request_source": "biel_ui",
     "use_chapter_labels": true,
-    "use_two_column_layout_for_tn_notes": true,
-    "use_two_column_layout_for_tq_notes": true,
     "show_bc_book_intro": false,
     "show_bc_chapter_commentary": false,
     "generate_epub": false
    },
-   "key": "4langs_tq-tn-tw-ulb_act-luk_cfd66e378bae"
+   "key": "4langs_tq-tn-tw-ulb_act-luk_465c1f6539f3"
   },
   {
    "name": "random_027",
@@ -975,10 +960,9 @@
     "document_request_source": "test",
     "generate_docx": true,
     "use_prince": true,
-    "use_two_column_layout_for_tn_notes": true,
     "generate_pdf": true
    },
-   "key": "ru-arb-es-419_udb-tn-condensed-f10_mrk-tit-1co_06354f618426"
+   "key": "ru-arb-es-419_udb-tn-condensed-f10_mrk-tit-1co_555a40777369"
   },
   {
    "name": "random_032",
@@ -1058,13 +1042,12 @@
     ],
     "document_request_source": "ui",
     "generate_docx": true,
-    "use_two_column_layout_for_tn_notes": true,
     "show_tn_book_intro": false,
     "show_bc_chapter_commentary": false,
     "email_address": "a@b.co",
     "generate_epub": false
    },
-   "key": "km-ur_blv-udb_1co-mrk_42ad74e4c67b"
+   "key": "km-ur_blv-udb_1co-mrk_1dd1b7c671bd"
   },
   {
    "name": "random_035",
@@ -1091,11 +1074,10 @@
     "generate_docx": true,
     "use_chapter_labels": true,
     "use_prince": true,
-    "use_two_column_layout_for_tq_notes": true,
     "show_bc_book_intro": false,
     "email_address": "a@b.co"
    },
-   "key": "tpi-sw-ur_udb-blv-f10_exo-mrk_bd0030d77ad1"
+   "key": "tpi-sw-ur_udb-blv-f10_exo-mrk_bc87e2401c2e"
   },
   {
    "name": "random_036",
@@ -1173,12 +1155,11 @@
     ],
     "document_request_source": "ui",
     "use_prince": true,
-    "use_two_column_layout_for_tq_notes": true,
     "show_bc_book_intro": false,
     "email_address": "a@b.co",
     "generate_pdf": false
    },
-   "key": "en-ach-ss-acholi_tn-condensed-tq_gen-rev_bf0e5c5c7844"
+   "key": "en-ach-ss-acholi_tn-condensed-tq_gen-rev_4f408b9e2f9e"
   },
   {
    "name": "random_039",
@@ -1236,12 +1217,10 @@
      }
     ],
     "document_request_source": "ui",
-    "use_two_column_layout_for_tn_notes": true,
-    "use_two_column_layout_for_tq_notes": true,
     "show_bc_chapter_commentary": false,
     "generate_pdf": true
    },
-   "key": "es-419-hi-ru_tw-blv-cuv_jhn-luk-mat_1cd940121f58"
+   "key": "es-419-hi-ru_tw-blv-cuv_jhn-luk-mat_42099789a0bc"
   },
   {
    "name": "random_041",
@@ -1335,13 +1314,11 @@
     ],
     "document_request_source": "biel_ui",
     "use_prince": true,
-    "use_two_column_layout_for_tn_notes": true,
-    "use_two_column_layout_for_tq_notes": true,
     "show_bc_book_intro": false,
     "generate_pdf": false,
     "generate_epub": false
    },
-   "key": "arb-en-fr_tn-blv-bc_phm-1co_e46220db84f5"
+   "key": "arb-en-fr_tn-blv-bc_phm-1co_c05dc5db6a4c"
   },
   {
    "name": "random_044",
@@ -1493,11 +1470,10 @@
     ],
     "document_request_source": "test",
     "assembly_layout_kind": "stet",
-    "use_two_column_layout_for_tn_notes": true,
     "email_address": "a@b.co",
     "generate_epub": false
    },
-   "key": "ru-sw_cuv-bc-udb_mat-luk-tit_e4d6bb50f172"
+   "key": "ru-sw_cuv-bc-udb_mat-luk-tit_23acc6d0e217"
   },
   {
    "name": "random_049",
@@ -1593,10 +1569,9 @@
     "generate_docx": true,
     "limit_words": false,
     "use_prince": true,
-    "use_two_column_layout_for_tn_notes": true,
     "email_address": "a@b.co"
    },
-   "key": "zh-ru-es-419_reg-tq_jud-act-exo_46ded56f0b2e"
+   "key": "zh-ru-es-419_reg-tq_jud-act-exo_0f9ca143d6c3"
   },
   {
    "name": "random_052",
@@ -1741,12 +1716,11 @@
      }
     ],
     "document_request_source": "test",
-    "use_two_column_layout_for_tq_notes": true,
     "show_bc_chapter_commentary": false,
     "generate_pdf": false,
     "generate_epub": false
    },
-   "key": "5langs_cuv-reg-udb-tw_jud-luk-tit-mrk_c957e5e7d28a"
+   "key": "5langs_cuv-reg-udb-tw_jud-luk-tit-mrk_11804d76c067"
   },
   {
    "name": "random_057",
@@ -1817,11 +1791,10 @@
     "assembly_layout_kind": "1c",
     "generate_docx": true,
     "limit_words": false,
-    "use_two_column_layout_for_tq_notes": true,
     "email_address": "a@b.co",
     "generate_epub": false
    },
-   "key": "arb-ru-es-419-hi_4types_1co-exo-isa-3jn_67480452be0f"
+   "key": "arb-ru-es-419-hi_4types_1co-exo-isa-3jn_09e5d295c75c"
   },
   {
    "name": "random_059",
@@ -1836,10 +1809,9 @@
     ],
     "document_request_source": "biel_ui",
     "use_prince": true,
-    "use_two_column_layout_for_tq_notes": true,
     "generate_epub": false
    },
-   "key": "sw_nav_mat_8072b98d4bf5"
+   "key": "sw_nav_mat_719a7edbe985"
   },
   {
    "name": "random_060",
@@ -1875,10 +1847,9 @@
     ],
     "document_request_source": "test",
     "limit_words": false,
-    "use_two_column_layout_for_tn_notes": true,
     "email_address": "a@b.co"
    },
-   "key": "pt-br_tn-condensed_luk_fb178d0402a8"
+   "key": "pt-br_tn-condensed_luk_a51bf8b32015"
   },
   {
    "name": "random_062",
@@ -1905,13 +1876,12 @@
     "generate_docx": true,
     "limit_words": false,
     "use_prince": true,
-    "use_two_column_layout_for_tq_notes": true,
     "show_tn_book_intro": false,
     "show_bc_book_intro": false,
     "email_address": "a@b.co",
     "generate_pdf": true
    },
-   "key": "pt-br-tpi-sw_ulb-bc-cuv_jud-gen-tit_8995e58e0260"
+   "key": "pt-br-tpi-sw_ulb-bc-cuv_jud-gen-tit_d1801d0ce92a"
   },
   {
    "name": "random_063",
@@ -1937,10 +1907,9 @@
     "document_request_source": "biel_ui",
     "assembly_layout_kind": "stet",
     "limit_words": false,
-    "use_two_column_layout_for_tq_notes": true,
     "email_address": "a@b.co"
    },
-   "key": "es-419-tpi-en_cuv-tw-bc_jhn-rom-isa_bf24effda840"
+   "key": "es-419-tpi-en_cuv-tw-bc_jhn-rom-isa_0e68570bdc7f"
   },
   {
    "name": "random_064",
@@ -1964,11 +1933,10 @@
      }
     ],
     "document_request_source": "biel_ui",
-    "use_two_column_layout_for_tn_notes": true,
     "show_tn_book_intro": false,
     "show_bc_book_intro": false
    },
-   "key": "pt-br-hi-arb_tq-cuv-nav_rom-psa-luk_a5bb2d05deac"
+   "key": "pt-br-hi-arb_tq-cuv-nav_rom-psa-luk_0cea33feb616"
   },
   {
    "name": "random_065",
@@ -1993,11 +1961,10 @@
     ],
     "document_request_source": "test",
     "assembly_layout_kind": "2c_sl_sr",
-    "use_two_column_layout_for_tq_notes": true,
     "show_tn_book_intro": false,
     "generate_epub": false
    },
-   "key": "tpi-pt-br-en_nav-bc_phm-1co-isa_896dd45b5fd2"
+   "key": "tpi-pt-br-en_nav-bc_phm-1co-isa_806ad22fee0c"
   },
   {
    "name": "random_066",
@@ -2093,12 +2060,11 @@
      }
     ],
     "document_request_source": "test",
-    "use_two_column_layout_for_tq_notes": true,
     "show_tn_chapter_intro": false,
     "show_bc_chapter_commentary": false,
     "generate_pdf": false
    },
-   "key": "ur-ru-es-419_ulb-tq-f10_jud-psa-gen_f12f5e7bf70e"
+   "key": "ur-ru-es-419_ulb-tq-f10_jud-psa-gen_331ab725cf23"
   },
   {
    "name": "random_069",
@@ -2133,13 +2099,11 @@
     ],
     "document_request_source": "ui",
     "assembly_layout_kind": "1c",
-    "use_two_column_layout_for_tn_notes": true,
-    "use_two_column_layout_for_tq_notes": true,
     "show_bc_book_intro": false,
     "show_tn_chapter_intro": false,
     "show_bc_chapter_commentary": false
    },
-   "key": "sw-ru-en-hi-tpi_nav-bc-f10-blv_phm-luk-isa-tit_f1089dcf0948"
+   "key": "sw-ru-en-hi-tpi_nav-bc-f10-blv_phm-luk-isa-tit_a72bc5a45891"
   },
   {
    "name": "random_070",
@@ -2155,13 +2119,12 @@
     "document_request_source": "ui",
     "assembly_layout_kind": null,
     "use_prince": true,
-    "use_two_column_layout_for_tn_notes": true,
     "show_tn_book_intro": false,
     "show_bc_book_intro": false,
     "show_tn_chapter_intro": false,
     "email_address": "a@b.co"
    },
-   "key": "pt-br_bc_rom_626d69f45e6b"
+   "key": "pt-br_bc_rom_cb39fbdeae2f"
   },
   {
    "name": "random_071",
@@ -2231,11 +2194,10 @@
     "document_request_source": "biel_ui",
     "limit_words": false,
     "use_chapter_labels": true,
-    "use_two_column_layout_for_tq_notes": true,
     "email_address": "a@b.co",
     "generate_pdf": false
    },
-   "key": "ur-arb-tpi-ru-km_tq-f10-tw_luk-isa-jhn-gen_00a8a01c0bb2"
+   "key": "ur-arb-tpi-ru-km_tq-f10-tw_luk-isa-jhn-gen_de7ecbd90208"
   },
   {
    "name": "random_073",
@@ -2298,11 +2260,10 @@
     ],
     "document_request_source": "biel_ui",
     "assembly_layout_kind": null,
-    "use_two_column_layout_for_tn_notes": true,
     "email_address": "a@b.co",
     "generate_epub": false
    },
-   "key": "en-ur-fr-sw_tq-tn-udb-reg_phm-rom-3jn-mat-1co_70643db9e5cf"
+   "key": "en-ur-fr-sw_tq-tn-udb-reg_phm-rom-3jn-mat-1co_ee5a93daea0b"
   },
   {
    "name": "random_075",
@@ -2336,10 +2297,9 @@
      }
     ],
     "document_request_source": "ui",
-    "use_two_column_layout_for_tq_notes": true,
     "show_tn_book_intro": false
    },
-   "key": "5langs_tn-f10-ulb-tw_isa-act-1co_16f820da24bd"
+   "key": "5langs_tn-f10-ulb-tw_isa-act-1co_9ae99f03d5d0"
   },
   {
    "name": "random_076",
@@ -2369,11 +2329,10 @@
     ],
     "document_request_source": "ui",
     "limit_words": false,
-    "use_two_column_layout_for_tq_notes": true,
     "show_tn_book_intro": false,
     "show_bc_book_intro": false
    },
-   "key": "pt-br-es-419-hi_bc-reg-nav-udb_rom-exo-mrk_92b1235c0817"
+   "key": "pt-br-es-419-hi_bc-reg-nav-udb_rom-exo-mrk_1e8d467041ad"
   },
   {
    "name": "random_077",
@@ -2410,10 +2369,9 @@
     "assembly_layout_kind": "1c",
     "limit_words": false,
     "use_chapter_labels": true,
-    "use_two_column_layout_for_tq_notes": true,
     "show_bc_chapter_commentary": false
    },
-   "key": "tpi-sw-zh_4types_rev-gen-act-rom_3fe7d118671e"
+   "key": "tpi-sw-zh_4types_rev-gen-act-rom_cf0475b2542a"
   },
   {
    "name": "random_078",
@@ -2544,12 +2502,10 @@
     "assembly_layout_kind": "2c_sl_sr",
     "generate_docx": true,
     "use_prince": true,
-    "use_two_column_layout_for_tn_notes": true,
-    "use_two_column_layout_for_tq_notes": true,
     "show_tn_chapter_intro": false,
     "show_bc_chapter_commentary": false
    },
-   "key": "es-419-km-ur-ru-fr_4types_act-jhn-luk-rom_2f0517701a20"
+   "key": "es-419-km-ur-ru-fr_4types_act-jhn-luk-rom_11b198ab3efe"
   },
   {
    "name": "random_083",
@@ -2570,10 +2526,9 @@
     "document_request_source": "ui",
     "generate_docx": true,
     "use_prince": true,
-    "use_two_column_layout_for_tq_notes": true,
     "show_bc_book_intro": false
    },
-   "key": "tpi_ulb-cuv_rom-psa_0a3ff8bcf974"
+   "key": "tpi_ulb-cuv_rom-psa_c70cdd626176"
   },
   {
    "name": "random_084",
@@ -2675,10 +2630,9 @@
      }
     ],
     "document_request_source": "test",
-    "use_two_column_layout_for_tq_notes": true,
     "show_bc_chapter_commentary": false
    },
-   "key": "hi-ur-ru-zh-fr_5types_1co-tit-phm-jhn-mrk_d8a6ecf93d06"
+   "key": "hi-ur-ru-zh-fr_5types_1co-tit-phm-jhn-mrk_96bd7cf4b5f3"
   },
   {
    "name": "random_087",
@@ -2698,12 +2652,11 @@
     ],
     "document_request_source": "ui",
     "use_prince": true,
-    "use_two_column_layout_for_tq_notes": true,
     "show_bc_book_intro": false,
     "show_bc_chapter_commentary": false,
     "email_address": "a@b.co"
    },
-   "key": "zh-hi_bc-f10_isa-luk_b9ef3e4f3384"
+   "key": "zh-hi_bc-f10_isa-luk_15587e115867"
   },
   {
    "name": "random_088",
@@ -2758,10 +2711,9 @@
     "assembly_layout_kind": "stet",
     "generate_docx": true,
     "limit_words": false,
-    "use_chapter_labels": true,
-    "use_two_column_layout_for_tq_notes": true
+    "use_chapter_labels": true
    },
-   "key": "hi-arb-ur-fr_blv-f10-udb_jud-luk-3jn-tit_b4fe049c685c"
+   "key": "hi-arb-ur-fr_blv-f10-udb_jud-luk-3jn-tit_fd44d89dd004"
   },
   {
    "name": "random_090",
@@ -2795,11 +2747,10 @@
      }
     ],
     "document_request_source": "ui",
-    "use_two_column_layout_for_tn_notes": true,
     "show_tn_book_intro": false,
     "generate_pdf": false
    },
-   "key": "ru-hi-tpi-pt-br-ur_reg-f10-nav-bc_mrk-gen-rev-jud-luk_d8111d2bc874"
+   "key": "ru-hi-tpi-pt-br-ur_reg-f10-nav-bc_mrk-gen-rev-jud-luk_de96352139f1"
   },
   {
    "name": "random_091",
@@ -2829,11 +2780,10 @@
     ],
     "document_request_source": "biel_ui",
     "assembly_layout_kind": "stet",
-    "use_two_column_layout_for_tq_notes": true,
     "show_bc_book_intro": false,
     "show_bc_chapter_commentary": false
    },
-   "key": "km-ur-fr_tn-tq-blv-reg_isa-phm-jhn-rev_c7340f0f2dd1"
+   "key": "km-ur-fr_tn-tq-blv-reg_isa-phm-jhn-rev_9884feee7bb7"
   },
   {
    "name": "random_092",
@@ -2915,14 +2865,12 @@
     "document_request_source": "test",
     "limit_words": false,
     "use_prince": true,
-    "use_two_column_layout_for_tn_notes": true,
-    "use_two_column_layout_for_tq_notes": true,
     "show_tn_book_intro": false,
     "show_bc_book_intro": false,
     "show_bc_chapter_commentary": false,
     "email_address": "a@b.co"
    },
-   "key": "pt-br-arb_udb-tn-condensed_jud-luk_03657e16fb81"
+   "key": "pt-br-arb_udb-tn-condensed_jud-luk_f23051a61490"
   },
   {
    "name": "random_095",
@@ -2936,13 +2884,11 @@
      }
     ],
     "document_request_source": "test",
-    "use_two_column_layout_for_tn_notes": true,
-    "use_two_column_layout_for_tq_notes": true,
     "show_bc_book_intro": false,
     "show_tn_chapter_intro": false,
     "generate_pdf": false
    },
-   "key": "es-419_bc_psa_f2a70c6aaa28"
+   "key": "es-419_bc_psa_b9d4dbeedde9"
   },
   {
    "name": "random_096",
@@ -2978,11 +2924,10 @@
     "document_request_source": "biel_ui",
     "limit_words": false,
     "use_prince": true,
-    "use_two_column_layout_for_tq_notes": true,
     "show_bc_book_intro": false,
     "show_bc_chapter_commentary": false
    },
-   "key": "5langs_ulb-f10-reg-blv_gen-3jn-1co-mrk-rom_1f5483b15d36"
+   "key": "5langs_ulb-f10-reg-blv_gen-3jn-1co-mrk-rom_561d5026cd35"
   },
   {
    "name": "random_097",
@@ -3132,11 +3077,9 @@
     ],
     "document_request_source": "ui",
     "generate_docx": true,
-    "use_two_column_layout_for_tn_notes": true,
-    "use_two_column_layout_for_tq_notes": true,
     "generate_pdf": true
    },
-   "key": "hi-pt-br-ru_blv-cuv_isa-rom-3jn_d3b994c62580"
+   "key": "hi-pt-br-ru_blv-cuv_isa-rom-3jn_5650d8ffb4e1"
   },
   {
    "name": "random_102",
@@ -3157,13 +3100,11 @@
     "document_request_source": "ui",
     "assembly_layout_kind": "1c",
     "use_prince": true,
-    "use_two_column_layout_for_tn_notes": true,
-    "use_two_column_layout_for_tq_notes": true,
     "show_bc_chapter_commentary": false,
     "email_address": "a@b.co",
     "generate_epub": false
    },
-   "key": "hi-fr_tn_1co-3jn_dc4bc0f313b8"
+   "key": "hi-fr_tn_1co-3jn_aad7069fc12f"
   },
   {
    "name": "random_103",
@@ -3210,11 +3151,10 @@
     "generate_docx": true,
     "use_chapter_labels": true,
     "use_prince": true,
-    "use_two_column_layout_for_tn_notes": true,
     "show_bc_book_intro": false,
     "email_address": "a@b.co"
    },
-   "key": "zh_bc_rom_d361124291bc"
+   "key": "zh_bc_rom_97df7cd2b1ff"
   },
   {
    "name": "random_105",
@@ -3271,11 +3211,10 @@
     "document_request_source": "ui",
     "generate_docx": true,
     "limit_words": false,
-    "use_two_column_layout_for_tq_notes": true,
     "show_tn_book_intro": false,
     "generate_pdf": false
    },
-   "key": "en_f10_mat_d6a446777324"
+   "key": "en_f10_mat_4cb5803e4521"
   },
   {
    "name": "random_108",
@@ -3290,10 +3229,9 @@
     ],
     "document_request_source": "test",
     "generate_docx": true,
-    "use_two_column_layout_for_tn_notes": true,
     "show_tn_chapter_intro": false
    },
-   "key": "pt-br_blv_rom_81dc57c0daa6"
+   "key": "pt-br_blv_rom_15e65bbcdd7c"
   },
   {
    "name": "random_109",
@@ -3329,11 +3267,10 @@
     "document_request_source": "test",
     "generate_docx": true,
     "limit_words": false,
-    "use_two_column_layout_for_tn_notes": true,
     "email_address": "a@b.co",
     "generate_epub": false
    },
-   "key": "en-zh-fr-hi_tw-cuv-blv-ulb_rom-jhn-gen-psa-exo_d6c4c60241a5"
+   "key": "en-zh-fr-hi_tw-cuv-blv-ulb_rom-jhn-gen-psa-exo_814a803654f5"
   },
   {
    "name": "random_110",
@@ -3397,12 +3334,11 @@
      }
     ],
     "document_request_source": "biel_ui",
-    "use_two_column_layout_for_tq_notes": true,
     "show_bc_book_intro": false,
     "generate_pdf": true,
     "generate_epub": false
    },
-   "key": "zh-ru_bc-cuv_jhn-psa-gen_a6010e1af54e"
+   "key": "zh-ru_bc-cuv_jhn-psa-gen_5c0c7c5a7e91"
   },
   {
    "name": "random_112",
@@ -3419,10 +3355,9 @@
     "assembly_layout_kind": null,
     "generate_docx": true,
     "use_chapter_labels": true,
-    "use_two_column_layout_for_tn_notes": true,
     "generate_pdf": true
    },
-   "key": "hi_reg_tit_5819b0aaa20d"
+   "key": "hi_reg_tit_be6d01fc2dd1"
   },
   {
    "name": "random_113",
@@ -3467,11 +3402,10 @@
     "assembly_layout_kind": "1c",
     "limit_words": false,
     "use_prince": true,
-    "use_two_column_layout_for_tn_notes": true,
     "generate_pdf": true,
     "generate_epub": false
    },
-   "key": "ru-sw_tn-condensed-tw_isa-jhn_b8e51e15705a"
+   "key": "ru-sw_tn-condensed-tw_isa-jhn_94e8dd829a81"
   },
   {
    "name": "random_115",
@@ -3506,13 +3440,12 @@
     ],
     "document_request_source": "ui",
     "limit_words": false,
-    "use_two_column_layout_for_tn_notes": true,
     "show_tn_book_intro": false,
     "email_address": "a@b.co",
     "generate_pdf": true,
     "generate_epub": false
    },
-   "key": "arb-tpi-es-419-ur-en_5types_gen-exo-isa-mat-tit_83c445323349"
+   "key": "arb-tpi-es-419-ur-en_5types_gen-exo-isa-mat-tit_06a74c209f8d"
   },
   {
    "name": "random_116",
@@ -3569,12 +3502,10 @@
      }
     ],
     "document_request_source": "biel_ui",
-    "use_two_column_layout_for_tn_notes": true,
-    "use_two_column_layout_for_tq_notes": true,
     "generate_pdf": false,
     "generate_epub": false
    },
-   "key": "zh-ru-pt-br-fr_5types_gen-3jn-jud-tit-jhn_52df2f0b719b"
+   "key": "zh-ru-pt-br-fr_5types_gen-3jn-jud-tit-jhn_018bb466422d"
   },
   {
    "name": "random_118",
@@ -3680,10 +3611,9 @@
      }
     ],
     "document_request_source": "biel_ui",
-    "assembly_layout_kind": "1c",
-    "use_two_column_layout_for_tn_notes": true
+    "assembly_layout_kind": "1c"
    },
-   "key": "hi-tpi-fr-en_reg-tq-cuv-nav_mrk-3jn-psa-act_f5cb4c454499"
+   "key": "hi-tpi-fr-en_reg-tq-cuv-nav_mrk-3jn-psa-act_3495d7c4f002"
   },
   {
    "name": "random_121",
@@ -3729,11 +3659,10 @@
     "document_request_source": "ui",
     "use_chapter_labels": true,
     "use_prince": true,
-    "use_two_column_layout_for_tq_notes": true,
     "show_tn_chapter_intro": false,
     "generate_epub": false
    },
-   "key": "fr_ulb_mat_91606ec26b28"
+   "key": "fr_ulb_mat_8184dc10afb4"
   },
   {
    "name": "random_123",
@@ -3860,13 +3789,12 @@
     ],
     "document_request_source": "test",
     "use_prince": true,
-    "use_two_column_layout_for_tn_notes": true,
     "show_bc_book_intro": false,
     "show_bc_chapter_commentary": false,
     "email_address": "a@b.co",
     "generate_epub": false
    },
-   "key": "tpi-km-zh_cuv-f10-ulb-tq_isa-psa-3jn-mat_e0a10acb63b1"
+   "key": "tpi-km-zh_cuv-f10-ulb-tq_isa-psa-3jn-mat_e72deafe15b5"
   },
   {
    "name": "random_128",
@@ -3902,13 +3830,12 @@
     "document_request_source": "biel_ui",
     "assembly_layout_kind": "stet",
     "limit_words": false,
-    "use_two_column_layout_for_tq_notes": true,
     "show_bc_book_intro": false,
     "show_bc_chapter_commentary": false,
     "email_address": "a@b.co",
     "generate_epub": false
    },
-   "key": "ru-ur-es-419-hi-fr_tn-cuv-udb-ulb_gen-jhn-rev-3jn_c648fa9be8c9"
+   "key": "ru-ur-es-419-hi-fr_tn-cuv-udb-ulb_gen-jhn-rev-3jn_b3914a265536"
   },
   {
    "name": "random_129",
@@ -3951,11 +3878,10 @@
     ],
     "document_request_source": "ui",
     "assembly_layout_kind": "stet",
-    "use_two_column_layout_for_tn_notes": true,
     "generate_pdf": true,
     "generate_epub": false
    },
-   "key": "sw-pt-br_nav-tw_tit-3jn_525ae9bdb897"
+   "key": "sw-pt-br_nav-tw_tit-3jn_6a463ca3db72"
   },
   {
    "name": "random_131",
@@ -4037,10 +3963,9 @@
     ],
     "document_request_source": "biel_ui",
     "use_prince": true,
-    "use_two_column_layout_for_tq_notes": true,
     "show_tn_book_intro": false
    },
-   "key": "es-419-ur-zh_4types_rom-3jn-phm-luk-mat_ff7228dde470"
+   "key": "es-419-ur-zh_4types_rom-3jn-phm-luk-mat_1cb4b5dce538"
   },
   {
    "name": "random_134",
@@ -4133,12 +4058,11 @@
     "assembly_layout_kind": "2c_sl_sr",
     "use_chapter_labels": true,
     "use_prince": true,
-    "use_two_column_layout_for_tn_notes": true,
     "show_bc_book_intro": false,
     "email_address": "a@b.co",
     "generate_pdf": true
    },
-   "key": "fr-tpi-ru_nav-blv_phm-act-isa_420861fe4942"
+   "key": "fr-tpi-ru_nav-blv_phm-act-isa_082ecfdc45c7"
   },
   {
    "name": "random_137",
@@ -4165,11 +4089,10 @@
     "assembly_layout_kind": "1c",
     "use_chapter_labels": true,
     "use_prince": true,
-    "use_two_column_layout_for_tq_notes": true,
     "show_tn_book_intro": false,
     "show_bc_book_intro": false
    },
-   "key": "pt-br-km_cuv-tw-nav_1co-jud-exo_6e8b87d9a2ef"
+   "key": "pt-br-km_cuv-tw-nav_1co-jud-exo_5935eff38761"
   },
   {
    "name": "random_138",
@@ -4208,10 +4131,9 @@
     ],
     "document_request_source": "test",
     "assembly_layout_kind": "2c_sl_sr",
-    "use_chapter_labels": true,
-    "use_two_column_layout_for_tq_notes": true
+    "use_chapter_labels": true
    },
-   "key": "ru-km_cuv_jud-mrk_f0d62f4c76b7"
+   "key": "ru-km_cuv_jud-mrk_0a469d98b7c1"
   },
   {
    "name": "random_140",
@@ -4263,10 +4185,9 @@
     "document_request_source": "ui",
     "assembly_layout_kind": "stet",
     "limit_words": false,
-    "use_two_column_layout_for_tq_notes": true,
     "show_bc_book_intro": false
    },
-   "key": "tpi-hi_tq-nav_isa-rom-act_b11d44cfee27"
+   "key": "tpi-hi_tq-nav_isa-rom-act_fa623773771c"
   },
   {
    "name": "random_142",
@@ -4335,11 +4256,10 @@
     "document_request_source": "biel_ui",
     "generate_docx": true,
     "use_chapter_labels": true,
-    "use_two_column_layout_for_tn_notes": true,
     "generate_pdf": true,
     "generate_epub": false
    },
-   "key": "en-sw-zh-arb_blv-bc-f10_jhn-gen-psa-isa_1d84df20b6f1"
+   "key": "en-sw-zh-arb_blv-bc-f10_jhn-gen-psa-isa_26f43b57d28f"
   },
   {
    "name": "random_144",
@@ -4500,13 +4420,12 @@
      }
     ],
     "document_request_source": "ui",
-    "use_two_column_layout_for_tn_notes": true,
     "show_tn_book_intro": false,
     "show_bc_book_intro": false,
     "show_tn_chapter_intro": false,
     "generate_pdf": true
    },
-   "key": "ach-ss-acholi-es-419_ulb-tn_rev-psa_dc13fa2e8525"
+   "key": "ach-ss-acholi-es-419_ulb-tn_rev-psa_166f0c664272"
   },
   {
    "name": "random_149",
@@ -4522,11 +4441,10 @@
     "document_request_source": "biel_ui",
     "assembly_layout_kind": "1c",
     "generate_docx": true,
-    "use_two_column_layout_for_tq_notes": true,
     "show_tn_book_intro": false,
     "show_bc_book_intro": false
    },
-   "key": "arb_tn_tit_44b8a08a0ead"
+   "key": "arb_tn_tit_4d556960d1ed"
   },
   {
    "name": "random_150",
@@ -4550,11 +4468,10 @@
      }
     ],
     "document_request_source": "test",
-    "use_two_column_layout_for_tn_notes": true,
     "show_tn_book_intro": false,
     "generate_epub": false
    },
-   "key": "hi-sw-fr_udb-f10-tw_3jn-jud-rom_bc881af39c54"
+   "key": "hi-sw-fr_udb-f10-tw_3jn-jud-rom_47622d5a2e0c"
   },
   {
    "name": "random_151",
@@ -4627,12 +4544,11 @@
      }
     ],
     "document_request_source": "test",
-    "use_two_column_layout_for_tq_notes": true,
     "show_tn_book_intro": false,
     "generate_pdf": false,
     "generate_epub": false
    },
-   "key": "arb-sw_ulb-blv_tit_3410395f1121"
+   "key": "arb-sw_ulb-blv_tit_81a6b0b19487"
   },
   {
    "name": "random_154",
@@ -4659,11 +4575,10 @@
     "generate_docx": true,
     "limit_words": false,
     "use_prince": true,
-    "use_two_column_layout_for_tq_notes": true,
     "show_tn_book_intro": false,
     "generate_epub": false
    },
-   "key": "tpi-km-en_cuv-nav_exo-luk-tit_453f8eced300"
+   "key": "tpi-km-en_cuv-nav_exo-luk-tit_1b72b1164662"
   },
   {
    "name": "random_155",
@@ -4698,13 +4613,11 @@
     ],
     "document_request_source": "biel_ui",
     "use_chapter_labels": true,
-    "use_two_column_layout_for_tn_notes": true,
-    "use_two_column_layout_for_tq_notes": true,
     "show_tn_book_intro": false,
     "email_address": "a@b.co",
     "generate_epub": false
    },
-   "key": "es-419-km-fr_blv-cuv-tw-reg-bc_gen-jud-act-exo-rom_8fef8a3f1bc5"
+   "key": "es-419-km-fr_blv-cuv-tw-reg-bc_gen-jud-act-exo-rom_9f33b54b30b7"
   },
   {
    "name": "random_156",
@@ -4718,11 +4631,9 @@
      }
     ],
     "document_request_source": "biel_ui",
-    "use_two_column_layout_for_tn_notes": true,
-    "use_two_column_layout_for_tq_notes": true,
     "generate_pdf": false
    },
-   "key": "en_ulb_tit_8554b09c5e92"
+   "key": "en_ulb_tit_1674287403c4"
   },
   {
    "name": "random_157",
@@ -4753,11 +4664,10 @@
     "document_request_source": "test",
     "generate_docx": true,
     "use_chapter_labels": true,
-    "use_two_column_layout_for_tq_notes": true,
     "show_tn_book_intro": false,
     "email_address": "a@b.co"
    },
-   "key": "tpi-arb-sw_tw-cuv-nav-bc_phm-jud-act-tit_bbb59dae50c2"
+   "key": "tpi-arb-sw_tw-cuv-nav-bc_phm-jud-act-tit_6b13957fd342"
   },
   {
    "name": "random_158",
@@ -4793,13 +4703,11 @@
     "document_request_source": "test",
     "assembly_layout_kind": null,
     "use_chapter_labels": true,
-    "use_two_column_layout_for_tn_notes": true,
-    "use_two_column_layout_for_tq_notes": true,
     "show_tn_book_intro": false,
     "generate_pdf": true,
     "generate_epub": false
    },
-   "key": "5langs_nav-tw-tn-cuv-bc_rom-jhn-exo-mrk-psa_6727bc83b634"
+   "key": "5langs_nav-tw-tn-cuv-bc_rom-jhn-exo-mrk-psa_94ec1c480e05"
   },
   {
    "name": "random_159",
@@ -4977,12 +4885,11 @@
     ],
     "document_request_source": "biel_ui",
     "generate_docx": true,
-    "use_two_column_layout_for_tq_notes": true,
     "show_bc_book_intro": false,
     "show_bc_chapter_commentary": false,
     "email_address": "a@b.co"
    },
-   "key": "en-ur_nav-blv-tn-condensed_mat-phm-tit_6646cb6d4cf8"
+   "key": "en-ur_nav-blv-tn-condensed_mat-phm-tit_cca84a0cf011"
   },
   {
    "name": "random_165",
@@ -5099,10 +5006,9 @@
     "generate_docx": true,
     "use_chapter_labels": true,
     "use_prince": true,
-    "use_two_column_layout_for_tq_notes": true,
     "show_bc_book_intro": false
    },
-   "key": "sw-arb-en-hi_tn-tq-tw-nav_mat-luk-mrk-3jn_ba0d64c65fdc"
+   "key": "sw-arb-en-hi_tn-tq-tw-nav_mat-luk-mrk-3jn_8ba7b7f737d4"
   },
   {
    "name": "random_169",
@@ -5161,11 +5067,10 @@
     "document_request_source": "biel_ui",
     "limit_words": false,
     "use_chapter_labels": true,
-    "use_two_column_layout_for_tn_notes": true,
     "show_bc_chapter_commentary": false,
     "generate_pdf": false
    },
-   "key": "es-419-km-ur-sw-hi_4types_phm-exo-mrk-jud-1co_099b0210ae9d"
+   "key": "es-419-km-ur-sw-hi_4types_phm-exo-mrk-jud-1co_26ff59bc88c9"
   },
   {
    "name": "random_171",
@@ -5226,10 +5131,9 @@
     "generate_docx": true,
     "limit_words": false,
     "use_chapter_labels": true,
-    "use_two_column_layout_for_tn_notes": true,
     "email_address": "a@b.co"
    },
-   "key": "zh_cuv_3jn_55c8f499325c"
+   "key": "zh_cuv_3jn_186424ccaf52"
   },
   {
    "name": "random_174",
@@ -5274,11 +5178,10 @@
     ],
     "document_request_source": "biel_ui",
     "use_chapter_labels": true,
-    "use_two_column_layout_for_tn_notes": true,
     "email_address": "a@b.co",
     "generate_pdf": true
    },
-   "key": "fr-ur-tpi_tw-tq_luk-mat-phm_d57c189d6442"
+   "key": "fr-ur-tpi_tw-tq_luk-mat-phm_60135a0039e7"
   },
   {
    "name": "random_176",
@@ -5364,12 +5267,11 @@
     ],
     "document_request_source": "ui",
     "generate_docx": true,
-    "use_two_column_layout_for_tn_notes": true,
     "show_tn_book_intro": false,
     "email_address": "a@b.co",
     "generate_pdf": true
    },
-   "key": "hi_reg_luk_b664db22c171"
+   "key": "hi_reg_luk_6cfaba1d6340"
   },
   {
    "name": "random_179",
@@ -5405,10 +5307,9 @@
     "document_request_source": "test",
     "generate_docx": true,
     "limit_words": false,
-    "use_two_column_layout_for_tq_notes": true,
     "generate_pdf": true
    },
-   "key": "4langs_tq-cuv-f10_act-phm-jhn-3jn-mrk_19f7e659d07d"
+   "key": "4langs_tq-cuv-f10_act-phm-jhn-3jn-mrk_a43fdd87ea5b"
   },
   {
    "name": "random_180",
@@ -5423,10 +5324,9 @@
     ],
     "document_request_source": "ui",
     "assembly_layout_kind": "1c",
-    "use_two_column_layout_for_tn_notes": true,
     "show_tn_book_intro": false
    },
-   "key": "tpi_ulb_mrk_9e5572ce7417"
+   "key": "tpi_ulb_mrk_af54cb5b4d84"
   },
   {
    "name": "random_181",
@@ -5547,12 +5447,11 @@
     ],
     "document_request_source": "biel_ui",
     "generate_docx": true,
-    "use_two_column_layout_for_tq_notes": true,
     "show_tn_chapter_intro": false,
     "generate_pdf": false,
     "generate_epub": false
    },
-   "key": "hi-arb-km-ru-fr_bc-cuv-tn_isa-mat-luk-act-psa_f1e9c21c139a"
+   "key": "hi-arb-km-ru-fr_bc-cuv-tn_isa-mat-luk-act-psa_17c13ce914bd"
   },
   {
    "name": "random_186",
@@ -5688,10 +5587,9 @@
     "generate_docx": true,
     "limit_words": false,
     "use_chapter_labels": true,
-    "use_prince": true,
-    "use_two_column_layout_for_tn_notes": true
+    "use_prince": true
    },
-   "key": "ach-ss-acholi-km_ulb-reg_phm-3jn_57843bfdb102"
+   "key": "ach-ss-acholi-km_ulb-reg_phm-3jn_78faea7175f4"
   },
   {
    "name": "random_191",
@@ -5750,7 +5648,6 @@
     "assembly_layout_kind": "2c_sl_sr",
     "generate_docx": true,
     "use_prince": true,
-    "use_two_column_layout_for_tq_notes": true,
     "show_bc_book_intro": false,
     "show_tn_chapter_intro": false,
     "show_bc_chapter_commentary": false,
@@ -5758,7 +5655,7 @@
     "generate_pdf": true,
     "generate_epub": false
    },
-   "key": "arb-tpi_reg-udb_isa-1co_b203f77526e6"
+   "key": "arb-tpi_reg-udb_isa-1co_d6a1c6fbf85a"
   },
   {
    "name": "random_193",
@@ -5966,11 +5863,10 @@
     ],
     "document_request_source": "test",
     "use_chapter_labels": true,
-    "use_two_column_layout_for_tq_notes": true,
     "show_tn_book_intro": false,
     "email_address": "a@b.co"
    },
-   "key": "pt-br-ur-tpi-sw-en_ulb-reg-cuv-udb-f10_jud-rom-act-exo-tit_b3e7282128f5"
+   "key": "pt-br-ur-tpi-sw-en_ulb-reg-cuv-udb-f10_jud-rom-act-exo-tit_cb542ea45290"
   },
   {
    "name": "random_201",
@@ -6001,11 +5897,10 @@
     "document_request_source": "biel_ui",
     "assembly_layout_kind": "stet",
     "limit_words": false,
-    "use_two_column_layout_for_tq_notes": true,
     "show_tn_book_intro": false,
     "show_bc_book_intro": false
    },
-   "key": "arb-km-tpi_nav-bc-f10-tn_tit-luk-exo-jud_4ba9bc1529df"
+   "key": "arb-km-tpi_nav-bc-f10-tn_tit-luk-exo-jud_421f35fa6b2b"
   },
   {
    "name": "random_202",
@@ -6030,12 +5925,10 @@
     ],
     "document_request_source": "biel_ui",
     "use_prince": true,
-    "use_two_column_layout_for_tn_notes": true,
-    "use_two_column_layout_for_tq_notes": true,
     "show_tn_chapter_intro": false,
     "show_bc_chapter_commentary": false
    },
-   "key": "km-zh-fr_tn-ulb_mat-exo-mrk_7207f08bc829"
+   "key": "km-zh-fr_tn-ulb_mat-exo-mrk_dab7a7fd99c6"
   },
   {
    "name": "random_203",
@@ -6065,12 +5958,11 @@
     ],
     "document_request_source": "ui",
     "limit_words": false,
-    "use_two_column_layout_for_tq_notes": true,
     "show_bc_book_intro": false,
     "show_bc_chapter_commentary": false,
     "email_address": "a@b.co"
    },
-   "key": "km-pt-br-hi_nav-tw-tn-condensed_mat-phm-tit-exo_e919f615e4af"
+   "key": "km-pt-br-hi_nav-tw-tn-condensed_mat-phm-tit-exo_9653c213f645"
   },
   {
    "name": "random_204",
@@ -6117,10 +6009,9 @@
     "document_request_source": "test",
     "assembly_layout_kind": "stet",
     "use_prince": true,
-    "use_two_column_layout_for_tn_notes": true,
     "generate_pdf": true
    },
-   "key": "fr-km-pt-br-hi_tn-f10-tw_mat-1co-psa-3jn_70b086f3580f"
+   "key": "fr-km-pt-br-hi_tn-f10-tw_mat-1co-psa-3jn_2b03e6ae6b7c"
   },
   {
    "name": "random_206",
@@ -6145,12 +6036,11 @@
     ],
     "document_request_source": "ui",
     "use_prince": true,
-    "use_two_column_layout_for_tn_notes": true,
     "show_tn_book_intro": false,
     "show_bc_book_intro": false,
     "generate_epub": false
    },
-   "key": "fr-ach-ss-acholi_cuv-blv-f10_isa-mat-tit_3c51ac66a3ed"
+   "key": "fr-ach-ss-acholi_cuv-blv-f10_isa-mat-tit_066b848ceecb"
   },
   {
    "name": "random_207",
@@ -6174,11 +6064,10 @@
      }
     ],
     "document_request_source": "biel_ui",
-    "use_two_column_layout_for_tn_notes": true,
     "email_address": "a@b.co",
     "generate_pdf": false
    },
-   "key": "3langs_blv-reg-bc_tit-gen-act_dc9e523a5266"
+   "key": "3langs_blv-reg-bc_tit-gen-act_71b94d6d1c61"
   },
   {
    "name": "random_208",
@@ -6232,10 +6121,9 @@
     ],
     "document_request_source": "biel_ui",
     "use_prince": true,
-    "use_two_column_layout_for_tq_notes": true,
     "show_bc_book_intro": false
    },
-   "key": "pt-br_tn_jud_f395ca9b59f5"
+   "key": "pt-br_tn_jud_c76e1b17c5fe"
   },
   {
    "name": "random_210",
@@ -6269,11 +6157,10 @@
      }
     ],
     "document_request_source": "biel_ui",
-    "use_two_column_layout_for_tn_notes": true,
     "show_tn_book_intro": false,
     "email_address": "a@b.co"
    },
-   "key": "4langs_blv-nav-tq-cuv-f10_psa-isa-gen-jud_eb46a7204812"
+   "key": "4langs_blv-nav-tq-cuv-f10_psa-isa-gen-jud_2e8aa86dbcd9"
   },
   {
    "name": "random_211",
@@ -6287,12 +6174,10 @@
      }
     ],
     "document_request_source": "ui",
-    "use_two_column_layout_for_tn_notes": true,
-    "use_two_column_layout_for_tq_notes": true,
     "show_tn_book_intro": false,
     "generate_pdf": false
    },
-   "key": "en_ulb_luk_eaafe844c29f"
+   "key": "en_ulb_luk_10655a90ab10"
   },
   {
    "name": "random_212",
@@ -6355,11 +6240,10 @@
     "document_request_source": "ui",
     "assembly_layout_kind": "2c_sl_sr",
     "limit_words": false,
-    "use_two_column_layout_for_tq_notes": true,
     "show_bc_book_intro": false,
     "show_tn_chapter_intro": false
    },
-   "key": "3langs_reg-udb-tn-condensed_jhn-act-3jn_99696099ab7d"
+   "key": "3langs_reg-udb-tn-condensed_jhn-act-3jn_f790780f047a"
   },
   {
    "name": "random_214",
@@ -6393,12 +6277,11 @@
      }
     ],
     "document_request_source": "test",
-    "use_two_column_layout_for_tq_notes": true,
     "show_tn_chapter_intro": false,
     "email_address": "a@b.co",
     "generate_pdf": true
    },
-   "key": "fr-arb-pt-br-sw_tn-f10-cuv-tq_phm-tit-3jn-gen_ecceb86ad9d3"
+   "key": "fr-arb-pt-br-sw_tn-f10-cuv-tq_phm-tit-3jn-gen_b987808f2560"
   },
   {
    "name": "random_215",
@@ -6513,12 +6396,10 @@
      }
     ],
     "document_request_source": "test",
-    "use_two_column_layout_for_tn_notes": true,
-    "use_two_column_layout_for_tq_notes": true,
     "show_tn_book_intro": false,
     "generate_pdf": true
    },
-   "key": "ru-ach-ss-acholi_tn-ulb_mrk-psa_56afbff4422a"
+   "key": "ru-ach-ss-acholi_tn-ulb_mrk-psa_496b9d5f892b"
   },
   {
    "name": "random_219",
@@ -6541,10 +6422,9 @@
     "generate_docx": true,
     "limit_words": false,
     "use_prince": true,
-    "use_two_column_layout_for_tn_notes": true,
     "generate_epub": false
    },
-   "key": "arb-es-419_ulb_1co-jud_dee38a427b8c"
+   "key": "arb-es-419_ulb_1co-jud_699f5188129c"
   },
   {
    "name": "random_220",
@@ -6691,10 +6571,9 @@
     "generate_docx": true,
     "limit_words": false,
     "use_chapter_labels": true,
-    "use_two_column_layout_for_tn_notes": true,
     "email_address": "a@b.co"
    },
-   "key": "zh-tpi-ach-ss-acholi_ulb-cuv-bc-f10_gen-tit-psa_a076d2063720"
+   "key": "zh-tpi-ach-ss-acholi_ulb-cuv-bc-f10_gen-tit-psa_1aad484f97d6"
   },
   {
    "name": "random_225",
@@ -6722,12 +6601,11 @@
     "generate_docx": true,
     "limit_words": false,
     "use_prince": true,
-    "use_two_column_layout_for_tn_notes": true,
     "show_tn_chapter_intro": false,
     "email_address": "a@b.co",
     "generate_epub": false
    },
-   "key": "pt-br-zh-ur_tq-bc-tn-condensed_gen-exo-act_163fb68e6a81"
+   "key": "pt-br-zh-ur_tq-bc-tn-condensed_gen-exo-act_46d2fd0a6ed6"
   },
   {
    "name": "random_226",
@@ -6761,12 +6639,11 @@
      }
     ],
     "document_request_source": "biel_ui",
-    "use_two_column_layout_for_tq_notes": true,
     "show_bc_chapter_commentary": false,
     "generate_pdf": true,
     "generate_epub": false
    },
-   "key": "5langs_nav-tn-condensed_rev-mat-phm-jud_c5b7ba0d0a81"
+   "key": "5langs_nav-tn-condensed_rev-mat-phm-jud_9bc31061f513"
   },
   {
    "name": "random_227",
@@ -6906,10 +6783,9 @@
     "document_request_source": "ui",
     "generate_docx": true,
     "limit_words": false,
-    "use_two_column_layout_for_tq_notes": true,
     "generate_epub": false
    },
-   "key": "hi-km-tpi_nav-ulb_isa-act-gen_b88686ba99c8"
+   "key": "hi-km-tpi_nav-ulb_isa-act-gen_80141ca0adae"
   },
   {
    "name": "random_231",
@@ -6939,10 +6815,9 @@
     ],
     "document_request_source": "test",
     "assembly_layout_kind": "stet",
-    "use_two_column_layout_for_tn_notes": true,
     "show_bc_chapter_commentary": false
    },
-   "key": "es-419-ru-arb_ulb-udb-tw-blv_mrk-3jn-rev-jud_13061d7780f6"
+   "key": "es-419-ru-arb_ulb-udb-tw-blv_mrk-3jn-rev-jud_1884fae46910"
   },
   {
    "name": "random_232",
@@ -6955,11 +6830,9 @@
       "book_code": "psa"
      }
     ],
-    "document_request_source": "biel_ui",
-    "use_two_column_layout_for_tn_notes": true,
-    "use_two_column_layout_for_tq_notes": true
+    "document_request_source": "biel_ui"
    },
-   "key": "es-419_tq_psa_c0e0dd3e89c1"
+   "key": "es-419_tq_psa_c45375bf2fb2"
   },
   {
    "name": "random_233",
@@ -7029,10 +6902,9 @@
     ],
     "document_request_source": "ui",
     "assembly_layout_kind": "1c",
-    "use_two_column_layout_for_tq_notes": true,
     "show_bc_chapter_commentary": false
    },
-   "key": "km-pt-br-ur_f10-ulb-nav_gen-exo-phm-1co_8f7f06a18e53"
+   "key": "km-pt-br-ur_f10-ulb-nav_gen-exo-phm-1co_83ddccdc2b01"
   },
   {
    "name": "random_235",
@@ -7056,10 +6928,9 @@
      }
     ],
     "document_request_source": "ui",
-    "use_chapter_labels": true,
-    "use_two_column_layout_for_tn_notes": true
+    "use_chapter_labels": true
    },
-   "key": "zh-ur-hi_tn-bc-nav_mrk-jud_68b3361ba12d"
+   "key": "zh-ur-hi_tn-bc-nav_mrk-jud_c72502f287ae"
   },
   {
    "name": "random_236",
@@ -7088,10 +6959,9 @@
      }
     ],
     "document_request_source": "biel_ui",
-    "use_two_column_layout_for_tn_notes": true,
     "show_tn_chapter_intro": false
    },
-   "key": "4langs_4types_jhn-3jn-1co_f486518c9c81"
+   "key": "4langs_4types_jhn-3jn-1co_4fd9e26e8623"
   },
   {
    "name": "random_237",
@@ -7115,11 +6985,10 @@
      }
     ],
     "document_request_source": "test",
-    "use_two_column_layout_for_tn_notes": true,
     "show_tn_book_intro": false,
     "generate_epub": false
    },
-   "key": "ru-zh-km_nav-cuv_tit-gen-psa_1854dd02df51"
+   "key": "ru-zh-km_nav-cuv_tit-gen-psa_b568aff4d005"
   },
   {
    "name": "random_238",
@@ -7173,11 +7042,10 @@
     "document_request_source": "ui",
     "generate_docx": true,
     "use_prince": true,
-    "use_two_column_layout_for_tq_notes": true,
     "show_tn_book_intro": false,
     "generate_pdf": true
    },
-   "key": "tpi-arb-en-ur_4types_phm-jud-tit-act_f91b6c4aee49"
+   "key": "tpi-arb-en-ur_4types_phm-jud-tit-act_1141f07c6c14"
   },
   {
    "name": "random_240",
@@ -7260,11 +7128,9 @@
      }
     ],
     "document_request_source": "test",
-    "assembly_layout_kind": "2c_sl_sr",
-    "use_two_column_layout_for_tn_notes": true,
-    "use_two_column_layout_for_tq_notes": true
+    "assembly_layout_kind": "2c_sl_sr"
    },
-   "key": "pt-br-sw_tn-condensed-tw-tq_psa-exo-rom_8ff734611cc7"
+   "key": "pt-br-sw_tn-condensed-tw-tq_psa-exo-rom_d285cd41d006"
   },
   {
    "name": "random_243",
@@ -7289,10 +7155,9 @@
     ],
     "document_request_source": "test",
     "use_chapter_labels": true,
-    "use_two_column_layout_for_tq_notes": true,
     "show_bc_book_intro": false
    },
-   "key": "hi-en_cuv-tq-tw_psa-tit-phm_90635c490e45"
+   "key": "hi-en_cuv-tq-tw_psa-tit-phm_3c9b6071aa82"
   },
   {
    "name": "random_244",
@@ -7502,10 +7367,9 @@
       "book_code": "rev"
      }
     ],
-    "document_request_source": "biel_ui",
-    "use_two_column_layout_for_tn_notes": true
+    "document_request_source": "biel_ui"
    },
-   "key": "zh-ur-sw-hi_blv-tq-tw-tn_isa-luk-1co-rev_ec3879427be6"
+   "key": "zh-ur-sw-hi_blv-tq-tw-tn_isa-luk-1co-rev_188f0238e929"
   },
   {
    "name": "random_251",
@@ -7524,11 +7388,10 @@
      }
     ],
     "document_request_source": "test",
-    "use_two_column_layout_for_tn_notes": true,
     "show_bc_book_intro": false,
     "email_address": "a@b.co"
    },
-   "key": "sw-pt-br_tq-bc_phm-rom_395d4a671820"
+   "key": "sw-pt-br_tq-bc_phm-rom_7e2f36cd9606"
   },
   {
    "name": "random_252",
@@ -7542,10 +7405,9 @@
      }
     ],
     "document_request_source": "test",
-    "use_prince": true,
-    "use_two_column_layout_for_tn_notes": true
+    "use_prince": true
    },
-   "key": "zh_tq_psa_f004af778b13"
+   "key": "zh_tq_psa_51bf988696e2"
   },
   {
    "name": "random_253",
@@ -7580,12 +7442,11 @@
     ],
     "document_request_source": "biel_ui",
     "assembly_layout_kind": "1c",
-    "use_two_column_layout_for_tn_notes": true,
     "show_tn_chapter_intro": false,
     "show_bc_chapter_commentary": false,
     "generate_pdf": false
    },
-   "key": "ru-hi-es-419-pt-br_f10-nav-cuv_mat-gen-tit-3jn-exo_422161262fc5"
+   "key": "ru-hi-es-419-pt-br_f10-nav-cuv_mat-gen-tit-3jn-exo_b14dd91a2400"
   },
   {
    "name": "random_254",
@@ -7696,12 +7557,11 @@
     ],
     "document_request_source": "test",
     "use_prince": true,
-    "use_two_column_layout_for_tn_notes": true,
     "email_address": "a@b.co",
     "generate_pdf": true,
     "generate_epub": false
    },
-   "key": "fr_cuv_rom_e9b56eca3fa1"
+   "key": "fr_cuv_rom_99f81f32e039"
   },
   {
    "name": "random_258",
@@ -7727,12 +7587,11 @@
     "document_request_source": "ui",
     "assembly_layout_kind": "1c",
     "limit_words": false,
-    "use_two_column_layout_for_tq_notes": true,
     "show_tn_book_intro": false,
     "show_bc_book_intro": false,
     "show_tn_chapter_intro": false
    },
-   "key": "3langs_nav-tn_luk-mat-rev_b2a27ef79e21"
+   "key": "3langs_nav-tn_luk-mat-rev_6ace5b959700"
   },
   {
    "name": "random_259",
@@ -7864,10 +7723,9 @@
       "book_code": "jhn"
      }
     ],
-    "document_request_source": "biel_ui",
-    "use_two_column_layout_for_tq_notes": true
+    "document_request_source": "biel_ui"
    },
-   "key": "ru-ur-zh_4types_rom-1co-3jn-rev-jhn_e5e1f0516ca7"
+   "key": "ru-ur-zh_4types_rom-1co-3jn-rev-jhn_f7e82ac6f3e4"
   },
   {
    "name": "random_263",
@@ -7902,11 +7760,10 @@
     ],
     "document_request_source": "ui",
     "assembly_layout_kind": "2c_sl_sr",
-    "use_two_column_layout_for_tq_notes": true,
     "show_bc_book_intro": false,
     "show_bc_chapter_commentary": false
    },
-   "key": "zh-arb-tpi-fr-km_tq-f10-nav-ulb-blv_exo-psa-gen-3jn-tit_1a2f720c7a8b"
+   "key": "zh-arb-tpi-fr-km_tq-f10-nav-ulb-blv_exo-psa-gen-3jn-tit_9cc3dac2126a"
   },
   {
    "name": "random_264",
@@ -7924,10 +7781,9 @@
     "generate_docx": true,
     "limit_words": false,
     "use_chapter_labels": true,
-    "use_two_column_layout_for_tq_notes": true,
     "show_bc_chapter_commentary": false
    },
-   "key": "pt-br_tw_rom_4e25656a78df"
+   "key": "pt-br_tw_rom_6fba7a26d536"
   },
   {
    "name": "random_265",
@@ -7971,10 +7827,9 @@
     "assembly_layout_kind": "1c",
     "generate_docx": true,
     "use_chapter_labels": true,
-    "use_two_column_layout_for_tq_notes": true,
     "show_bc_book_intro": false
    },
-   "key": "ach-ss-acholi-en_bc-ulb_rom-3jn_26d28d761ec5"
+   "key": "ach-ss-acholi-en_bc-ulb_rom-3jn_51306012eb60"
   },
   {
    "name": "random_267",
@@ -8009,10 +7864,9 @@
     ],
     "document_request_source": "ui",
     "limit_words": false,
-    "use_two_column_layout_for_tq_notes": true,
     "show_bc_chapter_commentary": false
    },
-   "key": "fr_f10_luk_f80c22c52b47"
+   "key": "fr_f10_luk_9c730362264b"
   },
   {
    "name": "random_269",
@@ -8049,11 +7903,10 @@
     "assembly_layout_kind": "2c_sl_sr",
     "generate_docx": true,
     "use_chapter_labels": true,
-    "use_two_column_layout_for_tn_notes": true,
     "show_tn_chapter_intro": false,
     "generate_epub": false
    },
-   "key": "hi-es-419-ur-tpi-sw_4types_3jn-mrk-jhn-rev-jud_8126e35254e0"
+   "key": "hi-es-419-ur-tpi-sw_4types_3jn-mrk-jhn-rev-jud_5d7f8de33720"
   },
   {
    "name": "random_270",
@@ -8067,11 +7920,9 @@
      }
     ],
     "document_request_source": "test",
-    "generate_docx": true,
-    "use_two_column_layout_for_tn_notes": true,
-    "use_two_column_layout_for_tq_notes": true
+    "generate_docx": true
    },
-   "key": "hi_bc_rev_c19244044551"
+   "key": "hi_bc_rev_46c73e52a42d"
   },
   {
    "name": "random_271",
@@ -8106,12 +7957,11 @@
     ],
     "document_request_source": "biel_ui",
     "use_prince": true,
-    "use_two_column_layout_for_tn_notes": true,
     "show_tn_book_intro": false,
     "show_bc_book_intro": false,
     "show_bc_chapter_commentary": false
    },
-   "key": "5langs_reg-tn-tw_psa-3jn-act_2e907d530b76"
+   "key": "5langs_reg-tn-tw_psa-3jn-act_13d6e40ba41a"
   },
   {
    "name": "random_272",
@@ -8137,10 +7987,9 @@
     "document_request_source": "biel_ui",
     "generate_docx": true,
     "use_chapter_labels": true,
-    "use_two_column_layout_for_tn_notes": true,
     "generate_pdf": false
    },
-   "key": "en-ach-ss-acholi-arb_tq-f10-nav_mrk-rev-mat_746c789a4d86"
+   "key": "en-ach-ss-acholi-arb_tq-f10-nav_mrk-rev-mat_986312902462"
   },
   {
    "name": "random_273",
@@ -8202,12 +8051,11 @@
     ],
     "document_request_source": "test",
     "use_prince": true,
-    "use_two_column_layout_for_tq_notes": true,
     "show_tn_book_intro": false,
     "show_tn_chapter_intro": false,
     "show_bc_chapter_commentary": false
    },
-   "key": "km-sw-hi_reg-tn-condensed-f10_psa-exo-rom_3120e6e4fca4"
+   "key": "km-sw-hi_reg-tn-condensed-f10_psa-exo-rom_b1cf78b814b4"
   },
   {
    "name": "random_275",
@@ -8228,10 +8076,9 @@
     "document_request_source": "biel_ui",
     "assembly_layout_kind": "1c",
     "use_prince": true,
-    "use_two_column_layout_for_tq_notes": true,
     "show_bc_book_intro": false
    },
-   "key": "zh-pt-br_tn-tn-condensed_jhn-1co_f5ddb0be7329"
+   "key": "zh-pt-br_tn-tn-condensed_jhn-1co_5014aef1baf7"
   },
   {
    "name": "random_276",
@@ -8270,11 +8117,9 @@
     ],
     "document_request_source": "biel_ui",
     "generate_docx": true,
-    "use_two_column_layout_for_tn_notes": true,
-    "use_two_column_layout_for_tq_notes": true,
     "show_bc_chapter_commentary": false
    },
-   "key": "km-pt-br_udb-tn-condensed_isa-jhn_2886c927180e"
+   "key": "km-pt-br_udb-tn-condensed_isa-jhn_0c0dc208b623"
   },
   {
    "name": "random_278",
@@ -8293,12 +8138,11 @@
      }
     ],
     "document_request_source": "test",
-    "use_two_column_layout_for_tn_notes": true,
     "show_tn_book_intro": false,
     "show_tn_chapter_intro": false,
     "generate_epub": false
    },
-   "key": "ach-ss-acholi-zh_ulb-tn-condensed_exo-rev_b0f3618b2672"
+   "key": "ach-ss-acholi-zh_ulb-tn-condensed_exo-rev_4203d0e761ed"
   },
   {
    "name": "random_279",
@@ -8328,10 +8172,9 @@
     ],
     "document_request_source": "biel_ui",
     "generate_docx": true,
-    "limit_words": false,
-    "use_two_column_layout_for_tn_notes": true
+    "limit_words": false
    },
-   "key": "zh-ru-sw-hi_tw-reg-tn-blv_psa-tit-phm-jud_52d36fe67300"
+   "key": "zh-ru-sw-hi_tw-reg-tn-blv_psa-tit-phm-jud_04eb6383faca"
   },
   {
    "name": "random_280",
@@ -8356,12 +8199,11 @@
     ],
     "document_request_source": "biel_ui",
     "limit_words": false,
-    "use_two_column_layout_for_tq_notes": true,
     "show_bc_book_intro": false,
     "show_bc_chapter_commentary": false,
     "email_address": "a@b.co"
    },
-   "key": "ur-ru_udb-tw-f10_psa-phm-rom_82649bd6ef07"
+   "key": "ur-ru_udb-tw-f10_psa-phm-rom_38d0bfb41641"
   },
   {
    "name": "random_281",
@@ -8396,12 +8238,10 @@
     ],
     "document_request_source": "ui",
     "use_prince": true,
-    "use_two_column_layout_for_tn_notes": true,
-    "use_two_column_layout_for_tq_notes": true,
     "show_bc_book_intro": false,
     "email_address": "a@b.co"
    },
-   "key": "en-sw-es-419-km-ru_nav-ulb-bc-tn_jud-jhn-mrk-isa-3jn_ffe69acf5ec2"
+   "key": "en-sw-es-419-km-ru_nav-ulb-bc-tn_jud-jhn-mrk-isa-3jn_6bc9b6af3034"
   },
   {
    "name": "random_282",
@@ -8430,10 +8270,9 @@
      }
     ],
     "document_request_source": "biel_ui",
-    "use_two_column_layout_for_tq_notes": true,
     "show_bc_chapter_commentary": false
    },
-   "key": "ru-sw-arb-zh_bc-blv-reg_exo-luk-act-tit_41fc4a18529c"
+   "key": "ru-sw-arb-zh_bc-blv-reg_exo-luk-act-tit_64f5cca01360"
   },
   {
    "name": "random_283",
@@ -8457,13 +8296,12 @@
      }
     ],
     "document_request_source": "ui",
-    "use_two_column_layout_for_tq_notes": true,
     "show_tn_book_intro": false,
     "show_bc_book_intro": false,
     "email_address": "a@b.co",
     "generate_epub": false
    },
-   "key": "zh-pt-br-km_nav-udb_tit-exo_4da9c3ceb3ea"
+   "key": "zh-pt-br-km_nav-udb_tit-exo_112b2b136afe"
   },
   {
    "name": "random_284",
@@ -8478,12 +8316,10 @@
     ],
     "document_request_source": "test",
     "assembly_layout_kind": null,
-    "use_two_column_layout_for_tn_notes": true,
-    "use_two_column_layout_for_tq_notes": true,
     "show_tn_book_intro": false,
     "generate_pdf": false
    },
-   "key": "en_tw_1co_6282ec5de041"
+   "key": "en_tw_1co_a011b1f69794"
   },
   {
    "name": "random_285",
@@ -8507,14 +8343,13 @@
      }
     ],
     "document_request_source": "biel_ui",
-    "use_two_column_layout_for_tn_notes": true,
     "show_tn_book_intro": false,
     "show_tn_chapter_intro": false,
     "show_bc_chapter_commentary": false,
     "generate_pdf": true,
     "generate_epub": false
    },
-   "key": "arb-ur-ru_tn-condensed-blv-nav_rev-jud-jhn_0ea19f8f28cf"
+   "key": "arb-ur-ru_tn-condensed-blv-nav_rev-jud-jhn_11c8717a144c"
   },
   {
    "name": "random_286",
@@ -8612,10 +8447,9 @@
      }
     ],
     "document_request_source": "test",
-    "generate_docx": true,
-    "use_two_column_layout_for_tn_notes": true
+    "generate_docx": true
    },
-   "key": "tpi-ur-fr_tq-udb-f10_psa-gen-tit-jhn_82222f2adaec"
+   "key": "tpi-ur-fr_tq-udb-f10_psa-gen-tit-jhn_87986c56ee8f"
   },
   {
    "name": "random_289",
@@ -8666,11 +8500,10 @@
     ],
     "document_request_source": "test",
     "generate_docx": true,
-    "use_two_column_layout_for_tq_notes": true,
     "generate_pdf": false,
     "generate_epub": false
    },
-   "key": "ru_tw_phm_0130419764e7"
+   "key": "ru_tw_phm_28b07f15d051"
   },
   {
    "name": "random_291",
@@ -8767,11 +8600,10 @@
     "limit_words": false,
     "use_chapter_labels": true,
     "use_prince": true,
-    "use_two_column_layout_for_tq_notes": true,
     "show_tn_book_intro": false,
     "email_address": "a@b.co"
    },
-   "key": "pt-br-ru-es-419_nav-blv-tn-tq_luk-mat-tit-jud_0d6def8dd134"
+   "key": "pt-br-ru-es-419_nav-blv-tn-tq_luk-mat-tit-jud_d4ae4dec0949"
   },
   {
    "name": "random_294",
@@ -8805,12 +8637,11 @@
      }
     ],
     "document_request_source": "biel_ui",
-    "use_two_column_layout_for_tq_notes": true,
     "show_tn_chapter_intro": false,
     "show_bc_chapter_commentary": false,
     "email_address": "a@b.co"
    },
-   "key": "ur-km-arb-hi-ru_cuv-tw-bc-reg_exo-3jn-luk-phm-tit_30a0735ac525"
+   "key": "ur-km-arb-hi-ru_cuv-tw-bc-reg_exo-3jn-luk-phm-tit_c3c252714a8d"
   },
   {
    "name": "random_295",
@@ -8832,12 +8663,10 @@
     "limit_words": false,
     "use_chapter_labels": true,
     "use_prince": true,
-    "use_two_column_layout_for_tn_notes": true,
-    "use_two_column_layout_for_tq_notes": true,
     "show_bc_book_intro": false,
     "generate_pdf": true
    },
-   "key": "pt-br-hi_ulb-tq_tit-gen_fc2cc0126ad8"
+   "key": "pt-br-hi_ulb-tq_tit-gen_316cc2594fa8"
   },
   {
    "name": "random_296",
@@ -8852,12 +8681,11 @@
     ],
     "document_request_source": "biel_ui",
     "limit_words": false,
-    "use_two_column_layout_for_tq_notes": true,
     "show_tn_book_intro": false,
     "show_bc_chapter_commentary": false,
     "email_address": "a@b.co"
    },
-   "key": "zh_cuv_phm_488c4bd8818c"
+   "key": "zh_cuv_phm_5b9d9815cfe7"
   },
   {
    "name": "random_297",
@@ -8924,11 +8752,9 @@
     "limit_words": false,
     "use_chapter_labels": true,
     "use_prince": true,
-    "use_two_column_layout_for_tn_notes": true,
-    "use_two_column_layout_for_tq_notes": true,
     "generate_pdf": true
    },
-   "key": "hi-tpi_tn-condensed-cuv-ulb_luk-phm_0379a7371a2e"
+   "key": "hi-tpi_tn-condensed-cuv-ulb_luk-phm_ec321b7e62ae"
   },
   {
    "name": "random_299",
@@ -8960,10 +8786,9 @@
     "assembly_layout_kind": "1c",
     "generate_docx": true,
     "use_prince": true,
-    "use_two_column_layout_for_tn_notes": true,
     "show_bc_book_intro": false
    },
-   "key": "en-ur_blv-tw-bc-cuv_act-jhn-tit_8e6b7c286e92"
+   "key": "en-ur_blv-tw-bc-cuv_act-jhn-tit_9d11d72126ec"
   }
  ]
 }

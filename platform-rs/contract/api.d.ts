@@ -295,8 +295,6 @@ export interface components {
             limit_words?: boolean | null;
             use_chapter_labels?: boolean | null;
             use_prince?: boolean | null;
-            use_two_column_layout_for_tn_notes?: boolean | null;
-            use_two_column_layout_for_tq_notes?: boolean | null;
             show_tn_book_intro?: boolean | null;
             show_bc_book_intro?: boolean | null;
             show_tn_chapter_intro?: boolean | null;

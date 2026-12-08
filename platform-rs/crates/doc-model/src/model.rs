@@ -290,7 +290,6 @@ pub struct Books {
 pub struct Part {
     pub content: String,
     pub is_rtl: bool,
-    pub contained_in_two_column_section: bool,
     pub add_page_break: bool,
     /// The language and (lower-case) book code the part was made for, set by the interleaver and written only when the caller asks for it
     /// (`tag_scope`): the docx writer names the book of each language in the running header from it.
@@ -309,7 +308,6 @@ impl Part {
         Part {
             content: content.into(),
             is_rtl,
-            contained_in_two_column_section: false,
             add_page_break: false,
             lang: None,
             book: None,
@@ -323,10 +321,6 @@ impl Part {
         let mut p = Part::new(content, is_rtl);
         p.resource_type = (!code.is_empty()).then_some(code);
         p
-    }
-    pub fn two_col(mut self, on: bool) -> Part {
-        self.contained_in_two_column_section = on;
-        self
     }
 }
 
@@ -466,7 +460,7 @@ mod part_tests {
     fn the_code_is_never_serialized() {
         let p = Part::resource_heading("<h1>x</h1>", "tn", "Translation Notes", false);
         let v = serde_json::to_value(&p).unwrap_or_default();
-        assert_eq!(v, serde_json::json!({"content": "<h1>x</h1>", "is_rtl": false, "contained_in_two_column_section": false, "add_page_break": false}));
+        assert_eq!(v, serde_json::json!({"content": "<h1>x</h1>", "is_rtl": false, "add_page_break": false}));
     }
 
     /// The books go to the core as the JSON the pipeline makes by serialising them: the code must be in it, or a section whose heading is not in English

@@ -24,9 +24,7 @@
     showBcBookIntroStore,
     showBcChapterCommentaryStore,
     showRgChapterCommentaryStore,
-    usePrinceStore,
-    useTwoColumnLayoutForTnNotesStore,
-    useTwoColumnLayoutForTqNotesStore
+    usePrinceStore
   } from '$lib/stores/SettingsStore'
   import { taskStateStore } from '$lib/stores/TaskStore'
   import { getCode, getResourceTypeLangCode, getResourceTypeCode } from '$lib/utils'
@@ -83,8 +81,6 @@
       document_request_source: 'ui',
       limit_words: $limitTwStore,
       use_prince: $usePrinceStore,
-      use_two_column_layout_for_tn_notes: $useTwoColumnLayoutForTnNotesStore,
-      use_two_column_layout_for_tq_notes: $useTwoColumnLayoutForTqNotesStore,
       show_tn_book_intro: $showTnBookIntroStore,
       show_tn_chapter_intro: $showTnChapterIntroStore,
       show_bc_book_intro: $showBcBookIntroStore,

@@ -56,7 +56,7 @@ def body(kind: str, variant: int) -> dict[str, object]:
         "email_address": None,
         "assembly_strategy_kind": "lbo",
         "assembly_layout_kind": "1c",
-        "use_two_column_layout_for_tq_notes": (variant // 30) % 2 == 1,
+        "show_bc_chapter_commentary": (variant // 30) % 2 == 0,
         "generate_pdf": kind == "pdf",
         "generate_epub": False,
         "generate_docx": kind == "docx",

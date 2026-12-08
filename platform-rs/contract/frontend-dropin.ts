@@ -48,8 +48,6 @@ declare const $emailStore: string | null
 declare const $limitTwStore: boolean
 declare const $useChapterLabelsStore: boolean
 declare const $usePrinceStore: boolean
-declare const $useTwoColumnLayoutForTnNotesStore: boolean
-declare const $useTwoColumnLayoutForTqNotesStore: boolean
 declare const $showTnBookIntroStore: boolean
 declare const $showTnChapterIntroStore: boolean
 declare const $showBcBookIntroStore: boolean
@@ -70,8 +68,6 @@ export const documentRequest: Req = {
   limit_words: $limitTwStore,
   use_chapter_labels: $useChapterLabelsStore,
   use_prince: $usePrinceStore,
-  use_two_column_layout_for_tn_notes: $useTwoColumnLayoutForTnNotesStore,
-  use_two_column_layout_for_tq_notes: $useTwoColumnLayoutForTqNotesStore,
   show_tn_book_intro: $showTnBookIntroStore,
   show_tn_chapter_intro: $showTnChapterIntroStore,
   show_bc_book_intro: $showBcBookIntroStore,

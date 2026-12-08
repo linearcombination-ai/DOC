@@ -87,8 +87,8 @@ def request(variant: int) -> dict[str, object]:
     # `use_chapter_labels` and friends are hashed into the key: different bits, different key, same content
     return {
         "assembly_strategy_kind": "lbo", "document_request_source": "ui", "generate_docx": True, "generate_pdf": False,
-        "use_chapter_labels": bool(variant & 1), "use_two_column_layout_for_tq_notes": bool(variant & 2), "show_tn_book_intro": not variant & 4,
-        "use_two_column_layout_for_tn_notes": bool(variant & 8), "show_bc_book_intro": not variant & 16,
+        "use_chapter_labels": bool(variant & 1), "show_tn_chapter_intro": not variant & 2, "show_tn_book_intro": not variant & 4,
+        "show_bc_chapter_commentary": not variant & 8, "show_bc_book_intro": not variant & 16,
         "resource_requests": [{"lang_code": "en", "resource_type": "ulb", "book_code": "jud"}, {"lang_code": "en", "resource_type": "tn", "book_code": "jud"}],
     }
 

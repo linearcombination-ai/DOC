@@ -29,7 +29,6 @@ test('include tn book and chapter intros is checked by default for this case', a
   await page.getByText('Translation Words').click()
   await page.getByRole('button', { name: 'Next' }).click()
   await page.getByRole('button', { name: '▶ Show Optional Settings' }).click()
-  // await expect(page.locator('#use-two-column-layout-for-tn')).not.toBeChecked()
   await expect(page.locator('#show-tn-book-intro')).toBeChecked()
   await expect(page.locator('#show-tn-chapter-intro')).toBeChecked()
 })
