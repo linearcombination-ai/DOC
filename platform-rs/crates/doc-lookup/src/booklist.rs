@@ -16,20 +16,21 @@ use doc_model::names::NameProvider;
 use doc_model::tree::{path_name, path_stem};
 
 use crate::locator::RepoRef;
-use crate::pytext::{
-    book_name_from_frontmatter, maybe_correct_book_name, normalize_localized_book_name,
-    py_strip, remove_xml_incompatible_chars, usfm_frontmatter,
-};
+#[cfg(feature = "python-parity")]
+use crate::pytext::normalize_localized_book_name;
+use crate::pytext::{book_name_from_frontmatter, maybe_correct_book_name, py_strip, remove_xml_incompatible_chars, usfm_frontmatter};
 use crate::reader::Workspace;
 use crate::tables_gen::{BOOK_NAMES, USFM_RESOURCE_TYPES};
 use crate::{Abort, Outcome};
 
-/// How the book list treats the names translators wrote (`Fixed` mode): `Written` keeps them (the captain's rule, the default; a finding says
-/// what DOC's rule would have shown), `Doc` applies DOC's normalisation (`2ኛ ቆሮንቶስ` becomes `2 ኛ ቆሮንቶስ`), which DOC's own UI test reads.
+/// How the book list treats the names translators wrote (`Fixed` mode): `Written` keeps them exactly as the source writes them (the captain's rule K5, the only rule of a product
+/// build, and the default). `Doc` applies DOC's normalisation (`2ኛ ቆሮንቶስ` becomes `2 ኛ ቆሮንቶስ`), which DOC's own UI test reads; it exists only in a Python-parity build, for
+/// the comparison jobs of CI.
 #[derive(Clone, Copy, Debug, PartialEq, Eq, Default)]
 pub enum NameRule {
     #[default]
     Written,
+    #[cfg(feature = "python-parity")]
     Doc,
 }
 
@@ -213,10 +214,10 @@ fn title_file_name(ws: &Workspace, dir: &str, mode: Mode, repo: &str, findings: 
 /// The name DOC shows for a USFM book in a document (`get_localized_book_name` then `maybe_correct_book_name`, `parsing.py:591`): the
 /// book's own markers (`source` is its USFM, stitched for a Writer repository), else the repository's manifest, else `front/title.txt` of a
 /// repository whose name has more than two parts. Empty when none gives a name; the caller then uses the English name of the book code.
-/// The marker name is normalised the way DOC does for a document title (DOC's tests read it); what could not be read comes back as findings.
+/// The name is as the source writes it (captain, 2026-12-08, K5): DOC's normalisation, which made `IMAMAT` into `1 Mamat`, is not applied; what could not be read comes back as findings.
 pub fn usfm_book_name(ws: &Workspace, repo: &RepoRef, lang: &str, book: &str, source: &str) -> (String, Vec<Finding>) {
     let mut findings = Vec::new();
-    let mut name = book_name_from_frontmatter(&usfm_frontmatter(source), lang, &repo.resource_type, true);
+    let mut name = book_name_from_frontmatter(&usfm_frontmatter(source), lang, &repo.resource_type, false);
     if name.is_empty() {
         if let Ok(list) = manifest_names(ws, &repo.segment, Mode::Fixed, &repo.url, &mut findings) {
             if let Some((_, Title::Text(t))) = list.iter().find(|(c, _)| c == book) {
@@ -232,14 +233,24 @@ pub fn usfm_book_name(ws: &Workspace, repo: &RepoRef, lang: &str, book: &str, so
     (maybe_correct_book_name(lang, &name), findings)
 }
 
-/// DOC's book names are always normalised in `as_built`; in `fixed` the caller says.
+/// DOC's book names are always normalised in `as_built`; in `fixed` the caller says. A product build has neither, so never.
 #[cfg(feature = "python-parity")]
 fn normalised(normalize: bool, mode: Mode) -> bool {
     normalize || mode == Mode::AsBuilt
 }
 #[cfg(not(feature = "python-parity"))]
-fn normalised(normalize: bool, _mode: Mode) -> bool {
-    normalize
+fn normalised(_normalize: bool, _mode: Mode) -> bool {
+    false
+}
+
+/// DOC's normalisation of a name (`as_built`, or the `Doc` rule in `fixed`), else the name as written. Only a Python-parity build can normalise.
+#[cfg(feature = "python-parity")]
+fn shown(name: &str, normalize: bool) -> String {
+    if normalize { normalize_localized_book_name(name) } else { py_strip(name).to_string() }
+}
+#[cfg(not(feature = "python-parity"))]
+fn shown(name: &str, _normalize: bool) -> String {
+    py_strip(name).to_string()
 }
 
 /// `get_book_names_from_usfm_metadata`: `(code, name)` in file order, a repeated code keeping its
@@ -329,7 +340,13 @@ pub fn book_codes_for_lang(
     names: &dyn NameProvider,
     rule: NameRule,
 ) -> Result<Outcome<Vec<BookEntry>>, Abort> {
+    #[cfg(feature = "python-parity")]
     let normalize = rule == NameRule::Doc;
+    #[cfg(not(feature = "python-parity"))]
+    let normalize = {
+        let NameRule::Written = rule;
+        false
+    };
     let mut findings: Vec<Finding> = Vec::new();
     let mut localized: Vec<(String, String)> = Vec::new();
     let mut non_localized: Vec<(String, String)> = Vec::new();
@@ -360,9 +377,8 @@ pub fn book_codes_for_lang(
                 };
                 let final_name = match mode {
                     #[cfg(feature = "python-parity")]
-                    Mode::AsBuilt => maybe_correct_book_name(lang, &normalize_localized_book_name(&chosen)),
-                    Mode::Fixed if normalize => maybe_correct_book_name(lang, &normalize_localized_book_name(&chosen)),
-                    Mode::Fixed => maybe_correct_book_name(lang, py_strip(&chosen)),
+                    Mode::AsBuilt => maybe_correct_book_name(lang, &shown(&chosen, true)),
+                    Mode::Fixed => maybe_correct_book_name(lang, &shown(&chosen, normalize)),
                 };
                 if mode == Mode::Fixed && !final_name.is_empty() {
                     resource_named.insert(code.clone(), true);
@@ -375,9 +391,8 @@ pub fn book_codes_for_lang(
             let code = repo.components[1].clone();
             let final_name = match mode {
                 #[cfg(feature = "python-parity")]
-                Mode::AsBuilt => maybe_correct_book_name(lang, &normalize_localized_book_name(&title)),
-                Mode::Fixed if normalize => maybe_correct_book_name(lang, &normalize_localized_book_name(&title)),
-                Mode::Fixed => maybe_correct_book_name(lang, &title),
+                Mode::AsBuilt => maybe_correct_book_name(lang, &shown(&title, true)),
+                Mode::Fixed => maybe_correct_book_name(lang, &shown(&title, normalize)),
             };
             if mode == Mode::Fixed && !final_name.is_empty() {
                 resource_named.insert(code.clone(), true);
@@ -468,15 +483,20 @@ fn fallback_name(lang: &str, code: &str, existing: String, names: &dyn NameProvi
     if existing.is_empty() { english_name(code).unwrap_or("").to_string() } else { existing }
 }
 
-/// Fixed mode: say when DOC's normalisation would have rewritten what the translator wrote (the name is kept), or did rewrite it
-/// (`NameRule::Doc`: the name DOC shows is returned and the finding keeps what was written), and when the name equals the English one
-/// in a non-English language.
+/// Fixed mode: in a Python-parity build, say when DOC's normalisation would have rewritten what the translator wrote (the name is kept), or did rewrite it
+/// (`NameRule::Doc`: the name DOC shows is returned and the finding keeps what was written); and, in every build, when the name equals the English one
+/// in a non-English language. A product build does not run DOC's normalisation, so it has nothing to compare.
 fn note_normalisation(findings: &mut Vec<Finding>, lang: &str, code: &str, written: &str, shown: &str, repo: &str, applied: bool) {
-    let normalised = normalize_localized_book_name(written);
-    if normalised != written {
-        let detail = if applied { format!("DOC's rule changed {written:?} to {shown:?}") } else { format!("kept {written:?}; DOC would show {normalised:?}") };
-        findings.push(Finding::new(FindingCode::NameNormalisationWouldChange, Severity::Info, detail).lang(lang).repo(repo).book(code));
+    #[cfg(feature = "python-parity")]
+    {
+        let normalised = normalize_localized_book_name(written);
+        if normalised != written {
+            let detail = if applied { format!("DOC's rule changed {written:?} to {shown:?}") } else { format!("kept {written:?}; DOC would show {normalised:?}") };
+            findings.push(Finding::new(FindingCode::NameNormalisationWouldChange, Severity::Info, detail).lang(lang).repo(repo).book(code));
+        }
     }
+    #[cfg(not(feature = "python-parity"))]
+    let _ = (written, applied);
     let name = shown;
     let is_english_lang = lang == "en" || lang.starts_with("en-");
     if !is_english_lang && english_name(code).is_some_and(|en| en.eq_ignore_ascii_case(name)) {
@@ -560,6 +580,33 @@ mod tests {
         let (refs, ws) = setup(vec![("https://h/o/sw_sng_text_reg", "reg", MemRepo::new().with("front/title.txt", "Wimbo Wa Sulemani"))], "sw", Mode::AsBuilt);
         let built = book_codes_for_lang("sw", &refs, &ws, false, Mode::AsBuilt, &NoNames, NameRule::Written).unwrap();
         assert_eq!(built.value, vec![BookEntry("sng".into(), "Wimbo wa sulemani".into())]);
+    }
+
+    fn usfm_name(lang: &str, source: &str) -> String {
+        let (refs, ws) = setup(vec![("https://h/o/id_ayt", "ulb", MemRepo::new())], lang, Mode::Fixed);
+        usfm_book_name(&ws, &refs[0], lang, "gen", source).0
+    }
+
+    /// Book names appear in a document exactly as the source writes them (captain, 2026-12-08, K5): DOC's normaliser turned the all-capitals `IMAMAT` into `1 Mamat`,
+    /// `IBRANI` into `1 Brani` and `ISAIAH` into `1 Saiah`, and made `matayo` into `Matayo`; none of that happens in the document path any more.
+    #[test]
+    fn the_document_path_shows_the_name_as_written() {
+        for written in ["IMAMAT", "IBRANI", "ISAIAH", "YOHANES", "matayo", "1Petro", "I Petro", "2ኛ ቆሮንቶስ", "Wimbo Wa Sulemani"] {
+            assert_eq!(usfm_name("xx", &format!("\\id GEN\n\\h {written}\n\\c 1\n\\v 1 x")), written, "{written}");
+        }
+    }
+
+    /// The book list (picker, Passages, Reviewer's Guide) keeps the same names as the document, whatever the rule is called.
+    #[test]
+    fn the_book_list_and_the_document_give_the_same_name() {
+        for written in ["IMAMAT", "IBRANI", "ISAIAH", "1Petro", "matayo"] {
+            let usfm = format!("\\id GEN\n\\h {written}\n\\c 1\n\\v 1 x");
+            let repo = MemRepo::new().with("01-GEN.usfm", &usfm);
+            let (refs, ws) = setup(vec![("https://h/o/xx_ulb", "ulb", repo)], "xx", Mode::Fixed);
+            let list = book_codes_for_lang("xx", &refs, &ws, false, Mode::Fixed, &NoNames, NameRule::Written).unwrap();
+            assert_eq!(list.value, vec![BookEntry("gen".into(), written.into())]);
+            assert_eq!(usfm_book_name(&ws, &refs[0], "xx", "gen", &usfm).0, written);
+        }
     }
 
     /// The captain's rule keeps what translators wrote; DOC's own UI test reads DOC's normalised form (`2 ኛ ቆሮንቶስ`, with a space), so a switch applies

@@ -102,6 +102,21 @@ fn the_header_and_the_settings_that_choose_as_built_are_behind_the_feature() {
     }
 }
 
+/// DOC's book-name normalisation (`1 Mamat` for `IMAMAT`) exists only in a parity build: the function, the `NameRule::Doc` value, and the STET handler's use of it are behind the feature,
+/// and the document path asks for the name as written (captain, 2026-12-08, K5).
+#[test]
+fn the_book_name_normaliser_is_behind_the_feature() {
+    let pytext = read_rel("crates/doc-lookup/src/pytext.rs");
+    assert!(pytext.contains("#[cfg(feature = \"python-parity\")]\npub fn normalize_localized_book_name("), "the normaliser");
+    assert!(pytext.contains("#[cfg(feature = \"python-parity\")]\npub fn maybe_localized_book_name("), "its Python entry point");
+    let booklist = read_rel("crates/doc-lookup/src/booklist.rs");
+    assert!(booklist.contains("    #[cfg(feature = \"python-parity\")]\n    Doc,"), "NameRule::Doc");
+    assert!(booklist.contains("&repo.resource_type, false);"), "the document path asks for the name as written");
+    assert!(!booklist.contains("&repo.resource_type, true);"), "no normalised name in the document path");
+    let stet = read_rel("crates/doc-stet-handler/src/lib.rs");
+    assert!(stet.contains("#[cfg(feature = \"python-parity\")]\n        let rule = booklist::NameRule::Doc;"), "the STET handler reads DOC's rule only in a parity build");
+}
+
 /// The checked-in OpenAPI document and TypeScript types (the product's contract) do not mention the header or `as_built`, and no text calls it a default.
 #[test]
 fn the_contract_has_no_x_doc_mode_and_no_as_built() {

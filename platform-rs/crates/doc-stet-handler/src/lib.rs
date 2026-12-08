@@ -183,9 +183,14 @@ impl<C: Catalog, A: Acquirer, S: JobStore> StetHandler<C, A, S> {
     /// One language's `(code, name)` book list, USFM resources only (`book_codes_for_lang_from_usfm_only`), in the platform's corrected mode (`Mode::Fixed`, the
     /// captain's call, as for the rest of the platform): one repository or book code that cannot be used is a finding and the language still gets its list
     /// (DOC's Python returns an empty list for the whole language, and STET then prints the source language's book names). An empty list is still a finding. The names are
-    /// read by DOC's rule (`NameRule::Doc`, `1 Juan`): a reference of the source file resolves to a book by that name, whatever rule the deployment keeps in the lists it serves.
+    /// as the source writes them (captain, 2026-12-08, K5), the names the document shows: a reference of the source file resolves to a book by that name. Only a Python-parity
+    /// build (the comparison with DOC's Python) reads them by DOC's rule (`NameRule::Doc`, `1 Juan`).
     async fn book_list(&self, lang: &str, findings: &mut Vec<Value>) -> Result<Vec<(String, String)>, JobError> {
-        let out = self.app.book_codes_for_lang_rule(lang, true, Mode::Fixed, booklist::NameRule::Doc).await.map_err(|e| JobError::transient("catalog_unavailable", e.to_string()))?;
+        #[cfg(feature = "python-parity")]
+        let rule = booklist::NameRule::Doc;
+        #[cfg(not(feature = "python-parity"))]
+        let rule = booklist::NameRule::Written;
+        let out = self.app.book_codes_for_lang_rule(lang, true, Mode::Fixed, rule).await.map_err(|e| JobError::transient("catalog_unavailable", e.to_string()))?;
         findings.extend(out.findings.iter().map(|f| serde_json::to_value(f).unwrap_or(Value::Null)));
         if out.value.is_empty() {
             findings.push(json!({"code": "book_list_empty", "severity": "warning", "lang": lang, "message": doc_l10n::fmt("finding_book_list_empty", &[("lang", lang.to_string().as_str().into())])}));

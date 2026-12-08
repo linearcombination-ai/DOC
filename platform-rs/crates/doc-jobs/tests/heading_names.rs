@@ -85,7 +85,7 @@ fn the_languages_own_usfm_name_is_the_heading_of_tn_and_tq() {
 #[test]
 fn a_right_to_left_heading_language_fences_a_name_that_ends_left_to_right_only() {
     let ends_latin = parts("qxr", "rtl", Some("یہوداہ Jude"));
-    assert!(h4s(&ends_latin).iter().all(|x| x == "یہوداہ jude\u{200F} 1:3"), "{:?}", h4s(&ends_latin));
+    assert!(h4s(&ends_latin).iter().all(|x| x == "یہوداہ Jude\u{200F} 1:3"), "{:?}", h4s(&ends_latin));
     let ends_rtl = parts("qxr", "rtl", Some("یہوداہ"));
     assert!(h4s(&ends_rtl).iter().all(|x| x == "یہوداہ 1:3"), "{:?}", h4s(&ends_rtl));
     // a left-to-right language is never fenced
@@ -169,7 +169,7 @@ fn english_and_a_language_with_no_name_have_the_text_and_no_finding() {
 fn a_right_to_left_name_ending_in_latin_letters_still_fences_the_heading_and_leaves_the_text() {
     let (p, findings) = built("qxr", "rtl", Some("یہوداہ Jude"));
     assert!(p.contains("Jude 1:8"), "the text is as written, with no name or fence put into it: {p}");
-    assert!(!p.contains("یہوداہ jude\u{200F} 1:8"));
-    assert!(p.contains("یہوداہ jude\u{200F} 1:3"), "the heading keeps its fence");
+    assert!(!p.contains("یہوداہ Jude\u{200F} 1:8"));
+    assert!(p.contains("یہوداہ Jude\u{200F} 1:3"), "the heading keeps its fence");
     assert_eq!(english_name_findings(&findings).len(), 2);
 }

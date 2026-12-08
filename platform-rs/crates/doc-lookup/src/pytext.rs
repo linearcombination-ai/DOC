@@ -1,5 +1,6 @@
 //! The Python string semantics DOC's name code depends on (`strip`, `lower().capitalize()`,
-//! `isspace`, the XML-character filter) and DOC's USFM front-matter extraction.
+//! `isspace`, the XML-character filter) and DOC's USFM front-matter extraction. DOC's name normalisation (`normalize_localized_book_name` and what it needs) exists only
+//! in a Python-parity build (Cargo feature `python-parity`): a product build shows book names as the source writes them.
 
 use fancy_regex::Regex;
 use std::sync::OnceLock;
@@ -32,6 +33,7 @@ pub fn remove_xml_incompatible_chars(text: &str) -> String {
 /// The titlecase mapping of one character as Python's `str.capitalize()` applies to the first
 /// character. Differs from uppercase only for the digraph and ligature characters and the Georgian
 /// letters, listed here.
+#[cfg(feature = "python-parity")]
 fn title_first(c: char) -> String {
     match c as u32 {
         0x01c4..=0x01c6 => "\u{01c5}".into(),
@@ -53,6 +55,7 @@ fn title_first(c: char) -> String {
 /// `s.lower().capitalize()`: titlecase of the first character, the rest lower-cased with
 /// Python's final-sigma rule (Rust's `to_lowercase` implements the same Unicode rule, computed
 /// over the whole string so the context matches).
+#[cfg(feature = "python-parity")]
 pub fn lower_capitalize(s: &str) -> String {
     let mut chars = s.chars();
     let Some(first) = chars.next() else {
@@ -66,6 +69,7 @@ pub fn lower_capitalize(s: &str) -> String {
     format!("{}{}", title_first(first), rest)
 }
 
+#[cfg(feature = "python-parity")]
 fn is_i_like(c: char) -> bool {
     // re.IGNORECASE on `i`: i, I, and the equivalents sre knows (U+0131 dotless i, U+0130 dotted I)
     matches!(c, 'i' | 'I' | '\u{0130}' | '\u{0131}')
@@ -74,6 +78,7 @@ fn is_i_like(c: char) -> bool {
 /// `normalize_localized_book_name` (`doc.utils.text_utils`), reproduced with its quirks:
 /// the roman-numeral guess (`Ii...` is taken as the numeral 2), the inserted space after a
 /// leading digit, and the lower-casing of everything after the first character.
+#[cfg(feature = "python-parity")]
 pub fn normalize_localized_book_name(localized_book_name: &str) -> String {
     let name = py_strip(localized_book_name);
     let chars: Vec<char> = name.chars().collect();
@@ -150,12 +155,13 @@ pub fn extract_usfm_frontmatter(frontmatter: &str) -> Vec<(&'static str, String)
     out
 }
 
-/// `maybe_localized_book_name(frontmatter, lang, resource_type)`.
+/// `maybe_localized_book_name(frontmatter, lang, resource_type)`: DOC's Python function, with its normalisation (a Python-parity build only).
+#[cfg(feature = "python-parity")]
 pub fn maybe_localized_book_name(frontmatter: &str, language: &str, resource_type: &str) -> String {
     book_name_from_frontmatter(frontmatter, language, resource_type, true)
 }
 
-/// The same marker rule, optionally without DOC's normalisation (`Fixed` keeps the name as written).
+/// The same marker rule, optionally with DOC's normalisation (a Python-parity build only; without the feature the name is always as written).
 pub fn book_name_from_frontmatter(frontmatter: &str, language: &str, resource_type: &str, normalize: bool) -> String {
     let data = extract_usfm_frontmatter(frontmatter);
     let lang = language.to_lowercase();
@@ -169,9 +175,12 @@ pub fn book_name_from_frontmatter(frontmatter: &str, language: &str, resource_ty
             break;
         }
     }
+    #[cfg(feature = "python-parity")]
     if normalize && !name.is_empty() && !special {
         name = normalize_localized_book_name(&name);
     }
+    #[cfg(not(feature = "python-parity"))]
+    let _ = normalize;
     name
 }
 
