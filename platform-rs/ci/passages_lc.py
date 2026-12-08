@@ -146,6 +146,11 @@ def run_request(name: str, body: bytes, side: dict[str, str], out: Path, timeout
         if "." not in fname:
             fname = f"passages_{fname}.docx"  # the task's result is the document request key; the file is passages_<key>.docx
         fstatus, content = call("GET", f"{side['files']}/{fname}")
+        for _ in range(4):  # a finished document that the file server does not (yet) serve is asked for again: the second pass of a run saw Python's server answer 404 once
+            if fstatus == 200:
+                break
+            time.sleep(3.0)
+            fstatus, content = call("GET", f"{side['files']}/{fname}")
         rec["file_status"] = fstatus
         if fstatus == 200:
             out.mkdir(parents=True, exist_ok=True)
