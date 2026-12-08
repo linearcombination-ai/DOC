@@ -316,6 +316,8 @@ impl JobdConfig {
             pdf,
             // test hook: a fixed time (seconds since the epoch) for the "generated on" time and the copyright year; unset in production
             labeler: doc_l10n::Labeler::shipped(),
+            // the findings setting (captain, 2026-12-08): on by default for the demo; `off` writes no findings file and no note in any document
+            findings: e.flag("DOC_FINDINGS", true),
             clock: match e.get("DOC_JOBD_FIXED_CLOCK_UNIX").map(str::parse::<u64>) {
                 Some(Ok(secs)) => crate::clock::Clock::fixed(secs),
                 Some(Err(_)) => {
@@ -392,5 +394,32 @@ mod kinds_tests {
         assert_eq!(parse_kinds("stet.docx,passages.docx"), Ok(vec!["stet.docx".to_string(), "passages.docx".to_string()]));
         assert!(parse_kinds("stet.doc").is_err_and(|e| e.contains("known: docx, html, stet.docx, passages.docx")));
         assert!(parse_kinds("docx,").is_err(), "an empty name is a typo");
+    }
+}
+
+#[cfg(test)]
+mod findings_setting_tests {
+    use super::Env;
+    use std::collections::HashMap;
+
+    fn read(value: Option<&str>) -> (bool, Vec<String>) {
+        let vars: HashMap<String, String> = value.map(|v| ("DOC_FINDINGS".to_string(), v.to_string())).into_iter().collect();
+        let mut e = Env { vars: &vars, problems: Vec::new() };
+        let on = e.flag("DOC_FINDINGS", true);
+        (on, e.problems)
+    }
+
+    #[test]
+    fn the_findings_setting_is_on_by_default_off_only_when_it_says_so_and_a_typo_is_a_start_up_error() {
+        for v in [None, Some(""), Some("on"), Some("ON"), Some("true"), Some("1"), Some("yes")] {
+            assert_eq!(read(v), (true, Vec::new()), "{v:?}");
+        }
+        for v in ["off", "OFF", "false", "0", "no"] {
+            assert_eq!(read(Some(v)), (false, Vec::new()), "{v}");
+        }
+        let (on, problems) = read(Some("of"));
+        assert!(on, "a wrong value does not turn the findings off silently: the process refuses to start");
+        assert_eq!(problems.len(), 1);
+        assert!(problems[0].starts_with("DOC_FINDINGS=\"of\""), "{problems:?}");
     }
 }

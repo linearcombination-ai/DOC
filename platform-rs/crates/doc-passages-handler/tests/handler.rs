@@ -99,7 +99,7 @@ fn handler_offering(dir: &std::path::Path, compat: Compat, git: FakeGit, email: 
     PassagesHandler {
         app,
         store: Arc::new(MemStore::new()),
-        cfg: PassagesConfig { dirs: Dirs::new(dir.to_path_buf()), fresh_for: Duration::from_secs(3600), locate: Duration::from_secs(20), provision: Duration::from_secs(20), compat, clock: Clock::fixed(1_700_000_000), email, email_body_template: None, labeler: doc_l10n::Labeler::shipped() },
+        cfg: PassagesConfig { dirs: Dirs::new(dir.to_path_buf()), fresh_for: Duration::from_secs(3600), locate: Duration::from_secs(20), provision: Duration::from_secs(20), compat, clock: Clock::fixed(1_700_000_000), email, email_body_template: None, labeler: doc_l10n::Labeler::shipped(), findings: true },
     }
 }
 

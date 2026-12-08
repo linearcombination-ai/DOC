@@ -9,7 +9,7 @@ use std::sync::Arc;
 use std::time::{Duration, Instant};
 
 use doc_app::App;
-use doc_l10n::{key_suffix, Group, LabelSet, Labeler};
+use doc_l10n::{key_suffix, Group, LabelSet, Labeler, SourceNoteWords};
 use doc_lookup::booklist;
 use doc_lookup::locator::{self, RepoRef};
 use doc_lookup::pytext::remove_xml_incompatible_chars;
@@ -79,6 +79,10 @@ pub struct PipelineConfig {
     pub clock: crate::clock::Clock,
     /// What resolves the label language of each requested language: the shipped catalogs in every process; a test gives one with a fixture language.
     pub labeler: Labeler,
+    /// The findings setting (`DOC_FINDINGS`, read once at start; on by default): with it on the findings about the source text are collected, `<key>.findings.json` is written,
+    /// and each chapter in which a reader sees a problem in the source gets a short note (docs/RUNBOOK.md, "Findings"). With it off no findings file is written, no chapter has a
+    /// note, and the documents are byte for byte what they were before the setting existed. It is part of the cache key ([`prepare_with_findings`]).
+    pub findings: bool,
 }
 
 /// A validated request, as the job stores it: the client's JSON, plus what validation derived.
@@ -105,10 +109,33 @@ pub fn label_suffix(sets: &BTreeMap<String, LabelSet>, valid: &doc_request::requ
     key_suffix(valid.resources.iter().filter_map(|r| sets.get(r.lang_code.as_str())))
 }
 
-/// [`prepare`] with the labeler that resolves the label languages (tests give one with a fixture language; every process uses the shipped one).
+/// [`prepare`] with the labeler that resolves the label languages (tests give one with a fixture language; every process uses the shipped one). The findings setting is off:
+/// the key is DOC's own plus the labels' suffix, as it was before the setting existed.
 pub fn prepare_with(labeler: &Labeler, raw: &Value) -> Result<Prepared, Vec<doc_request::request::Violation>> {
+    prepare_with_findings(labeler, false, raw)
+}
+
+/// The language of the words the notes of a document are written in: the first requested language's label set (the one the title page, the footer and the notice for a
+/// language with no verse text come from), English when it has none.
+pub fn note_language(sets: &BTreeMap<String, LabelSet>, valid: &doc_request::request::ValidRequest) -> String {
+    valid.resources.first().and_then(|r| sets.get(&r.lang_code)).map(|s| s.language.clone()).unwrap_or_else(|| "en".to_string())
+}
+
+/// The cache-key suffix of the findings setting: `_n<8 hex>` that follows the words of the notes (their language, their sentences, whether any is a draft), so a document made
+/// with the notes never shares a key with one made without them, a reworded sentence or a draft later approved is another key, and a document of a deployment with the setting
+/// off has the key it always had.
+pub fn findings_suffix(words: &SourceNoteWords) -> String {
+    format!("_n{}", words.version())
+}
+
+/// [`prepare_with`] with the findings setting: `findings` on puts [`findings_suffix`] at the end of the key, off leaves the key as [`prepare_with`] gives it.
+pub fn prepare_with_findings(labeler: &Labeler, findings: bool, raw: &Value) -> Result<Prepared, Vec<doc_request::request::Violation>> {
     let valid = doc_request::request::validate(raw)?;
-    let key = format!("{}{}", doc_request::request::request_key(&valid), label_suffix(&label_sets(labeler, &valid), &valid));
+    let sets = label_sets(labeler, &valid);
+    let mut key = format!("{}{}", doc_request::request::request_key(&valid), label_suffix(&sets, &valid));
+    if findings {
+        key.push_str(&findings_suffix(&labeler.source_note_words(&note_language(&sets, &valid))));
+    }
     Ok(Prepared { key, raw: raw.clone(), valid })
 }
 
@@ -121,6 +148,15 @@ pub struct DocPipeline<C: Catalog, A: Acquirer, S: JobStore> {
 /// The name of a resource type as the document shows it: in the label language of the section's language when the request has a set for it (English otherwise).
 pub fn resource_name(labels: &BTreeMap<String, LabelSet>, lang: &str, code: &str) -> String {
     labels.get(lang).and_then(|l| l.resource_type_name(code)).or_else(|| doc_l10n::resource_type_name(code).map(str::to_string)).unwrap_or_else(|| code.to_string())
+}
+
+/// The notes of the chapters are DOC's own words; when they are a machine draft nobody has approved (only under the approval switch `draft`) and the label set of the document
+/// is not already marked so (its own words are approved, the draft is only the notes), the document says so with the same finding as for any machine-drafted label.
+/// `shown` is how many chapters got a note: with none, nothing in the document is a draft of the notes.
+pub fn note_draft_findings(labels: &BTreeMap<String, LabelSet>, valid: &doc_request::request::ValidRequest, words: Option<&SourceNoteWords>, shown: usize) -> Vec<Value> {
+    let Some(words) = words.filter(|w| w.draft && shown > 0) else { return Vec::new() };
+    let Some(set) = valid.resources.first().and_then(|r| labels.get(&r.lang_code)).filter(|s| !s.draft && s.language == words.language) else { return Vec::new() };
+    LabelSet { draft: true, ..set.clone() }.draft_finding(Group::Doc).into_iter().collect()
 }
 
 /// The info findings for the languages whose labels fell back (one per language, request order): code `labels_fell_back`, naming the language and the step.
@@ -268,6 +304,8 @@ pub struct Parsed {
     pub book_names: Vec<(String, String, String)>,
     /// The languages that were asked for verse text (a USFM resource) and have none anywhere in the document: `(code, English name or "")`, request order.
     pub empty_verse_langs: Vec<(String, String)>,
+    /// How many chapters got a note about a problem in their source text (the findings setting is on and a reader sees the problem); the chapters' own `note` carries the text.
+    pub source_notes_shown: usize,
 }
 
 /// The languages that were asked for scripture and whose verses are all empty in every book of the document: no resource found, a book the repository does not
@@ -316,7 +354,11 @@ struct Provisioned {
 ///
 /// A book a repository has no file for is an empty book and a finding (DOC builds the document and goes on); only a request whose every
 /// resource is an absent USFM book is an error, because there is nothing to build a document from.
-pub fn parse(p: &Prepared, infos: &[RepoInfo], readers_by_segment: &HashMap<String, Arc<dyn RepoReader>>, generate_docx: bool, html_shapes: bool, labels: &BTreeMap<String, LabelSet>) -> Result<Parsed, JobError> {
+///
+/// `source_notes`: `Some` when the findings setting is on. The findings about the source text of every USFM book are then collected (one record per resource, book and code), and
+/// each chapter of a book in which a reader sees a problem (verses run together, no verse numbers, verses missing, repeated or out of order) gets a `note` in these words
+/// ([`crate::source_notes`]); `None`: nothing is collected and no chapter has a note, the books are what they were before the setting existed.
+pub fn parse(p: &Prepared, infos: &[RepoInfo], readers_by_segment: &HashMap<String, Arc<dyn RepoReader>>, generate_docx: bool, html_shapes: bool, labels: &BTreeMap<String, LabelSet>, source_notes: Option<&SourceNoteWords>) -> Result<Parsed, JobError> {
     let mut usfm_books: Vec<Value> = Vec::new();
     let mut dtos: Vec<Dto> = Vec::new();
     let mut tree = Tree::default();
@@ -324,6 +366,7 @@ pub fn parse(p: &Prepared, infos: &[RepoInfo], readers_by_segment: &HashMap<Stri
     let mut findings: Vec<Value> = Vec::new();
     let mut usfm_names: Vec<(String, String, String)> = Vec::new();
     let mut empty_usfm = 0usize;
+    let mut source_notes_shown = 0usize;
     let ws = Workspace::new(readers_by_segment.iter().map(|(k, v)| (k.clone(), v.clone())).collect());
     // A repository can serve several requests (the same language and type for two books): read the files of every book asked of it, once.
     let mut books_of: HashMap<&str, Vec<&str>> = HashMap::new();
@@ -368,9 +411,16 @@ pub fn parse(p: &Prepared, infos: &[RepoInfo], readers_by_segment: &HashMap<Stri
             // The `\cl` lines come out unless the request asks for chapter labels (Python's `ensure_no_chapter_labels`: a label, not a defect).
             let source = if p.valid.options.use_chapter_labels { source } else { doc_canon::chapter_labels::remove_chapter_labels(&source) };
             let model = doc_canon::usfm::parse_book(&source);
-            if !source.is_empty() && source_seen.insert((req.lang_code.clone(), req.resource_type.clone(), book.to_lowercase())) {
-                let ctx = doc_canon::source_findings::Context { lang: &req.lang_code, resource: &req.resource_type, repo: Some(repo.url.as_str()), book };
-                findings.extend(doc_canon::source_findings::findings_json(&source, &model, &ctx));
+            // The findings setting: with it off nothing about the source text is collected and no chapter has a note. With it on, the observations are found once per book; the findings
+            // file gets one record per (resource, book, code) the first time a book is read, and every chapter in which a reader sees a problem gets its note.
+            let mut chapter_notes: BTreeMap<u32, String> = BTreeMap::new();
+            if let (Some(words), false) = (source_notes, source.is_empty()) {
+                let hits = doc_canon::source_findings::hits(&source, &model);
+                if source_seen.insert((req.lang_code.clone(), req.resource_type.clone(), book.to_lowercase())) {
+                    let ctx = doc_canon::source_findings::Context { lang: &req.lang_code, resource: &req.resource_type, repo: Some(repo.url.as_str()), book };
+                    findings.extend(doc_canon::source_findings::groups(hits.clone()).iter().map(|g| doc_canon::source_findings::record(&source, g, &ctx)));
+                }
+                chapter_notes = crate::source_notes::notes_for_book(&hits, words, html_shapes);
             }
             let opts = doc_canon::look::UlbOptions::default();
             let chapters: Vec<Value> = model
@@ -379,7 +429,12 @@ pub fn parse(p: &Prepared, infos: &[RepoInfo], readers_by_segment: &HashMap<Stri
                 .map(|c| {
                     let verses: Vec<Value> = c.verses.iter().map(|v| json!([v.label_doc, doc_canon::usfm::verse_html(&v.text_doc)])).collect();
                     let content = if html_shapes { doc_canon::usfm::chapter_html_plain(c.number, &c.verses, c.has_p) } else { doc_canon::look::ulb_chapter_html(c, &opts) };
-                    json!([c.number, {"content": content, "verses": verses}])
+                    let mut chapter = json!({"content": content, "verses": verses});
+                    if let Some(note) = chapter_notes.get(&c.number) {
+                        chapter["note"] = json!(note);
+                        source_notes_shown += 1;
+                    }
+                    json!([c.number, chapter])
                 })
                 .collect();
             // DOC's name for the book in the title: its own markers, the manifest, `front/title.txt`; else the English name of the book code
@@ -455,7 +510,7 @@ pub fn parse(p: &Prepared, infos: &[RepoInfo], readers_by_segment: &HashMap<Stri
     // language (a Translation Notes, Questions or Words document alone) named the book in English there.
     let (title1, title2) = title_page_strings_with(&titles, &book_names, labels);
     let empty_verse_langs = empty_verse_languages(&p.valid.resources, infos, &usfm_books);
-    Ok(Parsed { books: json!({"tn": rb.tn, "tnc": rb.tnc, "tq": rb.tq, "tw": rb.tw, "bc": rb.bc, "usfm": usfm_books}), findings, title1, title2, book_names, empty_verse_langs })
+    Ok(Parsed { books: json!({"tn": rb.tn, "tnc": rb.tnc, "tq": rb.tq, "tw": rb.tw, "bc": rb.bc, "usfm": usfm_books}), findings, title1, title2, book_names, empty_verse_langs, source_notes_shown })
 }
 
 /// The verse-heading names of the notes and questions books to read: for each non-English `(language, book)` among them the name of `book_names`
@@ -731,8 +786,13 @@ impl<C: Catalog, A: Acquirer, S: JobStore> DocPipeline<C, A, S> {
         Ok(out)
     }
 
+    /// The words of the chapter notes when the findings setting is on (`None`: off, nothing is collected and no chapter has a note).
+    fn source_note_words(&self, p: &Prepared, labels: &BTreeMap<String, LabelSet>) -> Option<SourceNoteWords> {
+        self.cfg.findings.then(|| self.cfg.labeler.source_note_words(&note_language(labels, &p.valid)))
+    }
+
     async fn append_findings(&self, key: &str, extra: Vec<Value>) {
-        if extra.is_empty() {
+        if extra.is_empty() || !self.cfg.findings {
             return;
         }
         let path = self.cfg.dirs.findings_path(key);
@@ -745,6 +805,9 @@ impl<C: Catalog, A: Acquirer, S: JobStore> DocPipeline<C, A, S> {
 
     /// The findings of `code` in the findings file replaced by `extra` (a PDF made again must not say it twice).
     async fn replace_findings(&self, key: &str, code: &str, extra: Vec<Value>) {
+        if !self.cfg.findings {
+            return;
+        }
         let path = self.cfg.dirs.findings_path(key);
         let Some(mut all) = tokio::fs::read(&path).await.ok().and_then(|b| serde_json::from_slice::<Vec<Value>>(&b).ok()) else { return };
         let before = all.len();
@@ -829,11 +892,11 @@ impl<C: Catalog, A: Acquirer, S: JobStore> DocPipeline<C, A, S> {
                     dir: prov.roots.get(&i.segment).cloned().unwrap_or_default(),
                 })
                 .collect();
-            let input = CoreInput { request: p.raw.clone(), items, unresolved, structure: structure.to_string(), generate_docx, html_shapes: !generate_docx, labels: labels.clone() };
+            let input = CoreInput { request: p.raw.clone(), items, unresolved, structure: structure.to_string(), generate_docx, html_shapes: !generate_docx, labels: labels.clone(), source_notes: self.source_note_words(p, labels) };
             return run_core_child(&self.cfg.core, &input, scratch, Some(ctx)).await;
         }
-        let (request, readers, structure, labels) = (p.raw.clone(), prov.readers.clone(), structure.to_string(), labels.clone());
-        tokio::task::spawn_blocking(move || run_core_with_readers(&request, &infos, &unresolved, &readers, &structure, generate_docx, !generate_docx, &labels))
+        let (request, readers, structure, labels, words) = (p.raw.clone(), prov.readers.clone(), structure.to_string(), labels.clone(), self.source_note_words(p, &labels));
+        tokio::task::spawn_blocking(move || run_core_with_readers(&request, &infos, &unresolved, &readers, &structure, generate_docx, !generate_docx, &labels, words.as_ref()))
             .await
             .map_err(|e| JobError::transient("internal_panic", e.to_string()))?
     }
@@ -863,7 +926,7 @@ impl<C: Catalog, A: Acquirer, S: JobStore> DocPipeline<C, A, S> {
         let core_limit = self.cfg.stages.parse + self.cfg.stages.assemble;
         let core_out = self.stage(ctx, &key, "core", core_limit, self.core(ctx, p, &located, &prov, &structure, is_docx, &scratch_path, &labels)).await?;
         ctx.progress(Progress::AssemblingContent).await;
-        let CoreResult { mut parts, mut findings, title1, title2, empty_verse_langs } = core_out;
+        let CoreResult { mut parts, mut findings, title1, title2, empty_verse_langs, source_notes_shown } = core_out;
         // a language with no verse text in the whole document: the docx says so in a note near its top (the PDF in the docx's look, below, the same); DOC's own HTML is as it was
         if is_docx {
             insert_verse_notices(&mut parts, &verse_notices(&labels, &p.valid, &empty_verse_langs));
@@ -875,6 +938,7 @@ impl<C: Catalog, A: Acquirer, S: JobStore> DocPipeline<C, A, S> {
             list.extend(located.findings.iter().cloned());
             // the labels of a language fell back (to a parent, a gateway or English): an info finding names the language and the step
             list.extend(label_findings(&labels, &p.valid));
+            list.extend(note_draft_findings(&labels, &p.valid, self.source_note_words(p, &labels).as_ref(), source_notes_shown));
         }
         let findings_bytes = serde_json::to_vec_pretty(&findings).map_err(|e| JobError::permanent("findings_encode", e.to_string()))?;
         let mut extra: Vec<Value> = Vec::new();
@@ -908,8 +972,10 @@ impl<C: Catalog, A: Acquirer, S: JobStore> DocPipeline<C, A, S> {
                 let dumped = json!({"book_name": job.book_name, "title1": job.title1, "title2": job.title2, "year": job.year, "parts": job.parts});
                 write_atomic(&self.cfg.dirs.output.join(format!("{key}.docx-job.json")), &serde_json::to_vec(&dumped).map_err(|e| JobError::permanent("parts_encode", e.to_string()))?).await?;
             }
-            // The findings first, then the document: when the document exists, its findings do.
-            write_atomic(&self.cfg.dirs.findings_path(&key), &findings_bytes).await?;
+            // The findings first, then the document: when the document exists, its findings do. With the findings setting off there is no findings file.
+            if self.cfg.findings {
+                write_atomic(&self.cfg.dirs.findings_path(&key), &findings_bytes).await?;
+            }
             place_atomic(&out_scratch, doc_path).await?;
             info!(request_id = %ctx.request_id, key = %key, task_id = %ctx.task_id, total_ms = started.elapsed().as_millis() as u64, docx_wall_ms = report.wall.as_millis() as u64, worker_pid = report.pid, "document placed");
             if !report.result.warnings.is_empty() {
@@ -933,7 +999,9 @@ impl<C: Catalog, A: Acquirer, S: JobStore> DocPipeline<C, A, S> {
             let doc = html::enclose(&content, &header);
             let out_scratch = scratch_path.join("out.html");
             tokio::fs::write(&out_scratch, doc.as_bytes()).await.map_err(|e| JobError::transient("scratch_io", format!("{}: {e}", out_scratch.display())))?;
-            write_atomic(&self.cfg.dirs.findings_path(&key), &findings_bytes).await?;
+            if self.cfg.findings {
+                write_atomic(&self.cfg.dirs.findings_path(&key), &findings_bytes).await?;
+            }
             place_atomic(&out_scratch, doc_path).await?;
             info!(request_id = %ctx.request_id, key = %key, task_id = %ctx.task_id, total_ms = started.elapsed().as_millis() as u64, bytes = doc.len(), "document placed");
         }
@@ -1045,7 +1113,7 @@ impl<C: Catalog, A: Acquirer, S: JobStore> Handler for DocPipeline<C, A, S> {
         let kind = ctx.kind.clone();
         ctx.progress(Progress::ReceivingRequest).await;
         let raw: Value = serde_json::from_str(&ctx.payload).map_err(|e| JobError::permanent("invalid_request", e.to_string()))?;
-        let p = prepare_with(&self.cfg.labeler, &raw).map_err(|v| JobError::permanent("invalid_request", v.iter().map(|x| x.message.clone()).collect::<Vec<_>>().join("; ")))?;
+        let p = prepare_with_findings(&self.cfg.labeler, self.cfg.findings, &raw).map_err(|v| JobError::permanent("invalid_request", v.iter().map(|x| x.message.clone()).collect::<Vec<_>>().join("; ")))?;
         let key = p.key.clone();
         metrics::observe_request_weight(&*self.store, &kind, p.valid.resources.len() as u64).await;
         let doc_path = self.cfg.dirs.path_for(&kind, &key);

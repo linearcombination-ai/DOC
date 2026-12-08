@@ -161,6 +161,11 @@ pub struct UsfmChapter {
     pub content: String,
     /// `None` when USFM conversion failed for the chapter (DOC: `verses=None`).
     pub verses: Option<Vec<Verse>>,
+    /// The note about a problem in the source text that a reader of this chapter sees (verses run together, no verse numbers, verses missing, repeated or out of order): the
+    /// HTML of one quiet paragraph (`p.verse-notice`), written by the job when the findings setting is on. The interleaver puts it in a part of its own at the start of the
+    /// chapter, after the section's heading and before the chapter's text, so the text itself (and what Translation Words are found in it) is untouched. Absent: no note.
+    #[serde(default)]
+    pub note: Option<String>,
 }
 
 #[derive(Clone, Debug, Deserialize)]

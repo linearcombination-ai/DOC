@@ -44,6 +44,11 @@ x-core-env: &core-env
   # TO FLIP IT BACK (approved text only, the platform's real default): `DOC_L10N_APPROVAL=required docker compose up -d` (or put `DOC_L10N_APPROVAL=required` in .env and run `docker compose up -d`);
   # compose restarts the services whose environment changed and nothing is rebuilt. The code's own default is `required`; CI sets `required` for every job that compares with DOC.
   DOC_L10N_APPROVAL: ${DOC_L10N_APPROVAL:-draft}
+  # FINDINGS (captain, 2026-12-08): ON by default for the stakeholder demo. One deployment setting, read once at start by the API and the workers (they must agree: it is part of the cache key):
+  # `on` (or `true`, `1`) writes `<key>.findings.json` next to each document, the result page shows its entries, and a DOC Bible document carries a short note at the start of each chapter whose
+  # source text has a problem a reader can see (verses run together, no verse numbers, verses missing, repeated or out of order). `off` (or `false`, `0`): no findings file, no note, the documents are
+  # byte for byte what they were before the setting existed. Documents made with it on have their own cache key (`_n<8 hex>`). Docs: docs/RUNBOOK.md, "Findings".
+  DOC_FINDINGS: ${DOC_FINDINGS:-on}
   DOC_JOBD_DUMP_PARTS: ${DOC_JOBD_DUMP_PARTS:-}  # CI only: keep each docx job's inputs (<key>.docx-job.json), the parts and the PDF's HTML beside the documents
   DOC_JOBD_FIXED_CLOCK_UNIX: ${DOC_JOBD_FIXED_CLOCK_UNIX:-}  # TEST HOOK, never in production: seconds since the epoch used instead of the system clock for "generated on" and the copyright year
 

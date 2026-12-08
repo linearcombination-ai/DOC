@@ -27,7 +27,9 @@ fn run(lang: &str, usfm: &str, extra: &[(&str, &str)]) -> Parsed {
     let raw = json!({"assembly_strategy_kind": "lbo", "document_request_source": "ui", "resource_requests": resources});
     let p = prepare(&raw).unwrap();
     let labels = label_sets(&Labeler::shipped(), &p.valid);
-    parse(&p, &infos, &readers, false, false, &labels).expect("the parse stage runs")
+    // the findings setting is on (the demo's default): the findings about the source text are collected
+    let words = Labeler::shipped().source_note_words("en");
+    parse(&p, &infos, &readers, false, false, &labels, Some(&words)).expect("the parse stage runs")
 }
 
 fn verses(parsed: &Parsed, book: usize) -> Vec<(String, String)> {

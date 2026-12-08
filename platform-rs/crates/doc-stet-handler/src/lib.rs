@@ -61,6 +61,9 @@ pub struct StetConfig {
     pub email_body_template: Option<PathBuf>,
     /// What resolves the label language of a document: the shipped catalogs in every process; a test gives one with a fixture language.
     pub labeler: doc_l10n::Labeler,
+    /// The findings setting (`DOC_FINDINGS`, on by default): off writes no `<key>.findings.json` (the documents are the same either way: Passages and STET documents carry no
+    /// in-document note about their sources; the in-document notes are for DOC's Bible documents).
+    pub findings: bool,
 }
 
 pub struct StetHandler<C: Catalog, A: Acquirer, S: JobStore> {
@@ -376,7 +379,9 @@ impl<C: Catalog, A: Acquirer, S: JobStore> StetHandler<C, A, S> {
         let job_bytes = serde_json::to_vec_pretty(&job).map_err(|e| JobError::permanent("job_serialize", e.to_string()))?;
         let findings_bytes = serde_json::to_vec_pretty(&findings).map_err(|e| JobError::permanent("job_serialize", e.to_string()))?;
         // the findings and the job first: the document's freshness is the cache's answer, so it is written last
-        write_atomic(&self.cfg.dirs.findings_path(&key), &findings_bytes).await?;
+        if self.cfg.findings {
+            write_atomic(&self.cfg.dirs.findings_path(&key), &findings_bytes).await?;
+        }
         write_atomic(&job_path(&self.cfg.dirs, &key), &job_bytes).await?;
         write_atomic(&docx_path(&self.cfg.dirs, &key), &docx_bytes).await?;
         info!(key = %key, entries, findings = findings.len(), warnings, errors, bytes = docx_bytes.len(), "stet document written");

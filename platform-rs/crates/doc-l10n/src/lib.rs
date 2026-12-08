@@ -17,6 +17,7 @@ mod error;
 mod labeler;
 mod message;
 mod resolver;
+mod source_note;
 mod store;
 mod web;
 
@@ -25,6 +26,7 @@ use std::sync::OnceLock;
 pub use catalog::{source_hash, Catalog, Entry, State};
 pub use error::L10nError;
 pub use labeler::{key_suffix, Group, LabelSet, Labeler};
+pub use source_note::{SourceNoteWords, SOURCE_NOTE_IDS};
 pub use message::{Arg, Message, HAND_WRITTEN_PLURALS, PLURAL_ALIASES};
 pub use resolver::{resolve_gateway, Exception, GatewaySet, Resolved};
 pub use languages::{web_drafts, WEB_AREAS, WEB_EN};

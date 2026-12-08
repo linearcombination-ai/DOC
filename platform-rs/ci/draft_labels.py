@@ -13,7 +13,7 @@ Checks, each a reason to write nothing: every id of the group is there and none 
 the separator and script-only names are the usual few).
 
 The group (what `crates/doc-l10n/tests/draft.rs` asks of every draft): every English id starting with `doc_` or `passages_`, plus `common_list_separator`, `common_bridge_note`,
-`common_stet_no_verse_text` and `common_no_passage_text`, less the seven `doc_resource_name_*` ids of `NEVER_DRAFTED` below: 24 messages. (A language whose STET labels are approved keeps them in `catalog/<lang>.json`; the draft never repeats them, and the group above holds no
+`common_stet_no_verse_text`, `common_no_passage_text` and the four `common_source_note_*` sentences of the notes about a chapter whose source text has a problem, less the seven `doc_resource_name_*` ids of `NEVER_DRAFTED` below: 28 messages. (A language whose STET labels are approved keeps them in `catalog/<lang>.json`; the draft never repeats them, and the group above holds no
 `stet_` id.)
 
 The states file is written by `gen_label_states.py`'s rule (state `draft`, the hash of the English text); run `python ci/gen_label_states.py` afterwards to see it agree.
@@ -34,7 +34,16 @@ from pathlib import Path
 from gen_label_states import CATALOG, expected_states, read_flat, render
 
 GROUP_PREFIXES = ("doc_", "passages_")
-GROUP_IDS = ("common_list_separator", "common_bridge_note", "common_stet_no_verse_text", "common_no_passage_text")
+GROUP_IDS = (
+    "common_list_separator",
+    "common_bridge_note",
+    "common_stet_no_verse_text",
+    "common_no_passage_text",
+    "common_source_note_general",
+    "common_source_note_run_together",
+    "common_source_note_no_verse_numbers",
+    "common_source_note_verses_irregular",
+)
 # The seven Bible version names with a native title and/or English descriptive words are never machine-drafted (captain's decision; docs/L10N.md "What is machine-drafted"): they
 # stay as DOC gives them (the English catalog's text) in every language, so no draft has them and the check refuses one that does.
 NEVER_DRAFTED = tuple(f"doc_resource_name_{c}" for c in ("ayt", "tbi", "nav", "blv", "bpb", "f10", "cuv"))

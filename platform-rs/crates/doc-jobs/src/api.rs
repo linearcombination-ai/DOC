@@ -20,7 +20,7 @@ use tracing::{info, warn};
 use crate::limits::{check_request, Limits};
 use crate::metrics::{self, Snapshot, WorkerView};
 use crate::model::JobView;
-use crate::pipeline::{prepare, KIND_DOCX, KIND_HTML};
+use crate::pipeline::{prepare_with_findings, KIND_DOCX, KIND_HTML};
 use crate::store::{JobStore, NewJob, QueueHealth};
 
 pub struct JobsApi<S: JobStore> {
@@ -34,6 +34,8 @@ pub struct JobsApi<S: JobStore> {
     /// A process whose last report is older than this is down.
     pub alive_within: Duration,
     pub started: Instant,
+    /// The findings setting (`DOC_FINDINGS`), the same one the worker runs with: part of the cache key.
+    pub findings: bool,
 }
 
 #[derive(Clone, Debug)]
@@ -83,7 +85,7 @@ async fn submit<S: JobStore>(api: Arc<JobsApi<S>>, rid: String, body: Bytes, kin
         Err(e) => return (StatusCode::UNPROCESSABLE_ENTITY, Json(json!({"detail": [{"loc": ["body"], "msg": format!("JSON decode error: {e}"), "type": "json_invalid"}]}))).into_response(),
     };
     let mut problems: Vec<Value> = check_request(&raw, &api.limits);
-    let prepared = match prepare(&raw) {
+    let prepared = match prepare_with_findings(&doc_l10n::Labeler::shipped(), api.findings, &raw) {
         Ok(p) => Some(p),
         Err(violations) => {
             problems.extend(violations.iter().map(|v| json!({"loc": ["body"], "msg": v.message, "type": format!("{:?}", v.code)})));

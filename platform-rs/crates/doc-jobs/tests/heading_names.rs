@@ -43,7 +43,7 @@ fn built(lang: &str, direction: &str, usfm_name: Option<&str>) -> (String, Vec<V
     let raw = json!({"assembly_strategy_kind": "lbo", "document_request_source": "ui", "resource_requests": resources});
     let valid = doc_request::request::validate(&raw).unwrap();
     let labels = label_sets(&Labeler::shipped(), &valid);
-    let out = run_core_with_readers(&raw, &infos, &[], &readers, "proposed_look", true, false, &labels).expect("the core runs");
+    let out = run_core_with_readers(&raw, &infos, &[], &readers, "proposed_look", true, false, &labels, None).expect("the core runs");
     (out.parts.to_string(), out.findings.as_array().cloned().unwrap_or_default())
 }
 

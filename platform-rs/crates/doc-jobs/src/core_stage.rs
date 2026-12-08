@@ -11,7 +11,7 @@ use std::sync::Arc;
 use std::time::{Duration, Instant};
 
 use doc_acquire::DiskRepo;
-use doc_l10n::LabelSet;
+use doc_l10n::{LabelSet, SourceNoteWords};
 use doc_lookup::reader::RepoReader;
 use nix::sys::signal::{killpg, Signal};
 use nix::unistd::Pid;
@@ -80,6 +80,10 @@ pub struct CoreInput {
     /// no catalog for them. Absent: English labels.
     #[serde(default)]
     pub labels: BTreeMap<String, LabelSet>,
+    /// The findings setting is on: the child collects the findings about the source text and writes the notes about the chapters whose source a reader sees a problem in,
+    /// in these words (resolved by the parent, which holds the catalogs). Absent: the setting is off, nothing is collected and no note is written.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub source_notes: Option<SourceNoteWords>,
 }
 
 #[derive(Clone, Debug, Serialize, Deserialize)]
@@ -103,12 +107,19 @@ pub struct CoreOutput {
     /// The languages asked for scripture whose verses are all empty in the document: `(code, English name or "")`. Absent from the answer of a document that has none.
     #[serde(default, skip_serializing_if = "Vec::is_empty")]
     pub empty_verse_langs: Vec<(String, String)>,
+    /// How many chapters got a note about their source text (absent when none).
+    #[serde(default, skip_serializing_if = "is_zero")]
+    pub source_notes_shown: usize,
+}
+
+fn is_zero(n: &usize) -> bool {
+    *n == 0
 }
 
 impl CoreOutput {
     fn failure(e: &JobError) -> CoreOutput {
         let f = e.failure();
-        CoreOutput { ok: false, parts: Value::Null, findings: Value::Null, title1: String::new(), title2: String::new(), code: f.code, message: f.message, permanent: !f.retryable, empty_verse_langs: Vec::new() }
+        CoreOutput { ok: false, parts: Value::Null, findings: Value::Null, title1: String::new(), title2: String::new(), code: f.code, message: f.message, permanent: !f.retryable, empty_verse_langs: Vec::new(), source_notes_shown: 0 }
     }
 }
 
@@ -121,6 +132,8 @@ pub struct CoreResult {
     pub title2: String,
     /// The languages asked for scripture whose verses are all empty in the document (see [`CoreOutput::empty_verse_langs`]).
     pub empty_verse_langs: Vec<(String, String)>,
+    /// How many chapters got a note about their source text (see [`CoreOutput::source_notes_shown`]).
+    pub source_notes_shown: usize,
 }
 
 /// Parse and assemble from readers (the same code in the child and inline).
@@ -134,11 +147,12 @@ pub fn run_core_with_readers(
     generate_docx: bool,
     html_shapes: bool,
     labels: &BTreeMap<String, LabelSet>,
+    source_notes: Option<&SourceNoteWords>,
 ) -> Result<CoreResult, JobError> {
     let p = prepare(request).map_err(|v| JobError::permanent("invalid_request", v.iter().map(|x| x.message.clone()).collect::<Vec<_>>().join("; ")))?;
-    let parsed = parse(&p, infos, readers, generate_docx, html_shapes, labels)?;
+    let parsed = parse(&p, infos, readers, generate_docx, html_shapes, labels, source_notes)?;
     let (parts, findings) = assemble(&p, parsed.books, structure, unresolved, parsed.findings, &parsed.book_names, labels)?;
-    Ok(CoreResult { parts, findings, title1: parsed.title1, title2: parsed.title2, empty_verse_langs: parsed.empty_verse_langs })
+    Ok(CoreResult { parts, findings, title1: parsed.title1, title2: parsed.title2, empty_verse_langs: parsed.empty_verse_langs, source_notes_shown: parsed.source_notes_shown })
 }
 
 /// Test hook, never set in production: make the core hang, crash or run slowly (`slow:SECONDS`) for the first N runs.
@@ -187,8 +201,8 @@ pub fn child_main(input: &Path, output: &Path) -> i32 {
             for i in &inp.items {
                 readers.entry(i.segment.clone()).or_insert_with(|| Arc::new(DiskRepo::new(i.dir.clone())));
             }
-            match run_core_with_readers(&inp.request, &infos, &inp.unresolved, &readers, &inp.structure, inp.generate_docx, inp.html_shapes, &inp.labels) {
-                Ok(r) => CoreOutput { ok: true, parts: r.parts, findings: r.findings, title1: r.title1, title2: r.title2, code: String::new(), message: String::new(), permanent: false, empty_verse_langs: r.empty_verse_langs },
+            match run_core_with_readers(&inp.request, &infos, &inp.unresolved, &readers, &inp.structure, inp.generate_docx, inp.html_shapes, &inp.labels, inp.source_notes.as_ref()) {
+                Ok(r) => CoreOutput { ok: true, parts: r.parts, findings: r.findings, title1: r.title1, title2: r.title2, code: String::new(), message: String::new(), permanent: false, empty_verse_langs: r.empty_verse_langs, source_notes_shown: r.source_notes_shown },
                 Err(e) => CoreOutput::failure(&e),
             }
         }
@@ -263,7 +277,7 @@ pub async fn run_core_child(cfg: &CoreConfig, input: &CoreInput, dir: &Path, ctx
     let out: CoreOutput = serde_json::from_slice(&data).map_err(|e| JobError::transient("core_protocol", format!("unreadable core answer: {e}")))?;
     tracing::debug!(pid, ms = started.elapsed().as_millis() as u64, "core stage finished");
     if out.ok {
-        Ok(CoreResult { parts: out.parts, findings: out.findings, title1: out.title1, title2: out.title2, empty_verse_langs: out.empty_verse_langs })
+        Ok(CoreResult { parts: out.parts, findings: out.findings, title1: out.title1, title2: out.title2, empty_verse_langs: out.empty_verse_langs, source_notes_shown: out.source_notes_shown })
     } else if out.permanent {
         Err(JobError::permanent(leak_code(&out.code), out.message))
     } else {

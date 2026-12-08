@@ -448,20 +448,25 @@ impl<'a> Ctx<'a> {
         parts
     }
 
-    fn usfm_and_tw(&self, book: &UsfmBook, content: &str, tw: Option<&TwBook>, rtl: bool) -> Vec<Part> {
-        let mut parts = vec![Part::resource_heading(h1(&book.resource_type_name), &book.resource_type, &book.resource_type_name, rtl), Part::new(content, rtl)];
+    /// The section's heading, the chapter's source note when it has one (a part of its own, so the text and the words found in it are untouched), the chapter's text, and the
+    /// Translation Words found in the text.
+    fn usfm_and_tw(&self, book: &UsfmBook, chapter: &UsfmChapter, tw: Option<&TwBook>, rtl: bool) -> Vec<Part> {
+        let content = chapter.content.as_str();
+        let mut parts = vec![Part::resource_heading(h1(&book.resource_type_name), &book.resource_type, &book.resource_type_name, rtl)];
+        parts.extend(chapter.note.as_deref().filter(|n| !n.is_empty()).map(|n| Part::new(n, rtl)));
+        parts.push(Part::new(content, rtl));
         if let Some(tw) = tw {
             parts.extend(tw::content_parts(tw, content, self.tw_mode(), self.rule));
         }
         parts
     }
 
-    fn usfm_and_tw_verse(&self, book_name: &str, n: u32, verse_ref: &str, book: &UsfmBook, verse: &str, tw: Option<&TwBook>, rtl: bool) -> Vec<Part> {
-        let mut parts = vec![
-            Part::new(h1(&format!("{book_name} {n}:{verse_ref}")), rtl),
-            Part::resource_heading(h1(&book.resource_type_name), &book.resource_type, &book.resource_type_name, rtl),
-            Part::new(verse_span(verse), rtl),
-        ];
+    /// `note` is the chapter's source note, given for the first verse of the chapter only: it follows the section's heading and comes before the verse.
+    #[allow(clippy::too_many_arguments)]
+    fn usfm_and_tw_verse(&self, book_name: &str, n: u32, verse_ref: &str, book: &UsfmBook, verse: &str, note: Option<&str>, tw: Option<&TwBook>, rtl: bool) -> Vec<Part> {
+        let mut parts = vec![Part::new(h1(&format!("{book_name} {n}:{verse_ref}")), rtl), Part::resource_heading(h1(&book.resource_type_name), &book.resource_type, &book.resource_type_name, rtl)];
+        parts.extend(note.filter(|n| !n.is_empty()).map(|n| Part::new(n, rtl)));
+        parts.push(Part::new(verse_span(verse), rtl));
         if let Some(tw) = tw {
             parts.extend(tw::content_parts(tw, verse, self.tw_mode(), self.rule));
         }
@@ -618,11 +623,11 @@ fn usfm_by_book(ctx: &mut Ctx, lb: &LangBook, usfm: &UsfmBook) -> Res<Vec<Part>>
     for (n, chapter) in usfm.chapters.iter() {
         let n = *n;
         parts.extend(ctx.chapter_intros(lb.tn, lb.tnc, n, rtl, o.show_tn_chapter_intro));
-        parts.extend(ctx.usfm_and_tw(usfm, &chapter.content, lb.tw, rtl));
+        parts.extend(ctx.usfm_and_tw(usfm, chapter, lb.tw, rtl));
         parts.extend(ctx.non_usfm_chapter(lb.tn, lb.tnc, lb.tq, lb.bc, n, rtl, o.use_two_column_layout_for_tn_notes, o.use_two_column_layout_for_tq_notes));
         if let Some(s) = lb.usfm2 {
             if let Some(c2) = s.chapters.get(n) {
-                parts.extend(ctx.usfm_and_tw(s, &c2.content, lb.tw, rtl));
+                parts.extend(ctx.usfm_and_tw(s, c2, lb.tw, rtl));
             } else {
                 ctx.findings.push(
                     Finding::new(FindingCode::SecondaryChapterMissing, Severity::Warning)
@@ -646,8 +651,8 @@ fn usfm_by_verse_book(ctx: &mut Ctx, lb: &LangBook, usfm: &UsfmBook) -> Res<Vec<
         parts.extend(ctx.chapter_intros(lb.tn, lb.tnc, n, rtl, o.show_tn_chapter_intro));
         let Some(verses) = chapter.verses.as_ref().filter(|v| !v.is_empty()) else { continue };
         ctx.note_findings_for_chapter(&usfm.lang_code, usfm.book_code, n, verses, &[("tn", lb.tn), ("tnc", lb.tnc), ("tq", lb.tq)]);
-        for verse in verses {
-            parts.extend(ctx.usfm_and_tw_verse(&usfm.national_book_name, n, &verse.label.raw, usfm, &verse.html, lb.tw, rtl));
+        for (at, verse) in verses.iter().enumerate() {
+            parts.extend(ctx.usfm_and_tw_verse(&usfm.national_book_name, n, &verse.label.raw, usfm, &verse.html, chapter.note.as_deref().filter(|_| at == 0), lb.tw, rtl));
             parts.extend(ctx.non_usfm_verse(lb.tn, lb.tnc, lb.tq, &verse.label, n, rtl)?);
             if let Some(s) = lb.usfm2 {
                 let Some(c2) = s.chapters.get(n) else {
@@ -664,7 +669,7 @@ fn usfm_by_verse_book(ctx: &mut Ctx, lb: &LangBook, usfm: &UsfmBook) -> Res<Vec<
                     continue;
                 };
                 if let Some(v2) = c2.verses.as_ref().and_then(|vs| vs.iter().find(|v| v.label.matches(&verse.label, ctx.compat.verse_key_padding))) {
-                    parts.extend(ctx.usfm_and_tw_verse(&s.national_book_name, n, &verse.label.raw, s, &v2.html, lb.tw, rtl));
+                    parts.extend(ctx.usfm_and_tw_verse(&s.national_book_name, n, &verse.label.raw, s, &v2.html, c2.note.as_deref().filter(|_| at == 0), lb.tw, rtl));
                 }
             }
         }
@@ -834,7 +839,7 @@ fn usfm_by_chapter<'a>(ctx: &mut Ctx<'a>, book: BookCode, sel: &BookSel<'a>) -> 
             if let Some(usfm) = usfm {
                 parts.push(Part::new(h2_book(&usfm.national_book_name), rtl));
                 if let Some(c) = usfm.chapters.get(n) {
-                    parts.extend(ctx.usfm_and_tw(usfm, &c.content, *tw, rtl));
+                    parts.extend(ctx.usfm_and_tw(usfm, c, *tw, rtl));
                 }
             }
             parts.extend(ctx.chapter_intros_for_groups(&sel.tn, &sel.tnc, &sel.bc, n, lang, rtl));
@@ -855,7 +860,7 @@ fn usfm_by_chapter<'a>(ctx: &mut Ctx<'a>, book: BookCode, sel: &BookSel<'a>) -> 
             }
             if let Some(s) = usfm2 {
                 match s.chapters.get(n) {
-                    Some(c) => parts.extend(ctx.usfm_and_tw(s, &c.content, *tw, rtl)),
+                    Some(c) => parts.extend(ctx.usfm_and_tw(s, c, *tw, rtl)),
                     None if ctx.compat.secondary_missing_chapter_error => return Err(CoreError::KeyError { chapter: n }),
                     None => ctx.findings.push(
                         Finding::new(FindingCode::SecondaryChapterMissing, Severity::Warning)
@@ -1021,8 +1026,8 @@ fn usfm_by_verse_chapter<'a>(ctx: &mut Ctx<'a>, book: BookCode, sel: &BookSel<'a
             let Some(primary_verses) = chapter.verses.as_ref().filter(|v| !v.is_empty()) else { continue };
             let secondary_verses = usfm2_chapter.and_then(|c| c.verses.as_ref()).filter(|v| !v.is_empty());
             ctx.note_findings_for_chapter(lang, book, n, primary_verses, &[("tn", tn), ("tnc", tnc), ("tq", tq)]);
-            for verse in primary_verses {
-                parts.extend(ctx.usfm_and_tw_verse(&usfm.national_book_name, n, &verse.label.raw, usfm, &verse.html, *tw, rtl));
+            for (at, verse) in primary_verses.iter().enumerate() {
+                parts.extend(ctx.usfm_and_tw_verse(&usfm.national_book_name, n, &verse.label.raw, usfm, &verse.html, chapter.note.as_deref().filter(|_| at == 0), *tw, rtl));
                 for (nb, _) in [(tn, 0), (tnc, 1), (tq, 2)] {
                     let Some(nb) = nb else { continue };
                     let Some(nch) = nb.chapters.get(n) else { continue };
@@ -1033,7 +1038,7 @@ fn usfm_by_verse_chapter<'a>(ctx: &mut Ctx<'a>, book: BookCode, sel: &BookSel<'a
                 }
                 if let (Some(s), Some(sv)) = (usfm2, secondary_verses) {
                     if let Some(v2) = sv.iter().find(|v| v.label.matches(&verse.label, ctx.compat.verse_key_padding)) {
-                        parts.extend(ctx.usfm_and_tw_verse(&s.national_book_name, n, &verse.label.raw, s, &v2.html, *tw, rtl));
+                        parts.extend(ctx.usfm_and_tw_verse(&s.national_book_name, n, &verse.label.raw, s, &v2.html, usfm2_chapter.and_then(|c| c.note.as_deref()).filter(|_| at == 0), *tw, rtl));
                     }
                 }
             }
