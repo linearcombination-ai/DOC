@@ -76,7 +76,7 @@ fn a_complete_approved_set_is_used_and_its_words_are_the_documents() {
     assert_eq!(set.resource_type_name("udb"), None, "a code with no name has none, as before");
     assert!(!set.fell_back() && set.finding(Group::Doc).is_none());
     // a label outside the group is read from English, never from the language
-    assert_eq!(set.text("finding_usfm_repaired"), doc_l10n::text("finding_usfm_repaired"));
+    assert_eq!(set.text("finding_email_in_doubt"), doc_l10n::text("finding_email_in_doubt"));
 }
 
 #[test]

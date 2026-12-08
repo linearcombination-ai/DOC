@@ -85,8 +85,8 @@ describe('reading the file', () => {
     ).toEqual([])
     // a good entry among bad ones is kept
     expect(
-      parseFindings([null, { code: 'usfm_repaired', severity: 'info' }, 5]).map((f) => f.code)
-    ).toEqual(['usfm_repaired'])
+      parseFindings([null, { code: 'usfm_not_found', severity: 'info' }, 5]).map((f) => f.code)
+    ).toEqual(['usfm_not_found'])
   })
 
   it('reads an unknown or missing severity as the quietest, and a missing text as empty', () => {
@@ -279,7 +279,6 @@ describe('the plain-language messages of the codes', () => {
       'labels_used_draft',
       'english_book_name_in_source',
       'usfm_not_found',
-      'usfm_repaired',
       'resource_not_in_catalog',
       'html_no_verses',
       'pdf_engine_fallback',

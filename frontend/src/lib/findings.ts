@@ -158,11 +158,6 @@ export const FINDING_MESSAGES: Record<string, FindingMessage> = {
     'doc_finding_resource_missing_title',
     'doc_finding_resource_missing_explain'
   ),
-  usfm_repaired: M(
-    'document',
-    'doc_finding_source_repaired_title',
-    'doc_finding_source_repaired_explain'
-  ),
   usfm_verse_inferred: M(
     'document',
     'doc_finding_source_repaired_title',

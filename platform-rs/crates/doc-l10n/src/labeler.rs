@@ -153,7 +153,7 @@ impl LabelSet {
 
     /// The info finding for a document whose labels fell back (`None` when they did not): code `labels_fell_back`, naming the language asked for, the one
     /// answered and the step. The finding's code is not one of the contract's `FindingCode`s (the findings file's `code` is free text, as for `compat_flags`
-    /// and `usfm_repaired`), so no contract file changes.
+    /// and the document-level source findings), so no contract file changes.
     pub fn finding(&self, group: Group) -> Option<serde_json::Value> {
         if !self.fell_back() {
             return None;
