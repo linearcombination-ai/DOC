@@ -87,6 +87,8 @@ def test_more_verses_is_a_stet_allowance_only(tmp_path: Path) -> None:
 def test_a_book_name_that_differs_only_in_letter_case_is_the_book_name_allowance(tmp_path: Path) -> None:
     diffs, counts = check(tmp_path, [row(para("Ephésiens Youê 2:8"), para("Texte."))], [row(para("Ephésiens youê 2:8"), para("Texte."))], ta.TEXT_ALLOWANCE_NAMES)
     assert diffs == [] and counts.cells[ta.BOOK_NAME.name] == 1
+    diffs, counts = check(tmp_path, [row(para("I Juan 2:28"), para("Texte."))], [row(para("1 Juan 2:28"), para("Texte."))], ta.TEXT_ALLOWANCE_NAMES)
+    assert diffs == [] and counts.cells[ta.BOOK_NAME.name] == 1
     # a changed letter is not the case of a letter
     diffs, counts = check(tmp_path, [row(para("Ephésiens Youa 2:8"), para("Texte."))], [row(para("Ephésiens youê 2:8"), para("Texte."))], ta.TEXT_ALLOWANCE_NAMES)
     assert diffs and counts.differing == 0

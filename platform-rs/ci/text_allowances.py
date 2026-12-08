@@ -67,7 +67,7 @@ MORE_VERSES = TextAllowance(
 BOOK_NAME = TextAllowance(
     "text-book-name-as-written",
     "a cell whose text is Python's once letter case and white space are set aside: a book name is shown exactly as the source writes it (captain, 2026-12-08, K5), where Python's normalisation "
-    "writes the first letter upper case and the rest lower case (`Youê` against `youê`, `1Peter` against `1 Peter`). Only the letters' case differs; a changed letter is never explained",
+    "writes the first letter upper case and the rest lower case (`Youê` against `youê`, `1Peter` against `1 Peter`, a roman numeral `I Juan` against Python's `1 Juan`). Only the letters' case, the white space or that numeral differ; a changed letter is never explained",
 )
 ROW_PLANNING = TextAllowance(
     "text-row-planning",
@@ -111,6 +111,14 @@ def squash(text: str) -> str:
     return WHITE.sub("", text)
 
 
+LEADING_NUMERAL = re.compile(r"^\s*(III|II|I)(?=[\s\u2060A-Z])", re.MULTILINE)
+
+
+def numerals_as_digits(text: str) -> str:
+    """A roman numeral that starts a line (`I Juan`) as the digit Python's normaliser writes (`1 Juan`); applied to both sides, so only a name that is the same either way matches."""
+    return LEADING_NUMERAL.sub(lambda m: str(len(m.group(1))), text)
+
+
 def explain(rust_text: str, python_text: str, reference_line: str, allow: frozenset[str]) -> list[str] | None:
     """The allowances that explain how the Rust cell's text differs from Python's, or `None` when something else does. Compared with all white space removed (the white-space
     allowance), the text of each side as one string: Python's characters the Rust side lacks are `delete`s, the Rust side's extra characters `insert`s; a `replace` (text the
@@ -118,7 +126,7 @@ def explain(rust_text: str, python_text: str, reference_line: str, allow: frozen
     r, p = squash(rust_text), squash(python_text)
     if r == p:
         return [WHITE_SPACE.name] if WHITE_SPACE.name in allow else None
-    if r.casefold() == p.casefold() and BOOK_NAME.name in allow:
+    if BOOK_NAME.name in allow and (r.casefold() == p.casefold() or squash(numerals_as_digits(rust_text)).casefold() == squash(numerals_as_digits(python_text)).casefold()):
         return [BOOK_NAME.name]
     names: set[str] = set()
     for tag, _i1, _i2, j1, j2 in difflib.SequenceMatcher(None, p, r, autojunk=False).get_opcodes():
