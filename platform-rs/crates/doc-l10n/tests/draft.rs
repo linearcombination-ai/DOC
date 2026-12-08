@@ -65,7 +65,7 @@ fn the_switch_reads_draft_and_nothing_else_is_draft() {
 #[test]
 fn every_draft_is_marked_draft_never_approved_and_passes_the_catalog_checks() {
     let want = wanted();
-    assert_eq!(want.len(), 29, "17 DOC ids (24 less the seven Bible version names), 4 Passages ids, the bridge note, the notice, the passage line and the five sentences of the source notes: {want:?}");
+    assert_eq!(want.len(), 30, "18 DOC ids (25 less the seven Bible version names; `doc_generated_on` is the 25th), 4 Passages ids, the bridge note, the notice, the passage line and the five sentences of the source notes: {want:?}");
     let store = shipped_store(Approval::Draft);
     assert_eq!(store.draft_languages(), langs().iter().map(String::as_str).collect::<Vec<_>>());
     assert!(langs().len() >= 6, "the six languages of the first round are still there: {:?}", langs());

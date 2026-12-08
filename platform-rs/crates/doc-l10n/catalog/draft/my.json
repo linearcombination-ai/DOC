@@ -9,6 +9,7 @@
   "common_source_note_verses_irregular": "ဤအခန်း၏ ကျမ်းချက်အချို့သည် ရင်းမြစ်စာသားတွင် ပျောက်နေခြင်း၊ ထပ်နေခြင်း သို့မဟုတ် အစဉ်မမှန်ခြင်း ရှိပါသည်။",
   "common_stet_no_verse_text": "ရင်းမြစ်စာရင်းတွင် {language} အတွက် သမ္မာကျမ်းစာ စာသား မရရှိနိုင်သဖြင့် ၎င်း၏ ကျမ်းချက်ဆဲလ်များ ဗလာဖြစ်နေသည်။",
   "doc_chapter_label": "အခန်း {number}",
+  "doc_generated_on": "{timestamp} တွင် ဖန်တီးထားသည်",
   "doc_page_footer": "စာမျက်နှာ {page} / {pages}",
   "doc_resource_name_bc": "ကျမ်းစာအနက်ဖွင့်",
   "doc_resource_name_reg": "ပုံမှန်",

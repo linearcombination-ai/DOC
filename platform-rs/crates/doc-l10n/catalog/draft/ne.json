@@ -9,6 +9,7 @@
   "common_source_note_verses_irregular": "यस अध्यायका केही पदहरू स्रोत पाठमा छुटेका छन्, दोहोरिएका छन् वा क्रमबाट बाहिर छन्।",
   "common_stet_no_verse_text": "स्रोत सूचीमा {language} को लागि बाइबलको पाठ उपलब्ध छैन, त्यसैले यसका पदका कक्षहरू खाली छन्।",
   "doc_chapter_label": "अध्याय {number}",
+  "doc_generated_on": "{timestamp} मा तयार पारिएको",
   "doc_page_footer": "{pages} मध्ये पृष्ठ {page}",
   "doc_resource_name_bc": "बाइबल टिप्पणी",
   "doc_resource_name_reg": "नियमित",

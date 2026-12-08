@@ -24,10 +24,14 @@ def tiny_job() -> list[dict[str, object]]:
     return [docx_fixture.part('<h1 class="resource-title">Translation Notes</h1>\n<p>Hello <a href="https://example.org/">link</a>.</p>')]
 
 
-def write_job(out: Path, key: str, parts: list[dict[str, object]]) -> list[tuple[str, bytes]]:
-    """The job file the worker dumps, and the Python package's parts (the served docx is written by the caller)."""
-    (out / f"{key}.docx-job.json").write_text(json.dumps({"book_name": BOOK, "title1": TITLE1, "title2": TITLE2, "year": YEAR, "parts": parts}), encoding="utf-8")
-    data, _warnings = gen_docx.build(parts, BOOK, TITLE1, TITLE2, YEAR)
+def write_job(out: Path, key: str, parts: list[dict[str, object]], generated_on: str | None = None) -> list[tuple[str, bytes]]:
+    """The job file the worker dumps, and the Python package's parts (the served docx is written by the caller). `generated_on`: the footer's line as printed (the worker writes
+    the key with an empty string for a document that has none)."""
+    job: dict[str, object] = {"book_name": BOOK, "title1": TITLE1, "title2": TITLE2, "year": YEAR, "parts": parts}
+    if generated_on is not None:
+        job["generated_on"] = generated_on
+    (out / f"{key}.docx-job.json").write_text(json.dumps(job), encoding="utf-8")
+    data, _warnings = gen_docx.build(parts, BOOK, TITLE1, TITLE2, YEAR, generated_on)
     return docx_compare.package_parts(data)
 
 
@@ -45,6 +49,27 @@ def test_the_same_parts_in_another_container_pass(tmp_path: Path) -> None:
     write_package(tmp_path / "k1.docx", parts)
     assert docx_compare.compare_dir(tmp_path) == [("k1", None)]
     assert docx_compare.main([str(tmp_path), "--min", "1"]) == 0
+
+
+def test_the_generated_on_line_of_the_job_is_given_to_the_python_generator(tmp_path: Path) -> None:
+    line = "Generated on 12/08/2026 09:05:07"
+    parts = write_job(tmp_path, "k1", tiny_job(), line)
+    footer = dict(parts)["word/footer2.xml"].decode("utf-8")
+    assert footer.count("<w:tab/>") == 2 and line in footer and '<w:jc w:val="center"/>' not in footer
+    write_package(tmp_path / "k1.docx", parts)
+    assert docx_compare.compare_dir(tmp_path) == [("k1", None)]
+    # the same document without the line (what the served docx would be if the worker had dropped it) is a difference
+    (tmp_path / "other").mkdir()
+    plain = write_job(tmp_path / "other", "k0", tiny_job())
+    write_package(tmp_path / "k1.docx", plain)
+    [(_, problem)] = docx_compare.compare_dir(tmp_path)
+    assert problem is not None and "footer2.xml" in problem
+    # an empty string in the job file is no line (the worker writes that for a document with none); a non-string is refused
+    (tmp_path / "k1.docx-job.json").write_text(json.dumps({"book_name": BOOK, "title1": TITLE1, "title2": TITLE2, "year": YEAR, "parts": tiny_job(), "generated_on": ""}), encoding="utf-8")
+    assert docx_compare.load_job(tmp_path / "k1.docx-job.json")[5] is None
+    (tmp_path / "k1.docx-job.json").write_text(json.dumps({"book_name": BOOK, "title1": TITLE1, "title2": TITLE2, "year": YEAR, "parts": tiny_job(), "generated_on": 5}), encoding="utf-8")
+    [(_, bad)] = docx_compare.compare_dir(tmp_path)
+    assert bad is not None and "generated_on" in bad
 
 
 def test_a_changed_byte_in_one_part_fails(tmp_path: Path) -> None:

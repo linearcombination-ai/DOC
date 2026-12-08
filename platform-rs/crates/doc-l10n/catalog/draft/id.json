@@ -9,6 +9,7 @@
   "common_source_note_verses_irregular": "Beberapa ayat pasal ini hilang, berulang, atau tidak berurutan dalam teks sumber.",
   "common_stet_no_verse_text": "Teks Alkitab untuk {language} tidak tersedia di katalog sumber, sehingga sel ayatnya kosong.",
   "doc_chapter_label": "Pasal {number}",
+  "doc_generated_on": "Dibuat pada {timestamp}",
   "doc_page_footer": "Halaman {page} dari {pages}",
   "doc_resource_name_bc": "Tafsiran Alkitab",
   "doc_resource_name_reg": "Reguler",

@@ -9,6 +9,7 @@
   "common_source_note_verses_irregular": "Sampela vas bilong dispela sapta i lus, o i kamap tupela taim, o i no stap long stretpela lain long tok bilong sos.",
   "common_stet_no_verse_text": "I no gat Baibel tok bilong {language} long katalog bilong sos, olsem na ol bokis bilong ol vas bilong en i nogat samting.",
   "doc_chapter_label": "Sapta {number}",
+  "doc_generated_on": "Wokim long {timestamp}",
   "doc_page_footer": "Pes {page} long {pages}",
   "doc_resource_name_bc": "Eksplen long Baibel",
   "doc_resource_name_reg": "Olsem Pasin",

@@ -14,6 +14,7 @@ extern crate self as doc_l10n;
 
 mod catalog;
 mod error;
+mod generated;
 mod labeler;
 mod message;
 mod resolver;
@@ -25,6 +26,7 @@ use std::sync::OnceLock;
 
 pub use catalog::{source_hash, Catalog, Entry, State};
 pub use error::L10nError;
+pub use generated::{strftime, Moment, ISO_FORMAT};
 pub use labeler::{key_suffix, Group, LabelSet, Labeler};
 pub use source_note::{SourceNoteWords, SOURCE_NOTE_IDS};
 pub use message::{Arg, Message, HAND_WRITTEN_PLURALS, PLURAL_ALIASES};

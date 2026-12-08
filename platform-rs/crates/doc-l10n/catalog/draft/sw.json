@@ -9,6 +9,7 @@
   "common_source_note_verses_irregular": "Baadhi ya mistari ya sura hii haipo, imerudiwa au haiko katika mpangilio katika maandishi chanzo.",
   "common_stet_no_verse_text": "Hakuna maandishi ya Biblia yanayopatikana kwa {language} katika katalogi chanzo, kwa hivyo visanduku vyake vya mistari ni tupu.",
   "doc_chapter_label": "Sura ya {number}",
+  "doc_generated_on": "Imetolewa tarehe {timestamp}",
   "doc_page_footer": "Ukurasa wa {page} kati ya {pages}",
   "doc_resource_name_bc": "Ufafanuzi wa Biblia",
   "doc_resource_name_reg": "Kawaida",

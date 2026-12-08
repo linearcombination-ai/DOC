@@ -9,7 +9,7 @@ use doc_docx::{build_docx, Job};
 const MARK: char = '\u{200F}';
 
 fn build(parts: &[&str], rtl: &[bool], label: Option<&str>) -> Vec<(String, String)> {
-    let (zip, _) = build_docx(&Job { book: "Jude", title1: "One", title2: "Two", year: 2026, parts, books: &[], page_footer: None, label_lang: label, rtl }).unwrap();
+    let (zip, _) = build_docx(&Job { book: "Jude", title1: "One", title2: "Two", year: 2026, parts, books: &[], page_footer: None, generated_on: None, label_lang: label, rtl }).unwrap();
     let mut z = zip::ZipArchive::new(std::io::Cursor::new(zip)).unwrap();
     (0..z.len())
         .map(|i| {

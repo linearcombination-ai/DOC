@@ -166,14 +166,30 @@ def running_header(book: str, resource: str) -> str:
     )
 
 
-def build_base(profile: Profile, title1: str, title2: str, title3: str, book: str, resource_titles: Sequence[str], year: int, resource_books: Sequence[str] | None = None) -> bytes:
-    """`resource_books`: the book of the running header written for each resource title (None: `book` for all)."""
+GENERATED_HALF_POINTS = 20  # the "Generated on" run of the footer: 10 pt, as in the STET and Passages footers
+
+
+def build_base(
+    profile: Profile, title1: str, title2: str, title3: str, book: str, resource_titles: Sequence[str], year: int, resource_books: Sequence[str] | None = None,
+    generated_on: str | None = None,
+) -> bytes:
+    """`resource_books`: the book of the running header written for each resource title (None: `book` for all).
+
+    `generated_on`: the footer's "Generated on ..." line, the whole text as printed (the caller formats the time). With it the page footer paragraph is **a tab, "Page n of N",
+    a tab, the line at 10 pt**: the `Footer` style's centre stop keeps "Page n of N" on the centre line, its right stop puts the line at the right margin (the paragraph is
+    then not `jc=center`, which would shift the stops). None: the footer is centred "Page n of N" as before."""
     running = running_header(book, "")
-    page_x_of_y = para(
-        "Footer", extra_ppr='<w:jc w:val="center"/>',
-        runs=anchored_logo("rIdI2") + '<w:r><w:t xml:space="preserve">Page </w:t></w:r>' + field("PAGE  \\* Arabic  \\* MERGEFORMAT", "1", "<w:b/><w:bCs/>")
-        + '<w:r><w:t xml:space="preserve"> of </w:t></w:r>' + field("NUMPAGES  \\* Arabic  \\* MERGEFORMAT", "1", "<w:b/><w:bCs/>"),
+    page_runs = (
+        '<w:r><w:t xml:space="preserve">Page </w:t></w:r>' + field("PAGE  \\* Arabic  \\* MERGEFORMAT", "1", "<w:b/><w:bCs/>")
+        + '<w:r><w:t xml:space="preserve"> of </w:t></w:r>' + field("NUMPAGES  \\* Arabic  \\* MERGEFORMAT", "1", "<w:b/><w:bCs/>")
     )
+    if generated_on is None:
+        page_x_of_y = para("Footer", extra_ppr='<w:jc w:val="center"/>', runs=anchored_logo("rIdI2") + page_runs)
+    else:
+        tab = "<w:r><w:tab/></w:r>"
+        size = f'<w:sz w:val="{GENERATED_HALF_POINTS}"/><w:szCs w:val="{GENERATED_HALF_POINTS}"/>'
+        line = f'<w:r><w:rPr>{size}</w:rPr><w:t xml:space="preserve">{escape(generated_on)}</w:t></w:r>'
+        page_x_of_y = para("Footer", extra_ppr="", runs=anchored_logo("rIdI2") + tab + page_runs + tab + line)
     parts = {
         "[Content_Types].xml": (
             '<?xml version="1.0" encoding="UTF-8" standalone="yes"?><Types xmlns="http://schemas.openxmlformats.org/package/2006/content-types">'

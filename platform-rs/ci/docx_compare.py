@@ -3,7 +3,7 @@
     python ci/docx_compare.py OUTPUT_DIR [--min N]
 
 The worker, started with DOC_JOBD_DUMP_PARTS=1, writes beside every served `<key>.docx` a `<key>.docx-job.json` holding exactly the writer's inputs:
-{"book_name", "title1", "title2", "year", "parts"}. This script reads every `*.docx-job.json` in OUTPUT_DIR, runs `python/docx/gen_docx.build(parts, book_name,
+{"book_name", "title1", "title2", "year", "generated_on", "parts"} (`generated_on`: the footer line as printed, empty for none). This script reads every `*.docx-job.json` in OUTPUT_DIR, runs `python/docx/gen_docx.build(parts, book_name,
 title1, title2, year)` and compares the Python package with `<key>.docx` PART BY PART: the same part names in the same order, every part byte-equal. A served package with a font table (text of a script the Latin face lacks, stage 8) is also compared with its script markup removed (`without_script_fonts`); the zip
 containers are never compared (they differ). One line per key, then a summary. Exit 1 on any difference, on a missing or unreadable `<key>.docx`, or when fewer
 than --min jobs were found. Standard library only (the generator is imported from python/docx). mypy --strict clean, no typing.Any.
@@ -88,7 +88,7 @@ def without_script_fonts(parts: list[tuple[str, bytes]]) -> tuple[list[tuple[str
     return out, found
 
 
-def load_job(path: Path) -> tuple[list[dict[str, object]], str, str, str, int]:
+def load_job(path: Path) -> tuple[list[dict[str, object]], str, str, str, int, str | None]:
     raw: JsonValue = json.loads(path.read_text(encoding="utf-8"))
     if not isinstance(raw, dict):
         raise ValueError("the job file is not an object")
@@ -105,7 +105,10 @@ def load_job(path: Path) -> tuple[list[dict[str, object]], str, str, str, int]:
         if not isinstance(value, str):
             raise ValueError(f"`{key}` is not a string")
         texts.append(value)
-    return parts, texts[0], texts[1], texts[2], year
+    generated_on = raw.get("generated_on")  # the footer's "Generated on ..." line as printed; absent or empty: none
+    if generated_on is not None and not isinstance(generated_on, str):
+        raise ValueError("`generated_on` is not a string")
+    return parts, texts[0], texts[1], texts[2], year, generated_on or None
 
 
 def compare_dir(out_dir: Path) -> list[tuple[str, str | None]]:
@@ -121,8 +124,8 @@ def compare_dir(out_dir: Path) -> list[tuple[str, str | None]]:
             results.append((key, f"{served.name} is missing next to its job file"))
             continue
         try:
-            parts, book, title1, title2, year = load_job(job)
-            python_pkg, _warnings = gen_docx.build(parts, book, title1, title2, year)
+            parts, book, title1, title2, year, generated_on = load_job(job)
+            python_pkg, _warnings = gen_docx.build(parts, book, title1, title2, year, generated_on)
             py_parts, rs_parts = package_parts(python_pkg), package_parts(served.read_bytes())
             problem = first_difference(py_parts, rs_parts)
             if problem is not None and any(n == "word/fontTable.xml" for n, _ in rs_parts):

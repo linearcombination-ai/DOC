@@ -9,6 +9,7 @@
   "common_source_note_verses_irregular": "Sommige verzen van dit hoofdstuk ontbreken, worden herhaald of staan in de brontekst in de verkeerde volgorde.",
   "common_stet_no_verse_text": "Voor {language} is geen bijbeltekst beschikbaar in de broncatalogus, dus de versvakken zijn leeg.",
   "doc_chapter_label": "Hoofdstuk {number}",
+  "doc_generated_on": "Gegenereerd op {timestamp}",
   "doc_page_footer": "Pagina {page} van {pages}",
   "doc_resource_name_bc": "Bijbelcommentaar",
   "doc_resource_name_reg": "Regulier",

@@ -4,7 +4,7 @@
 //! written for and the anchors that are linked to), one relationship per distinct external URL, an empty bookmark where a linked id sits (the first holder of
 //! an id wins), and a link whose bookmark is not written is plain text plus a warning.
 
-use crate::base::{bidi_for, build_base_in, escape, sect, BIDI, W};
+use crate::base::{bidi_for, build_base_full, escape, sect, BIDI, W};
 use crate::error::DocxError;
 use crate::html::{tokenize, Tok};
 use crate::script::{self, LabelLang};
@@ -588,10 +588,10 @@ pub fn build(job: &Job) -> Result<Built, DocxError> {
 
     let titles: Vec<String> = headers.iter().map(|(_, t)| t.clone()).collect();
     let books: Vec<String> = headers.iter().map(|(b, _)| b.clone()).collect();
-    let mut files = build_base_in(look, job.title1, job.title2, "", job.book, &titles, &books, job.year, job.page_footer, label);
+    let mut files = build_base_full(look, job.title1, job.title2, "", job.book, &titles, &books, job.year, job.page_footer, job.generated_on, label);
     // the faces of the titles and running headers (the body's are in `p.fonts`)
     let mut fonts = p.fonts.clone();
-    fonts.extend(script::faces_of_in([job.title1, job.title2].into_iter().chain(titles.iter().map(String::as_str)).chain(books.iter().map(String::as_str)).chain([job.book]).chain(job.page_footer), label));
+    fonts.extend(script::faces_of_in([job.title1, job.title2].into_iter().chain(titles.iter().map(String::as_str)).chain(books.iter().map(String::as_str)).chain([job.book]).chain(job.page_footer).chain(job.generated_on), label));
     let font_table = script::font_table(&fonts, W, DECL);
     for (name, data) in files.iter_mut() {
         let text = |d: &Vec<u8>| String::from_utf8(d.clone()).map_err(|e| DocxError::render(format!("{name} is not UTF-8: {e}")));

@@ -9,6 +9,7 @@
   "common_source_note_verses_irregular": "برخی از آیه‌های این فصل در متن منبع جا افتاده، تکرار شده یا نابه‌جا آمده‌اند.",
   "common_stet_no_verse_text": "متن کتاب مقدس برای {language} در فهرست منبع موجود نیست، بنابراین سلول‌های آیات آن خالی است.",
   "doc_chapter_label": "فصل {number}",
+  "doc_generated_on": "تاریخ تولید: {timestamp}",
   "doc_page_footer": "صفحه {page} از {pages}",
   "doc_resource_name_bc": "تفسیر کتاب مقدس",
   "doc_resource_name_reg": "معمولی",

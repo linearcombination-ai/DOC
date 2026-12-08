@@ -9,6 +9,7 @@
   "common_source_note_verses_irregular": "Alguns versículos deste capítulo estão ausentes, repetidos ou fora de ordem no texto de origem.",
   "common_stet_no_verse_text": "Não há texto bíblico disponível para {language} no catálogo de origem; por isso, suas células de versículo estão vazias.",
   "doc_chapter_label": "Capítulo {number}",
+  "doc_generated_on": "Gerado em {timestamp}",
   "doc_page_footer": "Página {page} de {pages}",
   "doc_resource_name_bc": "Comentário bíblico",
   "doc_resource_name_reg": "Regular",

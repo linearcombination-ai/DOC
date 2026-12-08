@@ -9,6 +9,7 @@
   "common_source_note_verses_irregular": "এই অধ্যায়ের কিছু পদ উৎস পাঠ্যে অনুপস্থিত, পুনরাবৃত্ত বা ক্রমের বাইরে আছে।",
   "common_stet_no_verse_text": "উৎস তালিকায় {language}-এর জন্য বাইবেলের কোনো পাঠ্য পাওয়া যায় না, তাই এর পদের ঘরগুলো খালি।",
   "doc_chapter_label": "অধ্যায় {number}",
+  "doc_generated_on": "{timestamp}-এ তৈরি",
   "doc_page_footer": "পৃষ্ঠা {page} / {pages}",
   "doc_resource_name_bc": "বাইবেল ভাষ্য",
   "doc_resource_name_reg": "সাধারণ",

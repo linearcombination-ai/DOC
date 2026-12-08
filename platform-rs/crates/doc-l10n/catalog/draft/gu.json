@@ -9,6 +9,7 @@
   "common_source_note_verses_irregular": "આ અધ્યાયની કેટલીક કલમો સ્રોત લખાણમાં ખૂટે છે, પુનરાવર્તિત છે અથવા ક્રમની બહાર છે.",
   "common_stet_no_verse_text": "સ્રોત સૂચિમાં {language} માટે બાઇબલ લખાણ ઉપલબ્ધ નથી, તેથી તેના કલમના કોષો ખાલી છે.",
   "doc_chapter_label": "અધ્યાય {number}",
+  "doc_generated_on": "{timestamp} ના રોજ બનાવ્યું",
   "doc_page_footer": "પાનું {page} / {pages}",
   "doc_resource_name_bc": "બાઇબલ ટીકા",
   "doc_resource_name_reg": "સામાન્ય",

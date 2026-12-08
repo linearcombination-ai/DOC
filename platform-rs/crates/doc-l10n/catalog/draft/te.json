@@ -9,6 +9,7 @@
   "common_source_note_verses_irregular": "ఈ అధ్యాయంలోని కొన్ని వచనాలు మూల వచనంలో లేవు, పునరావృతమయ్యాయి లేదా క్రమం తప్పాయి.",
   "common_stet_no_verse_text": "మూల జాబితాలో {language} కోసం బైబిలు పాఠ్యం అందుబాటులో లేదు, కాబట్టి దాని వచన గడులు ఖాళీగా ఉన్నాయి.",
   "doc_chapter_label": "అధ్యాయం {number}",
+  "doc_generated_on": "{timestamp} న రూపొందించబడింది",
   "doc_page_footer": "పేజీ {page} / {pages}",
   "doc_resource_name_bc": "బైబిల్ వ్యాఖ్యానం",
   "doc_resource_name_reg": "సాధారణ",

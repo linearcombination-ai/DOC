@@ -14,7 +14,7 @@ fn part(zip: &[u8], name: &str) -> String {
 }
 
 fn make(parts: &[&str]) -> (Vec<u8>, doc_docx::Built) {
-    build_docx(&Job { book: "Jude", title1: "One", title2: "Two", year: 2026, parts, books: &[], page_footer: None, label_lang: None, rtl: &[] }).unwrap()
+    build_docx(&Job { book: "Jude", title1: "One", title2: "Two", year: 2026, parts, books: &[], page_footer: None, generated_on: None, label_lang: None, rtl: &[] }).unwrap()
 }
 
 const TITLE: &str = r#"<h1 class="resource-title">Translation Notes</h1><p class="line-space"></p>"#;

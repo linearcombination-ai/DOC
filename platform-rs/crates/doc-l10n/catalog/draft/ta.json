@@ -9,6 +9,7 @@
   "common_source_note_verses_irregular": "இந்த அதிகாரத்தின் சில வசனங்கள் மூல உரையில் விடுபட்டுள்ளன, திரும்பத் திரும்ப வந்துள்ளன அல்லது வரிசை தவறியுள்ளன.",
   "common_stet_no_verse_text": "மூல பட்டியலில் {language} மொழிக்கு வேதாகம உரை கிடைக்கவில்லை, எனவே அதன் வசனக் கலங்கள் காலியாக உள்ளன.",
   "doc_chapter_label": "அதிகாரம் {number}",
+  "doc_generated_on": "{timestamp} அன்று உருவாக்கப்பட்டது",
   "doc_page_footer": "பக்கம் {page} / {pages}",
   "doc_resource_name_bc": "பைபிள் விளக்கவுரை",
   "doc_resource_name_reg": "வழக்கமான",

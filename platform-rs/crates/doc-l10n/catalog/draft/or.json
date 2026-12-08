@@ -9,6 +9,7 @@
   "common_source_note_verses_irregular": "ଏହି ଅଧ୍ୟାୟର କିଛି ପଦ ଉତ୍ସ ପାଠ୍ୟରେ ନାହିଁ, ପୁନରାବୃତ୍ତ ହୋଇଛି କିମ୍ବା କ୍ରମ ବାହାରେ ଅଛି।",
   "common_stet_no_verse_text": "ଉତ୍ସ ତାଲିକାରେ {language} ପାଇଁ ବାଇବଲ ପାଠ୍ୟ ଉପଲବ୍ଧ ନାହିଁ, ତେଣୁ ଏହାର ପଦ କୋଷଗୁଡ଼ିକ ଖାଲି ଅଛି।",
   "doc_chapter_label": "ଅଧ୍ୟାୟ {number}",
+  "doc_generated_on": "{timestamp} ରେ ପ୍ରସ୍ତୁତ",
   "doc_page_footer": "ପୃଷ୍ଠା {page} / {pages}",
   "doc_resource_name_bc": "ବାଇବଲ ଟୀକା",
   "doc_resource_name_reg": "ସାଧାରଣ",

@@ -9,6 +9,7 @@
   "common_source_note_verses_irregular": "Certains versets de ce chapitre sont manquants, répétés ou dans le désordre dans le texte source.",
   "common_stet_no_verse_text": "Aucun texte biblique n'est disponible pour {language} dans le catalogue source, ses cellules de versets sont donc vides.",
   "doc_chapter_label": "Chapitre {number}",
+  "doc_generated_on": "Généré le {timestamp}",
   "doc_page_footer": "Page {page} sur {pages}",
   "doc_resource_name_bc": "Commentaire biblique",
   "doc_resource_name_reg": "Régulier",

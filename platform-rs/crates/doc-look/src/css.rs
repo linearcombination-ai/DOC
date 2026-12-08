@@ -236,6 +236,19 @@ pub fn page_css_with(book: &str, footer: &str) -> String {
 /// and WeasyPrint do not mirror them under `direction: rtl`, so the swap is written out; the centre boxes (resource, "Page n of N") stay. With `rtl` false the text is the one
 /// [`page_css_with`] always wrote, byte for byte.
 pub fn page_css_dir(book: &str, footer: &str, rtl: bool) -> String {
+    page_css_full(book, footer, None, rtl)
+}
+
+/// The width of the two bottom side boxes when the page carries the "Generated on" line: both the same, so "Page n of N" stays on the page's centre line, as the footer paragraph's
+/// centre tab stop keeps it in Word. 2.45 in holds the line at 10 pt in English (2.26 in in Noto Sans) and leaves the centre box 1.37 in, enough for "Page 198 of 198" (1.25 in); a longer line (Malagasy: 2.77 in) wraps inside its box.
+pub const GENERATED_BOX_IN: f64 = 2.45;
+/// The size of the "Generated on" line (10 pt, as in the STET and Passages footers; the page number stays at the look's 12 pt).
+pub const GENERATED_PT: u32 = 10;
+
+/// [`page_css_dir`] with the "Generated on" line (`generated`, the text as it is printed): in the box at the end edge of the footer, **the right in a left-to-right document and
+/// the left in a right-to-left one** (the logo has the start edge), 10 pt, aligned to the end edge: the Word footer's right tab stop (mirrored in a right-to-left paragraph).
+/// With `None` it is [`page_css_dir`], byte for byte. The front matter's page has no footer text at all, as before.
+pub fn page_css_full(book: &str, footer: &str, generated: Option<&str>, rtl: bool) -> String {
     let pg = &LOOK.page;
     let logo = base64(IMAGE2_PNG);
     // the logo is anchored in the footer paragraph (wp:anchor, 1100667 x 266223 EMU = 1.2 x 0.29 in, 0.03 in below the paragraph's top), behind the text
@@ -243,6 +256,14 @@ pub fn page_css_dir(book: &str, footer: &str, rtl: bool) -> String {
     let boxed = |va: &str, side: &str, pad: f64| format!("vertical-align: {va}; padding-{side}: {pad}in; font-family: '{}'; font-size: {}pt; color: #000;", LOOK.font, LOOK.size_pt);
     let head = boxed("top", "top", pg.header_in);
     let foot = boxed("bottom", "bottom", pg.footer_in);
+    let end = if rtl { "left" } else { "right" };
+    let (side_w, end_box) = match generated {
+        Some(text) => (
+            format!("{GENERATED_BOX_IN}"),
+            format!("  @bottom-{end} {{ content: {}; width: {GENERATED_BOX_IN}in; text-align: {end}; {} }}", css_string(text), foot.replace(&format!("font-size: {}pt;", LOOK.size_pt), &format!("font-size: {GENERATED_PT}pt;"))),
+        ),
+        None => ("1.3".to_string(), format!("  @bottom-{end} {{ content: \"\"; width: 1.3in; }}")),
+    };
     [
         format!("body {{ string-set: book {}; }}", css_string(book)),
         "h1.resource-title { string-set: resource content(); }".to_string(),
@@ -252,9 +273,9 @@ pub fn page_css_dir(book: &str, footer: &str, rtl: bool) -> String {
         format!("  @top-center {{ content: string(resource, start); {head} }}"),
         format!("  @top-{} {{ content: string(chapter, first); {head} }}", if rtl { "left" } else { "right" }),
         // the logo box: the picture sits at the box's start side (0 from the left; 100% = flush to the right side in a right-to-left document)
-        format!("  @bottom-{} {{ content: \"\"; width: 1.3in; background: url(\"data:image/png;base64,{logo}\") no-repeat {} {logo_top:.1}pt / 1.2in auto; }}", if rtl { "right" } else { "left" }, if rtl { "100%" } else { "0" }),
+        format!("  @bottom-{} {{ content: \"\"; width: {side_w}in; background: url(\"data:image/png;base64,{logo}\") no-repeat {} {logo_top:.1}pt / 1.2in auto; }}", if rtl { "right" } else { "left" }, if rtl { "100%" } else { "0" }),
         format!("  @bottom-center {{ content: {}; {foot} }}", page_footer_content(footer)),
-        format!("  @bottom-{} {{ content: \"\"; width: 1.3in; }}", if rtl { "left" } else { "right" }),
+        end_box,
         "}".to_string(),
         // the front matter has no running header or footer text of its own (the docx's first section: an empty header, the logo footer)
         "@page front { @top-left { content: none; } @top-center { content: none; } @top-right { content: none; }  @bottom-center { content: none; } }".to_string(),

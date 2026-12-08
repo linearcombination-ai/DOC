@@ -170,7 +170,7 @@ fn a_real_jude_document_reports_what_its_links_become() {
         // the .docx, from the parts the production job gives the writer
         let strings: Vec<String> = look_parts.as_array().unwrap().iter().filter_map(|p| p["content"].as_str().map(str::to_string)).collect();
         let refs: Vec<&str> = strings.iter().map(String::as_str).collect();
-        let job = doc_docx::Job { book: "Jude", title1: "t1", title2: "t2", year: 2026, parts: &refs, books: &[], page_footer: None, label_lang: None, rtl: &[] };
+        let job = doc_docx::Job { book: "Jude", title1: "t1", title2: "t2", year: 2026, parts: &refs, books: &[], page_footer: None, generated_on: None, label_lang: None, rtl: &[] };
         let (bytes, built) = doc_docx::build_docx(&job).expect("the docx is written");
         entry["docx"] = json!({"links_internal": built.links_internal, "links_external": built.links_external, "warnings": built.warnings});
         if let Some(dir) = &out_dir {
@@ -203,7 +203,7 @@ fn the_class_the_docx_writer_looks_for_is_the_one_the_readers_write_and_the_prin
 fn docx_of(parts: &Value) -> (String, doc_docx::Built) {
     let strings: Vec<String> = parts.as_array().unwrap().iter().filter_map(|p| p["content"].as_str().map(str::to_string)).collect();
     let refs: Vec<&str> = strings.iter().map(String::as_str).collect();
-    let job = doc_docx::Job { book: "Jude", title1: "t1", title2: "t2", year: 2026, parts: &refs, books: &[], page_footer: None, label_lang: None, rtl: &[] };
+    let job = doc_docx::Job { book: "Jude", title1: "t1", title2: "t2", year: 2026, parts: &refs, books: &[], page_footer: None, generated_on: None, label_lang: None, rtl: &[] };
     let built = doc_docx::body::build(&job).expect("the docx is written");
     let xml = String::from_utf8(built.files.iter().find(|(n, _)| n == "word/document.xml").expect("the body part").1.clone()).unwrap();
     (xml, built)

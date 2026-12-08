@@ -57,7 +57,7 @@ fn core_parts(lang: &str, direction: &str, types: &[&str], strategy: &str) -> (V
 
 fn document_xml(parts: &[String], rtl: &[bool]) -> String {
     let refs: Vec<&str> = parts.iter().map(String::as_str).collect();
-    let job = doc_docx::Job { book: "Jude", title1: "t1", title2: "t2", year: 2026, parts: &refs, books: &[], page_footer: None, label_lang: None, rtl };
+    let job = doc_docx::Job { book: "Jude", title1: "t1", title2: "t2", year: 2026, parts: &refs, books: &[], page_footer: None, generated_on: None, label_lang: None, rtl };
     let built = doc_docx::body::build(&job).expect("the docx is written");
     String::from_utf8(built.files.iter().find(|(n, _)| n == "word/document.xml").expect("the body part").1.clone()).unwrap()
 }

@@ -223,11 +223,18 @@ pub fn part_html(content: &str, part_rtl: bool, document_rtl: bool, lang: Option
 /// language ([`rtl_font_css`]), written after the look's own sheets. With `rtl` false and no such part the document is [`pdf_document_lang`]'s, byte for byte.
 #[allow(clippy::too_many_arguments)]
 pub fn pdf_document_dir(body: &str, book: &str, title1: &str, title2: &str, year: i32, footer: Option<&str>, lang: Option<&str>, rtl: bool) -> String {
+    pdf_document_full(body, book, title1, title2, year, footer, None, lang, rtl)
+}
+
+/// [`pdf_document_dir`] with the "Generated on" line of the footer (`generated`, the text as printed; [`crate::css::page_css_full`]). `None`: the document of `pdf_document_dir`, byte for byte.
+#[allow(clippy::too_many_arguments)]
+pub fn pdf_document_full(body: &str, book: &str, title1: &str, title2: &str, year: i32, footer: Option<&str>, generated: Option<&str>, lang: Option<&str>, rtl: bool) -> String {
     let title = html_escape(py_strip(&format!("{title1} {title2}")));
-    let page = match footer {
-        Some(f) => crate::css::page_css_dir(book, f, rtl),
-        None if rtl => crate::css::page_css_dir(book, &crate::css::english_footer(), true),
-        None => page_css(book),
+    let page = match (footer, generated) {
+        (_, Some(g)) => crate::css::page_css_full(book, footer.unwrap_or(&crate::css::english_footer()), Some(g), rtl),
+        (Some(f), None) => crate::css::page_css_dir(book, f, rtl),
+        (None, None) if rtl => crate::css::page_css_dir(book, &crate::css::english_footer(), true),
+        (None, None) => page_css(book),
     };
     let mut sheets = vec![style_css(&LOOK), look_css(), page];
     if body.contains(&format!("class=\"{VERSE_NOTICE_CLASS}\"")) {

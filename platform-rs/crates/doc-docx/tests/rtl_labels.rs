@@ -10,7 +10,7 @@ const FA_TITLE: &str = "فارسی: یادداشت‌های ترجمه";
 const FA_FOOTER: &str = "صفحه \u{1} از \u{2}";
 
 fn build(label: Option<&str>, rtl: &[bool], parts: &[&str], title: &str, footer: Option<&str>) -> Vec<(String, String)> {
-    let (zip, _) = build_docx(&Job { book: "Jude", title1: title, title2: "", year: 2026, parts, books: &[], page_footer: footer, label_lang: label, rtl }).unwrap();
+    let (zip, _) = build_docx(&Job { book: "Jude", title1: title, title2: "", year: 2026, parts, books: &[], page_footer: footer, generated_on: None, label_lang: label, rtl }).unwrap();
     let mut z = zip::ZipArchive::new(std::io::Cursor::new(zip)).unwrap();
     let mut out = Vec::new();
     for i in 0..z.len() {
@@ -43,7 +43,7 @@ fn left_to_right_output_is_byte_for_byte_the_same_whatever_label_language_or_dir
 
 #[test]
 fn the_part_flags_are_counted() {
-    let (_, built) = build_docx(&Job { book: "J", title1: "", title2: "", year: 2026, parts: &["<p>a</p>", "<p>b</p>", "<p>c</p>"], books: &[], page_footer: None, label_lang: None, rtl: &[true, false, true, true] }).unwrap();
+    let (_, built) = build_docx(&Job { book: "J", title1: "", title2: "", year: 2026, parts: &["<p>a</p>", "<p>b</p>", "<p>c</p>"], books: &[], page_footer: None, generated_on: None, label_lang: None, rtl: &[true, false, true, true] }).unwrap();
     assert_eq!(built.rtl_parts, 2, "the flags beyond the parts are ignored");
 }
 

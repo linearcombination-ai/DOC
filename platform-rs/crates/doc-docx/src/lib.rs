@@ -32,6 +32,9 @@ pub struct Job<'a> {
     /// The page footer's text with its two counters marked (`doc_look::css::marked_footer` of the document's label set): the words and the order of "Page n of N".
     /// `None`: the English footer, as always before. The PDF in the docx's look is made from the same text, so the two match in every language.
     pub page_footer: Option<&'a str>,
+    /// The "Generated on ..." line of the footer, the whole text as printed (`doc_l10n::Labeler::generated_on`): after the page text, at the right margin (the left in a right-to-left
+    /// document), 10 pt. `None`: no such line (the footer is the one it always was). The PDF in the docx's look is made from the same text.
+    pub generated_on: Option<&'a str>,
     /// The language whose words the label paragraphs are in (the title page, the running header's resource name, the footer): the label set's language code
     /// (`arb`, `fa`, `ur`, `fr`...), any case. `None`: English, or the caller did not say: the writer then reads each run's script only, as it always did.
     /// Only a right-to-left label language changes the file (see [`script::label_language`]); every other value writes the bytes `None` writes.

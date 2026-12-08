@@ -36,6 +36,10 @@ pub struct DocxJob {
     /// The page footer's text with its counters marked (`doc_look::css::marked_footer`): empty for the English footer, which the writer then writes as it always did.
     #[serde(default, skip_serializing_if = "String::is_empty")]
     pub page_footer: String,
+    /// The footer's "Generated on ..." line as it is printed ([`doc_l10n::Labeler::generated_on`], the generation time in UTC from the job daemon's clock): empty for a job
+    /// that has none (the writer then writes the footer it always wrote).
+    #[serde(default, skip_serializing_if = "String::is_empty")]
+    pub generated_on: String,
     /// The language code of the words of the label paragraphs ([`crate::pipeline::label_lang_of`]): empty for English labels. The writer's `Job::label_lang`.
     #[serde(default, skip_serializing_if = "String::is_empty")]
     pub label_lang: String,

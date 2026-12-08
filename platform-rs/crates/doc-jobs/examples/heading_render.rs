@@ -43,7 +43,7 @@ fn build(lang: &str, direction: &str, usfm_name: Option<&str>, note: &str, quest
     let parts: Vec<String> = res.parts.as_array().unwrap().iter().filter_map(|p| p["content"].as_str().map(str::to_string)).collect();
     let refs: Vec<&str> = parts.iter().map(String::as_str).collect();
     let rtl: Vec<bool> = res.parts.as_array().unwrap().iter().map(|p| p["is_rtl"] == Value::Bool(true)).collect();
-    let (zip, _) = doc_docx::build_docx(&doc_docx::Job { book: &book, title1: &res.title1, title2: &res.title2, year: 2026, parts: &refs, books: &[], page_footer: None, label_lang: None, rtl: &rtl }).unwrap();
+    let (zip, _) = doc_docx::build_docx(&doc_docx::Job { book: &book, title1: &res.title1, title2: &res.title2, year: 2026, parts: &refs, books: &[], page_footer: None, generated_on: None, label_lang: None, rtl: &rtl }).unwrap();
     std::fs::write(out.join(format!("{tag}.docx")), zip).unwrap();
     println!("{tag}: {} parts, rtl {rtl_doc}", parts.len());
 }

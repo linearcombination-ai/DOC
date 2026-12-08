@@ -9,6 +9,7 @@
   "common_source_note_verses_irregular": "ខខ្លះនៃជំពូកនេះបាត់ ស្ទួន ឬមិនតាមលំដាប់ក្នុងអត្ថបទប្រភព។",
   "common_stet_no_verse_text": "មិនមានអត្ថបទព្រះគម្ពីរសម្រាប់ {language} នៅក្នុងកាតាឡុកប្រភពទេ ដូច្នេះក្រឡាខគម្ពីររបស់វាទទេ។",
   "doc_chapter_label": "ជំពូកទី {number}",
+  "doc_generated_on": "បង្កើតនៅ {timestamp}",
   "doc_page_footer": "ទំព័រ {page} នៃ {pages}",
   "doc_resource_name_bc": "ការអធិប្បាយព្រះគម្ពីរ",
   "doc_resource_name_reg": "ធម្មតា",

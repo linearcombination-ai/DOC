@@ -34,6 +34,10 @@ BODY: list[str] = [
 ]
 
 
+# the footer's "Generated on ..." line as printed (the Rust side is given the same text)
+GENERATED = 'Generated on 12/08/2026 09:05:07 "x"'
+
+
 def look_json() -> str:
     d = asdict(LOOK)
     d["license"] = [list(x) for x in base_docx.LICENSE]
@@ -50,10 +54,12 @@ def files() -> dict[str, str]:
         "css-look.css": pdf_look.look_css(),
         "css-page-luk.css": pdf_look.page_css("luk"),
         "css-page-quote.css": pdf_look.page_css('Tit "us" \\ one\ntwo'),
+        "css-page-generated.css": pdf_look.page_css("luk", GENERATED),
         "front-matter.html": pdf_look.front_matter("Cebuano (Cebuano): ULB for Luke & <John>", "Lucas 'x'", 2026),
         "front-matter-one.html": pdf_look.front_matter("", "Only second", 2026),
         "html-pdf-1c.html": pdf_look.pdf_document(body, "luk", "Cebuano: ULB <1>", 'Lucas & "Juan"', 2026),
         "html-pdf-1c-notitle.html": pdf_look.pdf_document(body, "", "", "", 2026),
+        "html-pdf-1c-generated.html": pdf_look.pdf_document(body, "luk", "Cebuano: ULB <1>", 'Lucas & "Juan"', 2026, GENERATED),
     }
 
 

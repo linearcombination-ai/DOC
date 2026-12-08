@@ -9,6 +9,7 @@
   "common_source_note_verses_irregular": "Some verses of this chapter are missing, repeated or out of order in the source text.",
   "common_stet_no_verse_text": "No Bible text is available for {language} in the source catalog, so its verse cells are empty.",
   "doc_chapter_label": "Chapter {number}",
+  "doc_generated_on": "Generated on {timestamp}",
   "doc_page_footer": "Page {page} of {pages}",
   "doc_resource_name_ayt": "Alkitab Yang Terbuka (Easy-to-Read Indonesian Bible)",
   "doc_resource_name_bc": "Bible Commentary",

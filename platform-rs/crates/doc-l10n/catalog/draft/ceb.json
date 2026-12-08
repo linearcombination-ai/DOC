@@ -9,6 +9,7 @@
   "common_source_note_verses_irregular": "Ang pipila ka bersikulo niini nga kapitulo nawala, gisubli o dili sunod-sunod sa gigikanan nga teksto.",
   "common_stet_no_verse_text": "Walay teksto sa Bibliya nga anaa alang sa {language} sa gigikanan nga katalogo, busa walay sulod ang mga selda sa bersikulo niini.",
   "doc_chapter_label": "Kapitulo {number}",
+  "doc_generated_on": "Gihimo kaniadtong {timestamp}",
   "doc_page_footer": "Panid {page} sa {pages}",
   "doc_resource_name_bc": "Komentaryo sa Bibliya",
   "doc_resource_name_reg": "Naandan",

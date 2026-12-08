@@ -9,6 +9,7 @@
   "common_source_note_verses_irregular": "May mga talata ng kabanatang ito na nawawala, inuulit o hindi magkakasunod sa tekstong pinagmulan.",
   "common_stet_no_verse_text": "Walang available na tekstong biblikal para sa {language} sa katalogong pinagmulan, kaya walang laman ang mga selda ng talata nito.",
   "doc_chapter_label": "Kabanata {number}",
+  "doc_generated_on": "Nabuo noong {timestamp}",
   "doc_page_footer": "Pahina {page} ng {pages}",
   "doc_resource_name_bc": "Komentaryo sa Bibliya",
   "doc_resource_name_reg": "Karaniwan",

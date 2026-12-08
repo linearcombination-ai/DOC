@@ -13,7 +13,7 @@ Checks, each a reason to write nothing: every id of the group is there and none 
 the separator and script-only names are the usual few).
 
 The group (what `crates/doc-l10n/tests/draft.rs` asks of every draft): every English id starting with `doc_` or `passages_`, plus `common_list_separator`, `common_bridge_note`,
-`common_stet_no_verse_text`, `common_no_passage_text` and the five `common_source_note_*` sentences of the notes about a chapter whose source text has a problem, less the seven `doc_resource_name_*` ids of `NEVER_DRAFTED` below: 29 messages. (A language whose STET labels are approved keeps them in `catalog/<lang>.json`; the draft never repeats them, and the group above holds no
+`common_stet_no_verse_text`, `common_no_passage_text` and the five `common_source_note_*` sentences of the notes about a chapter whose source text has a problem, less the seven `doc_resource_name_*` ids of `NEVER_DRAFTED` below: 30 messages. (A language whose STET labels are approved keeps them in `catalog/<lang>.json`; the draft never repeats them, and the group above holds no
 `stet_` id.)
 
 The states file is written by `gen_label_states.py`'s rule (state `draft`, the hash of the English text); run `python ci/gen_label_states.py` afterwards to see it agree.

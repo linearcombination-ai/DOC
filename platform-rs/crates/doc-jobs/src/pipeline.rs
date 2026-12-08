@@ -199,6 +199,15 @@ pub fn footer_of(sets: &BTreeMap<String, LabelSet>, valid: &doc_request::request
     (!set.is_english()).then(|| doc_look::css::marked_footer(set))
 }
 
+/// The "Generated on ..." line of the page footer: the first requested language's label set (the footer's and the title page's), the generation time from the clock
+/// (UTC; `DOC_JOBD_FIXED_CLOCK_UNIX` in tests) in the language's date format ([`doc_l10n::Labeler::generated_on`]). Every document has it, English included; a document
+/// served from the cache keeps the time it was made at, because the file is not made again.
+pub fn generated_on_of(labeler: &Labeler, sets: &BTreeMap<String, LabelSet>, valid: &doc_request::request::ValidRequest, clock: &crate::clock::Clock) -> Option<String> {
+    let set = sets.get(valid.resources.first()?.lang_code.as_str())?;
+    let (year, month, day, hour, minute, second) = clock.parts();
+    Some(labeler.generated_on(set, &doc_l10n::Moment { year, month, day, hour, minute, second }))
+}
+
 /// The language code of the words the label paragraphs of the document are in: the first requested language's label set (the one the footer and the title page come
 /// from), lower case (`arb`, `fa`, `ur`, `fr`); `None` when those words are English. The Word writer reads it (`doc_docx::Job::label_lang`): only a right-to-left label
 /// language changes its output, every other value writes what `None` writes.
@@ -1052,6 +1061,7 @@ impl<C: Catalog, A: Acquirer, S: JobStore> DocPipeline<C, A, S> {
                 title2: title2.clone(),
                 year: self.cfg.clock.year(),
                 page_footer: footer_of(&labels, &p.valid).unwrap_or_default(),
+                generated_on: generated_on_of(&self.cfg.labeler, &labels, &p.valid, &self.cfg.clock).unwrap_or_default(),
                 label_lang: label_lang_of(&labels, &p.valid).unwrap_or_default(),
                 parts,
             };
@@ -1063,7 +1073,7 @@ impl<C: Catalog, A: Acquirer, S: JobStore> DocPipeline<C, A, S> {
                 let bytes = serde_json::to_vec_pretty(&job.parts).map_err(|e| JobError::permanent("parts_encode", e.to_string()))?;
                 write_atomic(&self.cfg.dirs.output.join(format!("{key}.parts.json")), &bytes).await?;
                 // CI: exactly the writer's inputs, for the Python reference generator (python/docx/gen_docx.py) to be run on and compared part by part
-                let dumped = json!({"book_name": job.book_name, "title1": job.title1, "title2": job.title2, "year": job.year, "parts": job.parts});
+                let dumped = json!({"book_name": job.book_name, "title1": job.title1, "title2": job.title2, "year": job.year, "generated_on": job.generated_on, "parts": job.parts});
                 write_atomic(&self.cfg.dirs.output.join(format!("{key}.docx-job.json")), &serde_json::to_vec(&dumped).map_err(|e| JobError::permanent("parts_encode", e.to_string()))?).await?;
             }
             // The findings first, then the document: when the document exists, its findings do. With the findings setting off there is no findings file.
@@ -1120,7 +1130,7 @@ impl<C: Catalog, A: Acquirer, S: JobStore> DocPipeline<C, A, S> {
         let book = document_book_name(&parts, &first_book_fallback(first));
         insert_verse_notices(&mut parts, &verse_notices(&labels, &p.valid, &out.empty_verse_langs));
         let rtl_lang = document_rtl_lang(&labels, &p.valid);
-        Ok(LookData { parts, book, title1: out.title1, title2: out.title2, footer: footer_of(&labels, &p.valid), lang: document_lang(&labels, &p.valid).or(rtl_lang), rtl: rtl_lang.is_some(), empty_verse_langs: out.empty_verse_langs })
+        Ok(LookData { parts, book, title1: out.title1, title2: out.title2, footer: footer_of(&labels, &p.valid), generated_on: generated_on_of(&self.cfg.labeler, &labels, &p.valid, &self.cfg.clock), lang: document_lang(&labels, &p.valid).or(rtl_lang), rtl: rtl_lang.is_some(), empty_verse_langs: out.empty_verse_langs })
     }
 
     /// HTML to PDF with Prince or WeasyPrint; the PDF is placed under the request key.
@@ -1137,12 +1147,12 @@ impl<C: Catalog, A: Acquirer, S: JobStore> DocPipeline<C, A, S> {
         let src = match &look {
             Some(l) => {
                 let body = look_body(&l.parts, l.rtl);
-                let doc = doc_look::html::pdf_document_dir(&body, &l.book, &l.title1, &l.title2, year, l.footer.as_deref(), l.lang, l.rtl);
+                let doc = doc_look::html::pdf_document_full(&body, &l.book, &l.title1, &l.title2, year, l.footer.as_deref(), l.generated_on.as_deref(), l.lang, l.rtl);
                 let path = scratch.join("out.pdf.look.html");
                 tokio::fs::write(&path, doc.as_bytes()).await.map_err(|e| JobError::transient("scratch_io", format!("{}: {e}", path.display())))?;
                 if self.cfg.dump_parts {
                     // CI: the PDF's source and the parts it was made from, kept beside the PDF (the Python's pdf_look.py is run on the same parts and the two compared)
-                    let dumped = json!({"parts": l.parts, "book_name": l.book, "title1": l.title1, "title2": l.title2, "year": year});
+                    let dumped = json!({"parts": l.parts, "book_name": l.book, "title1": l.title1, "title2": l.title2, "year": year, "generated_on": l.generated_on});
                     write_atomic(&self.cfg.dirs.output.join(format!("{key}.look-parts.json")), &serde_json::to_vec(&dumped).map_err(|e| JobError::permanent("parts_encode", e.to_string()))?).await?;
                     write_atomic(&self.cfg.dirs.output.join(format!("{key}.look.html")), doc.as_bytes()).await?;
                 }
@@ -1194,6 +1204,8 @@ struct LookData {
     title2: String,
     /// The page footer's text, counters marked (`None`: English, as always).
     footer: Option<String>,
+    /// The footer's "Generated on ..." line as printed ([`generated_on_of`]).
+    generated_on: Option<String>,
     /// The document's `<html lang>` ([`document_lang`], else the right-to-left label language); `None` for every document that is neither Simplified Chinese nor labelled in
     /// Arabic, Persian or Urdu.
     lang: Option<&'static str>,

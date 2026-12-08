@@ -9,6 +9,7 @@
   "common_source_note_verses_irregular": "本章有些经节在源文本中缺失、重复或顺序混乱。",
   "common_stet_no_verse_text": "源目录中没有{language}的圣经文本，因此其经文单元格为空。",
   "doc_chapter_label": "第{number}章",
+  "doc_generated_on": "生成时间：{timestamp}",
   "doc_page_footer": "第{page}页，共{pages}页",
   "doc_resource_name_bc": "圣经注释",
   "doc_resource_name_reg": "常规",

@@ -9,6 +9,7 @@
   "common_source_note_verses_irregular": "بعض الآيات في هذا الأصحاح مفقودة أو مكررة أو غير مرتبة في النص المصدر.",
   "common_stet_no_verse_text": "لا يتوفر نص الكتاب المقدس للغة {language} في الفهرس المصدر، لذا فإن خلايا الآيات فيها فارغة.",
   "doc_chapter_label": "الأصحاح {number}",
+  "doc_generated_on": "تاريخ الإنشاء: {timestamp}",
   "doc_page_footer": "الصفحة {page} من {pages}",
   "doc_resource_name_bc": "تفسير الكتاب المقدس",
   "doc_resource_name_reg": "عادي",

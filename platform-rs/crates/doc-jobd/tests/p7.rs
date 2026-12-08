@@ -81,13 +81,17 @@ async fn pdf_direct_path_writes_the_docx_look_html_and_runs_prince_itself() {
     std::fs::create_dir_all(&bin).unwrap();
     let (prince, weasy) = (fake_engine(&bin, "prince", false), fake_engine(&bin, "weasyprint", false));
     // the engine commands are the only thing the worker runs for the PDF
-    let d = rig.daemon("d", &[("DOC_PDF_ENGINE", "auto"), ("DOC_PRINCE_BIN", prince.to_str().unwrap()), ("DOC_WEASYPRINT_BIN", weasy.to_str().unwrap())]).await;
+    let d = rig.daemon("d", &[("DOC_PDF_ENGINE", "auto"), ("DOC_PRINCE_BIN", prince.to_str().unwrap()), ("DOC_WEASYPRINT_BIN", weasy.to_str().unwrap()), ("DOC_JOBD_FIXED_CLOCK_UNIX", "1938038400")]).await;
     let body = jude_request(json!({"generate_pdf": true, "generate_docx": false, "use_prince": true}));
     let id = rig.submit(&d, "documents", &body).await;
     let last = rig.done(&d, &id).await;
     let key = last["result"].as_str().unwrap().to_string();
     let pdf = std::fs::read(rig.out().join(format!("{key}.pdf"))).unwrap();
     assert!(pdf.starts_with(b"%PDF-") && pdf.ends_with(b"prince\n"), "Prince made the PDF");
+    // the PDF's footer carries the "Generated on" line of the clock (2031-06-01 00:00:00 UTC), in the box at the right edge, 10 pt; the page number box stays
+    let html_for_line = std::fs::read_to_string(bin.join("prince-input.html")).unwrap();
+    assert!(html_for_line.contains(r#"@bottom-right { content: "Generated on 06/01/2031 00:00:00"; width: 2.45in; text-align: right;"#), "the PDF look has the line: {}", html_for_line.lines().filter(|l| l.contains("@bottom")).collect::<Vec<_>>().join("\n"));
+    assert!(html_for_line.contains(r#"@bottom-center { content: "Page " counter(page) " of " counter(pages);"#), "and the page number");
     assert!(!bin.join("weasyprint-input.html").exists(), "WeasyPrint was not asked");
     let html = std::fs::read_to_string(bin.join("prince-input.html")).unwrap();
     assert!(html.contains("<div class=\"front\">") && html.contains("@page front") && html.contains("string-set: resource content()"), "the docx's look: {}", &html[..html.len().min(300)]);
@@ -151,6 +155,11 @@ async fn a_generated_docx_carries_the_year_of_the_clock() {
         let parts = parts_of(&rig.out().join(format!("{}.docx", last["result"].as_str().unwrap())));
         let document = String::from_utf8(parts.iter().find(|p| p.0 == "word/document.xml").unwrap().1.clone()).unwrap();
         assert!(document.contains(&format!("©{year} Wycliffe Associates")), "the title page names {year}");
+        // the footer of the pages: a tab, "Page n of N", a tab, "Generated on <the clock's time>" (English: month/day/year, 24 hour, UTC)
+        let footer = String::from_utf8(parts.iter().find(|p| p.0 == "word/footer2.xml").unwrap().1.clone()).unwrap();
+        assert!(footer.contains(&format!("Generated on 06/01/{year} 00:00:00</w:t>")) && footer.matches("<w:tab/>").count() == 2 && footer.contains("PAGE") && footer.contains("NUMPAGES"), "{footer}");
+        let cover = String::from_utf8(parts.iter().find(|p| p.0 == "word/footer1.xml").unwrap().1.clone()).unwrap();
+        assert!(!cover.contains("Generated on"), "the title page has the logo only");
         let core = String::from_utf8(parts.iter().find(|p| p.0 == "docProps/core.xml").unwrap().1.clone()).unwrap();
         assert!(core.contains("<dc:creator>DOC</dc:creator>") && core.contains("<cp:lastModifiedBy>DOC</cp:lastModifiedBy>"), "{core}");
     }
@@ -166,8 +175,9 @@ async fn dump_parts_keeps_the_writers_inputs_beside_the_docx() {
     let job: Value = serde_json::from_slice(&std::fs::read(rig.out().join(format!("{key}.docx-job.json"))).unwrap()).unwrap();
     let mut names: Vec<&str> = job.as_object().unwrap().keys().map(String::as_str).collect();
     names.sort_unstable();
-    assert_eq!(names, ["book_name", "parts", "title1", "title2", "year"]);
+    assert_eq!(names, ["book_name", "generated_on", "parts", "title1", "title2", "year"]);
     assert_eq!(job["year"], 2031);
+    assert_eq!(job["generated_on"], "Generated on 06/01/2031 00:00:00", "the footer's line as printed, for the Python twin");
     assert_eq!(job["parts"], serde_json::from_slice::<Value>(&std::fs::read(rig.out().join(format!("{key}.parts.json"))).unwrap()).unwrap(), "the same parts the other dump holds");
     assert!(job["parts"].as_array().is_some_and(|a| !a.is_empty()));
     assert!(job["book_name"].as_str().is_some_and(|b| !b.is_empty()));
@@ -177,4 +187,24 @@ async fn dump_parts_keeps_the_writers_inputs_beside_the_docx() {
     let id2 = rig2.submit(&d2, "documents_docx", &jude_request(json!({}))).await;
     let key2 = rig2.done(&d2, &id2).await["result"].as_str().unwrap().to_string();
     assert!(!rig2.out().join(format!("{key2}.docx-job.json")).exists());
+}
+
+/// A document served from the cache keeps the time it was made at: the line is written when the document is, the cache returns the file as it is. A second daemon whose clock
+/// is a month later gets the first one's document (the same key, still fresh) and so the first one's time.
+#[tokio::test(flavor = "multi_thread")]
+async fn a_cached_docx_keeps_the_time_it_was_generated_at() {
+    let rig = Rig::new("generated-on-cache").await;
+    let first = rig.daemon("first", &[("DOC_JOBD_FIXED_CLOCK_UNIX", "1938038400")]).await;
+    let id = rig.submit(&first, "documents_docx", &jude_request(json!({}))).await;
+    let key = rig.done(&first, &id).await["result"].as_str().unwrap().to_string();
+    let footer_of = |key: &str| {
+        let parts = parts_of(&rig.out().join(format!("{key}.docx")));
+        String::from_utf8(parts.iter().find(|p| p.0 == "word/footer2.xml").unwrap().1.clone()).unwrap()
+    };
+    assert!(footer_of(&key).contains("Generated on 06/01/2031 00:00:00"));
+    let later = rig.daemon("later", &[("DOC_JOBD_FIXED_CLOCK_UNIX", "1940630400")]).await; // 2031-07-01
+    let id2 = rig.submit(&later, "documents_docx", &jude_request(json!({}))).await;
+    let key2 = rig.done(&later, &id2).await["result"].as_str().unwrap().to_string();
+    assert_eq!(key, key2, "the same request has the same key: the line is not part of it");
+    assert!(footer_of(&key2).contains("Generated on 06/01/2031 00:00:00") && !footer_of(&key2).contains("07/01/2031"), "the cached file is served as it was made");
 }

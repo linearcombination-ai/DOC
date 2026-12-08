@@ -83,8 +83,8 @@ fn calls() -> Vec<(String, Option<BTreeSet<String>>, String)> {
     rust_files(&crates_dir(), &mut files);
     let mut out = Vec::new();
     for f in files {
-        // the crate's own definitions and doc examples, except `labeler.rs`: it asks for `finding_labels_fell_back` the way every document does
-        if f.starts_with(Path::new(env!("CARGO_MANIFEST_DIR")).join("..").join("doc-l10n").join("src")) && f.file_name().and_then(|n| n.to_str()) != Some("labeler.rs") {
+        // the crate's own definitions and doc examples, except `labeler.rs` (it asks for `finding_labels_fell_back` the way every document does) and `generated.rs` (`doc_generated_on`, the footer line)
+        if f.starts_with(Path::new(env!("CARGO_MANIFEST_DIR")).join("..").join("doc-l10n").join("src")) && f.file_name().and_then(|n| n.to_str()).is_none_or(|n| n != "labeler.rs" && n != "generated.rs") {
             continue;
         }
         let Ok(src) = fs::read_to_string(&f) else { continue };

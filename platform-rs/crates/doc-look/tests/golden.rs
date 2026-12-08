@@ -80,6 +80,7 @@ fn css_matches() {
     same("css-look.css", &look_css());
     same("css-page-luk.css", &page_css("luk"));
     same("css-page-quote.css", &page_css("Tit \"us\" \\ one\ntwo"));
+    same("css-page-generated.css", &doc_look::css::page_css_full("luk", &doc_look::css::english_footer(), Some(GENERATED), false));
 }
 
 #[test]
@@ -94,11 +95,15 @@ const BODY: [&str; 3] = [
     r#"<h4 class="tn-note">Note</h4><p class="indented">Indented</p><ul><li class="bullet-3">b</li></ul>"#,
 ];
 
+/// The footer's "Generated on ..." line as printed (`ci/look_golden.py` is given the same text: it holds a quote, which the CSS string escapes).
+const GENERATED: &str = "Generated on 12/08/2026 09:05:07 \"x\"";
+
 #[test]
 fn documents_match() {
     let body = BODY.concat();
     same("html-pdf-1c.html", &pdf_document(&body, "luk", "Cebuano: ULB <1>", r#"Lucas & "Juan""#, 2026));
     same("html-pdf-1c-notitle.html", &pdf_document(&body, "", "", "", 2026));
+    same("html-pdf-1c-generated.html", &doc_look::html::pdf_document_full(&body, "luk", "Cebuano: ULB <1>", r#"Lucas & "Juan""#, 2026, None, Some(GENERATED), None, false));
 }
 
 /// The PDF's author is the app that made it: DOC (the only app with a PDF); the engines copy the meta tag into the Info dictionary's /Author.

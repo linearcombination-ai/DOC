@@ -40,7 +40,7 @@ async fn build(job: &DocxJob) -> Result<(Vec<u8>, Vec<String>, usize), JobError>
 
 /// [`build`] with the writer given (the tests put a panicking one in).
 async fn build_with(job: &DocxJob, writer: fn(&Job) -> Result<(Vec<u8>, doc_docx::Built), DocxError>) -> Result<(Vec<u8>, Vec<String>, usize), JobError> {
-    let (book, t1, t2, year, footer, label) = (job.book_name.clone(), job.title1.clone(), job.title2.clone(), job.year, job.page_footer.clone(), job.label_lang.clone());
+    let (book, t1, t2, year, footer, generated, label) = (job.book_name.clone(), job.title1.clone(), job.title2.clone(), job.year, job.page_footer.clone(), job.generated_on.clone(), job.label_lang.clone());
     // owned copies cross into the blocking thread; the writer itself borrows
     let mut owned: Vec<String> = Vec::new();
     let mut owned_books: Vec<String> = Vec::new();
@@ -53,7 +53,7 @@ async fn build_with(job: &DocxJob, writer: fn(&Job) -> Result<(Vec<u8>, doc_docx
     let built = tokio::task::spawn_blocking(move || {
         let parts: Vec<&str> = owned.iter().map(String::as_str).collect();
         let books: Vec<&str> = owned_books.iter().map(String::as_str).collect();
-        writer(&Job { book: &book, title1: &t1, title2: &t2, year, parts: &parts, books: &books, page_footer: (!footer.is_empty()).then_some(footer.as_str()), label_lang: (!label.is_empty()).then_some(label.as_str()), rtl: &rtl })
+        writer(&Job { book: &book, title1: &t1, title2: &t2, year, parts: &parts, books: &books, page_footer: (!footer.is_empty()).then_some(footer.as_str()), generated_on: (!generated.is_empty()).then_some(generated.as_str()), label_lang: (!label.is_empty()).then_some(label.as_str()), rtl: &rtl })
             .map(|(bytes, b)| (bytes, b.warnings, b.paragraphs))
     })
     .await
@@ -96,7 +96,7 @@ mod tests {
     use serde_json::json;
 
     fn job(parts: Value) -> DocxJob {
-        DocxJob { version: 2, job_id: "t".into(), request_id: "r".into(), request_key: "k".into(), output_path: std::env::temp_dir().join("docx-core-unit.docx"), book_name: "Luke".into(), title1: "A".into(), title2: "B".into(), year: 2026, parts, page_footer: String::new(), label_lang: String::new() }
+        DocxJob { version: 2, job_id: "t".into(), request_id: "r".into(), request_key: "k".into(), output_path: std::env::temp_dir().join("docx-core-unit.docx"), book_name: "Luke".into(), title1: "A".into(), title2: "B".into(), year: 2026, parts, page_footer: String::new(), generated_on: String::new(), label_lang: String::new() }
     }
 
     #[tokio::test]

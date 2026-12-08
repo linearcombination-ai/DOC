@@ -9,6 +9,7 @@
   "common_source_note_verses_irregular": "Некоторые стихи этой главы в исходном тексте отсутствуют, повторяются или идут не по порядку.",
   "common_stet_no_verse_text": "Текст Библии для языка {language} отсутствует в исходном каталоге, поэтому ячейки его стихов пусты.",
   "doc_chapter_label": "Глава {number}",
+  "doc_generated_on": "Создано {timestamp}",
   "doc_page_footer": "Страница {page} из {pages}",
   "doc_resource_name_bc": "Библейский комментарий",
   "doc_resource_name_reg": "Обычный",

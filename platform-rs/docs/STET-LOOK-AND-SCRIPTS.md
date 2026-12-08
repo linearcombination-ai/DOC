@@ -32,7 +32,7 @@ Not done: a header of several words that does not fit one line (Bulgarian "Те�
 
 Header: an empty `Header` paragraph, then the phrase, a tab (the style's centre stop is cleared in the paragraph so the tab goes to the right margin), `LANG0/LANG1`. Footer: one
 `Footer` paragraph: tab, `PAGE`, tab, "Generated on ..." at 10 pt. No colour of their own (DOC's text colour, no grey), no tab stops of their own: the `Footer` style's stops are half and all
-of the text column (4513 and 9026 twips on A4), so the page number is centred and the time sits at the right margin. Python's footer stops are `usable_width / 2` and
+of the text column (4513 and 9026 twips on A4), so the page number is centred and the time sits at the right margin. DOC's own Bible documents have the same shape since 2026-12-08 (tab, "Page n of N", tab, "Generated on ..." at 10 pt; `docs/RUNBOOK.md`, "The footer's Generated on line"). Python's footer stops are `usable_width / 2` and
 `usable_width - 720` in EMU written as twips (3095307 and 6189895): gone.
 
 ## The beginning of the double-spaced sample

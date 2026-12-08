@@ -379,8 +379,9 @@ def plan_sections_by_book(kinds: list[tuple[str, str]], books: list[str] | None 
     return labels, sbooks, ends
 
 
-def build(parts: list[dict[str, object]], book: str, title1: str, title2: str, year: int) -> tuple[bytes, list[str]]:
+def build(parts: list[dict[str, object]], book: str, title1: str, title2: str, year: int, generated_on: str | None = None) -> tuple[bytes, list[str]]:
     """The package and its warnings. `year` is the copyright year of the license line: the year of the generation date, given by the caller.
+    `generated_on` is the footer's "Generated on ..." line as printed (None: no such line).
 
     `book` is the book of the document as a whole (the cover's running header). A part may carry `book_name`, the book's name in the language the part is
     made for: the running header of its page names that book (a part without one keeps the name of the part before it, the first the document's `book`)."""
@@ -416,7 +417,7 @@ def build(parts: list[dict[str, object]], book: str, title1: str, title2: str, y
         xml[last] = with_section_break(xml[last], base_docx.sect(LOOK, False, header_rid(label_books[i], labels[i], headers), "rIdF2", continuous=i > 0))
     final_sect = base_docx.sect(LOOK, False, header_rid(label_books[-1], labels[-1], headers), "rIdF2", continuous=len(labels) > 1)
 
-    base = base_docx.build_base(LOOK, title1, title2, "", book, [t for _, t in headers], year, [b for b, _ in headers])
+    base = base_docx.build_base(LOOK, title1, title2, "", book, [t for _, t in headers], year, [b for b, _ in headers], generated_on)
     zin = zipfile.ZipFile(io.BytesIO(base))
     out = io.BytesIO()
     with zipfile.ZipFile(out, "w", zipfile.ZIP_DEFLATED) as z:
@@ -450,9 +451,10 @@ def main(argv: list[str]) -> int:
     ap.add_argument("--title1", default="English (English): Bible Commentary, Translation Notes, Translation Words, Unlocked Literal Bible")
     ap.add_argument("--title2", default="Matthew 1-2")
     ap.add_argument("--year", type=int, default=datetime.date.today().year, help="the copyright year (default: this year)")
+    ap.add_argument("--generated-on", default=None, help='the footer\'s "Generated on ..." line as printed (default: none)')
     a = ap.parse_args(argv)
     parts = json.loads(Path(a.parts).read_text(encoding="utf-8"))
-    data, warnings = build(parts, a.book, a.title1, a.title2, a.year)
+    data, warnings = build(parts, a.book, a.title1, a.title2, a.year, a.generated_on)
     Path(a.out).write_bytes(data)
     for w in sorted(set(warnings)):
         print("warning:", w, file=sys.stderr)

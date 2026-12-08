@@ -196,6 +196,28 @@ pub fn build_base(look: &Look, title1: &str, title2: &str, title3: &str, book: &
 /// [`build_base`], byte for byte.
 #[allow(clippy::too_many_arguments)]
 pub fn build_base_in(look: &Look, title1: &str, title2: &str, title3: &str, book: &str, resource_titles: &[String], resource_books: &[String], year: i32, page_footer: Option<&str>, label: Option<&'static LabelLang>) -> Vec<(String, Vec<u8>)> {
+    build_base_full(look, title1, title2, title3, book, resource_titles, resource_books, year, page_footer, None, label)
+}
+
+/// The size of the "Generated on" run of the footer: 10 pt, as in the STET and Passages footers (the page number keeps the style's 12 pt).
+pub const GENERATED_HALF_POINTS: u32 = 20;
+
+/// Runs of `text` at a given size (script-aware like [`plain_runs_in`]).
+fn sized_runs_in(text: &str, label: Option<&'static LabelLang>, half_points: u32) -> String {
+    let size = format!(r#"<w:sz w:val="{half_points}"/><w:szCs w:val="{half_points}"/>"#);
+    script::segments_in(text, label)
+        .into_iter()
+        .map(|seg| format!(r#"<w:r><w:rPr>{}</w:rPr><w:t xml:space="preserve">{}</w:t></w:r>"#, script::rpr_inner("", &size, seg.script), escape(seg.text)))
+        .collect()
+}
+
+/// [`build_base_in`] with the "Generated on" line of the footer (`generated_on`: the whole text as printed, [`doc_l10n::Labeler::generated_on`]). The page footer paragraph then
+/// has the Passages and STET footer's shape: **a tab, the page text, a tab, the line at 10 pt**. The `Footer` style's centre stop (half the usable width) and right stop (all of it)
+/// place them: "Page n of N" stays on the centre line where the proposed format has it (the paragraph is no longer `jc=center`: a centred line would shift the tab stops) and the line ends at the
+/// right margin. In a right-to-left document the paragraph is `w:bidi`, the stops are read from the right, so the logo (at the right) and the line (at the left) swap sides.
+/// The first section's footer (the title page: the logo only) is not changed. With `None` it is [`build_base_in`], byte for byte.
+#[allow(clippy::too_many_arguments)]
+pub fn build_base_full(look: &Look, title1: &str, title2: &str, title3: &str, book: &str, resource_titles: &[String], resource_books: &[String], year: i32, page_footer: Option<&str>, generated_on: Option<&str>, label: Option<&'static LabelLang>) -> Vec<(String, Vec<u8>)> {
     // "Page n of N" from the footer text (the catalog message, its counters marked): the words as script-aware runs, the counters as fields. The English text gives the
     // runs this writer has always written ("Page ", the field, " of ", the field).
     let footer_text = page_footer.map_or_else(doc_look::css::english_footer, str::to_string);
@@ -208,7 +230,12 @@ pub fn build_base_in(look: &Look, title1: &str, title2: &str, title3: &str, book
         })
         .collect();
     // the footer of a right-to-left label set is a right-to-left paragraph, so Word orders "Page n of N" (words and the two counters) from the right
-    let footer_ppr = format!("{}{}", bidi_for(&footer_text, label), r#"<w:jc w:val="center"/>"#);
+    let footer_ppr = format!("{}{}", bidi_for(&footer_text, label), if generated_on.is_some() { "" } else { r#"<w:jc w:val="center"/>"# });
+    let tab = "<w:r><w:tab/></w:r>";
+    let footer_runs = match generated_on {
+        Some(line) => format!("{tab}{footer_runs}{tab}{}", sized_runs_in(line, label, GENERATED_HALF_POINTS)),
+        None => footer_runs,
+    };
     // a right-to-left document has its logo at the right end of the footer (the column's width in EMU, 635 per twip: the cover is A4, the rest the look's page)
     let column = |page_width_tw: i64| label.map(|_| (page_width_tw - tw(look.page.left_in) - tw(look.page.right_in)) * 635);
     let page_x_of_y = para("Footer", "", &footer_ppr, Some(&format!("{}{footer_runs}", anchored_logo_at("rIdI2", 2, column(tw(look.page.width_in))))));
