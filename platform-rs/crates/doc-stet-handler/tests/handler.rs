@@ -270,6 +270,9 @@ async fn the_document_has_a_table_per_word_a_repeating_header_row_cant_split_tex
     let header = xml(&docx, "word/header1.xml");
     assert!(header.contains("EN/ES-419") && header.contains(job["header_phrase"].as_str().unwrap()), "{header}");
     let footer = xml(&docx, "word/footer1.xml");
+    // the time is ISO (the fixed clock 1_700_000_000), as in DOC and Passages: no per-language date format any more
+    assert_eq!(job["footer_text"], "Generated on 2023-11-14 22:13:20");
+    assert!(job.get("date_format").is_none(), "the job no longer carries a date format");
     assert!(footer.contains(job["footer_text"].as_str().unwrap()) && footer.contains("PAGE") && !footer.contains("w:pos=") && footer.contains(r#"<w:pStyle w:val="Footer"/>"#), "the footer takes the style's stops (the margins'): {footer}");
 }
 

@@ -96,7 +96,7 @@ const BODY: [&str; 3] = [
 ];
 
 /// The footer's "Generated on ..." line as printed (`ci/look_golden.py` is given the same text: it holds a quote, which the CSS string escapes).
-const GENERATED: &str = "Generated on 12/08/2026 09:05:07 \"x\"";
+const GENERATED: &str = "Generated on 2026-12-08 09:05:07 \"x\"";
 
 #[test]
 fn documents_match() {

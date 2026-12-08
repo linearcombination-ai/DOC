@@ -35,7 +35,6 @@ fn job(lang0: &str, lang1: &str, rtl: RtlLayout, notices: Vec<String>) -> StetDo
         header_phrase: "STET".into(),
         footer_text: "Generated".into(),
         footer_phrase: "Generated".into(),
-        date_format: "%d".into(),
         now: NowParts { year: 2026, month: 12, day: 6, hour: 12, minute: 0, second: 0 },
         column_headers: [WORD.into(), "Target Reference".into(), "Status".into(), "OK".into()],
         bridge_note: format!("{WORD} {{}}."),

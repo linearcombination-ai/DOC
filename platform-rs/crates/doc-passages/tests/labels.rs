@@ -163,3 +163,18 @@ fn with_the_switch_on_a_dutch_document_is_in_the_drafts_with_its_own_key_and_a_f
         assert_eq!(passages_key_with(&drafts(true), &r, &compat), python_key(&r));
     }
 }
+
+/// The footer's time is ISO (`YYYY-MM-DD HH:MM:SS`, 24 hour, Western digits) in every language, the one `doc_l10n::iso_timestamp` the three apps share (captain, 2026-12-08).
+#[test]
+fn the_footer_time_is_iso_with_western_digits_in_every_language() {
+    let compat = Compat::as_built();
+    let early = NowParts { hour: 0, minute: 5, second: 7, ..NOW };
+    for lang in ["en", "nl", "arb", "zh", "fa", "hi", "th", "fr", "ru"] {
+        let job = build_job_with(&drafts(true), &request(lang, None), &built(false), &NOW, &compat);
+        assert!(job.footer_text.contains("2026-11-26 09:05:07"), "{lang}: {}", job.footer_text);
+        assert_eq!(job.footer_text.chars().filter(char::is_ascii_digit).count(), 14, "{lang}: Western digits only: {}", job.footer_text);
+        let job = build_job_with(&drafts(true), &request(lang, None), &built(false), &early, &compat);
+        assert!(job.footer_text.contains("2026-11-26 00:05:07"), "{lang}: zero padded, 24 hour: {}", job.footer_text);
+        assert!(job.footer_text.contains(&doc_l10n::iso_timestamp(2026, 11, 26, 0, 5, 7)), "{lang}");
+    }
+}

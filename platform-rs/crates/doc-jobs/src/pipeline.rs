@@ -200,7 +200,7 @@ pub fn footer_of(sets: &BTreeMap<String, LabelSet>, valid: &doc_request::request
 }
 
 /// The "Generated on ..." line of the page footer: the first requested language's label set (the footer's and the title page's), the generation time from the clock
-/// (UTC; `DOC_JOBD_FIXED_CLOCK_UNIX` in tests) in the language's date format ([`doc_l10n::Labeler::generated_on`]). Every document has it, English included; a document
+/// (UTC; `DOC_JOBD_FIXED_CLOCK_UNIX` in tests) in ISO form ([`doc_l10n::Labeler::generated_on`]). Every document has it, English included; a document
 /// served from the cache keeps the time it was made at, because the file is not made again.
 pub fn generated_on_of(labeler: &Labeler, sets: &BTreeMap<String, LabelSet>, valid: &doc_request::request::ValidRequest, clock: &crate::clock::Clock) -> Option<String> {
     let set = sets.get(valid.resources.first()?.lang_code.as_str())?;

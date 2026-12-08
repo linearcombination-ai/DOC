@@ -17,7 +17,7 @@ import gen_docx  # noqa: E402
 import pdf_look  # noqa: E402
 import pdfcheck  # noqa: E402
 
-GENERATED = "Generated on 12/08/2026 09:05:07"  # the footer's line as printed, in the Word file and in the PDF
+GENERATED = "Generated on 2026-12-08 09:05:07"  # the footer's line as printed, in the Word file and in the PDF
 
 SAMPLE = (
     '<h1 class="resource-title">Unlocked Literal Bible</h1>\n'

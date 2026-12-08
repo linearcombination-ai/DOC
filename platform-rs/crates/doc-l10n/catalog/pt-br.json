@@ -1,7 +1,6 @@
 {
   "stet_header": "Ferramenta de avaliação de termos espirituais (STET)",
   "stet_footer": "Gerado em",
-  "stet_date_format": "%d/%m/%Y %H:%M:%S",
   "stet_column_source_reference": "Referência de Origem",
   "stet_column_target_reference": "Referência de Destino",
   "stet_column_status": "Status",

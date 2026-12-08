@@ -317,8 +317,8 @@ def check(docx_bytes: bytes, pdf_path: Path, family: str = "Noto Sans") -> Repor
             problems.append("the PDF has a table of contents")
         if not re.search(r"Page \d+ of \d+", all_text):
             problems.append('no "Page n of N" footer in the PDF')
-        # the "Generated on <date> <time>" line of the footer (English labels; the date is month/day/year, 24 hour, UTC) is on the pages that have the page number
-        if not re.search(r"Generated on \d\d/\d\d/\d{4} \d\d:\d\d:\d\d", all_text):
+        # the "Generated on <date> <time>" line of the footer (English labels; the time is ISO, YYYY-MM-DD HH:MM:SS, 24 hour, UTC, as in every language) is on the pages that have the page number
+        if not re.search(r"Generated on \d{4}-\d\d-\d\d \d\d:\d\d:\d\d", all_text):
             problems.append('no "Generated on" line in the footer of the PDF')
     finally:
         pdf.close()

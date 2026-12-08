@@ -6,7 +6,7 @@
 use doc_look::css::{english_footer, page_css, page_css_dir, page_css_full, GENERATED_BOX_IN};
 use doc_look::html::{pdf_document_dir, pdf_document_full};
 
-const LINE: &str = "Generated on 12/08/2026 09:05:07";
+const LINE: &str = "Generated on 2026-12-08 09:05:07";
 
 fn box_of<'a>(css: &'a str, name: &str) -> &'a str {
     let start = css.find(&format!("@{name} {{")).unwrap_or_else(|| panic!("no @{name} in {css}"));

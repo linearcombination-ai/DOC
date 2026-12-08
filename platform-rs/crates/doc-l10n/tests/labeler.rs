@@ -55,7 +55,7 @@ fn the_shipped_catalog_has_no_test_language_and_the_twelve_stet_languages_answer
     for lang in STET_12 {
         let stet = Labeler::shipped().resolve(Group::Stet, lang);
         assert_eq!((stet.language.as_str(), stet.step), (lang, Step::Exact), "{lang}");
-        assert_eq!(stet.messages.len(), 7, "{lang}: header, footer, date format, four column titles");
+        assert_eq!(stet.messages.len(), 6, "{lang}: header, footer, four column titles");
         assert!(!stet.fell_back());
         assert!(key_suffix([&stet]).starts_with("_l") && key_suffix([&stet]).len() == 10, "{lang}: an approved non-English set puts its version in the key");
         // the other groups of those languages are not approved: English, with the finding

@@ -1,7 +1,6 @@
 {
   "stet_header": "Công cụ Đánh giá Thuật ngữ Tâm linh (STET)",
   "stet_footer": "Được tạo vào",
-  "stet_date_format": "%d/%m/%Y %H:%M:%S",
   "stet_column_source_reference": "Tham chiếu nguồn",
   "stet_column_target_reference": "Tham chiếu đích",
   "stet_column_status": "Trạng thái",

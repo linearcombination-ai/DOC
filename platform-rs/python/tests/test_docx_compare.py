@@ -52,7 +52,7 @@ def test_the_same_parts_in_another_container_pass(tmp_path: Path) -> None:
 
 
 def test_the_generated_on_line_of_the_job_is_given_to_the_python_generator(tmp_path: Path) -> None:
-    line = "Generated on 12/08/2026 09:05:07"
+    line = "Generated on 2026-12-08 09:05:07"
     parts = write_job(tmp_path, "k1", tiny_job(), line)
     footer = dict(parts)["word/footer2.xml"].decode("utf-8")
     assert footer.count("<w:tab/>") == 2 and line in footer and '<w:jc w:val="center"/>' not in footer

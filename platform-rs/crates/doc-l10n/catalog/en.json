@@ -69,7 +69,6 @@
   "stet_column_source_reference": "Source Reference",
   "stet_column_status": "Status",
   "stet_column_target_reference": "Target Reference",
-  "stet_date_format": "%m/%d/%Y %H:%M:%S",
   "stet_footer": "Generated on",
   "stet_header": "Spiritual Terms Evaluation Tool (STET)"
 }

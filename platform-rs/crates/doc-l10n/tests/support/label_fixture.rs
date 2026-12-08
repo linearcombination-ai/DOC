@@ -34,7 +34,6 @@ fn text(lang: &str, id: &str, english: &str) -> String {
     match id {
         "common_list_separator" => " | ".to_string(),
         "doc_page_footer" => format!("[{lang}] p. {{page}}/{{pages}}"),
-        "stet_date_format" => "%Y.%m.%d %H:%M:%S".to_string(),
         _ => format!("[{lang}] {english}"),
     }
 }

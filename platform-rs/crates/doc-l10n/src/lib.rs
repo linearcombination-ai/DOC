@@ -26,7 +26,7 @@ use std::sync::OnceLock;
 
 pub use catalog::{source_hash, Catalog, Entry, State};
 pub use error::L10nError;
-pub use generated::{strftime, Moment, ISO_FORMAT};
+pub use generated::{iso_timestamp, Moment};
 pub use labeler::{key_suffix, Group, LabelSet, Labeler};
 pub use source_note::{SourceNoteWords, SOURCE_NOTE_IDS};
 pub use message::{Arg, Message, HAND_WRITTEN_PLURALS, PLURAL_ALIASES};
@@ -52,7 +52,7 @@ pub const GATEWAY_ALIASES_JSON: &str = include_str!("../catalog/gateway_aliases.
 /// The reviewer's exceptions to the resolver (`catalog/gateway_exceptions.json`): heart code to a gateway or `none`. An UNREVIEWED DRAFT with no owner yet.
 pub const GATEWAY_EXCEPTIONS_JSON: &str = include_str!("../catalog/gateway_exceptions.json");
 
-/// The approved translations the build carries: the 12 STET languages' header, footer, date format and column titles (captain, 2026-12-04; source: DLR's Word files),
+/// The approved translations the build carries: the 12 STET languages' header, footer and column titles (captain, 2026-12-04; source: DLR's Word files),
 /// each with its states file. The bridge-note wording of those languages is still a draft, in the folder named draft, which nothing includes.
 const TRANSLATIONS: [(&str, &str, &str); 12] = [
     ("bg", include_str!("../catalog/bg.json"), include_str!("../catalog/bg.states.json")),

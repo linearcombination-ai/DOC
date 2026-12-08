@@ -1,5 +1,5 @@
 //! The document job: everything a STET writer needs, decided by the core, as pure data (the seam to the writer of stage 6). The strings of the source language
-//! (header phrase, footer phrase, date format, column headers), the heading of every entry, the definition (as blocks and as the HTML Python's writer is given),
+//! (header phrase, footer phrase, column headers), the heading of every entry, the definition (as blocks and as the HTML Python's writer is given),
 //! the passages with their badges. The writer makes no content decision and reads no clock.
 
 use serde::{Deserialize, Serialize};
@@ -22,33 +22,6 @@ pub struct NowParts {
     pub hour: u32,
     pub minute: u32,
     pub second: u32,
-}
-
-/// `datetime.strftime` for the directives STET's date formats use.
-pub fn strftime(fmt: &str, now: &NowParts) -> String {
-    let mut out = String::new();
-    let mut chars = fmt.chars();
-    while let Some(c) = chars.next() {
-        if c != '%' {
-            out.push(c);
-            continue;
-        }
-        match chars.next() {
-            Some('d') => out.push_str(&format!("{:02}", now.day)),
-            Some('m') => out.push_str(&format!("{:02}", now.month)),
-            Some('Y') => out.push_str(&format!("{:04}", now.year)),
-            Some('H') => out.push_str(&format!("{:02}", now.hour)),
-            Some('M') => out.push_str(&format!("{:02}", now.minute)),
-            Some('S') => out.push_str(&format!("{:02}", now.second)),
-            Some('%') => out.push('%'),
-            Some(other) => {
-                out.push('%');
-                out.push(other);
-            }
-            None => out.push('%'),
-        }
-    }
-    out
 }
 
 #[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize)]
@@ -103,10 +76,9 @@ pub struct StetDocJob {
     pub lang1_code: String,
     pub use_increased_line_spacing: bool,
     pub header_phrase: String,
-    /// The composed footer text, `"{footer_phrase} {formatted date}"`.
+    /// The composed footer text, `"{footer_phrase} {ISO timestamp}"` (`2026-12-08 09:05:07`: the same in every language, `doc_l10n::iso_timestamp`).
     pub footer_text: String,
     pub footer_phrase: String,
-    pub date_format: String,
     /// The clock the footer was formatted from (the writer must not read its own).
     pub now: NowParts,
     /// `[Source Reference, Target Reference, Status, OK]` in the source language.
@@ -214,9 +186,8 @@ pub fn build_job_named(labeler: &doc_l10n::Labeler, req: &StetRequest, built: Bu
         lang1_code: req.lang1_code.clone(),
         use_increased_line_spacing: req.use_increased_line_spacing,
         header_phrase: s.header.clone(),
-        footer_text: format!("{} {}", s.footer, strftime(&s.date_format, now)),
+        footer_text: format!("{} {}", s.footer, doc_l10n::iso_timestamp(now.year, now.month, now.day, now.hour, now.minute, now.second)),
         footer_phrase: s.footer.clone(),
-        date_format: s.date_format.clone(),
         now: *now,
         column_headers: s.columns.clone(),
         bridge_note: s.bridge_note.clone(),
@@ -234,10 +205,9 @@ mod tests {
     use super::*;
 
     #[test]
-    fn strftime_directives() {
-        let now = NowParts { year: 2026, month: 11, day: 26, hour: 9, minute: 5, second: 7 };
-        assert_eq!(strftime("%m/%d/%Y %H:%M:%S", &now), "11/26/2026 09:05:07");
-        assert_eq!(strftime("%d.%m.%Y 100%%", &now), "26.11.2026 100%");
+    fn the_footer_time_is_iso_in_every_language() {
+        let now = NowParts { year: 2026, month: 11, day: 6, hour: 9, minute: 5, second: 7 };
+        assert_eq!(doc_l10n::iso_timestamp(now.year, now.month, now.day, now.hour, now.minute, now.second), "2026-11-06 09:05:07");
     }
 
     fn passage(source: &[&str], target: &[&str], marked: Option<&str>) -> PassageEntry {

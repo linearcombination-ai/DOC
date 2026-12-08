@@ -141,7 +141,7 @@ fn the_none_rule_is_the_chain_as_it_was_before_the_snapshot_and_the_stet_twelve_
         assert_eq!(after.chain(l), after.chain_with(l, &no_relative_gateway), "{l}");
         let (a, b) = (after.labels(l, &["stet_"]), after.labels_with(l, &["stet_"], &no_relative_gateway));
         assert_eq!((a.language(), a.step(), a.version()), (b.language(), b.step(), b.version()), "{l}");
-        for id in ["stet_header", "stet_footer", "stet_date_format", "stet_column_status", "doc_chapter_label", "common_bridge_note"] {
+        for id in ["stet_header", "stet_footer", "stet_column_status", "doc_chapter_label", "common_bridge_note"] {
             assert_eq!(after.lookup(l, id).map(|(t, st, e)| (t, st, e.message.source().to_string())), after.lookup_with(l, id, &no_relative_gateway).map(|(t, st, e)| (t, st, e.message.source().to_string())), "{l} {id}");
         }
     }

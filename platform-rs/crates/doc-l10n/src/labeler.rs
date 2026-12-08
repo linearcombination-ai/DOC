@@ -29,7 +29,7 @@ pub enum Group {
     Doc,
     /// Passages: title, header, footer and the bridge note.
     Passages,
-    /// STET: header, footer, date format and the four column titles. The bridge note is not in the group: it is a draft in the 12 languages that have the
+    /// STET: header, footer and the four column titles. The bridge note is not in the group: it is a draft in the 12 languages that have the
     /// rest approved, and a language must not lose its approved labels for it (see `doc-stet`'s `labels`).
     Stet,
 }

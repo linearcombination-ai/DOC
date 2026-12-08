@@ -239,8 +239,8 @@ fn the_catalog_has_one_message_per_id_even_in_the_raw_file() {
 
 #[test]
 fn the_12_stet_languages_strings_are_approved_and_readable() {
-    // captain, 2026-12-04: header, footer, date format and column titles approved (DLR's Word files); only the bridge notes stay draft
-    let ids = ["stet_header", "stet_footer", "stet_date_format", "stet_column_source_reference", "stet_column_target_reference", "stet_column_status", "stet_column_ok"];
+    // captain, 2026-12-04: header, footer and column titles approved (DLR's Word files); only the bridge notes stay draft
+    let ids = ["stet_header", "stet_footer", "stet_column_source_reference", "stet_column_target_reference", "stet_column_status", "stet_column_ok"];
     let langs = ["bg", "ceb", "es-419", "fr", "gu", "id", "pt-br", "ru", "sw", "tl", "tpi", "vi"];
     for lang in langs {
         for id in ids {
@@ -250,7 +250,7 @@ fn the_12_stet_languages_strings_are_approved_and_readable() {
         // the bridge note is not approved: it falls to English
         let (answered, _, _) = store().lookup(lang, "common_bridge_note").unwrap();
         assert_eq!(answered, "en", "{lang}: the bridge note is still a draft");
-        assert_eq!(store().catalog(lang).map(|c| c.len()), Some(7), "{lang}: the seven approved strings and nothing else");
+        assert_eq!(store().catalog(lang).map(|c| c.len()), Some(6), "{lang}: the six approved strings and nothing else");
     }
 }
 

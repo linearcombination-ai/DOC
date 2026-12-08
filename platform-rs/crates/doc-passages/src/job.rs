@@ -253,7 +253,7 @@ pub fn build_job_labeled(page: Page, labels: &DocLabels, req: &PassagesRequest, 
         header_text,
         footer_text: labels.first.fmt(
             "passages_generated_on",
-            &[("timestamp", format!("{:04}-{:02}-{:02} {:02}:{:02}:{:02}", now.year, now.month, now.day, now.hour, now.minute, now.second).as_str().into())],
+            &[("timestamp", doc_l10n::iso_timestamp(now.year, now.month, now.day, now.hour, now.minute, now.second).as_str().into())],
         ),
         now: *now,
         has_lang1: built.has_lang1,

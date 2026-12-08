@@ -29,17 +29,17 @@ fn the_twelve_languages_and_english_read_from_the_catalog_equal_the_generated_ta
         let read = labels_for(&shipped, lang).unwrap();
         assert_eq!(read.header, table.header, "{lang}");
         assert_eq!(read.footer, table.footer, "{lang}");
-        assert_eq!(read.date_format, table.date_format, "{lang}");
         assert_eq!(read.columns, table.columns.map(str::to_string), "{lang}");
         assert_eq!(read.bridge_note, table.bridge_note, "{lang}: the bridge note is the wording that has always been used (its catalog text is a draft, not read)");
         assert_eq!((read.set.language.as_str(), read.set.step), (lang, Step::Exact), "{lang}");
         assert!(!read.set.fell_back());
         // the document made from it
         let job = build_job(&request(lang, "en"), empty(), &NOW, &Compat::as_built()).unwrap();
-        assert_eq!((job.header_phrase.as_str(), job.footer_phrase.as_str(), job.date_format.as_str()), (table.header, table.footer, table.date_format), "{lang}");
+        assert_eq!((job.header_phrase.as_str(), job.footer_phrase.as_str()), (table.header, table.footer), "{lang}");
         assert_eq!(job.column_headers, table.columns.map(str::to_string), "{lang}");
         assert_eq!(job.bridge_note, table.bridge_note, "{lang}");
-        assert!(job.footer_text.starts_with(&format!("{} ", table.footer)), "{lang}");
+        // the footer's time is ISO in every language, whatever Python's table has for the language (captain, 2026-12-08)
+        assert_eq!(job.footer_text, format!("{} 2026-11-26 09:05:07", table.footer), "{lang}");
     }
 }
 
@@ -68,7 +68,7 @@ fn a_fixture_language_approved_in_tests_is_read_and_its_key_says_so() {
     let l = labeler();
     let job = build_job_with(&l, &request(COMPLETE, "en"), empty(), &NOW, &Compat::as_built()).unwrap();
     assert_eq!(job.header_phrase, "[qaa] Spiritual Terms Evaluation Tool (STET)");
-    assert_eq!(job.footer_text, "[qaa] Generated on 2026.11.26 09:05:07", "the language's date format is the one applied");
+    assert_eq!(job.footer_text, "[qaa] Generated on 2026-11-26 09:05:07", "the time is ISO, whatever the language");
     assert_eq!(job.column_headers, ["[qaa] Source Reference", "[qaa] Target Reference", "[qaa] Status", "[qaa] OK"].map(str::to_string));
     assert_eq!(job.bridge_note, "[qaa] Text of the bridge {}.", "an approved bridge note in the label language is read");
     // the key: DOC's, then the version of the labels used
@@ -115,8 +115,8 @@ fn the_switch_leaves_stets_approved_labels_alone_and_a_draft_notice_marks_the_se
     let compat = Compat::as_built();
     for lang in ["es-419", "fr", "id", "ceb", "gu", "pt-br", "ru", "sw", "tl", "tpi", "vi"] {
         let (off, on) = (labels_for(&drafts(false), lang).unwrap(), labels_for(&drafts(true), lang).unwrap());
-        // the seven approved labels and the bridge note are as they were (the bridge note stays the approved text or the legacy table, never a draft)
-        assert_eq!((&on.header, &on.footer, &on.date_format, &on.columns, &on.bridge_note), (&off.header, &off.footer, &off.date_format, &off.columns, &off.bridge_note), "{lang}");
+        // the six approved labels and the bridge note are as they were (the bridge note stays the approved text or the legacy table, never a draft)
+        assert_eq!((&on.header, &on.footer, &on.columns, &on.bridge_note), (&off.header, &off.footer, &off.columns, &off.bridge_note), "{lang}");
         // off: the English notice and the approved set's key; on: the language's draft notice, a marked set and another version
         assert_eq!(off.no_verse_note, "No Bible text is available for {} in the source catalog, so its verse cells are empty.", "{lang}");
         assert!(!off.set.draft && on.set.draft, "{lang}");

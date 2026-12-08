@@ -35,7 +35,7 @@ BODY: list[str] = [
 
 
 # the footer's "Generated on ..." line as printed (the Rust side is given the same text)
-GENERATED = 'Generated on 12/08/2026 09:05:07 "x"'
+GENERATED = 'Generated on 2026-12-08 09:05:07 "x"'
 
 
 def look_json() -> str:

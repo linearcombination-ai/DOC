@@ -1,7 +1,7 @@
 //! STET's strings for its 13 languages (`stet/domain/strings.py`), generated into [`crate::strings_gen`] by `ci/gen_stet_tables.py` (a drift check runs in CI).
 //!
 //! **Where a document's words come from** (stage 3 of the localization): [`labels_for`] reads them from the catalog through the labeler: the exact tag, its parent, the
-//! approved related gateway language, English; only approved text; the header, footer, date format and column titles as one set (`doc_l10n::Group::Stet`). The twelve
+//! approved related gateway language, English; only approved text; the header, footer and column titles as one set (`doc_l10n::Group::Stet`). The twelve
 //! languages' approved text is in `doc-l10n/catalog/<lang>.json`, and a test holds it equal, word for word, to the generated table below, so the bytes of a STET document
 //! did not change. The generated table stays as the record of DOC's Python (the CI drift check) and for that equality; no document reads it.
 
@@ -14,7 +14,8 @@ use crate::strings_gen::STET_STRINGS;
 pub struct Strings {
     pub header: &'static str,
     pub footer: &'static str,
-    /// A `strftime` format (`%d`, `%m`, `%Y`, `%H`, `%M`, `%S`).
+    /// Python's `strftime` format of the language, kept as the record of DOC's Python (`ci/gen_stet_tables.py` drift check): **no document reads it**, the footer's time is
+    /// ISO in every language.
     pub date_format: &'static str,
     /// `[Source Reference, Target Reference, Status, OK]`.
     pub columns: [&'static str; 4],
@@ -45,12 +46,12 @@ pub static BRIDGE_NOTES: [(&str, &str); 13] = [
 #[error("KeyError: STET has no strings for the language `{0}`")]
 pub struct StringsError(pub String);
 
-/// The English strings, read from the catalog (`stet_*`, `common_bridge_note`); `tests/catalog_en.rs` holds them equal to the English row of the generated table.
+/// The English strings, read from the catalog (`stet_*`, `common_bridge_note`); the unit test below holds them equal to the English row of the generated table.
 fn english() -> Strings {
     Strings {
         header: doc_l10n::text("stet_header"),
         footer: doc_l10n::text("stet_footer"),
-        date_format: doc_l10n::text("stet_date_format"),
+        date_format: STET_STRINGS.iter().find(|(l, ..)| *l == "en").map_or("", |(_, _, _, d, _)| d),
         columns: [
             doc_l10n::text("stet_column_source_reference"),
             doc_l10n::text("stet_column_target_reference"),
@@ -62,7 +63,7 @@ fn english() -> Strings {
 }
 
 /// The strings of a language. English is read from the catalog. The other twelve languages' bytes still come from the generated table and [`BRIDGE_NOTES`], as built:
-/// their header, footer, date format and column titles are approved in the catalog and a test holds the catalog equal to the table; the bridge notes are drafts (not read).
+/// their header, footer and column titles are approved in the catalog and a test holds the catalog equal to the table; the bridge notes are drafts (not read).
 pub fn strings_for(lang: &str) -> Result<Strings, StringsError> {
     if lang == "en" {
         return Ok(english());
@@ -74,13 +75,11 @@ pub fn strings_for(lang: &str) -> Result<Strings, StringsError> {
         .ok_or_else(|| StringsError(lang.to_string()))
 }
 
-/// The words of one STET document, from the catalog.
+/// The words of one STET document, from the catalog. (The time of the footer is not a word: it is ISO in every language, `doc_l10n::iso_timestamp`.)
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub struct StetLabels {
     pub header: String,
     pub footer: String,
-    /// A `strftime` format (`%d`, `%m`, `%Y`, `%H`, `%M`, `%S`).
-    pub date_format: String,
     /// `[Source Reference, Target Reference, Status, OK]`.
     pub columns: [String; 4],
     /// The note a bridged cell carries, `{}` where the bridge's label goes.
@@ -89,7 +88,7 @@ pub struct StetLabels {
     pub no_passage_note: String,
     /// The notice a document carries under its header for a language with no verse text, `{}` where the language's name goes.
     pub no_verse_note: String,
-    /// The label set the header, footer, date format and columns were read from: the language that answered, the chain step, the catalog version.
+    /// The label set the header, footer and columns were read from: the language that answered, the chain step, the catalog version.
     pub set: LabelSet,
 }
 
@@ -99,11 +98,11 @@ pub fn label_language(req: &crate::model::StetRequest) -> &str {
     &req.lang0_code
 }
 
-/// The words of a STET document in `lang`: the header, footer, date format and column titles of the set the labeler resolves (all approved, all of one language), and the
+/// The words of a STET document in `lang`: the header, footer and column titles of the set the labeler resolves (all approved, all of one language), and the
 /// bridge note. A language that has no approved set and is not English is a `StringsError`, as it always was (DOC's `KeyError`): STET needs a source Word file
 /// for it too.
 ///
-/// **The bridge note** is not part of the set: it is a draft in the twelve languages (their approved text is the header, footer, date format and columns only). It is the
+/// **The bridge note** is not part of the set: it is a draft in the twelve languages (their approved text is the header, footer and columns only). It is the
 /// approved catalog message of the label language when there is one; else the twelve languages' wording that has always been in [`BRIDGE_NOTES`] (today's bytes, not
 /// read from the catalog's draft folder, which nothing includes); else English.
 pub fn labels_for(labeler: &Labeler, lang: &str) -> Result<StetLabels, StringsError> {
@@ -127,7 +126,6 @@ pub fn labels_for(labeler: &Labeler, lang: &str) -> Result<StetLabels, StringsEr
     Ok(StetLabels {
         header: set.text("stet_header"),
         footer: set.text("stet_footer"),
-        date_format: set.text("stet_date_format"),
         columns: [set.text("stet_column_source_reference"), set.text("stet_column_target_reference"), set.text("stet_column_status"), set.text("stet_column_ok")],
         bridge_note,
         no_passage_note: labeler
@@ -160,7 +158,7 @@ mod tests {
         assert_eq!(en.header, doc_l10n::text("stet_header"));
     }
 
-    /// The twelve other languages' header, footer, date format and column titles are approved in the catalog (`doc-l10n/catalog/<lang>.json` with its states file; captain,
+    /// The twelve other languages' header, footer and column titles are approved in the catalog (`doc-l10n/catalog/<lang>.json` with its states file; captain,
     /// 2026-12-04; source: DLR's Word files) and are read through the store; their bridge notes are drafts (`catalog/draft/<lang>.json`), not read. The generated table and
     /// `BRIDGE_NOTES` still supply the bytes: this holds the approved text and the drafts equal to them, so output is unchanged and the two cannot drift.
     #[test]
@@ -190,7 +188,6 @@ mod tests {
             let read = |id: &str| doc_l10n::store().lookup(lang, id).and_then(|(_, _, e)| e.message.plain().map(str::to_string)).unwrap_or_else(|| "<missing>".to_string());
             assert_eq!(read("stet_header"), live.header, "{lang}");
             assert_eq!(read("stet_footer"), live.footer, "{lang}");
-            assert_eq!(read("stet_date_format"), live.date_format, "{lang}");
             assert_eq!([read("stet_column_source_reference"), read("stet_column_target_reference"), read("stet_column_status"), read("stet_column_ok")], live.columns.map(str::to_string), "{lang}");
             assert_eq!(d.get("common_bridge_note").map(|t| t.replace("{label}", "{}")).unwrap_or_default(), live.bridge_note, "{lang}");
             // the languages with drafts of the document labels (the test round's es-419, fr, id and the gateway-language batches' ceb, gu, pt-br, ru, sw, tl, tpi, vi) hold more than the bridge note;

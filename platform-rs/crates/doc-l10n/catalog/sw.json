@@ -1,7 +1,6 @@
 {
   "stet_header": "Chombo cha Kutathmini Istilahi za Kiroho (STET)",
   "stet_footer": "Imetolewa tarehe",
-  "stet_date_format": "%d/%m/%Y %H:%M:%S",
   "stet_column_source_reference": "Marejeo ya Chanzo",
   "stet_column_target_reference": "Marejeo ya Lengwa",
   "stet_column_status": "Hali",

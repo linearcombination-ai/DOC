@@ -51,15 +51,15 @@ fn shape(footer: &str) -> String {
 
 #[test]
 fn the_footer_is_a_tab_the_page_text_a_tab_and_the_line_at_ten_points() {
-    let f = files(None, None, Some("Generated on 12/08/2026 09:05:07"));
+    let f = files(None, None, Some("Generated on 2026-12-08 09:05:07"));
     let footer = part(&f, "word/footer2.xml");
-    assert_eq!(shape(footer), "→Page {P} of {N}→Generated on 12/08/2026 09:05:07");
+    assert_eq!(shape(footer), "→Page {P} of {N}→Generated on 2026-12-08 09:05:07");
     // the Footer style's stops place the tabs: the paragraph adds none of its own and is not centred (a centred line shifts the stops)
     assert!(footer.contains(r#"<w:pStyle w:val="Footer"/>"#), "{footer}");
     assert!(!footer.contains("<w:tabs>") && !footer.contains("w:jc "), "no tab stop and no alignment of its own: {footer}");
     assert!(!footer.contains("<w:bidi/>"), "a left-to-right document's footer is not bidi");
     // the line is 10 pt (20 half-points), the page text keeps the style's size; the logo is still anchored in the paragraph
-    assert!(footer.contains(r#"<w:rPr><w:sz w:val="20"/><w:szCs w:val="20"/></w:rPr><w:t xml:space="preserve">Generated on 12/08/2026 09:05:07</w:t>"#), "{footer}");
+    assert!(footer.contains(r#"<w:rPr><w:sz w:val="20"/><w:szCs w:val="20"/></w:rPr><w:t xml:space="preserve">Generated on 2026-12-08 09:05:07</w:t>"#), "{footer}");
     assert_eq!(footer.matches(r#"w:val="20""#).count(), 2, "only the line is 10 pt");
     assert!(footer.contains("<wp:anchor"), "the logo stays");
     // the title page's footer (the first section) is the logo alone, as in the proposed format
@@ -96,7 +96,7 @@ fn a_right_to_left_document_has_a_bidi_footer_so_the_stops_are_read_from_the_rig
 
 #[test]
 fn chinese_and_other_left_to_right_label_languages_write_the_line_like_english() {
-    for line in ["生成时间：2026-12-08 09:05:07", "Généré le 08/12/2026 09:05:07", "Создано 08.12.2026 09:05:07"] {
+    for line in ["生成时间：2026-12-08 09:05:07", "Généré le 2026-12-08 09:05:07", "Создано 2026-12-08 09:05:07"] {
         let f = files(Some("zh"), Some("第\u{1}页，共\u{2}页"), Some(line));
         let footer = part(&f, "word/footer2.xml");
         assert!(!footer.contains("<w:bidi/>"), "{line}");
