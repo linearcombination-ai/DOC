@@ -1,6 +1,8 @@
 //! The compatibility flags of STET: the platform's `as_built`/`fixed` pattern (`doc_contract::Mode`), one boolean per register entry, a flag named for the
-//! **fixed** behaviour it switches on. `Compat::as_built()` reproduces DOC's Python exactly (captain: STET exactly as DOC traditionally makes it); `fixed()`
-//! switches every repair on; single flags are overridable by a list (`DOC_STET_MODE`, `DOC_STET_COMPAT`).
+//! **fixed** behaviour it switches on. **The product runs [`Compat::product`]** (the captain's call: STET never drops, glues together or inserts source text, so
+//! the six text flags are on, the bridge text and the bullet styles stay on, and the four layout-only flags stay as built). `Compat::as_built()` reproduces
+//! DOC's Python exactly and is reachable only by asking for it (`DOC_STET_MODE=as_built`, the comparison with Python in CI); [`Compat::parity`] is Python plus the
+//! two earlier decisions (bridge text, bullet styles); `fixed()` switches every repair on; single flags are overridable by a list (`DOC_STET_MODE`, `DOC_STET_COMPAT`).
 //!
 //! The flag the captain asked to *see* before deciding was [`Compat::bullet_styles`] (a definition paragraph whose style name contains "Bullet" is a list item): he saw
 //! the off and on samples for Gujarati and Indonesian (round 9) and found ON clearly better, so the default set has it on; it stays switchable (`-bullet_styles`).
@@ -77,14 +79,27 @@ impl Compat {
             tight_notes: false,
         }
     }
-    /// The set STET runs with when nothing says otherwise: DOC's Python plus **two decisions of the captain**: the text of a bridge under every member verse
-    /// ([`Compat::bridge_aware_lookup`], round 8; Python prints nothing for a verse inside a bridge) and the bullet styles ([`Compat::bullet_styles`], round 9: a
-    /// "...Bullet" paragraph is a list item and its typed leading bullet is stripped). Every other register entry stays as built. `as_built()` is still Python
-    /// exactly, for the comparisons with it; `-bridge_aware_lookup,-bullet_styles` on this set is `as_built()`.
-    pub const fn standard() -> Compat {
+    /// DOC's Python plus **two decisions of the captain** (the oracle sets of the tests): the text of a bridge under every member verse
+    /// ([`Compat::bridge_aware_lookup`], round 8) and the bullet styles ([`Compat::bullet_styles`], round 9). Every other register entry stays as built.
+    /// Before the captain's call on the text flags this was what STET ran with; now it is only the comparison set of the tests (`-bridge_aware_lookup,-bullet_styles`
+    /// on it is `as_built()`).
+    pub const fn parity() -> Compat {
         let mut c = Compat::as_built();
         c.bridge_aware_lookup = true;
         c.bullet_styles = true;
+        c
+    }
+    /// The set STET runs with when nothing says otherwise (**the captain's call**: no source text dropped, glued together or inserted): [`Compat::parity`] plus the
+    /// six text-affecting flags `accumulate_verses`, `spaced_flat_text`, `headings_apart`, `tight_word_markup`, `tight_notes` and `lenient_verse_grammar`.
+    /// The four layout-only flags (`badge_counts_references`, `heading_separator`, `localize_any_tail`, `skip_suspect_rows`) stay as built.
+    pub const fn product() -> Compat {
+        let mut c = Compat::parity();
+        c.accumulate_verses = true;
+        c.spaced_flat_text = true;
+        c.headings_apart = true;
+        c.tight_word_markup = true;
+        c.tight_notes = true;
+        c.lenient_verse_grammar = true;
         c
     }
     pub const fn fixed() -> Compat {
@@ -153,7 +168,7 @@ impl Compat {
         Ok(self)
     }
 
-    /// `DOC_STET_MODE` (unset: [`Compat::standard`], DOC's Python plus the bridge text and the bullet styles; `as_built`: Python exactly; `fixed`: every repair) and `DOC_STET_COMPAT` (the individual flags on top of it).
+    /// `DOC_STET_MODE` (unset: [`Compat::product`], the captain's set; `as_built`: Python exactly; `fixed`: every repair) and `DOC_STET_COMPAT` (the individual flags on top of it).
     pub fn from_env() -> Result<Compat, CompatError> {
         Compat::from_values(std::env::var("DOC_STET_MODE").ok().as_deref(), std::env::var("DOC_STET_COMPAT").ok().as_deref())
     }
@@ -162,7 +177,7 @@ impl Compat {
     /// files pass empty strings for an unset variable).
     pub fn from_values(mode: Option<&str>, flags: Option<&str>) -> Result<Compat, CompatError> {
         let base = match mode.map(str::trim).filter(|m| !m.is_empty()) {
-            None => Compat::standard(),
+            None => Compat::product(),
             Some(m) if m.eq_ignore_ascii_case("as_built") => Compat::as_built(),
             Some(m) if m.eq_ignore_ascii_case("fixed") => Compat::fixed(),
             Some(other) => return Err(CompatError::UnknownMode(other.to_string())),
@@ -198,8 +213,9 @@ impl Compat {
 }
 
 impl Default for Compat {
+    /// The product's set ([`Compat::product`]).
     fn default() -> Self {
-        Compat::standard()
+        Compat::product()
     }
 }
 
@@ -222,18 +238,33 @@ mod tests {
 
     #[test]
     fn mode_and_flags_from_values() {
-        assert_eq!(Compat::from_values(None, None), Ok(Compat::standard()), "nothing set: the default set (as built plus the bridge text)");
-        assert_eq!(Compat::from_values(Some(""), Some("")), Ok(Compat::standard()), "the compose files pass empty strings for an unset variable");
-        assert_eq!(Compat::from_values(Some("as_built"), None), Ok(Compat::as_built()), "as_built is Python exactly");
-        assert_eq!(Compat::from_values(None, Some("-bridge_aware_lookup,-bullet_styles")), Ok(Compat::as_built()), "the default set less its two flags is Python exactly");
-        assert_eq!(Compat::from_values(None, Some("-bullet_styles")).map(|c| c.on()), Ok(vec!["bridge_aware_lookup"]), "the bullet flag stays switchable");
+        assert_eq!(Compat::from_values(None, None), Ok(Compat::product()), "nothing set: the product's set");
+        assert_eq!(Compat::from_values(Some(""), Some("")), Ok(Compat::product()), "the compose files pass empty strings for an unset variable");
+        assert_eq!(Compat::from_values(Some("as_built"), None), Ok(Compat::as_built()), "as_built is Python exactly, reachable by name");
+        assert_eq!(Compat::from_values(Some("as_built"), Some("bridge_aware_lookup,bullet_styles")), Ok(Compat::parity()));
         assert_eq!(Compat::from_values(Some("fixed"), None), Ok(Compat::fixed()));
         assert_eq!(Compat::from_values(Some("as_built"), Some("  ")), Ok(Compat::as_built()), "an empty list is no override");
-        assert_eq!(Compat::standard().on(), vec!["bridge_aware_lookup", "bullet_styles"]);
-        assert_eq!(Compat::default(), Compat::standard());
-        assert!(Compat::standard().bullet_styles, "the bullet styles flag is on by default (the captain's call, round 9)");
-        assert_eq!(Compat::from_values(Some(""), Some("bullet_styles")).map(|c| c.bullet_styles), Ok(true));
+        assert_eq!(Compat::default(), Compat::product());
+        assert_eq!(Compat::parity().on(), vec!["bridge_aware_lookup", "bullet_styles"]);
+        assert!(Compat::product().bullet_styles, "the bullet styles flag stays on (the captain's call, round 9)");
+        assert_eq!(Compat::from_values(Some(""), Some("-bullet_styles")).map(|c| c.bullet_styles), Ok(false), "the bullet flag stays switchable");
         assert_eq!(Compat::from_values(Some("loose"), None), Err(CompatError::UnknownMode("loose".into())));
         assert!(Compat::fixed().verse().bridge_aware_lookup && Compat::fixed().verse().spaced_flat_text && !Compat::fixed().verse().middle_chapters);
+    }
+
+    /// The six text flags of the product default, one by one, and the four layout flags that stay as built.
+    #[test]
+    fn the_six_text_flags_are_on_in_the_product_default_and_the_four_layout_flags_are_not() {
+        let c = Compat::from_values(None, None).unwrap();
+        assert!(c.accumulate_verses && c.spaced_flat_text && c.headings_apart && c.tight_word_markup && c.tight_notes && c.lenient_verse_grammar);
+        assert!(c.bridge_aware_lookup && c.bullet_styles, "the two earlier decisions stay on");
+        assert!(!c.badge_counts_references && !c.heading_separator && !c.localize_any_tail && !c.skip_suspect_rows, "layout-only flags stay as built");
+        let v = c.verse();
+        assert!(v.headings_apart && v.spaced_flat_text && v.tight_word_markup && v.tight_notes && v.bridge_aware_lookup);
+        for flag in ["accumulate_verses", "spaced_flat_text", "headings_apart", "tight_word_markup", "tight_notes", "lenient_verse_grammar"] {
+            let off = Compat::from_values(None, Some(format!("-{flag}").as_str())).unwrap();
+            assert!(!off.on().contains(&flag), "-{flag} switches it off by name");
+            assert_eq!(off.on().len(), 7, "-{flag}: only that flag changes");
+        }
     }
 }

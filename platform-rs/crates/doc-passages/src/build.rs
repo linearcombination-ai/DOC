@@ -162,6 +162,10 @@ struct Collector<'a> {
     missing: Vec<String>,
     hidden: Vec<(String, u32, u32)>,
     empty: Vec<String>,
+    /// chapters the reference asks for that the book does not have, in order, once each
+    missing_chapters: Vec<i64>,
+    /// the chapters strictly between the ends of a cross-chapter range (`John 3:35-5:2` has 4); empty for any other reference
+    between: Vec<u32>,
 }
 
 impl<'a> Collector<'a> {
@@ -181,8 +185,13 @@ impl<'a> Collector<'a> {
         }
     }
 
-    fn chapter(&self, chapter: i64) -> Option<&'a ChapterVerses> {
-        u32::try_from(chapter).ok().and_then(|c| self.book.and_then(|b| b.chapter(c)))
+    /// The chapter of the book; a chapter the book does not have is remembered (the finding `chapter_not_found` names it).
+    fn chapter(&mut self, chapter: i64) -> Option<&'a ChapterVerses> {
+        let found = u32::try_from(chapter).ok().and_then(|c| self.book.and_then(|b| b.chapter(c)));
+        if found.is_none() && !self.missing_chapters.contains(&chapter) {
+            self.missing_chapters.push(chapter);
+        }
+        found
     }
 
     /// `_verses_in_range`: every number of `lo..=hi` in the chapter.
@@ -237,7 +246,7 @@ impl<'a> Collector<'a> {
 
 /// `verse_text_html(bible_reference, usfm_book)`: the verses a reference covers, in order.
 fn verses_of<'a>(r: &BibleReference, book: Option<&'a BookVerses>, compat: &'a Compat) -> Result<Collector<'a>, PyError> {
-    let mut c = Collector { book, compat, verses: Vec::new(), missing: Vec::new(), hidden: Vec::new(), empty: Vec::new() };
+    let mut c = Collector { book, compat, verses: Vec::new(), missing: Vec::new(), hidden: Vec::new(), empty: Vec::new(), missing_chapters: Vec::new(), between: Vec::new() };
     let end_verse = r.end_chapter_verse_ref.as_deref().filter(|v| !v.is_empty());
     match (r.end_chapter.filter(|e| *e > 0), end_verse) {
         (Some(end_chapter), Some(end_verse)) => {
@@ -247,6 +256,8 @@ fn verses_of<'a>(r: &BibleReference, book: Option<&'a BookVerses>, compat: &'a C
             let lo = py_int(&r.start_chapter_verse_ref).ok_or(PyError("ValueError"))?;
             let hi = py_int(end_verse).ok_or(PyError("ValueError"))?;
             let end_chapter_u = u32::try_from(end_chapter).map_err(|_| PyError("KeyError"))?;
+            // (a hostile end chapter must not build a huge list: the finding names at most 150)
+            c.between = (start_chapter.saturating_add(1)..end_chapter_u).take(150).collect();
             let keys = doc_verse::cross_chapter_keys(&r.book_code, start_chapter, &lo.max(0).to_string(), end_chapter_u, &hi.max(0).to_string(), &compat.verse()).map_err(|e| match e {
                 doc_verse::RangeError::NotANumber(_) => PyError("ValueError"),
                 _ => PyError("KeyError"),
@@ -288,6 +299,19 @@ pub fn get_passages(lang: &str, refs: &[BibleReferenceWithAvailability], input: 
                 }
                 if !c.empty.is_empty() {
                     findings.push(Finding::new("verse_without_text", Severity::Info, format!("verse(s) {} have an empty text in {lang}'s text and are left out", c.empty.join(", "))).for_reference(lang, &localized));
+                }
+                if !c.between.is_empty() {
+                    let chapters = c.between.iter().map(u32::to_string).collect::<Vec<_>>().join(", ");
+                    let (code, severity, message) = if compat.middle_chapters {
+                        ("cross_chapter_middle_included", Severity::Info, format!("the range crosses chapters: chapter(s) {chapters} lie between its ends and are shown whole in {lang}'s cell"))
+                    } else {
+                        ("cross_chapter_middle_skipped", Severity::Warning, format!("the range crosses chapters: chapter(s) {chapters} lie between its ends and are left out of {lang}'s cell, as DOC does (flag middle_chapters shows them)"))
+                    };
+                    findings.push(Finding::new(code, severity, message).for_reference(lang, &localized));
+                }
+                if book.is_some() && !c.missing_chapters.is_empty() {
+                    let chapters = c.missing_chapters.iter().map(i64::to_string).collect::<Vec<_>>().join(", ");
+                    findings.push(Finding::new("chapter_not_found", Severity::Warning, format!("chapter(s) {chapters} are not in {lang}'s text of {}; their verses are missing from the cell", reference.book_code)).for_reference(lang, &localized));
                 }
                 if book.is_some() && !c.missing.is_empty() {
                     findings.push(Finding::new("verse_not_found", Severity::Warning, format!("verse(s) {} are not in {lang}'s text of {}", c.missing.join(", "), reference.book_code)).for_reference(lang, &localized));

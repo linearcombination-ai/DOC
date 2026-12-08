@@ -45,7 +45,7 @@ pub struct PassagesConfig {
     pub fresh_for: Duration,
     pub locate: Duration,
     pub provision: Duration,
-    /// The resolved flag set (`DOC_PASSAGES_MODE`, `DOC_PASSAGES_COMPAT`); `as_built` unless the operator says otherwise.
+    /// The resolved flag set (`DOC_PASSAGES_MODE`, `DOC_PASSAGES_COMPAT`); `fixed` (the product's set) unless the operator says otherwise.
     pub compat: Compat,
     pub clock: Clock,
     /// DOC's `SEND_EMAIL` and SMTP settings; `None` sends nothing.

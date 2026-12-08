@@ -97,9 +97,9 @@ both the same environment).
 
 | Variable | Default | Meaning |
 |---|---|---|
-| `DOC_PASSAGES_MODE` | `as_built` | `as_built`: DOC's Python (with the two decisions of the captain that hold in both modes: the passages of the two languages are paired by the identity of the reference, never by position; a verse inside a bridge shows the bridge's text under every member with the note "Text of the bridge 19-20."); `fixed`: every repair on. |
+| `DOC_PASSAGES_MODE` | `fixed` | Unset or `fixed`: **the product's set** (the captain's call: Passages never drops, reorders, glues together or inserts source text: `middle_chapters`, `headings_apart`, `tight_word_markup`, `tight_notes`, `numeric_verse_sort`, and the bridge text under every member). `as_built`: DOC's Python (with the two decisions of the captain that hold in both modes: the passages of the two languages are paired by the identity of the reference, never by position; a verse inside a bridge shows the bridge's text under every member with the note "Text of the bridge 19-20."); it is for the comparison with Python in CI. |
 | `DOC_PASSAGES_COMPAT` | empty | Comma list of single flags on top of the mode, `-name` turns one off: `middle_chapters`, `headings_apart`, `tight_word_markup`, `tight_notes`, `numeric_verse_sort`, `bridge_text_under_each_member`. |
-| `DOC_STET_MODE` | unset | Unset: **the default set**, DOC's Python plus `bridge_aware_lookup` and `bullet_styles` (the captain's calls, rounds 8 to 10); `as_built`: Python exactly; `fixed`: every repair on. |
+| `DOC_STET_MODE` | unset | Unset: **the product's set** (the captain's call: STET never drops, glues together or inserts source text): the six text flags `accumulate_verses`, `spaced_flat_text`, `headings_apart`, `tight_word_markup`, `tight_notes`, `lenient_verse_grammar`, plus `bridge_aware_lookup` and `bullet_styles` (rounds 8 to 10); the four layout flags (`badge_counts_references`, `heading_separator`, `localize_any_tail`, `skip_suspect_rows`) stay as built. `as_built`: Python exactly (the comparison with Python in CI); `fixed`: every flag on. The STET job also reads each language's book list in the corrected mode: one bad repository is a finding and the language still gets its list. |
 | `DOC_STET_COMPAT` | empty | Comma list: `accumulate_verses`, `badge_counts_references`, `bridge_aware_lookup`, `lenient_verse_grammar`, `localize_any_tail`, `bullet_styles`, `skip_suspect_rows`, `heading_separator`, `headings_apart`, `spaced_flat_text`, `tight_word_markup`, `tight_notes` (`-name` turns one off). |
 
 A document's key (and so its file name and its cache entry) carries a suffix of the flags that differ from `as_built`, so documents made under different flag sets never replace
@@ -114,8 +114,8 @@ strings or no USFM resource fails permanently with a message that names the lang
 
 **Running it.** `docker compose up -d` in `platform-rs` starts `valkey api worker worker-apps gateway frontend frontend-passages frontend-stet`; open `http://localhost:8001/passages`
 and `/stet` (the gateway edge), the API answers on port 5005. DOC's own frontend image is unchanged and still contains its Passages and STET pages, but the gateway never routes to
-them: `/passages`, `/stet`, `/_passages_app/` and `/_stet_app/` go to the new packages and everything else to DOC's frontend. To turn an app's repairs off for a comparison with
-Python: `DOC_STET_MODE=as_built DOC_PASSAGES_MODE=as_built docker compose up -d api worker-apps`.
+them: `/passages`, `/stet`, `/_passages_app/` and `/_stet_app/` go to the new packages and everything else to DOC's frontend. The repairs are on by default (the captain's call); to turn them off for a comparison with
+Python: `DOC_STET_MODE=as_built DOC_PASSAGES_MODE=as_built docker compose up -d api worker-apps` (Passages also needs `DOC_PASSAGES_COMPAT=-bridge_text_under_each_member` for Python's empty cell in a bridge).
 
 **Fonts of non-Latin text** (STET target languages, Passages): a run of Gujarati, Devanagari, Arabic, ... names a face Word has for the script in every font slot (`doc-docx`
 `script.rs`; `docs/STET-LOOK-AND-SCRIPTS.md`). The same mechanism is in DOC's own documents since stage 8.

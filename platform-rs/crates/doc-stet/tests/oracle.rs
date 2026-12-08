@@ -339,7 +339,7 @@ fn entries_of(oracle: &Value, doc: &Value, books: &std::collections::HashMap<(St
 /// Python's, as pinned by this test; the list is in `stet_bridge_changes.json` (`DOC_STET_SAMPLE_OUT`), which CI keeps.
 const BRIDGE_PASSAGES_CHANGED: usize = 0;
 
-/// The golden re-pinned for exactly one difference. The default set (`Compat::standard()`) builds the same entries as Python's everywhere except a verse inside a
+/// The golden re-pinned for exactly one difference. The default set (`Compat::parity()`) builds the same entries as Python's everywhere except a verse inside a
 /// bridge (`3` of `3-4`): Python prints nothing for it, the default prints the bridge's text. Every changed passage is such a case: its text was empty on the
 /// changed side, is not now, and nothing else in the passage (reference, badge, marked-up text, the other side) differs. With the flag off the default set is
 /// Python again (`-bridge_aware_lookup,-bullet_styles`; `f3_f4_...` above runs on `as_built()`). The entries here are built from Python's own parsed entries, so
@@ -348,9 +348,9 @@ const BRIDGE_PASSAGES_CHANGED: usize = 0;
 fn the_default_set_differs_from_python_only_where_a_bridge_member_verse_had_no_text() {
     let oracle = fixture("stet_oracle.json.gz");
     let books = typed_books();
-    let default = Compat::default();
+    let default = Compat::parity();
     assert_eq!(default.differences_from_as_built(), vec!["+bridge_aware_lookup", "+bullet_styles"]);
-    assert_eq!(Compat::default().with_overrides("-bridge_aware_lookup,-bullet_styles").unwrap(), Compat::as_built(), "the two flags off is the as-Python comparison");
+    assert_eq!(Compat::parity().with_overrides("-bridge_aware_lookup,-bullet_styles").unwrap(), Compat::as_built(), "the two flags off is the as-Python comparison");
     let (mut compared, mut changes): (usize, Vec<Value>) = (0, Vec::new());
     let mut empty_as_built = 0;
     let mut per_doc: std::collections::BTreeMap<String, usize> = std::collections::BTreeMap::new();
@@ -414,7 +414,7 @@ fn a_verse_inside_a_bridge_prints_the_bridge_s_text_by_default_and_nothing_as_py
     let py = build_entries(&input, &Compat::as_built()).unwrap();
     assert_eq!((py.entries[0].passage_entries[0].source_text.as_str(), py.entries[0].passage_entries[0].target_text.as_str()), ("", ""), "Python prints nothing for a verse inside a bridge");
     assert!(py.findings.iter().any(|f| f.code == "verse_inside_bridge"), "{:?}", py.findings.iter().map(|f| &f.code).collect::<Vec<_>>());
-    let ours = build_entries(&input, &Compat::default()).unwrap();
+    let ours = build_entries(&input, &Compat::parity()).unwrap();
     let p = &ours.entries[0].passage_entries[0];
     assert_eq!((p.source_text.as_str(), p.target_text.as_str()), ("Three and four.", "Three and four."), "the default prints the bridge's text under verse 3");
     assert_eq!(p.source_paragraphs, vec!["Three and four.".to_string()]);
@@ -424,5 +424,5 @@ fn a_verse_inside_a_bridge_prints_the_bridge_s_text_by_default_and_nothing_as_py
     one.passage_ref_dtos[0].verse_refs = vec!["1".into()];
     one.passage_ref_dtos[0].source_reference = "John 1:1".into();
     let input = BuildInput { dtos: std::slice::from_ref(&one), ..input };
-    assert_eq!(build_entries(&input, &Compat::as_built()).unwrap().entries[0].passage_entries[0].source_text, build_entries(&input, &Compat::default()).unwrap().entries[0].passage_entries[0].source_text);
+    assert_eq!(build_entries(&input, &Compat::as_built()).unwrap().entries[0].passage_entries[0].source_text, build_entries(&input, &Compat::parity()).unwrap().entries[0].passage_entries[0].source_text);
 }

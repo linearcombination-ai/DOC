@@ -28,7 +28,7 @@ fn eleven_documents_from_pythons_entries_are_written_well_formed() {
     if let Some(d) = &rtl_out {
         std::fs::create_dir_all(d).unwrap();
     }
-    let compat = if std::env::var("DOC_STET_AS_PYTHON").is_ok() { Compat::default().with_overrides("-bridge_aware_lookup,-bullet_styles").unwrap() } else { Compat::default() };
+    let compat = if std::env::var("DOC_STET_AS_PYTHON").is_ok() { Compat::parity().with_overrides("-bridge_aware_lookup,-bullet_styles").unwrap() } else { Compat::parity() };
     let oracle = Oracle::load();
     let (mut made, mut tables, mut rows) = (0, 0, 0);
     for name in oracle.names() {

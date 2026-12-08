@@ -1,6 +1,7 @@
 //! The compatibility flags of Passages: the platform's `as_built`/`fixed` pattern (`doc_contract::Mode`), one boolean per register entry, a flag named
-//! for the **fixed** behaviour it switches on. `Compat::as_built()` reproduces DOC's Python (flags off) except for the two things the captain decided
-//! to change in both modes:
+//! for the **fixed** behaviour it switches on. **The product runs `Compat::fixed()`** (the captain's call: the platform never drops, reorders, glues together or
+//! inserts source text; `DOC_PASSAGES_MODE` unset is `fixed`). `Compat::as_built()` reproduces DOC's Python (flags off) except for the two things the captain
+//! decided to change in both modes, and is reachable only by asking for it (`DOC_PASSAGES_MODE=as_built`: the comparison with Python in CI):
 //!
 //! * **Pairing** (register P1): the two languages' passages are paired by the identity of the reference, never by position, so lists of unequal length
 //!   or in a different order cannot drop or misalign a passage. This is not a flag: there is no mode in which Passages pairs by position.
@@ -74,7 +75,8 @@ impl Compat {
         Ok(self)
     }
 
-    /// `DOC_PASSAGES_MODE` (`as_built` by default, the captain's call) and `DOC_PASSAGES_COMPAT` (the individual flags on top of it).
+    /// `DOC_PASSAGES_MODE` (`fixed` when unset: the captain's call; `as_built` is DOC's Python, for the comparison with it) and `DOC_PASSAGES_COMPAT` (the
+    /// individual flags on top of it).
     pub fn from_env() -> Result<Compat, CompatError> {
         Compat::from_values(std::env::var("DOC_PASSAGES_MODE").ok().as_deref(), std::env::var("DOC_PASSAGES_COMPAT").ok().as_deref())
     }
@@ -82,7 +84,7 @@ impl Compat {
     /// [`Compat::from_env`] over given values (the environment is read in one place, so tests need not touch it).
     pub fn from_values(mode: Option<&str>, flags: Option<&str>) -> Result<Compat, CompatError> {
         let base = match mode.map(str::trim).filter(|m| !m.is_empty()) {
-            None => Compat::as_built(),
+            None => Compat::fixed(),
             Some(m) if m.eq_ignore_ascii_case("as_built") => Compat::as_built(),
             Some(m) if m.eq_ignore_ascii_case("fixed") => Compat::fixed(),
             Some(other) => return Err(CompatError::UnknownMode(other.to_string())),
@@ -118,8 +120,9 @@ impl Compat {
 }
 
 impl Default for Compat {
+    /// The product's set: every correction on.
     fn default() -> Self {
-        Compat::as_built()
+        Compat::fixed()
     }
 }
 
@@ -138,10 +141,28 @@ mod tests {
         assert_eq!(Compat::as_built().with_overrides("nope"), Err(CompatError::UnknownFlag("nope".into())));
     }
 
+    /// The five text flags of the product default, one by one: each is on when nothing is set, and each can be switched off by name (the comparison with Python).
+    #[test]
+    fn every_text_flag_is_on_in_the_product_default() {
+        let c = Compat::from_values(None, None).unwrap();
+        assert!(c.middle_chapters && c.headings_apart && c.tight_word_markup && c.tight_notes && c.numeric_verse_sort && c.bridge_text_under_each_member);
+        let v = c.verse();
+        assert!(v.middle_chapters && v.headings_apart && v.tight_word_markup && v.tight_notes && v.bridge_aware_lookup);
+        for flag in ["middle_chapters", "headings_apart", "tight_word_markup", "tight_notes", "numeric_verse_sort"] {
+            let off = Compat::from_values(None, Some(format!("-{flag}").as_str())).unwrap();
+            assert_eq!(off.differences_from_as_built().len(), 4, "-{flag}: only that flag is off");
+            assert!(!off.on().contains(&flag));
+        }
+    }
+
     #[test]
     fn mode_and_flags_from_values() {
-        assert_eq!(Compat::from_values(None, None), Ok(Compat::as_built()));
+        assert_eq!(Compat::from_values(None, None), Ok(Compat::fixed()), "nothing set: the product's set, every correction on");
+        assert_eq!(Compat::from_values(Some(""), Some("")), Ok(Compat::fixed()), "the compose files pass empty strings for an unset variable");
+        assert_eq!(Compat::default(), Compat::fixed());
         assert_eq!(Compat::from_values(Some("fixed"), None), Ok(Compat::fixed()));
+        assert_eq!(Compat::from_values(Some("as_built"), None), Ok(Compat::as_built()), "Python's set stays reachable, by name");
+        assert_eq!(Compat::from_values(Some("as_built"), Some("-bridge_text_under_each_member")).map(|c| c.on().len()), Ok(0), "the comparison with Python pins as_built less the bridge flag");
         assert_eq!(Compat::from_values(Some("as_built"), Some("  ")), Ok(Compat::as_built()), "an empty flag list (the compose default) is no override");
         assert_eq!(Compat::from_values(Some(" As_Built "), Some("numeric_verse_sort")).map(|c| c.numeric_verse_sort), Ok(true));
         assert_eq!(Compat::from_values(Some("loose"), None), Err(CompatError::UnknownMode("loose".into())));

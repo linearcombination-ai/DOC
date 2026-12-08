@@ -5,7 +5,7 @@
 //!
 //! **Output**: `<key>.docx` (the name DOC's Python gives it: `docx_filepath(key)`, the key itself holds `_stet_`; DOC's UI links `<key>.docx` and its e2e test reads it) with `<key>.job.json` (the [`StetDocJob`]: entries with definition blocks, passages and badges, the
 //! strings of the source language, the resolved flag set) and `<key>.findings.json`, all in the worker's output directory. The job's result string is the key, as for
-//! DOC's documents; the key is DOC's in `as_built`, with `_c<8 hex>` of the flag differences otherwise (the default set has one: the bridge text).
+//! DOC's documents; the key is DOC's in `as_built`, with `_c<8 hex>` of the flag differences otherwise (the product's set has eight).
 //! **Cache**: a document younger than the caching period is served again, not rebuilt. **Email** (the captain's call, round 5 and 8): sent whenever the request has an
 //! address, whether the document is made or served from the cache. It is DOC's task-idempotent step (`doc_jobs::email`), exactly as Passages does it: at most once per
 //! *task*, so a retry or a redelivery of one job never sends twice, while another request for the same cached document (another task) sends again. A retry after a
@@ -53,7 +53,7 @@ pub struct StetConfig {
     pub fresh_for: Duration,
     pub locate: Duration,
     pub provision: Duration,
-    /// The resolved flag set (`DOC_STET_MODE`, `DOC_STET_COMPAT`); [`Compat::standard`] (as built plus the bridge text) unless the operator says otherwise.
+    /// The resolved flag set (`DOC_STET_MODE`, `DOC_STET_COMPAT`); [`Compat::product`] (the six text corrections, the bridge text and the bullet styles) unless the operator says otherwise.
     pub compat: Compat,
     pub clock: Clock,
     /// DOC's `SEND_EMAIL` and SMTP settings; `None` sends nothing.
@@ -175,10 +175,11 @@ impl<C: Catalog, A: Acquirer, S: JobStore> StetHandler<C, A, S> {
         Ok(())
     }
 
-    /// One language's `(code, name)` book list, USFM resources only (`book_codes_for_lang_from_usfm_only`), as DOC has it: a failure DOC swallows into an empty
-    /// list comes back empty, with the findings.
+    /// One language's `(code, name)` book list, USFM resources only (`book_codes_for_lang_from_usfm_only`), in the platform's corrected mode (`Mode::Fixed`, the
+    /// captain's call, as for the rest of the platform): one repository or book code that cannot be used is a finding and the language still gets its list
+    /// (DOC's Python returns an empty list for the whole language, and STET then prints the source language's book names). An empty list is still a finding.
     async fn book_list(&self, lang: &str, findings: &mut Vec<Value>) -> Result<Vec<(String, String)>, JobError> {
-        let out = self.app.book_codes_for_lang(lang, true, Mode::AsBuilt).await.map_err(|e| JobError::transient("catalog_unavailable", e.to_string()))?;
+        let out = self.app.book_codes_for_lang(lang, true, Mode::Fixed).await.map_err(|e| JobError::transient("catalog_unavailable", e.to_string()))?;
         findings.extend(out.findings.iter().map(|f| serde_json::to_value(f).unwrap_or(Value::Null)));
         if out.value.is_empty() {
             findings.push(json!({"code": "book_list_empty", "severity": "warning", "lang": lang, "message": doc_l10n::fmt("finding_book_list_empty", &[("lang", lang.to_string().as_str().into())])}));

@@ -9,7 +9,7 @@
 //! ```
 //!
 //! [`Compat`] is the compatibility switch (`DOC_PASSAGES_MODE`, `DOC_PASSAGES_COMPAT`): `as_built()` reproduces DOC's Python, `fixed()` repairs what the
-//! earlier reports registered. Two things differ from Python in **both** modes by the captain's call: the pairing of the two languages (by identity, never
+//! earlier reports registered and **is the product's default** (the captain's call: no source text dropped, reordered, glued together or inserted). Two things differ from Python in **both** modes by the captain's call: the pairing of the two languages (by identity, never
 //! by position) and the bridged verses (the bridge's text under every member, with a note). Where Python is silent the core reports a [`Finding`].
 
 pub mod build;

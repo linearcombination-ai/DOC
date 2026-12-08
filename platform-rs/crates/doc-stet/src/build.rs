@@ -219,6 +219,7 @@ pub fn build_entries(input: &BuildInput, compat: &Compat) -> Result<BuildOutput,
             let mut source_text = String::new();
             let (mut source_bridges, mut target_bridges): (Vec<String>, Vec<String>) = (Vec::new(), Vec::new());
             let sep = if compat.spaced_flat_text { " " } else { "" };
+            let findings_before = findings.len();
             for verse_ref in &p.verse_refs {
                 let v = py_strip(verse_ref);
                 let (s_one, s_bridge): Looked = if p.source_text_with_bolding.is_some() {
@@ -258,6 +259,22 @@ pub fn build_entries(input: &BuildInput, compat: &Compat) -> Result<BuildOutput,
                 source_text = source_paragraphs.join(sep);
             }
             let target_text = target_paragraphs.join(sep);
+            // nothing silent: a range or list whose verses were not all found, and a reference none of whose verse parts could be read
+            let lost = findings[findings_before..].iter().filter(|f| matches!(f.code.as_str(), "verse_missing" | "verse_inside_bridge" | "chapter_missing")).count();
+            if p.verse_refs.len() > 1 && lost > 0 {
+                findings.push(
+                    Finding::new("range_verses_not_found", Severity::Warning, format!("`{}` names {} verses; {lost} lookup(s) (source and target together) found no text, so some verses are missing from the cell (see the verse_missing findings of this reference)", p.source_reference, p.verse_refs.len()))
+                        .at(p.source_reference.clone())
+                        .for_lang(input.lang0),
+                );
+            }
+            if p.verse_refs.is_empty() {
+                findings.push(
+                    Finding::new("verse_reference_not_understood", Severity::Warning, format!("no verse of `{}` could be read from its verse part (see the verse_part_dropped findings); the cell stays empty", p.source_reference))
+                        .at(p.source_reference.clone())
+                        .for_lang(input.lang0),
+                );
+            }
             if !compat.accumulate_verses && p.verse_refs.len() > 1 {
                 let last = p.verse_refs.last().map(|v| py_strip(v)).unwrap_or("");
                 findings.push(

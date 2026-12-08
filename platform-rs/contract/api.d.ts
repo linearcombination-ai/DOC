@@ -444,7 +444,7 @@ export interface operations {
         parameters: {
             query?: never;
             header?: {
-                /** @description as_built (default) or fixed */
+                /** @description fixed or as_built; absent: the deployment mode (DOC_SHELL_MODE, default fixed) */
                 "X-Doc-Mode"?: components["schemas"]["Mode"] | null;
             };
             path: {
@@ -488,7 +488,7 @@ export interface operations {
         parameters: {
             query?: never;
             header?: {
-                /** @description as_built (default) or fixed */
+                /** @description fixed or as_built; absent: the deployment mode (DOC_SHELL_MODE, default fixed) */
                 "X-Doc-Mode"?: components["schemas"]["Mode"] | null;
             };
             path: {
@@ -663,7 +663,7 @@ export interface operations {
         parameters: {
             query?: never;
             header?: {
-                /** @description as_built (default) or fixed */
+                /** @description fixed or as_built; absent: the deployment mode (DOC_SHELL_MODE, default fixed) */
                 "X-Doc-Mode"?: components["schemas"]["Mode"] | null;
             };
             path: {
@@ -698,7 +698,7 @@ export interface operations {
         parameters: {
             query?: never;
             header?: {
-                /** @description as_built (default) or fixed */
+                /** @description fixed or as_built; absent: the deployment mode (DOC_SHELL_MODE, default fixed) */
                 "X-Doc-Mode"?: components["schemas"]["Mode"] | null;
             };
             path: {
@@ -733,7 +733,7 @@ export interface operations {
         parameters: {
             query?: never;
             header?: {
-                /** @description as_built (default) or fixed */
+                /** @description fixed or as_built; absent: the deployment mode (DOC_SHELL_MODE, default fixed) */
                 "X-Doc-Mode"?: components["schemas"]["Mode"] | null;
             };
             path: {
@@ -770,7 +770,7 @@ export interface operations {
         parameters: {
             query?: never;
             header?: {
-                /** @description as_built (default) or fixed */
+                /** @description fixed or as_built; absent: the deployment mode (DOC_SHELL_MODE, default fixed) */
                 "X-Doc-Mode"?: components["schemas"]["Mode"] | null;
             };
             path: {
@@ -827,7 +827,7 @@ export interface operations {
         parameters: {
             query?: never;
             header?: {
-                /** @description as_built (default) or fixed */
+                /** @description fixed or as_built; absent: the deployment mode (DOC_SHELL_MODE, default fixed) */
                 "X-Doc-Mode"?: components["schemas"]["Mode"] | null;
             };
             path?: never;
@@ -888,7 +888,7 @@ export interface operations {
         parameters: {
             query?: never;
             header?: {
-                /** @description as_built (default) or fixed */
+                /** @description fixed or as_built; absent: the deployment mode (DOC_SHELL_MODE, default fixed) */
                 "X-Doc-Mode"?: components["schemas"]["Mode"] | null;
             };
             path: {
@@ -934,7 +934,7 @@ export interface operations {
         parameters: {
             query?: never;
             header?: {
-                /** @description as_built (default) or fixed */
+                /** @description fixed or as_built; absent: the deployment mode (DOC_SHELL_MODE, default fixed) */
                 "X-Doc-Mode"?: components["schemas"]["Mode"] | null;
             };
             path: {

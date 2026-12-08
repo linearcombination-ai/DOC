@@ -1322,9 +1322,10 @@ jobs:
         working-directory: platform-rs
         run: |
           mkdir -p ../ci-out
-          # Python has no bridge feature (a verse inside a bridge is an empty cell); the Rust default shows the bridge's text under each member (P4, on in both modes),
-          # so this comparison switches that one flag off: what then differs is only what the registers say (P1, the pairing)
-          DOC_PASSAGES_COMPAT=-bridge_text_under_each_member API_HOST_PORT=5005 FILESERVER_HOST_PORT=8089 FRONTEND_HOST_PORT=8001 docker compose up -d --no-build valkey api worker worker-apps gateway
+          # The product's default is the corrected set (the captain's call: no source text dropped, glued or inserted); this comparison needs Python's text, so it pins the
+          # as_built set explicitly (DOC_PASSAGES_MODE=as_built). Python has no bridge feature (a verse inside a bridge is an empty cell) and the bridge text is on in both
+          # modes (P4), so that one flag is switched off as well: what then differs is only what the registers say (P1, the pairing)
+          DOC_PASSAGES_MODE=as_built DOC_PASSAGES_COMPAT=-bridge_text_under_each_member API_HOST_PORT=5005 FILESERVER_HOST_PORT=8089 FRONTEND_HOST_PORT=8001 docker compose up -d --no-build valkey api worker worker-apps gateway
           API_HOST_PORT=5005 FILESERVER_HOST_PORT=8089 bash ci/wait-healthy.sh 300 valkey api worker worker-apps gateway
       - name: Start DOC's own stack (ports 15005 and 18089)
         run: |
@@ -1343,7 +1344,7 @@ jobs:
         run: |
           set +e
           docker compose down
-          DOC_PASSAGES_COMPAT=-bridge_text_under_each_member DOC_BOOK_NAME_RULE=doc API_HOST_PORT=5005 FILESERVER_HOST_PORT=8089 FRONTEND_HOST_PORT=8001 docker compose up -d --no-build valkey api worker worker-apps gateway
+          DOC_PASSAGES_MODE=as_built DOC_PASSAGES_COMPAT=-bridge_text_under_each_member DOC_BOOK_NAME_RULE=doc API_HOST_PORT=5005 FILESERVER_HOST_PORT=8089 FRONTEND_HOST_PORT=8001 docker compose up -d --no-build valkey api worker worker-apps gateway
           API_HOST_PORT=5005 FILESERVER_HOST_PORT=8089 bash ci/wait-healthy.sh 300 valkey api worker worker-apps gateway
           python3 ci/passages_lc.py --reads-only --names doc --rs-api http://localhost:5005 --rs-files http://localhost:8089 --py-api http://localhost:15005 --py-files http://localhost:18089 --out ../ci-out/lc-doc-names 2>&1 | tee ../ci-out/lc-doc-names.txt
           code=${PIPESTATUS[0]}
@@ -1393,14 +1394,14 @@ jobs:
           merge-multiple: true
       - name: Load images
         run: for f in "${{ runner.temp }}"/images/*.tar; do docker load -i "$f"; done
-      # The Rust stack runs as Python (DOC_STET_COMPAT=-bridge_aware_lookup,-bullet_styles): its default set differs from Python on purpose in two things, a verse inside a
+      # The Rust stack runs as Python (DOC_STET_MODE=as_built): its default set differs from Python on purpose in two things, a verse inside a
       # bridge (the default shows the bridge's text, Python leaves the cell empty) and a source paragraph styled List Bullet (a list item, Python a plain paragraph);
       # with those two off what remains must be identical.
       - name: Start the Rust stack (ports 5005 and 8089), the bundled source files
         working-directory: platform-rs
         run: |
           mkdir -p ../ci-out
-          DOC_STET_COMPAT=-bridge_aware_lookup,-bullet_styles API_HOST_PORT=5005 FILESERVER_HOST_PORT=8089 FRONTEND_HOST_PORT=8001 docker compose up -d --no-build valkey api worker worker-apps gateway
+          DOC_STET_MODE=as_built API_HOST_PORT=5005 FILESERVER_HOST_PORT=8089 FRONTEND_HOST_PORT=8001 docker compose up -d --no-build valkey api worker worker-apps gateway
           API_HOST_PORT=5005 FILESERVER_HOST_PORT=8089 bash ci/wait-healthy.sh 300 valkey api worker worker-apps gateway
       - name: Start DOC's own stack (ports 15005 and 18089)
         run: |
@@ -1444,7 +1445,7 @@ jobs:
         run: |
           # (down -v: both stacks cache a finished document by its key, and a crafted request has the key of the real one; the output volume is emptied)
           docker compose down -v
-          DOC_STET_COMPAT=-bridge_aware_lookup,-bullet_styles API_HOST_PORT=5005 FILESERVER_HOST_PORT=8089 FRONTEND_HOST_PORT=8001 docker compose -f docker-compose.yml -f ci/docker-compose.stet-crafted-rs.yml up -d --no-build valkey api worker worker-apps gateway
+          DOC_STET_MODE=as_built API_HOST_PORT=5005 FILESERVER_HOST_PORT=8089 FRONTEND_HOST_PORT=8001 docker compose -f docker-compose.yml -f ci/docker-compose.stet-crafted-rs.yml up -d --no-build valkey api worker worker-apps gateway
           API_HOST_PORT=5005 FILESERVER_HOST_PORT=8089 bash ci/wait-healthy.sh 300 valkey api worker worker-apps gateway
           cd ..
           docker compose -f docker-compose.yml -f docker-compose.api-test.yml down -v

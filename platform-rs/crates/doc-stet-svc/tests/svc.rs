@@ -78,7 +78,7 @@ async fn serve() -> Server {
         store.clone(),
         StetSvcConfig {
             stet_dir: repo_root().join("backend/stet/data"),
-            compat: Compat::standard(),
+            compat: Compat::parity(),
             mode: doc_contract::Mode::AsBuilt,
             in_flight_ttl: Duration::from_secs(60),
             output_dir: dir.path().to_path_buf(),

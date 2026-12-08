@@ -138,7 +138,7 @@ async fn chapters_in_books(State(s): State_) -> Json<ChaptersInBooks> {
 
 /// All languages: `[code, "national (english)", is_gateway]`, sorted by display name.
 #[utoipa::path(get, path = "/language_codes_and_names", tag = "languages",
-    params(("X-Doc-Mode" = Option<Mode>, Header, description = "as_built (default) or fixed")),
+    params(("X-Doc-Mode" = Option<Mode>, Header, description = "fixed or as_built; absent: the deployment mode (DOC_SHELL_MODE, default fixed)")),
     responses(
         (status = 200, description = "languages", body = Vec<LanguageEntry>),
         (status = 503, description = "data API unavailable (fixed mode)", body = UnavailableBody),
@@ -153,7 +153,7 @@ async fn language_codes_and_names(State(s): State_, headers: HeaderMap) -> Respo
 
 /// Books available for a language, with names as the resources provide them.
 #[utoipa::path(get, path = "/book_codes_for_lang/{lang_code}", tag = "books",
-    params(("lang_code" = String, Path, description = "language code"), ("X-Doc-Mode" = Option<Mode>, Header, description = "as_built (default) or fixed")),
+    params(("lang_code" = String, Path, description = "language code"), ("X-Doc-Mode" = Option<Mode>, Header, description = "fixed or as_built; absent: the deployment mode (DOC_SHELL_MODE, default fixed)")),
     responses(
         (status = 200, description = "book code and name", body = Vec<BookEntry>),
         (status = 422, description = "invalid path parameter (fixed mode)", body = ValidationBody),
@@ -169,7 +169,7 @@ async fn book_codes_for_lang(State(s): State_, headers: HeaderMap, Path(lang): P
 
 /// As `book_codes_for_lang`, from USFM sources only.
 #[utoipa::path(get, path = "/book_codes_for_lang_from_usfm_only/{lang_code}", tag = "books",
-    params(("lang_code" = String, Path, description = "language code"), ("X-Doc-Mode" = Option<Mode>, Header, description = "as_built (default) or fixed")),
+    params(("lang_code" = String, Path, description = "language code"), ("X-Doc-Mode" = Option<Mode>, Header, description = "fixed or as_built; absent: the deployment mode (DOC_SHELL_MODE, default fixed)")),
     responses(
         (status = 200, description = "book code and name", body = Vec<BookEntry>),
         (status = 422, description = "invalid path parameter (fixed mode)", body = ValidationBody),
@@ -186,7 +186,7 @@ async fn book_codes_for_lang_from_usfm_only(State(s): State_, headers: HeaderMap
 /// Books both languages have, in the first language's order and names.
 #[utoipa::path(get, path = "/shared_book_codes/{lang0_code}/{lang1_code}", tag = "books",
     params(("lang0_code" = String, Path, description = "first language"), ("lang1_code" = String, Path, description = "second language"),
-        ("X-Doc-Mode" = Option<Mode>, Header, description = "as_built (default) or fixed")),
+        ("X-Doc-Mode" = Option<Mode>, Header, description = "fixed or as_built; absent: the deployment mode (DOC_SHELL_MODE, default fixed)")),
     responses(
         (status = 200, description = "book code and name", body = Vec<BookEntry>),
         (status = 422, description = "invalid path parameter (fixed mode)", body = ValidationBody),
@@ -218,7 +218,7 @@ fn books_param(raw: &str, mode: Mode) -> Result<String, Response> {
 /// Resource types a language offers for the given books (`all` or a comma-separated list).
 #[utoipa::path(get, path = "/resource_types/{lang_code}/{book_codes}", tag = "resources",
     params(("lang_code" = String, Path, description = "language code"), ("book_codes" = String, Path, description = "`all` or comma-separated book codes"),
-        ("X-Doc-Mode" = Option<Mode>, Header, description = "as_built (default) or fixed")),
+        ("X-Doc-Mode" = Option<Mode>, Header, description = "fixed or as_built; absent: the deployment mode (DOC_SHELL_MODE, default fixed)")),
     responses(
         (status = 200, description = "resource type code and name", body = Vec<ResourceTypeEntry>),
         (status = 422, description = "invalid path parameter (fixed mode)", body = ValidationBody),
@@ -237,7 +237,7 @@ async fn resource_types(State(s): State_, headers: HeaderMap, Path((lang, books)
 
 /// `book_codes_for_lang` with the findings the mode produced.
 #[utoipa::path(get, path = "/findings/book_codes_for_lang/{lang_code}", tag = "findings",
-    params(("lang_code" = String, Path, description = "language code"), ("X-Doc-Mode" = Option<Mode>, Header, description = "as_built (default) or fixed")),
+    params(("lang_code" = String, Path, description = "language code"), ("X-Doc-Mode" = Option<Mode>, Header, description = "fixed or as_built; absent: the deployment mode (DOC_SHELL_MODE, default fixed)")),
     responses((status = 200, description = "books and findings", body = WithFindings<Vec<BookEntry>>),
         (status = 503, description = "data API unavailable (fixed mode)", body = UnavailableBody)))]
 async fn findings_book_codes_for_lang(State(s): State_, headers: HeaderMap, Path(lang): Path<String>) -> Response {
@@ -251,7 +251,7 @@ async fn findings_book_codes_for_lang(State(s): State_, headers: HeaderMap, Path
 
 /// `book_codes_for_lang_from_usfm_only` with findings.
 #[utoipa::path(get, path = "/findings/book_codes_for_lang_from_usfm_only/{lang_code}", tag = "findings",
-    params(("lang_code" = String, Path, description = "language code"), ("X-Doc-Mode" = Option<Mode>, Header, description = "as_built (default) or fixed")),
+    params(("lang_code" = String, Path, description = "language code"), ("X-Doc-Mode" = Option<Mode>, Header, description = "fixed or as_built; absent: the deployment mode (DOC_SHELL_MODE, default fixed)")),
     responses((status = 200, description = "books and findings", body = WithFindings<Vec<BookEntry>>),
         (status = 503, description = "data API unavailable (fixed mode)", body = UnavailableBody)))]
 async fn findings_book_codes_usfm_only(State(s): State_, headers: HeaderMap, Path(lang): Path<String>) -> Response {
@@ -266,7 +266,7 @@ async fn findings_book_codes_usfm_only(State(s): State_, headers: HeaderMap, Pat
 /// `shared_book_codes` with findings.
 #[utoipa::path(get, path = "/findings/shared_book_codes/{lang0_code}/{lang1_code}", tag = "findings",
     params(("lang0_code" = String, Path, description = "first language"), ("lang1_code" = String, Path, description = "second language"),
-        ("X-Doc-Mode" = Option<Mode>, Header, description = "as_built (default) or fixed")),
+        ("X-Doc-Mode" = Option<Mode>, Header, description = "fixed or as_built; absent: the deployment mode (DOC_SHELL_MODE, default fixed)")),
     responses((status = 200, description = "books and findings", body = WithFindings<Vec<BookEntry>>),
         (status = 503, description = "data API unavailable (fixed mode)", body = UnavailableBody)))]
 async fn findings_shared_book_codes(State(s): State_, headers: HeaderMap, Path((l0, l1)): Path<(String, String)>) -> Response {
@@ -282,7 +282,7 @@ async fn findings_shared_book_codes(State(s): State_, headers: HeaderMap, Path((
 /// `resource_types` with findings.
 #[utoipa::path(get, path = "/findings/resource_types/{lang_code}/{book_codes}", tag = "findings",
     params(("lang_code" = String, Path, description = "language code"), ("book_codes" = String, Path, description = "`all` or comma-separated book codes"),
-        ("X-Doc-Mode" = Option<Mode>, Header, description = "as_built (default) or fixed")),
+        ("X-Doc-Mode" = Option<Mode>, Header, description = "fixed or as_built; absent: the deployment mode (DOC_SHELL_MODE, default fixed)")),
     responses((status = 200, description = "resource types and findings", body = WithFindings<Vec<ResourceTypeEntry>>),
         (status = 503, description = "data API unavailable (fixed mode)", body = UnavailableBody)))]
 async fn findings_resource_types(State(s): State_, headers: HeaderMap, Path((lang, books)): Path<(String, String)>) -> Response {

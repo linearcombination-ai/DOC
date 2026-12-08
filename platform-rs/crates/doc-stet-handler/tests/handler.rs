@@ -280,7 +280,7 @@ fn doc_ns() -> &'static str {
 #[tokio::test]
 async fn the_default_set_is_as_built_plus_the_bridge_text_and_the_bullet_styles_so_its_key_carries_the_suffix_and_double_spacing_reaches_the_cells() {
     let dir = tempfile::tempdir().unwrap();
-    let h = handler(dir.path(), Compat::default(), FakeGit(Arc::new(AtomicUsize::new(0))));
+    let h = handler(dir.path(), Compat::parity(), FakeGit(Arc::new(AtomicUsize::new(0))));
     let key = h.make(noop, &payload("en", "es-419"), &run()).await.unwrap();
     assert!(key.starts_with("en-es-419_stet_b2e30a4169c2_c") && key.len() == "en-es-419_stet_b2e30a4169c2_c".len() + 8, "{key}");
     let (job, _) = read(dir.path(), &key);
@@ -403,7 +403,7 @@ async fn the_email_is_sent_when_the_document_is_made_and_again_for_each_request_
     let dir = tempfile::tempdir().unwrap();
     let (port, got) = fake_smtp().await;
     let git = FakeGit(Arc::new(AtomicUsize::new(0)));
-    let h = handler_with(dir.path(), Compat::default(), git.clone(), Some(email_cfg(port)));
+    let h = handler_with(dir.path(), Compat::parity(), git.clone(), Some(email_cfg(port)));
     let body = with_address(&payload("en", "es-419"), "reader@example.org");
     let key = h.make(noop, &body, &RunInfo::once("task-a")).await.unwrap();
     {
@@ -434,7 +434,7 @@ async fn the_email_is_sent_when_the_document_is_made_and_again_for_each_request_
 async fn one_job_sends_one_email_however_often_it_is_run_again_fresh_or_cached() {
     let dir = tempfile::tempdir().unwrap();
     let (port, got) = fake_smtp().await;
-    let h = handler_with(dir.path(), Compat::default(), FakeGit(Arc::new(AtomicUsize::new(0))), Some(email_cfg(port)));
+    let h = handler_with(dir.path(), Compat::parity(), FakeGit(Arc::new(AtomicUsize::new(0))), Some(email_cfg(port)));
     let body = with_address(&payload("en", "es-419"), "reader@example.org");
     let first = RunInfo { task_id: "task-x".into(), attempt: 1, max_attempts: 3 };
     let key = h.make(noop, &body, &first).await.unwrap();
@@ -454,7 +454,7 @@ async fn one_job_sends_one_email_however_often_it_is_run_again_fresh_or_cached()
 async fn a_refused_send_is_a_retry_of_the_job_and_the_retry_sends_once_when_the_relay_is_back() {
     let dir = tempfile::tempdir().unwrap();
     let port = { tokio::net::TcpListener::bind("127.0.0.1:0").await.unwrap().local_addr().unwrap().port() };
-    let h = handler_with(dir.path(), Compat::default(), FakeGit(Arc::new(AtomicUsize::new(0))), Some(email_cfg(port)));
+    let h = handler_with(dir.path(), Compat::parity(), FakeGit(Arc::new(AtomicUsize::new(0))), Some(email_cfg(port)));
     let body = with_address(&payload("en", "es-419"), "reader@example.org");
     let run = |attempt| RunInfo { task_id: "task-r".into(), attempt, max_attempts: 3 };
     let err = h.make(noop, &body, &run(1)).await.unwrap_err();
@@ -475,16 +475,16 @@ async fn a_failed_send_on_a_cache_hit_is_a_finding_and_a_later_success_clears_it
     let dead = { tokio::net::TcpListener::bind("127.0.0.1:0").await.unwrap().local_addr().unwrap().port() };
     let git = FakeGit(Arc::new(AtomicUsize::new(0)));
     // the document is made with no email asked for
-    let key = handler_with(dir.path(), Compat::default(), git.clone(), Some(email_cfg(port))).make(noop, &payload("en", "es-419"), &RunInfo::once("t0")).await.unwrap();
+    let key = handler_with(dir.path(), Compat::parity(), git.clone(), Some(email_cfg(port))).make(noop, &payload("en", "es-419"), &RunInfo::once("t0")).await.unwrap();
     let findings_path = Dirs::new(dir.path().join("out")).findings_path(&key);
     let codes = || -> Vec<String> { serde_json::from_slice::<Vec<Value>>(&std::fs::read(&findings_path).unwrap()).unwrap().iter().map(|f| f["code"].as_str().unwrap().to_string()).collect() };
     assert!(!codes().iter().any(|c| c.starts_with("email_")));
     // a request for the email, served from the cache, with a relay that is down: the document is delivered, the findings say the mail was not sent
-    let down = handler_with(dir.path(), Compat::default(), git.clone(), Some(email_cfg(dead)));
+    let down = handler_with(dir.path(), Compat::parity(), git.clone(), Some(email_cfg(dead)));
     assert_eq!(down.make(noop, &body, &RunInfo::once("t1")).await.unwrap(), key);
     assert_eq!(codes().iter().filter(|c| *c == "email_not_sent").count(), 1, "{:?}", codes());
     // and the next request, relay up: sent, and the stale finding is gone
-    let up = handler_with(dir.path(), Compat::default(), git, Some(email_cfg(port)));
+    let up = handler_with(dir.path(), Compat::parity(), git, Some(email_cfg(port)));
     up.make(noop, &body, &RunInfo::once("t2")).await.unwrap();
     assert_eq!(got.lock().unwrap().len(), 1);
     assert!(!codes().iter().any(|c| c.starts_with("email_")), "{:?}", codes());
@@ -494,7 +494,7 @@ async fn a_failed_send_on_a_cache_hit_is_a_finding_and_a_later_success_clears_it
 async fn no_address_no_email() {
     let dir = tempfile::tempdir().unwrap();
     let (port, got) = fake_smtp().await;
-    let h = handler_with(dir.path(), Compat::default(), FakeGit(Arc::new(AtomicUsize::new(0))), Some(email_cfg(port)));
+    let h = handler_with(dir.path(), Compat::parity(), FakeGit(Arc::new(AtomicUsize::new(0))), Some(email_cfg(port)));
     h.make(noop, &payload("en", "es-419"), &run()).await.unwrap();
     assert!(got.lock().unwrap().is_empty(), "a request with no address sends nothing");
 }

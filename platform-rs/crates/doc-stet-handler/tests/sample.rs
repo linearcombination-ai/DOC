@@ -88,7 +88,7 @@ fn the_g2_samples_are_written() {
     let dir = out_dir();
     let oracle = Oracle::load();
     let clock = oracle.doc("f3_en__es-419")["clock"].as_str().unwrap().to_string();
-    let compat = Compat::default();
+    let compat = Compat::parity();
     let mut summary: BTreeMap<String, Value> = BTreeMap::new();
 
     // 1 and 2: the real documents
@@ -117,8 +117,8 @@ fn the_g2_samples_are_written() {
         let l1 = support::pairs(&rec["book_lists"]["en"]);
         let table = read_stet(&support::bundled(lang)).expect("reads").value;
         let c = support::ctx(lang, "en", &l0, &l1, &en);
-        let off = read_source(&table, &c, &Compat::default().with_overrides("-bullet_styles").unwrap());
-        let on = read_source(&table, &c, &Compat::default());
+        let off = read_source(&table, &c, &Compat::parity().with_overrides("-bullet_styles").unwrap());
+        let on = read_source(&table, &c, &Compat::parity());
         let changed: Vec<usize> = (0..off.dtos.len()).filter(|i| off.dtos[*i].definition != on.dtos[*i].definition).collect();
         assert!(!changed.is_empty(), "{lang}: the flag changes some definitions");
         // the first three entries the flag changes, then the two before them, so the page shows both
@@ -129,7 +129,7 @@ fn the_g2_samples_are_written() {
         let mut typed_bullet_lines = (0usize, 0usize);
         for (flag, set) in [("off", &off), ("on", &on)] {
             let dtos: Vec<WordEntryDto> = pick.iter().map(|i| set.dtos[*i].clone()).collect();
-            let compat = if flag == "on" { Compat::default() } else { Compat::default().with_overrides("-bullet_styles").unwrap() };
+            let compat = if flag == "on" { Compat::parity() } else { Compat::parity().with_overrides("-bullet_styles").unwrap() };
             let (job, findings) = job_of(&req, &dtos, &[], &en_books, ty, &compat, &clock);
             // the OFF documents are for the counts only; the sample the captain opens is the default (ON)
             let docx = if flag == "on" { write(&dir, &format!("{lang}-bullets-on"), &job, json!({"bullet_styles": flag, "entries": pick.len(), "findings": findings, "verse_columns": "empty: no USFM for this language in the fixtures; the definitions are what the sample shows"}), &mut summary) } else { stet_docx(&job).unwrap() };
@@ -190,8 +190,8 @@ fn the_g2_samples_are_written() {
     }
     let (en_type, es_type) = used_types.expect("a bridge book with an English counterpart");
     let req = StetRequest { lang0_code: "en".into(), lang1_code: "es-419".into(), use_increased_line_spacing: false };
-    let (as_python_job, py_findings) = job_of(&req, &dtos, &source, &target, (&en_type, &es_type), &Compat::default().with_overrides("-bridge_aware_lookup").unwrap(), &clock);
-    let (job, findings) = job_of(&req, &dtos, &source, &target, (&en_type, &es_type), &Compat::default(), &clock);
+    let (as_python_job, py_findings) = job_of(&req, &dtos, &source, &target, (&en_type, &es_type), &Compat::parity().with_overrides("-bridge_aware_lookup").unwrap(), &clock);
+    let (job, findings) = job_of(&req, &dtos, &source, &target, (&en_type, &es_type), &Compat::parity(), &clock);
     let empty = |j: &StetDocJob| j.entries.iter().flat_map(|e| &e.entry.passage_entries).filter(|p| p.target_text.is_empty()).count();
     let (py_empty, now_empty) = (empty(&as_python_job), empty(&job));
     assert!(py_empty > now_empty, "the default prints text where Python printed none ({py_empty} -> {now_empty})");
@@ -214,11 +214,11 @@ fn the_g2_samples_are_written() {
         let l0 = support::pairs(&rec["book_lists"]["gu"]);
         let l1 = support::pairs(&rec["book_lists"]["en"]);
         let c = support::ctx("gu", "en", &l0, &l1, &en);
-        let set = read_source(&gu_table, &c, &Compat::default());
+        let set = read_source(&gu_table, &c, &Compat::parity());
         let dtos: Vec<WordEntryDto> = set.dtos.iter().take(12).cloned().collect();
         let req = StetRequest { lang0_code: "gu".to_string(), lang1_code: "en".to_string(), use_increased_line_spacing: false };
         let en_code = code_of(&en_books.first().expect("English books").resource_type_name);
-        let (job, findings) = job_of(&req, &dtos, &[], &en_books, (en_code.as_str(), en_code.as_str()), &Compat::default(), &clock);
+        let (job, findings) = job_of(&req, &dtos, &[], &en_books, (en_code.as_str(), en_code.as_str()), &Compat::parity(), &clock);
         let docx = write(&dir, "gu-script", &job, json!({"entries": dtos.len(), "findings": findings, "what": "the first 12 words of the real Gujarati file (Gujarati headings and definitions); the verse columns are empty (no Gujarati USFM in the fixtures)"}), &mut summary);
         let x = document_xml(&docx);
         assert!(x.contains(r#"w:cs="Nirmala UI" w:hint="cs"/>"#) && x.contains(r#"<w:lang w:bidi="gu-IN"/>"#), "the Gujarati runs name a face Word has");

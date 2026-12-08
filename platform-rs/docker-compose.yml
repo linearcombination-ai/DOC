@@ -31,11 +31,12 @@ x-core-env: &core-env
   DOC_PDF_ENGINE: ${DOC_PDF_ENGINE:-auto}
   # DOCX: always made in-process by the Rust writer in the worker. There is no Python service and no engine switch.
   # ROLLBACK = start the previous image tag (DOC_RS_TAG=<previous> docker compose up -d); nothing else to change.
-  # Passages (the api and the worker must agree: the api derives the document key from the flags): `as_built` (the default) or `fixed`, and single flags by a comma list (`-name` turns one off)
-  DOC_PASSAGES_MODE: ${DOC_PASSAGES_MODE:-as_built}
+  # Passages (the api and the worker must agree: the api derives the document key from the flags): unset or `fixed` is the product's set (the captain's call: no source text is
+  # dropped, reordered, glued together or inserted: all five text flags on); `as_built` is DOC's Python, for the comparison with it in CI. Single flags by a comma list (`-name` turns one off)
+  DOC_PASSAGES_MODE: ${DOC_PASSAGES_MODE:-fixed}
   DOC_PASSAGES_COMPAT: ${DOC_PASSAGES_COMPAT:-}
-  # STET: the worker reads the flags once. Unset is the default set (as built plus `bridge_aware_lookup`: a verse inside a bridge prints the bridge's text, and `bullet_styles`: the "...Bullet"
-  # paragraph styles of a definition are list items and a typed leading bullet is stripped; the captain's calls, rounds 8 and 9); `as_built` is Python exactly; `-bullet_styles` switches the bullets off
+  # STET: the worker reads the flags once. Unset is the product's set (the captain's call): the six text flags (`accumulate_verses`, `spaced_flat_text`, `headings_apart`, `tight_word_markup`,
+  # `tight_notes`, `lenient_verse_grammar`) plus `bridge_aware_lookup` and `bullet_styles` (rounds 8 and 9); the four layout flags stay as built. `as_built` is Python exactly (CI comparison only); `fixed` is every flag
   DOC_STET_MODE: ${DOC_STET_MODE:-}
   DOC_STET_COMPAT: ${DOC_STET_COMPAT:-}
   # TRANSLATION TEST ROUND (captain, 2026-12-04): `draft` lets the documents' words be the machine-drafted translations (catalog/draft/: nl, ne, es-419, fr, hi, id) so several
