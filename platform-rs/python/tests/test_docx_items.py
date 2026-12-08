@@ -86,7 +86,7 @@ def test_no_table_of_contents_anywhere_in_the_package(built: Path) -> None:
 def test_header_names_each_resource_only_from_its_own_title(built: Path) -> None:
     doc = docx_check.Docx.open(built)
     assert docx_check.headers(doc) == []
-    secs = [s for s in doc.sections() if "STYLEREF" in doc.parts["word/" + doc.rels[s.header_rid][1]].decode("utf-8")]
+    secs = [s for s in doc.sections() if doc.is_running_header(s.header_rid)]
     names = [doc.header_text(s.header_rid) for s in secs]
     # ceb: an introduction before any title (no resource named), then the five resources; en: the same five
     assert "Translation Notes" not in names[0] and "Unlocked Literal Bible" not in names[0]
@@ -106,7 +106,7 @@ def test_header_has_no_stale_resource_field(built: Path) -> None:
 def test_sections_after_the_first_are_continuous(built: Path) -> None:
     doc = docx_check.Docx.open(built)
     secs = doc.sections()
-    body = [s for s in secs if "STYLEREF" in doc.parts["word/" + doc.rels[s.header_rid][1]].decode("utf-8")]
+    body = [s for s in secs if doc.is_running_header(s.header_rid)]
     assert all(s.continuous for s in body[1:])
     assert not body[0].continuous  # the body starts on its own page, after the front matter
 
@@ -174,7 +174,7 @@ TITLE = '<h1 class="resource-title">{}</h1><p class="line-space"></p>'
 
 
 def _body_headers(doc: docx_check.Docx) -> list[list[str]]:
-    return [doc.header_fields(s.header_rid) for s in doc.sections() if "STYLEREF" in doc.parts["word/" + doc.rels[s.header_rid][1]].decode("utf-8")]
+    return [doc.header_fields(s.header_rid) for s in doc.sections() if doc.is_running_header(s.header_rid)]
 
 
 def test_plan_sections_merges_a_book_name_title_with_the_resource_title_after_it() -> None:
@@ -186,7 +186,7 @@ def test_plan_sections_merges_a_book_name_title_with_the_resource_title_after_it
 
 
 def test_the_first_body_page_header_names_the_resource_never_the_book(tmp_path: Path) -> None:
-    parts = [_p(TITLE.format("Lucas") + TITLE.format("Unlocked Literal Bible") + '<p class="ulb-text">a</p>'),
+    parts = [_p(TITLE.format("Lucas") + TITLE.format("Unlocked Literal Bible") + '<p class="ulb-chapter-num">1</p><p class="ulb-text">a</p>'),
              _p(TITLE.format("Hechos") + TITLE.format("Unlocked Literal Bible") + '<p class="ulb-text">b</p>'),
              _p(TITLE.format("Hechos") + TITLE.format("Translation Notes") + "<p>c</p>")]
     doc, _ = _doc_of(parts, tmp_path)

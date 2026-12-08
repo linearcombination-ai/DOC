@@ -28,7 +28,7 @@ def two_languages_named() -> list[dict[str, object]]:
 
 
 def body_headers(doc: docx_check.Docx) -> list[list[str]]:
-    return [doc.header_fields(s.header_rid) for s in doc.sections() if "STYLEREF" in doc.parts["word/" + doc.rels[s.header_rid][1]].decode("utf-8")]
+    return [doc.header_fields(s.header_rid) for s in doc.sections() if doc.is_running_header(s.header_rid)]
 
 
 def test_each_language_section_shows_its_own_languages_book_name(tmp_path: Path) -> None:

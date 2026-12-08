@@ -26,6 +26,8 @@ fn part<'a>(files: &'a [(String, String)], name: &str) -> &'a str {
     &files.iter().find(|f| f.0 == name).unwrap_or_else(|| panic!("no {name}")).1
 }
 
+/// [`BODY`] with a Bible chapter number: the running header has its chapter field only when the document has a chapter paragraph
+const BODY_WITH_CHAPTER: &[&str] = &[r#"<h1 class="resource-title">یادداشت‌ها</h1><p class="ulb-chapter-num">1</p><p class="ulb-text">سلام hello 12</p><p class="verse-notice">این زبان متن آیه ندارد.</p><h1 class="resource-title">Notes</h1>"#];
 const BODY: &[&str] = &[r#"<h1 class="resource-title">یادداشت‌ها</h1><p class="ulb-text">سلام hello 12</p><p class="verse-notice">این زبان متن آیه ندارد.</p><h1 class="resource-title">Notes</h1>"#];
 
 #[test]
@@ -181,8 +183,8 @@ fn the_half_space_of_persian_stays_inside_one_run_of_the_word_it_is_in() {
 fn a_right_to_left_document_has_the_book_at_the_right_of_the_header_and_the_logo_at_the_right_of_the_footer() {
     use doc_look::docx::tw;
     use doc_look::table::LOOK;
-    let ltr = build(None, &[], BODY, FA_TITLE, Some(FA_FOOTER));
-    let rtl = build(Some("fa"), &[], BODY, FA_TITLE, Some(FA_FOOTER));
+    let ltr = build(None, &[], BODY_WITH_CHAPTER, FA_TITLE, Some(FA_FOOTER));
+    let rtl = build(Some("fa"), &[], BODY_WITH_CHAPTER, FA_TITLE, Some(FA_FOOTER));
     // header3.xml is the running header of the first resource title: book, tab, resource, tab, chapter field (left to right); chapter field, tab, resource, tab, book (right to left)
     let (h_ltr, h_rtl) = (part(&ltr, "word/header3.xml"), part(&rtl, "word/header3.xml"));
     let pos = |h: &str, needle: &str| h.find(needle).unwrap_or_else(|| panic!("{needle} in {h}"));
