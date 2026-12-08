@@ -15,6 +15,7 @@ apply, each named, each with its reason, each counted (cells, not documents):
   (`bridge_text_under_each_member`, `bridge_aware_lookup`: Python leaves the cell empty);
 * `text-more-verses`: the Rust cell has text Python's lacks in a cell that is neither of the two above (STET `accumulate_verses`: Python prints only the last verse of a range;
   `lenient_verse_grammar`: Python leaves the cell empty for ` 5` or `05`); only in a run that allows it (STET);
+* `text-book-name-as-written`: a cell whose text is Python's but for the letters' case (and white space): a book name is shown as the source writes it, Python's normaliser lower-cases it (`Youê`, `youê`);
 * `text-row-planning`: a row with a cell that differs by one of the above is planned on its own text (`cantSplit`, `pageBreakBefore`): its row properties are Python's.
 
 A cell is explained by these or it is not: a cell with a difference that is not one of them (text the Rust side changed, a missing paragraph kind, a different cell count) stays
@@ -63,11 +64,16 @@ MORE_VERSES = TextAllowance(
     "the Rust cell has text Python's lacks: every verse of a STET range or list is printed (flag accumulate_verses; Python prints only the last) and a verse written ` 5` or `05` is found "
     "(flag lenient_verse_grammar; Python leaves the cell empty)",
 )
+BOOK_NAME = TextAllowance(
+    "text-book-name-as-written",
+    "a cell whose text is Python's once letter case and white space are set aside: a book name is shown exactly as the source writes it (captain, 2026-12-08, K5), where Python's normalisation "
+    "writes the first letter upper case and the rest lower case (`Youê` against `youê`, `1Peter` against `1 Peter`). Only the letters' case differs; a changed letter is never explained",
+)
 ROW_PLANNING = TextAllowance(
     "text-row-planning",
     "a row that has a cell differing by one of the allowances above is kept together or broken before a page on its own text: its `cantSplit` and `pageBreakBefore` are Python's",
 )
-TEXT_ALLOWANCES: tuple[TextAllowance, ...] = (WHITE_SPACE, HEADINGS, MIDDLE, BRIDGE, MORE_VERSES, ROW_PLANNING)
+TEXT_ALLOWANCES: tuple[TextAllowance, ...] = (WHITE_SPACE, HEADINGS, MIDDLE, BRIDGE, MORE_VERSES, BOOK_NAME, ROW_PLANNING)
 TEXT_ALLOWANCE_NAMES = frozenset(a.name for a in TEXT_ALLOWANCES)
 
 CROSS_CHAPTER = re.compile(r"\d+\s*:\s*\d+\s*[-–—]\s*\d+\s*:\s*\d+")
@@ -112,6 +118,8 @@ def explain(rust_text: str, python_text: str, reference_line: str, allow: frozen
     r, p = squash(rust_text), squash(python_text)
     if r == p:
         return [WHITE_SPACE.name] if WHITE_SPACE.name in allow else None
+    if r.casefold() == p.casefold() and BOOK_NAME.name in allow:
+        return [BOOK_NAME.name]
     names: set[str] = set()
     for tag, _i1, _i2, j1, j2 in difflib.SequenceMatcher(None, p, r, autojunk=False).get_opcodes():
         if tag == "equal":

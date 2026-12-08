@@ -84,6 +84,17 @@ def test_more_verses_is_a_stet_allowance_only(tmp_path: Path) -> None:
     assert diffs == [] and counts.cells[ta.MORE_VERSES.name] == 1
 
 
+def test_a_book_name_that_differs_only_in_letter_case_is_the_book_name_allowance(tmp_path: Path) -> None:
+    diffs, counts = check(tmp_path, [row(para("Ephésiens Youê 2:8"), para("Texte."))], [row(para("Ephésiens youê 2:8"), para("Texte."))], ta.TEXT_ALLOWANCE_NAMES)
+    assert diffs == [] and counts.cells[ta.BOOK_NAME.name] == 1
+    # a changed letter is not the case of a letter
+    diffs, counts = check(tmp_path, [row(para("Ephésiens Youa 2:8"), para("Texte."))], [row(para("Ephésiens youê 2:8"), para("Texte."))], ta.TEXT_ALLOWANCE_NAMES)
+    assert diffs and counts.differing == 0
+    # and not without the allowance
+    diffs, counts = check(tmp_path, [row(para("Ephésiens Youê 2:8"), para("Texte."))], [row(para("Ephésiens youê 2:8"), para("Texte."))], frozenset())
+    assert diffs and counts.differing == 0
+
+
 def test_changed_text_is_never_explained(tmp_path: Path) -> None:
     diffs, counts = check(tmp_path, [row(para("Jude 1:1"), para("The Rust words"))], [row(para("Jude 1:1"), para("Python's words"))], ta.TEXT_ALLOWANCE_NAMES)
     assert diffs and counts.differing == 0

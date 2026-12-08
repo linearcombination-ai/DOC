@@ -84,6 +84,11 @@ impl Compat {
             tight_notes: false,
         }
     }
+    /// Whether the text of DOC's Python is what this set produces (every text flag off: `as_built()`, `parity()`): the comparison with Python then also reads the book names its way.
+    #[cfg(feature = "python-parity")]
+    pub const fn python_text(&self) -> bool {
+        !(self.accumulate_verses || self.lenient_verse_grammar || self.headings_apart || self.spaced_flat_text || self.tight_word_markup || self.tight_notes)
+    }
     /// DOC's Python exactly: the comparison with it in CI and the tests (feature `python-parity`; a product build has no such set).
     #[cfg(feature = "python-parity")]
     pub const fn as_built() -> Compat {

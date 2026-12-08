@@ -111,7 +111,7 @@ fn the_book_name_normaliser_is_behind_the_feature() {
     assert!(pytext.contains("#[cfg(feature = \"python-parity\")]\npub fn maybe_localized_book_name("), "its Python entry point");
     let booklist = read_rel("crates/doc-lookup/src/booklist.rs");
     assert!(booklist.contains("    #[cfg(feature = \"python-parity\")]\n    Doc,"), "NameRule::Doc");
-    assert!(booklist.contains("&repo.resource_type, false, true);"), "the document path asks for the name as written");
+    assert!(booklist.contains("&repo.resource_type, python_names, !python_names);"), "the document path asks for the name as written, DOC's Python names only in a parity build");
     assert!(!booklist.contains("&repo.resource_type, true, true);"), "no normalised name in the document path");
     let stet = read_rel("crates/doc-stet-handler/src/lib.rs");
     assert!(stet.contains("#[cfg(feature = \"python-parity\")]\n        let rule = booklist::NameRule::Doc;"), "the STET handler reads DOC's rule only in a parity build");

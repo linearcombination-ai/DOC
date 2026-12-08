@@ -106,6 +106,17 @@ fn info_finding(code: &str, message: String, lang: Option<&str>) -> Value {
     json!({"code": code, "severity": "info", "message": message, "lang": lang})
 }
 
+/// DOC's Python names (its normaliser) for a book's name when the comparison with DOC's Python runs the Python text (`DOC_STET_MODE=as_built`, every text flag off); a product build
+/// shows the name as the source writes it.
+#[cfg(feature = "python-parity")]
+fn python_names(compat: &Compat) -> bool {
+    compat.python_text()
+}
+#[cfg(not(feature = "python-parity"))]
+fn python_names(_compat: &Compat) -> bool {
+    false
+}
+
 /// Read one wanted book of a repository into a [`LoadedBook`]: its USFM text, the name the language gives it and its verses. `None` (with a `usfm_not_found` finding) when the
 /// repository has no file for the book, or when the repository was not acquired.
 fn read_book(item: &(String, String, RepoRef), readers: &HashMap<String, Arc<dyn RepoReader>>, type_code: &str, compat: &Compat, findings: &mut Vec<Value>) -> Result<Option<LoadedBook>, JobError> {
@@ -127,7 +138,7 @@ fn read_book(item: &(String, String, RepoRef), readers: &HashMap<String, Arc<dyn
     let text = doc_lookup::pytext::remove_xml_incompatible_chars(&text);
     let text = doc_canon::chapter_labels::remove_chapter_labels(&text);
     // the name the language gives the book (DOC's usfm_book_content): its markers, the manifest, front/title.txt, else the English name
-    let (national, name_findings) = booklist::usfm_book_name(&ws, repo, lang, book, &text);
+    let (national, name_findings) = booklist::usfm_book_name(&ws, repo, lang, book, &text, python_names(compat));
     findings.extend(name_findings.iter().map(|f| serde_json::to_value(f).unwrap_or(Value::Null)));
     let national_book_name = if national.is_empty() { booklist::english_name(book).unwrap_or(book).to_string() } else { national };
     let text = doc_verse::source::for_compat(&text, &compat.verse()).into_owned();

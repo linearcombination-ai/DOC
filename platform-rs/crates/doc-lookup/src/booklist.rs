@@ -215,9 +215,9 @@ fn title_file_name(ws: &Workspace, dir: &str, mode: Mode, repo: &str, findings: 
 /// The name DOC shows for a USFM book in a document (`get_localized_book_name` then `maybe_correct_book_name`, `parsing.py:591`): the
 /// book's own markers (`source` is its USFM, stitched for a Writer repository), else the repository's manifest, else `front/title.txt` of a
 /// repository whose name has more than two parts. Empty when none gives a name; the caller then uses the English name of the book code.
-/// The name is as the source writes it (captain, 2026-12-08, K5): DOC's normalisation, which made `IMAMAT` into `1 Mamat`, is not applied; what could not be read comes back as findings.
-pub fn usfm_book_name(ws: &Workspace, repo: &RepoRef, lang: &str, book: &str, source: &str) -> (String, Vec<Finding>) {
-    let (name, mut findings, choice) = usfm_book_name_choice(ws, repo, lang, book, source);
+/// The name is as the source writes it (captain, 2026-12-08, K5): DOC's normalisation, which made `IMAMAT` into `1 Mamat`, is not applied (unless `python_names`, which only a Python-parity build honours); what could not be read comes back as findings.
+pub fn usfm_book_name(ws: &Workspace, repo: &RepoRef, lang: &str, book: &str, source: &str, python_names: bool) -> (String, Vec<Finding>) {
+    let (name, mut findings, choice) = usfm_book_name_choice(ws, repo, lang, book, source, python_names);
     if let Some(c) = choice {
         findings.push(toc_finding(lang, &repo.url, book, &c, &name));
     }
@@ -234,9 +234,15 @@ pub fn toc_finding(lang: &str, repo: &str, book: &str, c: &TocChoice, shown: &st
 
 /// [`usfm_book_name`] with the capital-case rule's choice (`\h` all capitals, `\toc1`/`\toc2` the same word in capital case) apart, for a caller that writes its own record of it.
 /// The findings returned here are the ones about reading the name; the capital-case finding is the caller's.
-pub fn usfm_book_name_choice(ws: &Workspace, repo: &RepoRef, lang: &str, book: &str, source: &str) -> (String, Vec<Finding>, Option<TocChoice>) {
+pub fn usfm_book_name_choice(ws: &Workspace, repo: &RepoRef, lang: &str, book: &str, source: &str, python_names: bool) -> (String, Vec<Finding>, Option<TocChoice>) {
     let mut findings = Vec::new();
-    let found = book_name_choice(&usfm_frontmatter(source), lang, &repo.resource_type, false, true);
+    // `python_names`: DOC's Python names (its normaliser, no capital-case rule) for the comparison of a parity build with Python; a product build has no such names
+    #[cfg(not(feature = "python-parity"))]
+    let python_names = {
+        let _ = python_names;
+        false
+    };
+    let found = book_name_choice(&usfm_frontmatter(source), lang, &repo.resource_type, python_names, !python_names);
     let mut name = found.name;
     let mut from_toc = found.from_toc;
     if name.is_empty() {
@@ -611,7 +617,7 @@ mod tests {
 
     fn usfm_name(lang: &str, source: &str) -> String {
         let (refs, ws) = setup(vec![("https://h/o/id_ayt", "ulb", MemRepo::new())], lang, Mode::Fixed);
-        usfm_book_name(&ws, &refs[0], lang, "gen", source).0
+        usfm_book_name(&ws, &refs[0], lang, "gen", source, false).0
     }
 
     /// Book names appear in a document exactly as the source writes them (captain, 2026-12-08, K5): DOC's normaliser turned the all-capitals `IMAMAT` into `1 Mamat`,
@@ -632,7 +638,7 @@ mod tests {
             let (refs, ws) = setup(vec![("https://h/o/xx_ulb", "ulb", repo)], "xx", Mode::Fixed);
             let list = book_codes_for_lang("xx", &refs, &ws, false, Mode::Fixed, &NoNames, NameRule::Written).unwrap();
             assert_eq!(list.value, vec![BookEntry("gen".into(), written.into())]);
-            assert_eq!(usfm_book_name(&ws, &refs[0], "xx", "gen", &usfm).0, written);
+            assert_eq!(usfm_book_name(&ws, &refs[0], "xx", "gen", &usfm, false).0, written);
         }
     }
 
