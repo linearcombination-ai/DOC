@@ -82,6 +82,24 @@ describe('reading the file', () => {
     expect(list[4].resource).toBe('tn')
   })
 
+  it("reads the document's English-name fallback as a warning about the requester's document, with its language and book, in the words of the page", () => {
+    const [f] = parseFindings([
+      {
+        code: 'name_fell_back_to_english',
+        severity: 'warning',
+        lang: 'id',
+        book: 'luk',
+        message: 'No name for this book in this language was found, so the English name is used.'
+      }
+    ])
+    expect(f).toMatchObject({ code: 'name_fell_back_to_english', severity: 'warning', lang: 'id', book: 'luk' })
+    expect(FINDING_MESSAGES.name_fell_back_to_english.group).toBe('document')
+    // plain words, no internal terms, and not "never"
+    const shown = [FINDING_MESSAGES.name_fell_back_to_english.title, FINDING_MESSAGES.name_fell_back_to_english.explain].map((id) => english[id]).join(' ')
+    expect(shown).not.toMatch(/kitchen|book list|never/i)
+    expect(shown).toMatch(/English name is used/)
+  })
+
   it('yields nothing for what is not the file: not a list, entries that are not objects or have no code', () => {
     for (const bad of [null, undefined, 3, 'text', {}, { code: 'x' }, true])
       expect(parseFindings(bad)).toEqual([])
@@ -293,7 +311,9 @@ describe('the plain-language messages of the codes', () => {
       'html_no_verses',
       'pdf_engine_fallback',
       'email_in_doubt',
-      'email_not_sent'
+      'email_not_sent',
+      // a language other than English whose book name is the English one: no resource of the language names the book and the shared names list has none
+      'name_fell_back_to_english'
     ]
     for (const code of pipeline) expect(FINDING_MESSAGES[code], code).toBeDefined()
     // the resource-level codes of doc-contract that the /findings routes carry (a later page shows them)

@@ -407,6 +407,8 @@ pub fn parse(p: &Prepared, infos: &[RepoInfo], readers_by_segment: &HashMap<Stri
     // findings about the source text are reported once per (language, resource type, book), however many requests read the same book
     let mut source_seen: HashSet<(String, String, String)> = HashSet::new();
     let mut name_seen: HashSet<(String, String, String)> = HashSet::new();
+    // the USFM books (language, book code) whose repository gave no name: entered with the English one, kitchen may name them
+    let mut usfm_unnamed: HashSet<(String, String)> = HashSet::new();
     for repo in infos {
         let req = &p.valid.resources[repo.index];
         let book = req.book.as_str();
@@ -489,6 +491,9 @@ pub fn parse(p: &Prepared, infos: &[RepoInfo], readers_by_segment: &HashMap<Stri
                     findings.push(v);
                 }
             }
+            if localized.is_empty() {
+                usfm_unnamed.insert((req.lang_code.clone(), book.to_lowercase()));
+            }
             let national = if localized.is_empty() { req.book.english_name().to_string() } else { localized };
             usfm_names.push((req.lang_code.clone(), book.to_lowercase(), national.clone()));
             let mut book_json = json!({
@@ -532,7 +537,7 @@ pub fn parse(p: &Prepared, infos: &[RepoInfo], readers_by_segment: &HashMap<Stri
     // The language's own names, read before the books: the verse headings of the notes and questions use the same names the running header and the
     // title page show (the language's own scripture, else kitchen's name for it; English when neither has one). Headings only: the notes' own
     // text and links are as the resource wrote them.
-    let book_names = header_book_names(&p.valid.resources, usfm_names, &doc_canon::KitchenCanon::new());
+    let (book_names, name_fell_back) = header_book_names_with(&p.valid.resources, usfm_names, &usfm_unnamed, &doc_canon::KitchenCanon::new());
     let heading_names = heading_names_for(&dtos, &book_names);
     let own_names = own_names_for(&dtos, &book_names, &doc_canon::KitchenCanon::new());
     let settings = ReaderSettings {
@@ -545,6 +550,8 @@ pub fn parse(p: &Prepared, infos: &[RepoInfo], readers_by_segment: &HashMap<Stri
     };
     let rb = readers::read_books(&dtos, &reqs, &tree, &settings).map_err(|e| JobError::permanent("resource_unreadable", format!("{e:?}")))?;
     findings.extend(english_book_name_findings(&rb.english_refs));
+    // a language other than English whose book name is the English one because nothing names it: one warning per language and book (captain, 2026-12-08)
+    findings.extend(name_fallback_findings(&name_fell_back));
     findings.extend(rb.xref_dead.iter().map(|f| serde_json::to_value(f).unwrap_or(Value::Null)));
     let titles: Vec<TitleDto> = infos
         .iter()
@@ -637,7 +644,21 @@ pub fn english_book_name_findings(found: &[readers::EnglishRefs]) -> Vec<Value> 
 /// that language: the source `/book_codes_for_lang` uses for a book no resource of the language names. English only when the language is English
 /// or kitchen has nothing for it (the part is then named by `attach_book_names` from the English table). A name taken from kitchen is logged at debug level, not raised as a finding.
 fn header_book_names(resources: &[doc_request::request::ResourceRequest], usfm_names: Vec<(String, String, String)>, names: &dyn doc_model::names::NameProvider) -> Vec<(String, String, String)> {
+    header_book_names_with(resources, usfm_names, &HashSet::new(), names).0
+}
+
+/// [`header_book_names`] and, besides, the (language, book code) pairs of a language other than English whose name was taken from the English table because
+/// nothing named the book: no resource of the language in the request (`usfm_unnamed` lists the USFM books whose repository gave no name) and no name in the shared
+/// names list. Each pair once, however many resources of the language ask for the book: the document raises one `name_fell_back_to_english` finding for it
+/// ([`name_fallback_findings`]). The name chosen is the one [`header_book_names`] always chose.
+fn header_book_names_with(
+    resources: &[doc_request::request::ResourceRequest],
+    usfm_names: Vec<(String, String, String)>,
+    usfm_unnamed: &HashSet<(String, String)>,
+    names: &dyn doc_model::names::NameProvider,
+) -> (Vec<(String, String, String)>, Vec<(String, String)>) {
     let mut out = usfm_names;
+    let mut fell_back: Vec<(String, String)> = Vec::new();
     for r in resources {
         let code = r.book.as_str().to_lowercase();
         let english = r.lang_code == "en" || r.lang_code.starts_with("en-");
@@ -653,14 +674,35 @@ fn header_book_names(resources: &[doc_request::request::ResourceRequest], usfm_n
                 tracing::debug!(lang = %r.lang_code, book = %code, name = %n.text, locale = ?n.locale, "book name taken from the shared names list: no resource of the language in this request names the book");
                 n.text
             }
-            _ => r.book.english_name().to_string(),
+            _ => {
+                // the English name of a language that is not English, with nothing of the language to name the book: a USFM name that merely equals the English one
+                // (`name_looks_english`, the language writes it so) is the language's own, not a fallback
+                let unnamed = known.is_none() || usfm_unnamed.contains(&(r.lang_code.clone(), code.clone()));
+                let pair = (r.lang_code.clone(), code.clone());
+                if !english && unnamed && !fell_back.contains(&pair) {
+                    fell_back.push(pair);
+                }
+                r.book.english_name().to_string()
+            }
         };
         match known {
             Some(i) => out[i].2 = name,
             None => out.push((r.lang_code.clone(), code, name)),
         }
     }
-    out
+    (out, fell_back)
+}
+
+/// The warning `name_fell_back_to_english` for each (language, book) of [`header_book_names_with`]: the header and the title show the English name of the book. The text is
+/// plain; the web panel shows its own message for the code (`doc_finding_name_english_*`).
+fn name_fallback_findings(fell_back: &[(String, String)]) -> Vec<Value> {
+    fell_back
+        .iter()
+        .map(|(lang, book)| {
+            let message = "No name for this book in this language was found, so the English name is used.";
+            json!({"code": "name_fell_back_to_english", "severity": "warning", "lang": lang, "book": book, "message": message, "detail": message})
+        })
+        .collect()
 }
 
 /// Replaces the `lang` and `book` the interleaver tagged each part with by `book_name`, the book's name in that part's language: the name the
@@ -1319,6 +1361,46 @@ mod header_name_tests {
         let usfm = vec![("ceb".to_string(), "luk".to_string(), "Luke".to_string())];
         let names = header_book_names(&[req("ceb", "ulb", ResourceKind::Usfm, "luk")], usfm, &Fake);
         assert_eq!(names, vec![("ceb".to_string(), "luk".to_string(), "Lucas".to_string())]);
+    }
+
+    /// A language other than English whose book name is the English one because nothing names it raises one finding per language and book; a name from the language's scripture,
+    /// from the shared names list, or an English request raises none (captain, 2026-12-08). The name chosen is the same in every case.
+    #[test]
+    fn the_english_name_fallback_is_reported_once_per_language_and_book() {
+        let none = HashSet::new();
+        // a language with no names anywhere and two resources that do not name the book: one pair, the English name
+        let res = [req("zzz", "tn", ResourceKind::Tn, "luk"), req("zzz", "tq", ResourceKind::Tq, "luk"), req("zzz", "tw", ResourceKind::Tw, "luk")];
+        let (names, fell) = header_book_names_with(&res, Vec::new(), &none, &Fake);
+        assert_eq!(names, vec![("zzz".to_string(), "luk".to_string(), "Luke".to_string())]);
+        assert_eq!(fell, vec![("zzz".to_string(), "luk".to_string())]);
+        let f = name_fallback_findings(&fell);
+        assert_eq!(f.len(), 1);
+        assert_eq!((f[0]["code"].as_str(), f[0]["severity"].as_str(), f[0]["lang"].as_str(), f[0]["book"].as_str()), (Some("name_fell_back_to_english"), Some("warning"), Some("zzz"), Some("luk")));
+        // kitchen has the name: none; English: none; a second language and a second book are their own pairs
+        let (_, fell) = header_book_names_with(&[req("ceb", "tn", ResourceKind::Tn, "luk"), req("en", "tn", ResourceKind::Tn, "luk"), req("en-US", "tn", ResourceKind::Tn, "luk")], Vec::new(), &none, &Fake);
+        assert!(fell.is_empty(), "{fell:?}");
+        let (_, fell) = header_book_names_with(&[req("zzz", "tn", ResourceKind::Tn, "luk"), req("yyy", "tn", ResourceKind::Tn, "luk"), req("zzz", "tn", ResourceKind::Tn, "jhn")], Vec::new(), &none, &Fake);
+        assert_eq!(fell.len(), 3);
+    }
+
+    #[test]
+    fn the_english_name_fallback_is_not_reported_when_the_language_names_the_book() {
+        let none = HashSet::new();
+        // the language's USFM named it (the notes of the same language beside it do not matter)
+        let usfm = vec![("zzz".to_string(), "luk".to_string(), "Lukas".to_string())];
+        let (names, fell) = header_book_names_with(&[req("zzz", "ulb", ResourceKind::Usfm, "luk"), req("zzz", "tn", ResourceKind::Tn, "luk")], usfm, &none, &Fake);
+        assert_eq!(names, vec![("zzz".to_string(), "luk".to_string(), "Lukas".to_string())]);
+        assert!(fell.is_empty());
+        // a USFM whose name is the English one because the language writes it so: its own, not a fallback
+        let usfm = vec![("zzz".to_string(), "luk".to_string(), "Luke".to_string())];
+        let (_, fell) = header_book_names_with(&[req("zzz", "ulb", ResourceKind::Usfm, "luk")], usfm, &none, &Fake);
+        assert!(fell.is_empty());
+        // a USFM whose repository gave no name (entered English): kitchen names it (none), nothing names it (reported)
+        let unnamed: HashSet<(String, String)> = [("zzz".to_string(), "luk".to_string()), ("ceb".to_string(), "luk".to_string())].into_iter().collect();
+        let usfm = vec![("zzz".to_string(), "luk".to_string(), "Luke".to_string()), ("ceb".to_string(), "luk".to_string(), "Luke".to_string())];
+        let (names, fell) = header_book_names_with(&[req("zzz", "ulb", ResourceKind::Usfm, "luk"), req("ceb", "ulb", ResourceKind::Usfm, "luk")], usfm, &unnamed, &Fake);
+        assert_eq!(fell, vec![("zzz".to_string(), "luk".to_string())]);
+        assert!(names.contains(&("ceb".to_string(), "luk".to_string(), "Lucas".to_string())));
     }
 
     /// The title page of a request with no scripture names the book as the header does; English and an unknown language stay English.
