@@ -419,6 +419,19 @@ fn main() -> std::process::ExitCode {
         };
     }
     if args.get(1).map(String::as_str) == Some("check-config") {
+        // the two apps' flag sets are resolved at start (`run`); the check reads them too, so a setting a product build refuses (`as_built`, a `-flag`) is found here, not at the first start
+        let mut bad = false;
+        if let Err(e) = doc_passages::Compat::from_env() {
+            eprintln!("DOC_PASSAGES_MODE / DOC_PASSAGES_COMPAT: {e}");
+            bad = true;
+        }
+        if let Err(e) = doc_stet::Compat::from_env() {
+            eprintln!("DOC_STET_MODE / DOC_STET_COMPAT: {e}");
+            bad = true;
+        }
+        if bad {
+            return std::process::ExitCode::from(2);
+        }
         println!("configuration ok: {}", summary(&cfg, &config));
         return std::process::ExitCode::SUCCESS;
     }

@@ -512,7 +512,7 @@ jobs:
   # The PARITY images: the same core.Dockerfile, built with the Cargo feature that compiles DOC's Python behaviour (`as_built`, DOC's book-name rule, the X-Doc-Mode header), tagged
   # `:parity`. Only the comparison with DOC's Python uses them (passages-lc, stet-lc, and the step of e2e-ui-passages that pins DOC's book-name rule, through
   # docker-compose.python-parity.yml). Every other job, and every product image, uses the images of the `build` job, which have no such code (captain, 2026-12-08; the guard
-  # test crates/doc-jobs/tests/no_python_parity.rs names the jobs that may use these). The artifacts are `parityimage-*`, so the product jobs' `image-*` download never loads them.
+  # test crates/doc-jobs/tests/no_python_parity.rs names the jobs that may use these). The artifacts are `parityimage-*` with tar files named `parity-*.tar` (a download that merges both kinds must not overwrite `core.tar`), so the product jobs' `image-*` download never loads them.
   # ---------------------------------------------------------------------------------------------------------------------------------------------
   build-parity:
     name: Build ${{ matrix.name }} parity image (the comparison with DOC's Python only)
@@ -540,13 +540,13 @@ jobs:
           tags: ${{ matrix.tag }}
           target: ${{ matrix.target }}
           build-args: CARGO_FEATURES=python-parity
-          outputs: type=docker,dest=${{ runner.temp }}/${{ matrix.name }}.tar
+          outputs: type=docker,dest=${{ runner.temp }}/parity-${{ matrix.name }}.tar
           cache-from: type=gha,scope=rs-parity-${{ matrix.name }}
           cache-to: type=gha,scope=rs-parity-${{ matrix.name }},mode=max
       - uses: actions/upload-artifact@v4
         with:
           name: parityimage-${{ matrix.name }}
-          path: ${{ runner.temp }}/${{ matrix.name }}.tar
+          path: ${{ runner.temp }}/parity-${{ matrix.name }}.tar
           retention-days: 1
           compression-level: 1
 
@@ -608,7 +608,7 @@ jobs:
           echo "answered in mode: $mode (the request asked for as_built)"
           [ "$mode" = fixed ] || { echo "a product image must answer in fixed mode whatever the header says"; exit 1; }
           for setting in DOC_SHELL_MODE=as_built DOC_PASSAGES_MODE=as_built DOC_STET_MODE=as_built DOC_BOOK_NAME_RULE=doc; do
-            code=0; out=$(docker run --rm -e "$setting" doc-rs/core:local check-config 2>&1) || code=$?
+            code=0; out=$(docker run --rm -e DATA_API_URL=http://localhost:1/none -e "$setting" doc-rs/core:local check-config 2>&1) || code=$?
             echo "$setting -> exit $code"; echo "$out" | head -5
             [ "$code" -ne 0 ] || { echo "the product image accepted $setting"; exit 1; }
             echo "$out" | grep -q "${setting%%=*}" || { echo "the refusal does not name ${setting%%=*}"; exit 1; }
