@@ -1,0 +1,65 @@
+{
+ "book": "Jude",
+ "title1": "One",
+ "title2": "Two",
+ "year": 2026,
+ "parts": [
+  {
+   "content": "<h1 class=\"resource-title\">Translation Notes</h1>"
+  },
+  {
+   "content": "<h2>Introduction to Jude</h2>\n<h3>Part 1: General Introduction</h3>\n<h4>Outline of the Book of Jude</h4>\n<ol>\n<li class=\"num-2\">Introduction</li>\n<li class=\"num-2\">Warning against false teachers</li>\n<li class=\"num-2\">Old Testament examples</li>\n<li class=\"num-2\">Proper response</li>\n<li class=\"num-2\">Praises to God</li>\n</ol>\n<h4>Who wrote the Book of Jude?</h4>\n<p class=\"indented\">The author identified himself as Jude the brother of James. Both Jude and James were half-brothers of Jesus. It is unknown whether this letter was intended for a specific church.</p>\n<h4>What is the Book of Jude about?</h4>\n<p class=\"indented\">Jude wrote this letter to warn believers against false teachers. Jude often referred to the Old Testament. This may suggest that Jude was writing to a Jewish Christian audience. This letter and 2 Peter have similar content. They both speak about angels, Sodom and Gomorrah, and false teachers.</p>\n<h4>How should the title of this book be translated?</h4>\n<p class=\"indented\">Translators may choose to call this book by its traditional title, &quot;Jude.&quot; Or they may choose a clearer title, such as &quot;The Letter from Jude&quot; or &quot;The Letter Jude Wrote.&quot;</p>\n<h3>Part 2: Important Religious and Cultural Concepts</h3>\n<h4>Who were the people Jude spoke against?</h4>\n<p class=\"indented\">It is possible that the people Jude spoke against were those who would become known as Gnostics. These teachers distorted the teachings of scripture for their own gain. They lived in immoral ways and taught others to do the same.</p>\n"
+  },
+  {
+   "content": "<p class=\"line-space\"></p>"
+  },
+  {
+   "content": "<h1 class=\"resource-title\">Jude 1:1</h1>"
+  },
+  {
+   "content": "<p class=\"line-space\"></p>"
+  },
+  {
+   "content": "<h1 class=\"resource-title\">Unlocked Literal Bible</h1>"
+  },
+  {
+   "content": "<span class=\"verse\"><span class=\"verse\">\nJude, a servant of Jesus Christ and brother of James, to those who are called, beloved in God the Father, and kept for Jesus Christ:\n</span></span>"
+  },
+  {
+   "content": "<p class=\"line-space\"></p>"
+  },
+  {
+   "content": "<h1 class=\"resource-title\">Translation Notes</h1>"
+  },
+  {
+   "content": "<h4 id=\"en-065-ch-001-v-001\">Jude 1:1</h4>\n<h5>General Information:</h5>\n<p>Jude identifies himself as the writer of this letter and greets his readers. He was probably the half-brother of Jesus. There are two other Judes mentioned in the New Testament. The word &quot;you&quot; in this letter refers to the Christians to whom Jude was writing and is always plural.</p>\n<h5>Jude, a servant of</h5>\n<p>Jude is the brother of James. Alternate translation: &quot;I am Jude, a servant of&quot;</p>\n<h5>brother of James</h5>\n<p>James and Jude were half brothers of Jesus.</p>\n"
+  },
+  {
+   "content": "<span class=\"verse\"><span class=\"verse\">\n   Leading and trailing white space is not in the paragraph.   \n</span></span>"
+  },
+  {
+   "content": "<span class=\"verse\"><span class=\"verse\">\n   </span></span>"
+  },
+  {
+   "content": "<span class=\"verse\">First</span><span class=\"verse\"> and second span of one part, one paragraph, a tab\there &amp; an entity.</span>"
+  },
+  {
+   "content": "<p class=\"ulb-text\">A block</p>text after a block<p class=\"ulb-text\">another block</p>"
+  },
+  {
+   "content": "<span class=\"verse\"><span class=\"verse\">Next part, a paragraph of its own.</span></span>"
+  },
+  {
+   "content": "<span class=\"verse\"><sup class=\"vn\">3</sup>A verse number then text, and <a href=\"https://example.org/x\">a link</a>, then more.</span>"
+  },
+  {
+   "content": "<span class=\"verse\" id=\"bare-id\">A bare span with an id.</span><p class=\"ulb-text\"><a href=\"#bare-id\">goes to it</a></p>"
+  },
+  {
+   "content": "<div>text in a div that is not a block tag</div>"
+  },
+  {
+   "content": "<span class=\"verse\">Text at the end of the part, no tag after it"
+  }
+ ]
+}

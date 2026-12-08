@@ -83,6 +83,8 @@ fn py_repr(s: &str) -> String {
 pub struct Body {
     xml: Vec<String>,
     cur: Option<(String, String)>,
+    /// the open paragraph is the one that text outside any block opened (`open_implicit`), not one a block tag opened
+    implicit: bool,
     runs: Vec<String>,
     sup: bool,
     list_num_id: i64,
@@ -155,6 +157,45 @@ impl Body {
                 Tok::Data(text) => self.data(&text),
             }
         }
+        // a part is one `add_html_to_document` call of DOC's Python: the paragraph that text outside a block opened does not run on into the next part
+        self.close_implicit();
+    }
+
+    /// Text outside any block (the verse layouts' `<span class="verse"><span class="verse">text</span></span>` is a part of its own) opens a Normal paragraph, as html4docx
+    /// does (`add_paragraph` when text arrives and no paragraph is open); it takes the ids waiting for the next block, as a block would.
+    fn open_implicit(&mut self) {
+        self.cur = Some(("p".to_string(), String::new()));
+        self.implicit = true;
+        self.runs.clear();
+        self.cur_text.clear();
+        self.cur_ids = std::mem::take(&mut self.pending_ids);
+    }
+
+    /// Ends the paragraph that text outside a block opened: html4docx writes it stripped, so the white space the part has around the text is not in the paragraph.
+    fn close_implicit(&mut self) {
+        if !self.implicit {
+            return;
+        }
+        self.implicit = false;
+        const END: &str = "</w:t></w:r>";
+        while let Some(last) = self.runs.last_mut() {
+            let Some(body) = last.strip_suffix(END) else { break };
+            let Some(at) = body.rfind('>') else { break };
+            let text = &body[at + 1..];
+            let kept = text.trim_end_matches(doc_look::is_py_space);
+            if kept.len() == text.len() {
+                break;
+            }
+            if kept.is_empty() {
+                self.runs.pop();
+                continue;
+            }
+            *last = format!("{}{kept}{END}", &body[..=at]);
+            break;
+        }
+        self.end_link();
+        self.emit();
+        self.cur = None;
     }
 
     fn note_id(&mut self, value: &str) {
@@ -175,6 +216,7 @@ impl Body {
                 self.next_num_id += 1;
             }
         } else if BLOCKS.contains(&tag) {
+            self.close_implicit();
             let first = cls.split(doc_look::is_py_space).find(|w| !w.is_empty()).unwrap_or("");
             self.cur = Some((tag.to_string(), first.to_string()));
             self.runs.clear();
@@ -260,7 +302,10 @@ impl Body {
 
     fn data(&mut self, data: &str) {
         if self.cur.is_none() {
-            return;
+            if py_strip(data).is_empty() {
+                return;
+            }
+            self.open_implicit();
         }
         for (i, piece) in data.split('\t').enumerate() {
             if i > 0 {
@@ -269,9 +314,12 @@ impl Body {
             if piece.is_empty() {
                 continue;
             }
-            let text = piece.replace('\n', " ");
+            let mut text = piece.replace('\n', " ");
             if py_strip(&text).is_empty() && self.runs.is_empty() {
                 continue;
+            }
+            if self.implicit && self.runs.is_empty() {
+                text = text.trim_start_matches(doc_look::is_py_space).to_string();
             }
             let style = if self.sup {
                 r#"<w:rStyle w:val="VerseNumber"/>"#

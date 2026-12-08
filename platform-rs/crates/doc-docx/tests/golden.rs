@@ -144,6 +144,13 @@ fn matthew_other_assembly_order() {
     check("matthew-blo")
 }
 
+/// The verse layouts' parts: a verse is `<span class="verse"><span class="verse">text</span></span>` with no block around it. Text outside any block is a Normal paragraph (as html4docx
+/// writes it), stripped, one per part; the Python generator makes the same bytes.
+#[test]
+fn text_outside_a_block_is_a_paragraph_as_in_the_verse_layouts() {
+    check("verse-layout")
+}
+
 #[test]
 fn edge_cases() {
     check("edge")

@@ -279,3 +279,23 @@ def test_a_cross_reference_link_has_no_character_style_and_a_plain_link_keeps_it
     links = {docx_check.text_of(h): ET.tostring(h, encoding="unicode") for h in doc.body().iter(f"{W}hyperlink") if h.get(f"{W}anchor")}
     assert "PlainHyperlinkChar0" not in links["Jude 1:4"] and "PlainHyperlinkChar0" in links["again"]
     assert "Jude 1:99" in xml and "Jude 1:99" not in links
+
+
+def test_text_outside_a_block_is_a_normal_paragraph_stripped_and_one_per_part(tmp_path: Path) -> None:
+    """The verse layouts give each verse as a part `<span class="verse"><span class="verse">text</span></span>` with no block around it; the writer must not drop it
+    (html4docx opens a Normal paragraph for it, so does this generator, and the Rust writer is compared with it)."""
+    verse = '<span class="verse"><span class="verse">\n  Jude, a servant of Jesus Christ &amp; brother of James:  \n</span></span>'
+    parts: list[dict[str, object]] = [
+        {"content": '<h1 class="resource-title">Jude 1:1</h1>'},
+        {"content": verse},
+        {"content": '<span class="verse">\n \n</span>'},
+        {"content": '<span class="verse">Second.</span>'},
+        {"content": '<span class="verse">No tag after this'},
+    ]
+    data, _ = gen_docx.build(parts, "Jude", "One", "Two", YEAR)
+    path = tmp_path / "bare.docx"
+    path.write_bytes(data)
+    doc = docx_check.Docx.open(path)
+    rows = [(doc.style_of(p), "".join(t.text or "" for t in p.iter(f"{W}t"))) for p in doc.paragraphs()]
+    tail = [r for r in rows if r[0] in ("Heading1", "Normal") and r[1].strip()][-4:]
+    assert tail == [("Heading1", "Jude 1:1"), ("Normal", "Jude, a servant of Jesus Christ & brother of James:"), ("Normal", "Second."), ("Normal", "No tag after this")]

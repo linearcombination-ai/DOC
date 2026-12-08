@@ -70,6 +70,7 @@ class Body(HTMLParser):
         super().__init__(convert_charrefs=True)
         self.xml: list[str] = []
         self.cur: tuple[str, str] | None = None
+        self.implicit = False  # the open paragraph is the one that text outside any block opened (`_open_implicit`), not one a block tag opened
         self.runs: list[str] = []
         self.sup = False
         self.list_num_id = 0
@@ -109,6 +110,7 @@ class Body(HTMLParser):
                 self.nums.append(self.list_num_id)
                 self.next_num_id += 1
         elif tag in BLOCKS:
+            self.end_implicit()
             self.cur = (tag, cls.split()[0] if cls else "")
             self.runs = []
             self.cur_text = []
@@ -171,9 +173,47 @@ class Body(HTMLParser):
             open_tag = f'<w:hyperlink r:id="{target}" w:history="1">'
         self.runs[start:] = [open_tag + "".join(inner) + "</w:hyperlink>"]
 
+    def _open_implicit(self) -> None:
+        """Text outside any block (the verse layouts' `<span class="verse"><span class="verse">text</span></span>` is a part of its own) opens a Normal paragraph, as
+        html4docx does (`add_paragraph` when text arrives and no paragraph is open); it takes the ids waiting for the next block, as a block would."""
+        self.cur = ("p", "")
+        self.implicit = True
+        self.runs = []
+        self.cur_text = []
+        self.cur_ids, self.pending_ids = self.pending_ids, []
+
+    def end_part(self) -> None:
+        """Call after feeding each part (a part is one `add_html_to_document` call of DOC's Python): text at the end of the part that the parser still holds is handed
+        over, and the paragraph that text outside a block opened ends; html4docx writes it stripped, so the white space the part has around the text is not in it."""
+        self.close()
+        self.end_implicit()
+
+    def end_implicit(self) -> None:
+        if not self.implicit:
+            return
+        self.implicit = False
+        end = "</w:t></w:r>"
+        while self.runs and self.runs[-1].endswith(end):
+            body = self.runs[-1][: -len(end)]
+            at = body.rfind(">")
+            text = body[at + 1 :]
+            kept = text.rstrip()
+            if kept == text:
+                break
+            if not kept:
+                self.runs.pop()
+                continue
+            self.runs[-1] = body[: at + 1] + kept + end
+            break
+        self._end_link()
+        self._emit()
+        self.cur = None
+
     def handle_data(self, data: str) -> None:
         if self.cur is None:
-            return
+            if not data.strip():
+                return
+            self._open_implicit()
         for piece in re.split(r"(\t)", data):
             if piece == "\t":
                 self.runs.append("<w:r><w:tab/></w:r>")
@@ -181,6 +221,8 @@ class Body(HTMLParser):
                 text = piece.replace("\n", " ")
                 if not text.strip() and not self.runs:
                     continue
+                if self.implicit and not self.runs:
+                    text = text.lstrip()
                 rpr = ""
                 if self.sup:
                     rpr += '<w:rStyle w:val="VerseNumber"/>'
@@ -332,11 +374,13 @@ def build(parts: list[dict[str, object]], book: str, title1: str, title2: str, y
     probe = Body(frozenset(), None)
     for c in contents:
         probe.feed(c)
+        probe.end_part()
     probe.close()
     p = Body(frozenset(probe.written), frozenset(probe.anchors & probe.written))
     for c, b in zip(contents, part_books):
         p.cur_book = b
         p.feed(c)
+        p.end_part()
     p.close()
 
     labels, label_books, ends = plan_sections_by_book(p.kinds, p.books)
