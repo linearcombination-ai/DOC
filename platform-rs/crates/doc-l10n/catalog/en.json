@@ -36,7 +36,7 @@
   "finding_english_book_name_in_source": "{count} reference(s) in the {resource} source text of {lang} are written with an English book name where {lang} has its own (e.g. {samples}); DOC leaves the source text as written, so the resource needs fixing",
   "finding_html_no_verses": "no verses were found in the scripture text; DOC's notice replaces the content",
   "finding_labels_fell_back": "The {document} labels for {requested} are in {language} (answered by the {step} step of the label chain): {requested} has no complete approved label set.",
-  "finding_labels_used_draft": "The {document} labels for {requested} include machine-drafted text in {language} that no one has approved (the label approval switch is set to draft, for testing).",
+  "finding_labels_used_draft": "The words DOC adds around the content, such as headings, \"Chapter\", \"Page 1 of 3\", resource type names and notices, are machine-drafted in {language} and have not been reviewed by a speaker. Bible text and translation resources are not machine-translated.",
   "finding_name_from_kitchen": "no resource of {lang} in this request names {book}; the running header shows kitchen's {name} ({locale})",
   "finding_no_verse_text_notice": "No Bible text is available for {language} in the source catalog ({cells} verse cells are empty); the document says so in a note under its header",
   "finding_no_verse_text_notice_doc": "No Bible text is available for {language} in the source catalog; the document says so in a note near its top",

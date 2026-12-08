@@ -77,3 +77,13 @@ def test_a_draft_with_a_mistake_is_refused() -> None:
     assert any("empty" in p for p in d.check("fr", empty, en, {}))
     untranslated = {**good, **{k: en[k] for k in ("doc_testament_old", "doc_testament_new", "doc_testament_both", "doc_chapter_label", "passages_title")}}
     assert any("English text" in p for p in d.check("fr", untranslated, en, {}))
+
+
+def test_a_draft_of_the_seven_bible_version_names_is_refused() -> None:
+    # ayt, tbi, nav, blv, bpb, f10 and cuv stay as DOC gives them in every language: no draft carries them
+    en = english()
+    good = g.read_flat(CATALOG / "draft" / "fr.json")
+    assert len(d.NEVER_DRAFTED) == 7 and all(i in en and i not in d.group_ids(en) for i in d.NEVER_DRAFTED)
+    for i in d.NEVER_DRAFTED:
+        assert i not in good
+        assert any(i in p and "not an id" in p for p in d.check("fr", {**good, i: "x"}, en, {}))

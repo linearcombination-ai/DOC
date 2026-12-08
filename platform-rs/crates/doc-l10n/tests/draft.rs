@@ -28,10 +28,20 @@ fn off() -> Labeler {
     Labeler::with_store(shipped_store(Approval::Required))
 }
 
-/// The ids a draft set must have: the DOC and Passages groups, the bridge note, the notice for a language with no verse text, the line of a passage with no text.
+/// The seven Bible version names that carry a native title and/or English descriptive words. DOC gives them as they are in every language: they are never drafted (captain's decision,
+/// docs/L10N.md "What is machine-drafted"), so no draft file has them and a document in any language shows the English catalog's text.
+const NEVER_DRAFTED: [&str; 7] = ["ayt", "tbi", "nav", "blv", "bpb", "f10", "cuv"];
+
+fn never_drafted() -> BTreeSet<String> {
+    assert_eq!(doc_l10n::NEVER_DRAFTED.iter().map(|s| s.to_string()).collect::<BTreeSet<_>>(), NEVER_DRAFTED.iter().map(|c| format!("doc_resource_name_{c}")).collect::<BTreeSet<_>>());
+    NEVER_DRAFTED.iter().map(|c| format!("doc_resource_name_{c}")).collect()
+}
+
+/// The ids a draft set must have: the DOC and Passages groups, the bridge note, the notice for a language with no verse text, the line of a passage with no text; not the seven names above.
 fn wanted() -> BTreeSet<String> {
     let en = doc_l10n::store().english();
-    en.ids().filter(|id| id.starts_with("doc_") || id.starts_with("passages_") || *id == "common_list_separator" || *id == "common_bridge_note" || *id == "common_stet_no_verse_text" || *id == "common_no_passage_text").map(str::to_string).collect()
+    let skip = never_drafted();
+    en.ids().filter(|id| !skip.contains(*id)).filter(|id| id.starts_with("doc_") || id.starts_with("passages_") || *id == "common_list_separator" || *id == "common_bridge_note" || *id == "common_stet_no_verse_text" || *id == "common_no_passage_text").map(str::to_string).collect()
 }
 
 #[test]
@@ -54,7 +64,7 @@ fn the_switch_reads_draft_and_nothing_else_is_draft() {
 #[test]
 fn every_draft_is_marked_draft_never_approved_and_passes_the_catalog_checks() {
     let want = wanted();
-    assert_eq!(want.len(), 31, "24 DOC ids, 4 Passages ids, the bridge note, the notice and the passage line: {want:?}");
+    assert_eq!(want.len(), 24, "17 DOC ids (24 less the seven Bible version names), 4 Passages ids, the bridge note, the notice and the passage line: {want:?}");
     let store = shipped_store(Approval::Draft);
     assert_eq!(store.draft_languages(), langs().iter().map(String::as_str).collect::<Vec<_>>());
     assert!(langs().len() >= 6, "the six languages of the first round are still there: {:?}", langs());
@@ -268,4 +278,65 @@ fn the_notice_and_the_line_of_a_passage_with_no_text_are_read_outside_the_group_
     // the set that carries only drafts outside its group is marked draft and has its own version
     let (a, b) = (on().resolve(Group::Passages, "fr"), off().resolve(Group::Passages, "fr"));
     assert!(a.draft && !b.draft && a.version != b.version);
+}
+
+#[test]
+fn the_seven_bible_version_names_are_never_drafted_and_every_language_gives_the_english_text() {
+    // ayt, tbi, nav, blv, bpb, f10 and cuv have a native title and/or English descriptive words; machine-drafting them would render those words (an AI-translated Bible name).
+    // They are not in any draft file or states file, and a document in a drafted language shows exactly the English catalog's text, with the switch on or off.
+    let english = doc_l10n::store().english();
+    let skip = never_drafted();
+    assert_eq!(skip.len(), 7);
+    let web_dir = Path::new(env!("CARGO_MANIFEST_DIR")).join("catalog/web");
+    for id in &skip {
+        assert!(english.get(id).is_some_and(|e| e.message.plain().is_some()), "{id} is plain English text in the catalog");
+    }
+    assert_eq!(english.get("doc_resource_name_cuv").unwrap().message.source(), "新标点和合本", "cuv's native Chinese title is the same text in every language");
+    let store = shipped_store(Approval::Draft);
+    for lang in langs() {
+        let lang = lang.as_str();
+        let messages = fs::read_to_string(dir().join(format!("{lang}.json"))).unwrap();
+        let states = fs::read_to_string(dir().join(format!("{lang}.states.json"))).unwrap();
+        for id in &skip {
+            assert!(!messages.contains(id.as_str()) && !states.contains(id.as_str()), "{lang}: {id} is in the draft files");
+            assert!(store.readable_kind(lang, id).is_none(), "{lang}: {id} is read from a draft");
+        }
+        for labeler in [on(), off()] {
+            for group in [Group::Doc, Group::Passages] {
+                let set = labeler.resolve(group, lang);
+                for (code, id) in NEVER_DRAFTED.iter().zip(skip_in_order().iter()) {
+                    let want = english.get(id).unwrap().message.source();
+                    assert!(!set.messages.contains_key(id), "{lang} {group:?}: {id} is not carried by the set");
+                    assert_eq!(set.text(id), want, "{lang} {group:?}: {id}");
+                    assert_eq!(set.resource_type_name(code).as_deref(), Some(want), "{lang} {group:?}: the resource type name of {code}");
+                }
+            }
+        }
+    }
+    // the web catalogs do not draft them either (the resource types page keeps a Bible's own title as the server gives it)
+    for entry in fs::read_dir(web_dir.join("doc/draft")).unwrap().flatten() {
+        let text = fs::read_to_string(entry.path()).unwrap();
+        for id in &skip {
+            assert!(!text.contains(id.as_str()), "{}: {id}", entry.path().display());
+        }
+        for code in NEVER_DRAFTED {
+            assert!(!text.contains(&format!("doc_resource_type_{code}\"")), "{}: the web page does not draft the name of {code}", entry.path().display());
+        }
+    }
+}
+
+fn skip_in_order() -> Vec<String> {
+    NEVER_DRAFTED.iter().map(|c| format!("doc_resource_name_{c}")).collect()
+}
+
+#[test]
+fn the_draft_finding_says_which_words_are_machine_drafted_in_the_approved_sentence() {
+    // captain's approved wording (2026-12-08); {language} is the language whose words the document used
+    for lang in ["fr", "zh", "ur"] {
+        let set = on().resolve(Group::Doc, lang);
+        let finding = set.draft_finding(Group::Doc).unwrap();
+        let want = format!("The words DOC adds around the content, such as headings, \"Chapter\", \"Page 1 of 3\", resource type names and notices, are machine-drafted in {lang} and have not been reviewed by a speaker. Bible text and translation resources are not machine-translated.");
+        assert_eq!(finding["message"], want.as_str());
+        assert_eq!((finding["code"].as_str(), finding["severity"].as_str(), finding["lang"].as_str()), (Some("labels_used_draft"), Some("info"), Some(lang)));
+    }
 }

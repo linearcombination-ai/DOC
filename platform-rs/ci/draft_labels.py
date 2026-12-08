@@ -13,7 +13,7 @@ Checks, each a reason to write nothing: every id of the group is there and none 
 the separator and script-only names are the usual few).
 
 The group (what `crates/doc-l10n/tests/draft.rs` asks of every draft): every English id starting with `doc_` or `passages_`, plus `common_list_separator`, `common_bridge_note`,
-`common_stet_no_verse_text` and `common_no_passage_text`: 31 messages. (A language whose STET labels are approved keeps them in `catalog/<lang>.json`; the draft never repeats them, and the group above holds no
+`common_stet_no_verse_text` and `common_no_passage_text`, less the seven `doc_resource_name_*` ids of `NEVER_DRAFTED` below: 24 messages. (A language whose STET labels are approved keeps them in `catalog/<lang>.json`; the draft never repeats them, and the group above holds no
 `stet_` id.)
 
 The states file is written by `gen_label_states.py`'s rule (state `draft`, the hash of the English text); run `python ci/gen_label_states.py` afterwards to see it agree.
@@ -35,6 +35,9 @@ from gen_label_states import CATALOG, expected_states, read_flat, render
 
 GROUP_PREFIXES = ("doc_", "passages_")
 GROUP_IDS = ("common_list_separator", "common_bridge_note", "common_stet_no_verse_text", "common_no_passage_text")
+# The seven Bible version names with a native title and/or English descriptive words are never machine-drafted (captain's decision; docs/L10N.md "What is machine-drafted"): they
+# stay as DOC gives them (the English catalog's text) in every language, so no draft has them and the check refuses one that does.
+NEVER_DRAFTED = tuple(f"doc_resource_name_{c}" for c in ("ayt", "tbi", "nav", "blv", "bpb", "f10", "cuv"))
 PLACEHOLDER = re.compile(r"\{\s*([A-Za-z_][A-Za-z0-9_]*)\s*[,}]")
 MAX_UNTRANSLATED = 4
 # Characters that draw nothing. A draft written in the Arabic script may carry the isolates U+2068/U+2069 and, in Persian (`fa`) only, the half-space U+200C; no other invisible
@@ -52,7 +55,7 @@ def is_arabic_script(text: str) -> bool:
 
 
 def group_ids(english: dict[str, str]) -> set[str]:
-    return {i for i in english if i.startswith(GROUP_PREFIXES) or i in GROUP_IDS}
+    return {i for i in english if (i.startswith(GROUP_PREFIXES) or i in GROUP_IDS) and i not in NEVER_DRAFTED}
 
 
 def placeholders(message: str) -> set[str]:

@@ -138,11 +138,11 @@ impl LabelSet {
 
     /// The info finding for a document whose labels are machine-drafted text (`None` when they are not): code `labels_used_draft`. Like `labels_fell_back`, its
     /// code is free text in the findings file; no contract file changes.
-    pub fn draft_finding(&self, group: Group) -> Option<serde_json::Value> {
+    pub fn draft_finding(&self, _group: Group) -> Option<serde_json::Value> {
         if !self.draft {
             return None;
         }
-        let message = doc_l10n::fmt("finding_labels_used_draft", &[("document", group.document().into()), ("requested", self.requested.as_str().into()), ("language", self.language.as_str().into())]);
+        let message = doc_l10n::fmt("finding_labels_used_draft", &[("language", self.language.as_str().into())]);
         Some(serde_json::json!({"code": "labels_used_draft", "severity": "info", "lang": self.requested, "label_language": self.language, "message": message}))
     }
 

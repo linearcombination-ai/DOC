@@ -135,6 +135,19 @@ fn normalize(tag: &str) -> String {
     tag.trim().replace('_', "-").to_ascii_lowercase()
 }
 
+/// The seven Bible version names that carry a native title and/or English descriptive words (`ayt`, `tbi`, `nav`, `blv`, `bpb`, `f10`, `cuv`). DOC gives them as they are in
+/// every language: they are never machine-drafted (captain's decision, docs/L10N.md "What is machine-drafted"), so they are not part of any label group's translation: no draft
+/// has them and the label set of every language shows the English catalog's text.
+pub const NEVER_DRAFTED: [&str; 7] = [
+    "doc_resource_name_ayt",
+    "doc_resource_name_tbi",
+    "doc_resource_name_nav",
+    "doc_resource_name_blv",
+    "doc_resource_name_bpb",
+    "doc_resource_name_f10",
+    "doc_resource_name_cuv",
+];
+
 impl Store {
     pub fn new(en: Catalog) -> Store {
         Store { en, others: BTreeMap::new(), drafts: BTreeMap::new(), accept_drafts: false, gateways: BTreeMap::new(), relations: BTreeMap::new(), relations_info: None, curation: BTreeMap::new(), curation_info: None, gateway_set: None }
@@ -476,9 +489,10 @@ impl Store {
         self.chain_with(lang, rule).into_iter().find_map(|(l, step)| self.readable(&l, id).map(|e| (l, step, e)))
     }
 
-    /// The ids of a label group: every English id that starts with one of `prefixes`.
+    /// The ids of a label group: every English id that starts with one of `prefixes`, except [`NEVER_DRAFTED`] (those are not translated, so a language is complete
+    /// without them and a document in any language shows the English text).
     pub fn group(&self, prefixes: &[&str]) -> Vec<&str> {
-        self.en.ids().filter(|id| prefixes.iter().any(|p| id.starts_with(p))).collect()
+        self.en.ids().filter(|id| prefixes.iter().any(|p| id.starts_with(p)) && !NEVER_DRAFTED.contains(id)).collect()
     }
 
     /// The labels of a document in `lang`: the first language of the chain whose whole group is readable (English at the end, which always is).

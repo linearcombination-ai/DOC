@@ -29,7 +29,7 @@ pub use message::{Arg, Message, HAND_WRITTEN_PLURALS, PLURAL_ALIASES};
 pub use resolver::{resolve_gateway, Exception, GatewaySet, Resolved};
 pub use languages::{web_drafts, WEB_AREAS, WEB_EN};
 pub use web::{web_store, Served, WebLanguage, WebStore};
-pub use store::{no_relative_gateway, parent, CurationInfo, GatewayRule, Labels, RelationsInfo, Step, Store};
+pub use store::{no_relative_gateway, NEVER_DRAFTED, parent, CurationInfo, GatewayRule, Labels, RelationsInfo, Step, Store};
 
 /// The English source catalog (`catalog/en.json`).
 pub const EN_JSON: &str = include_str!("../catalog/en.json");
