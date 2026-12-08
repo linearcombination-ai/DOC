@@ -17,7 +17,7 @@ test.skip('space between end of chunk and beginning of another', async ({ page }
   await page.getByRole('button', { name: 'Heart' }).click()
   await page.getByLabel('Search Heart Languages').click()
   await page.getByLabel('Search Heart Languages').fill('Aushi')
-  await page.getByLabel('Aushi auh').check()
+  await page.getByLabel('Aushi (auh)').check()
   await page.getByRole('button', { name: 'Next' }).click()
   const checkbox = page.getByLabel('Mateo')
   await checkbox.check()
@@ -48,7 +48,7 @@ test.skip('space between end of chunk and beginning of another', async ({ page }
 // to be turned off
 test.skip('lang then book by verse', async ({ page }) => {
   await page.goto('http://localhost:8001/')
-  await page.getByLabel('English en').check()
+  await page.getByLabel('English (en)').check()
   await page.getByRole('button', { name: 'Next' }).click()
   await page.getByLabel('Matthew mat').check()
   await page.getByRole('button', { name: 'Next' }).click()

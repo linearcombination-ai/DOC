@@ -66,7 +66,7 @@ test('books retained in basket on back button to languages and then forward', as
   await page.getByRole('button', { name: 'Heart' }).click()
   await page.getByLabel('Search Heart Languages').click()
   await page.getByLabel('Search Heart Languages').fill('adh')
-  await page.getByText('Adhola adh').click()
+  await page.getByText('Adhola (adh)').click()
   await page.getByRole('button', { name: 'Next' }).click()
   await page.getByPlaceholder('Search NT books').click()
   await page.getByPlaceholder('Search NT books').fill('2 ኛ ዮሐንስ')

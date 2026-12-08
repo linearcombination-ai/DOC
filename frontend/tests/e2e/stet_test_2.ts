@@ -11,7 +11,7 @@ test.describe('Mobile Tests', () => {
 
   test('mobile', async ({ page }) => {
     await page.goto('http://localhost:8001/stet')
-    await page.getByLabel('English en').check()
+    await page.getByLabel('English (en)').check()
     await page.getByRole('button').nth(1).click()
     await page.getByText('Bahasa Indonesia (Indonesian)').click()
     await page.getByRole('button').nth(1).click()

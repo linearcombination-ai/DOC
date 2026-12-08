@@ -23,7 +23,7 @@ test('checkboxes are only shown when language chosen has books in each checkbox 
   page
 }) => {
   await page.goto('http://localhost:8001/passages')
-  await page.getByLabel('Bahasa Malaysia zlm').check()
+  await page.getByLabel('Bahasa Malaysia (zlm)').check()
   await page.getByRole('button', { name: 'Next' }).click()
   // await expect(page.locator('body')).not.toContainText('Add OT Survey RG1 Passages')
   // await expect(page.locator('body')).not.toContainText('Add OT Survey RG2 Passages')

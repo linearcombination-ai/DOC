@@ -11,7 +11,7 @@ test.describe('Desktop Tests', () => {
 
   test('stet', async ({ page }) => {
     await page.goto('http://localhost:8001/stet')
-    await page.getByLabel('English en').check()
+    await page.getByLabel('English (en)').check()
     await page.getByRole('button', { name: 'Next' }).click()
     await page.getByText('Cebuano').click()
     await page.getByRole('button', { name: 'Next' }).click()
@@ -22,7 +22,7 @@ test.describe('Desktop Tests', () => {
     await page.goto('http://localhost:8001/stet')
     await page.getByText('Français (French)').click()
     await page.getByRole('button', { name: 'Next' }).click()
-    await page.getByText('Cebuano ceb').click()
+    await page.getByText('Cebuano (ceb)').click()
     await page.getByRole('button', { name: 'Next' }).click()
     await page.getByRole('button', { name: 'Generate File' }).click()
   })
@@ -68,7 +68,7 @@ test.describe('Desktop Tests', () => {
     await page.goto('http://localhost:8001/stet')
     await page.getByText('Tok Pisin').click()
     await page.getByRole('button', { name: 'Next' }).click()
-    await page.getByLabel('English en').check()
+    await page.getByLabel('English (en)').check()
     await page.getByRole('button', { name: 'Next' }).click()
     await page.getByRole('button', { name: 'Generate File' }).click()
   })

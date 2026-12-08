@@ -19,7 +19,7 @@ test('rmp galatians', async ({ page }) => {
 
 test('include tn book and chapter intros is checked by default for this case', async ({ page }) => {
   await page.goto('http://localhost:8001/')
-  await page.getByLabel('Français (French) fr').check()
+  await page.getByLabel('Français (French) (fr)').check()
   await page.getByRole('button', { name: 'Next' }).click()
   await page.getByText('Galates').click()
   await page.getByRole('button', { name: 'Next' }).click()
