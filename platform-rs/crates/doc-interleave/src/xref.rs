@@ -107,7 +107,7 @@ mod tests {
         let (live, findings) = resolve(&mut parts, &langs());
         assert_eq!(live, 0);
         assert!(!parts[0].content.contains("<a "), "{}", parts[0].content);
-        let got: Vec<(Option<&str>, Option<&str>, Option<u32>, usize)> = findings.iter().map(|f| (f.lang.as_deref(), f.resource.as_deref(), f.count, f.samples.len())).collect();
+        let got: Vec<_> = findings.iter().map(|f| (f.lang.as_deref(), f.resource.as_deref(), f.count, f.samples.len())).collect();
         assert_eq!(got, vec![(Some("en"), Some("tn"), Some(7), 3), (Some("en"), Some("tw"), Some(2), 1), (Some("es-419"), Some("tn"), Some(1), 1)]);
     }
 

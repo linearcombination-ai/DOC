@@ -713,7 +713,8 @@ pub fn assemble(p: &Prepared, books: Value, structure: &str, unresolved: &[Value
 /// (language, resource type) and takes the findings of the two out of the list, the merged one in the place of the first.
 pub fn merge_xref_findings(list: &mut Vec<Value>) {
     const CODE: &str = "xref_dead_in_output";
-    let mut merged: Vec<(Option<String>, Option<String>, u64, Vec<String>)> = Vec::new();
+    type Merged = (Option<String>, Option<String>, u64, Vec<String>);
+    let mut merged: Vec<Merged> = Vec::new();
     let mut first_at: Option<usize> = None;
     let mut kept: Vec<Value> = Vec::with_capacity(list.len());
     for f in list.drain(..) {
@@ -737,10 +738,16 @@ pub fn merge_xref_findings(list: &mut Vec<Value>) {
             }
         }
     }
+    merged.sort_by(|a, b| (&a.0, &a.1).cmp(&(&b.0, &b.1)));
     let out: Vec<Value> = merged
         .into_iter()
         .map(|(lang, resource, count, samples)| {
-            let (l, r) = (lang.clone().unwrap_or_default(), resource.clone().unwrap_or_default());
+            let l = lang.clone().unwrap_or_default();
+            let r = match resource.as_deref() {
+                Some("tn") => "Translation Notes".to_string(),
+                Some("tw") => "Translation Words".to_string(),
+                other => other.unwrap_or_default().to_string(),
+            };
             let message = doc_l10n::fmt("finding_xref_dead_in_output", &[("count", count.to_string().as_str().into()), ("lang", l.as_str().into()), ("resource", r.as_str().into()), ("samples", samples.join("; ").as_str().into())]);
             let mut f = json!({"code": CODE, "severity": "info", "resource": resource, "count": count, "samples": samples, "message": message, "detail": message});
             if let (Some(lang), Some(o)) = (lang, f.as_object_mut()) {

@@ -268,3 +268,14 @@ def test_many_dead_links_give_a_few_warnings_not_one_per_id(tmp_path: Path) -> N
         "497 more internal links have no target in the document; left as text",
     ]
     assert not [h for h in doc.body().iter(f"{W}hyperlink") if h.get(f"{W}anchor")]
+
+
+def test_a_cross_reference_link_has_no_character_style_and_a_plain_link_keeps_it(tmp_path: Path) -> None:
+    # captain's decision 2026-12-08: the note links (class `doc-xref`) are real hyperlinks with no underline and no colour; every other link keeps the hyperlink style
+    html = '<h4 id="en-065-ch-001-v-004">Jude 1:4</h4><p>see <a class="doc-xref" href="#en-065-ch-001-v-004">Jude 1:4</a> and <a class="doc-xref" href="#en-065-ch-001-v-099">Jude 1:99</a> and <a href="#en-065-ch-001-v-004">again</a></p>'
+    doc, warnings = _doc_of([_p(html)], tmp_path)
+    assert warnings == ["internal link to #en-065-ch-001-v-099 has no target in the document; left as text"]
+    xml = doc.parts["word/document.xml"].decode("utf-8")
+    links = {docx_check.text_of(h): ET.tostring(h, encoding="unicode") for h in doc.body().iter(f"{W}hyperlink") if h.get(f"{W}anchor")}
+    assert "PlainHyperlinkChar0" not in links["Jude 1:4"] and "PlainHyperlinkChar0" in links["again"]
+    assert "Jude 1:99" in xml and "Jude 1:99" not in links
