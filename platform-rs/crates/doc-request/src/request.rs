@@ -236,6 +236,9 @@ pub fn resolve_layout(strategy: Strategy, requested: Option<Layout>, source: Sou
     Layout::OneColumn
 }
 
+/// Fields no client may send: they are no setting of this platform, so a request that carries one is refused, whatever its value.
+const REFUSED_FIELDS: [&str; 2] = ["use_two_column_layout_for_tn_notes", "use_two_column_layout_for_tq_notes"];
+
 /// Validate a request JSON value. All violations of the schema stage are returned
 /// together; rule violations are returned one at a time in DOC's order (DOC raises
 /// the first).
@@ -245,6 +248,11 @@ pub fn validate(json: &Value) -> Result<ValidRequest, Vec<Violation>> {
         None => return Err(vec![schema("request must be a JSON object")]),
     };
     let mut errs: Vec<Violation> = Vec::new();
+    for field in REFUSED_FIELDS {
+        if obj.contains_key(field) {
+            errs.push(schema(format!("{field}: unknown field")));
+        }
+    }
 
     let strategy = match obj.get("assembly_strategy_kind") {
         None => {
@@ -528,9 +536,7 @@ pub fn request_key(req: &ValidRequest) -> String {
     settings.insert("show_tn_chapter_intro".into(), Value::Bool(o.show_tn_chapter_intro));
     settings.insert("use_chapter_labels".into(), Value::Bool(o.use_chapter_labels));
     settings.insert("use_prince".into(), Value::Bool(o.use_prince));
-    // The two-column TN/TQ layout is gone (stakeholders rejected it; captain, 2026-12-08): TN and TQ are one column in every layout, a request that still carries
-    // `use_two_column_layout_for_tn_notes` / `..._tq_notes` has them ignored, and they are no setting of this platform. DOC's Python still HASHES them (always `false` for a
-    // request that does not send them, which is every request of the web page), so the key keeps them as the constant `false` and every key stays DOC's byte for byte.
+    // Python key compatibility: DOC's Python hashes these two settings, always `false`.
     settings.insert("use_two_column_layout_for_tn_notes".into(), Value::Bool(false));
     settings.insert("use_two_column_layout_for_tq_notes".into(), Value::Bool(false));
     if has_tw && req.tw_mode.includes_definitions() {
@@ -598,24 +604,19 @@ mod tests {
         }
     }
 
-    /// The two-column TN/TQ layout was rejected by the stakeholders and is gone (captain, 2026-12-08). The web page no longer sends the two fields; a request that does is
-    /// not refused and the values change nothing: not the layout, not the options, not the key (which is DOC's own key for the request without them).
     #[test]
-    fn the_two_column_note_options_are_gone_and_ignored() {
-        let plain = validate(&base()).unwrap();
-        let key = request_key(&plain);
-        for extra in [
-            json!({"use_two_column_layout_for_tn_notes": true}),
-            json!({"use_two_column_layout_for_tq_notes": true}),
-            json!({"use_two_column_layout_for_tn_notes": true, "use_two_column_layout_for_tq_notes": true}),
-            json!({"use_two_column_layout_for_tn_notes": "not even a boolean", "use_two_column_layout_for_tq_notes": [1]}),
-            json!({"use_two_column_layout_for_tn_notes": null}),
-        ] {
-            let v = validate(&with(extra.clone())).unwrap_or_else(|e| panic!("{extra} rejected: {e:?}"));
-            assert_eq!(v.layout, Layout::OneColumn, "{extra}");
-            assert_eq!(request_key(&v), key, "{extra}");
+    fn a_request_carrying_a_two_column_note_field_is_refused() {
+        for field in ["use_two_column_layout_for_tn_notes", "use_two_column_layout_for_tq_notes"] {
+            for value in [json!(true), json!(false), json!(null), json!("x")] {
+                let errs = validate(&with(json!({ field: value.clone() }))).expect_err(&format!("{field}={value} accepted"));
+                assert_eq!(errs.len(), 1, "{field}={value}: {errs:?}");
+                assert_eq!(errs[0].code, ViolationCode::Schema);
+                assert!(errs[0].message.starts_with(&format!("{field}: unknown field")), "{}", errs[0].message);
+            }
         }
-        // DOC's Python still hashes the two settings, as `false`: the golden keys of DOC stay the keys of this platform
+        let both = validate(&with(json!({"use_two_column_layout_for_tn_notes": true, "use_two_column_layout_for_tq_notes": true}))).unwrap_err();
+        assert_eq!(both.len(), 2);
+        // the key of a request without them is DOC's own golden key
         assert_eq!(request_key(&validate(&json!({"assembly_strategy_kind": "lbo", "resource_requests": [{"lang_code": "en", "resource_type": "ulb", "book_code": "mat"}]})).unwrap()), "en_ulb_mat_51e0ec31fcf6");
     }
 

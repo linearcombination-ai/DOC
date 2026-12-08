@@ -100,9 +100,7 @@
   "show_tn_book_intro": true,
   "show_tn_chapter_intro": true,
   "use_chapter_labels": false,
-  "use_prince": false,
-  "use_two_column_layout_for_tn_notes": false,
-  "use_two_column_layout_for_tq_notes": false
+  "use_prince": false
  },
  "settings": {
   "link_rather_than_include_tw_definitions": true

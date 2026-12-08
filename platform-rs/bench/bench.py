@@ -824,7 +824,7 @@ class Ctx:
         return self.plan("ordered_all_languages", build)
 
     def variant_body(self, i: int, kind: str = "docx") -> Json:
-        """Distinct small documents (a cache miss each): 20 books x 5 resource sets x tq-two-column x limit_words = 400 variants, all English."""
+        """Distinct small documents (a cache miss each): 20 books x 5 resource sets x key toggle x limit_words = 400 variants, all English."""
         books = ["jud", "3jn", "2jn", "phm", "tit", "2th", "col", "1th", "php", "gal", "jas", "1pe", "2pe", "1jn", "eph", "2ti", "1ti", "jon", "oba", "nam"]
         sets = [("ulb", "tn"), ("ulb", "tn", "tq"), ("ulb", "tn", "tq", "tw"), ("ulb", "tq"), ("tn", "tq")]
         book = books[i % 20]
@@ -946,7 +946,7 @@ def g_latency(c: Ctx) -> None:
     for i in range(3):
         def luke_docx() -> Json:
             r = c.doc("docx", body_of(luke, "docx"), timeout=1500)
-            # the second request of the same process: a different key (the two-column tq-notes option is hashed into it)
+            # the second request of the same process: a different key (the show_bc_chapter_commentary toggle is hashed into it)
             r["second_request"] = c.doc("docx", body_of(luke, "docx", key_toggle=True), timeout=1500)
             return r
 
@@ -1051,7 +1051,7 @@ def g_bible_conc(c: Ctx) -> None:
     c.warm(bible, "bible")
 
     def four_at_once() -> Json:
-        # four different whole-Bible documents at once (tq two-column and word-limit toggles: different keys, the same size); never more than 4
+        # four different whole-Bible documents at once (chapter-commentary and word-limit toggles: different keys, the same size); never more than 4
         combos = [(False, True), (True, True), (False, False), (True, False)]
         recs: list[Json] = [{} for _ in combos]
 

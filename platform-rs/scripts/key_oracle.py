@@ -24,8 +24,7 @@ DEFAULTS: dict[str, object] = {
     "use_two_column_layout_for_tq_notes": False,
     "show_tn_book_intro": True, "show_bc_book_intro": True, "show_tn_chapter_intro": True, "show_bc_chapter_commentary": True,
 }
-# The two-column TN/TQ layout was removed from this platform (captain, 2026-12-08). DOC's Python still hashes both as `false`, so DEFAULTS keeps them (the key of every
-# request without them is DOC's key); the generator never sends them.
+# The two Python-only settings stay in DEFAULTS because DOC's Python hashes them (as `false`); the generator never sends them.
 REMOVED_OPTIONS = {"use_two_column_layout_for_tn_notes", "use_two_column_layout_for_tq_notes"}
 STRATEGIES = ["lbo", "blo", "lvo", "bvo", "stet"]
 RESOURCE_TYPES = ["ulb", "udb", "reg", "tn", "tn-condensed", "tq", "tw", "bc", "cuv", "nav", "blv", "f10"]

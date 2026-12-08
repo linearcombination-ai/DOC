@@ -613,7 +613,7 @@ async fn the_request_shapes_the_ui_can_post_end_to_end_as_docx_and_html() {
         ("es-419 ulb + tq", json!({"resource_requests": [rr("es-419", "ulb", "jud"), rr("es-419", "tq", "jud")]}), true),
         ("two languages, lbo", json!({"resource_requests": [rr("en", "ulb", "jud"), rr("en", "tn", "jud"), rr("es-419", "ulb", "jud"), rr("es-419", "tn", "jud")]}), true),
         ("two languages, blo, 2 columns scripture left/right", json!({"assembly_strategy_kind": "blo", "assembly_layout_kind": "2c_sl_sr", "resource_requests": [rr("en", "ulb", "jud"), rr("es-419", "ulb", "jud")]}), true),
-        ("the UI's body as sent (all fields, epub flag, an extra field)", json!({"email_address": null, "generate_epub": false, "use_prince": true, "show_rg_chapter_commentary": true, "use_two_column_layout_for_tn_notes": true, "resource_requests": [rr("en", "ulb", "jud"), rr("en", "tn", "jud")]}), true),
+        ("the UI's body as sent (all fields, epub flag, an extra field)", json!({"email_address": null, "generate_epub": false, "use_prince": true, "show_rg_chapter_commentary": true, "resource_requests": [rr("en", "ulb", "jud"), rr("en", "tn", "jud")]}), true),
         ("by verse (lvo), backend capability the UI hides", json!({"assembly_strategy_kind": "lvo", "resource_requests": [rr("en", "ulb", "jud"), rr("en", "tn", "jud")]}), false),
         ("by verse (bvo), backend capability the UI hides", json!({"assembly_strategy_kind": "bvo", "resource_requests": [rr("en", "ulb", "jud"), rr("en", "tn", "jud")]}), false),
         ("a resource the catalog does not have (es-419 bc)", json!({"resource_requests": [rr("es-419", "bc", "jud")]}), false),
