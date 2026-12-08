@@ -5,6 +5,7 @@
   "common_source_note_general": "Điều này đến từ tài nguyên nguồn, không phải từ DOC. DOC đã in văn bản đúng như tài nguyên có.",
   "common_source_note_no_verse_numbers": "Số câu của chương này không được đánh dấu trong văn bản nguồn, nên chương được in không có số câu.",
   "common_source_note_run_together": "Một số số câu trong sách này không được viết theo dạng mà định dạng văn bản yêu cầu, nên một số câu được in liền nhau.",
+  "common_source_note_unclosed_note": "Một ghi chú trong chương này không được đóng trong văn bản nguồn, nên văn bản sau đó được in trong ghi chú chứ không phải trong câu.",
   "common_source_note_verses_irregular": "Một số câu của chương này bị thiếu, bị lặp lại hoặc sai thứ tự trong văn bản nguồn.",
   "common_stet_no_verse_text": "Không có văn bản Kinh Thánh cho {language} trong danh mục nguồn, nên các ô câu Kinh Thánh của ngôn ngữ này để trống.",
   "doc_chapter_label": "Chương {number}",

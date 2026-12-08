@@ -1344,6 +1344,11 @@ test.describe('the findings note on the result page', () => {
     // neutral wording, no tool named, and the pointer (the deployment setting's default is `neutral`)
     await expect(page.getByTestId('doc-findings-source-origin')).toHaveText('This comes from the source resource, not from DOC. DOC printed the text as the resource has it.')
     await expect(page.getByTestId('doc-findings-source-fix-hint')).toContainText('Source text problems like this are normally corrected in the source resource itself, by the team that maintains it.')
+    // the source group opens with the two neutral sentences and nothing before them
+    await expect(source.locator('p.findings-hint')).toHaveCount(2)
+    await expect(source.locator('summary + p.findings-hint')).toHaveAttribute('data-testid', 'doc-findings-source-origin')
+    // the unclosed note says what the document does: the text after it is printed in the note
+    await expect(source.locator('li[data-code=unclosed-note]')).toContainText('the text after it is printed in the note, not in the verse')
     await expect(note(page)).not.toContainText(/kitchen|onion|sefer/i)
     // the technical detail stays English and left to right, with the code and the place
     const technical = source.locator('li[data-code=unclosed-note] details')

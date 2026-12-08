@@ -37,7 +37,7 @@ fn never_drafted() -> BTreeSet<String> {
     NEVER_DRAFTED.iter().map(|c| format!("doc_resource_name_{c}")).collect()
 }
 
-/// The ids a draft set must have: the DOC and Passages groups, the bridge note, the notice for a language with no verse text, the line of a passage with no text, the four sentences of
+/// The ids a draft set must have: the DOC and Passages groups, the bridge note, the notice for a language with no verse text, the line of a passage with no text, the five sentences of
 /// the notes about a chapter whose source text has a problem; not the seven names above.
 fn wanted() -> BTreeSet<String> {
     let en = doc_l10n::store().english();
@@ -65,7 +65,7 @@ fn the_switch_reads_draft_and_nothing_else_is_draft() {
 #[test]
 fn every_draft_is_marked_draft_never_approved_and_passes_the_catalog_checks() {
     let want = wanted();
-    assert_eq!(want.len(), 28, "17 DOC ids (24 less the seven Bible version names), 4 Passages ids, the bridge note, the notice, the passage line and the four sentences of the source notes: {want:?}");
+    assert_eq!(want.len(), 29, "17 DOC ids (24 less the seven Bible version names), 4 Passages ids, the bridge note, the notice, the passage line and the five sentences of the source notes: {want:?}");
     let store = shipped_store(Approval::Draft);
     assert_eq!(store.draft_languages(), langs().iter().map(String::as_str).collect::<Vec<_>>());
     assert!(langs().len() >= 6, "the six languages of the first round are still there: {:?}", langs());

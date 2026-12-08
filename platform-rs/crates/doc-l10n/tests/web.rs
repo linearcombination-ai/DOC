@@ -659,7 +659,7 @@ fn every_finding_code_of_the_platform_has_a_group_and_a_message_in_the_page_tabl
 fn the_findings_messages_are_in_english_and_in_every_drafted_language() {
     let en = english();
     let ids: Vec<&String> = en.keys().filter(|i| i.starts_with("doc_finding_") || i.starts_with("doc_findings_")).collect();
-    assert_eq!(ids.len(), 104, "the findings messages: 12 for the note and 46 codes' worth (pairs) of title and explanation: {ids:?}");
+    assert_eq!(ids.len(), 103, "the findings messages: 11 for the note and 46 codes' worth (pairs) of title and explanation: {ids:?}");
     // the table names a title and an explanation that exist, and every `doc_finding_*_title` has its `_explain`
     for id in &ids {
         if let Some(stem) = id.strip_suffix("_title").filter(|_| id.starts_with("doc_finding_")) {

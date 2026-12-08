@@ -40,6 +40,7 @@ const GENERAL: &str = "This comes from the source resource, not from DOC. DOC pr
 const RUN_TOGETHER: &str = "Some verse numbers in this book are not written in the form the text format requires, so some verses are printed run together.";
 const NO_NUMBERS: &str = "The verse numbers of this chapter are not marked in the source text, so it is printed without them.";
 const IRREGULAR: &str = "Some verses of this chapter are missing, repeated or out of order in the source text.";
+const UNCLOSED: &str = "A note in this chapter is not closed in the source text, so the text after it is printed in the note, not in the verse.";
 
 struct Setup {
     raw: Value,
@@ -313,7 +314,7 @@ fn an_arabic_label_set_over_a_left_to_right_book_puts_its_note_in_a_left_to_righ
 
 #[test]
 fn notes_written_from_a_draft_are_disclosed_by_the_one_finding_every_machine_drafted_label_has() {
-    // `fr` has approved labels; under the approval switch the four sentences of the notes come from its machine draft. The label set is not marked draft (its own words are
+    // `fr` has approved labels; under the approval switch the five sentences of the notes come from its machine draft. The label set is not marked draft (its own words are
     // approved text), so the document says it itself, once, and only when a note was written
     let labeler = rtl_labeler();
     let s = setup("fr", "ltr", DEFECTIVE, "lbo");
@@ -334,4 +335,85 @@ fn notes_written_from_a_draft_are_disclosed_by_the_one_finding_every_machine_dra
     assert!(note_draft_findings(&labels, &valid, None, 3).is_empty());
     let english = words(&Labeler::with_store(shipped_store(Approval::Required)), &s);
     assert!(note_draft_findings(&labels, &valid, Some(&english), 3).is_empty());
+}
+
+/// The shape of Mark 15:28 with verse text after the missing `\\f*` in the same verse (chapter 1), a clean chapter (2), and a chapter that is run together, out of order and has an
+/// unclosed note (3): footnotes print in Bible documents and the parser ends a note at the next verse or chapter marker, so what follows the missing `\\f*` in its verse is in the note.
+const UNCLOSED_NOTE: &str = concat!(
+    "\\id JUD\n\\c 1\n\\p\n",
+    "\\v 27 They crucified two robbers with him.\n",
+    "\\v 28 He was counted among them. \\f + \\ft The best ancient copies do not have this verse, \\fqa The scripture was fulfilled that says, 'He was counted with the lawless ones.' And this is the rest of the verse, after the note.\n",
+    "\\v 29 Those passing by mocked him.\n",
+    "\\v 30 Save yourself, and come down.\n",
+    "\\c 2\n\\p\n\\v 1 One.\n\\v 2 Two.\n",
+    "\\c 3\n\\p\n\\v 1 One\n\\v 2Vaho two \\f + \\ft Open note and its text\n\\v 4 Four\n\\v 3 Three after four\n",
+);
+
+const REST_OF_THE_VERSE: &str = "And this is the rest of the verse, after the note.";
+
+#[test]
+fn an_unclosed_note_has_its_own_fourth_sentence_and_the_document_prints_what_it_says() {
+    let s = setup("xx", "ltr", UNCLOSED_NOTE, "lbo");
+    let w = words(&en(), &s);
+    assert_eq!(w.unclosed_note, UNCLOSED);
+    let parsed = parse_book(&s, Some(&w));
+    let got = notes_by_chapter(&parsed);
+    assert_eq!(
+        got,
+        vec![
+            (1, Some(html(&format!("{GENERAL} {UNCLOSED}")))), // the finding `unclosed-note`: one effect, one sentence after the general one
+            (2, None),
+            (3, Some(html(&format!("{GENERAL} {RUN_TOGETHER} {IRREGULAR} {UNCLOSED}")))), // three findings, three effects, ONE note with three sentences, in the order of the code
+        ],
+        "{got:#?}"
+    );
+    assert_eq!(parsed.source_notes_shown, 2);
+    // the claim of the sentence, checked on the document: the rest of verse 28 is in the note (the notes part of the chapter), not in the verse's paragraph, and the verses
+    // after the unclosed note (29, 30) are in their own place, whole
+    let out = run_core_with_readers(&s.raw, &s.infos, &[], &s.readers, "proposed_look", true, false, &labels_of(&s, &en()), Some(&w), true).unwrap();
+    let parts = out.parts.as_array().unwrap();
+    let chapter_one = parts.iter().map(|p| p["content"].as_str().unwrap()).find(|c| c.contains("They crucified two robbers")).expect("chapter 1 is in the document");
+    let (verses, notes) = chapter_one.split_once("class=\"doc-note\"").unwrap_or_else(|| panic!("the chapter has its note part: {chapter_one}"));
+    assert!(!verses.contains(REST_OF_THE_VERSE), "the rest of verse 28 is not in the verse: {verses}");
+    assert!(notes.contains(REST_OF_THE_VERSE), "it is printed in the note: {notes}");
+    assert!(verses.contains("He was counted among them."), "the verse's own text before the note stays in the verse: {verses}");
+    for (n, text) in [(29, "Those passing by mocked him."), (30, "Save yourself, and come down.")] {
+        assert!(verses.contains(text) && !notes.contains(text), "verse {n} is in the verses and not in the note: {chapter_one}");
+    }
+    // the same in the verse layouts, where the note stands under its verse: the verse's paragraph has not the rest of it, the note has it
+    for strategy in ["lvo", "bvo"] {
+        let s = setup("xx", "ltr", UNCLOSED_NOTE, strategy);
+        let out = run_core_with_readers(&s.raw, &s.infos, &[], &s.readers, "proposed_look", true, false, &labels_of(&s, &en()), Some(&words(&en(), &s)), true).unwrap();
+        let all: String = out.parts.as_array().unwrap().iter().map(|p| p["content"].as_str().unwrap()).collect::<Vec<_>>().join("\n");
+        assert_eq!(all.matches(REST_OF_THE_VERSE).count(), 1, "{strategy}: the rest of the verse is printed once");
+        let before = &all[..all.find(REST_OF_THE_VERSE).unwrap()];
+        let (note_at, verse_at) = (before.rfind("doc-note"), before.rfind("class=\"verse\""));
+        assert!(note_at.is_some() && note_at > verse_at, "{strategy}: it is in a note, after the last verse paragraph before it: {before}");
+        assert!(all.contains(UNCLOSED), "{strategy}: the note of the chapter says so");
+    }
+}
+
+#[test]
+fn the_unclosed_note_is_the_last_effect_and_a_chapter_with_several_effects_has_one_note() {
+    use doc_jobs::source_notes::{chapter_effects, effect_of, Effects};
+    let mut e = Effects::default();
+    effect_of("unclosed-note", &mut e);
+    assert_eq!(e, Effects { unclosed_note: true, ..Effects::default() });
+    // every code of the four effects, in one chapter, is one entry
+    for code in ["verse-number-glued", "verse-number-bare", "verse-duplicate", "unclosed-note"] {
+        effect_of(code, &mut e);
+    }
+    assert!(e.run_together && e.no_verse_numbers && e.irregular && e.unclosed_note && e.any());
+    // a cosmetic finding is still no effect
+    let mut none = Effects::default();
+    for code in ["unknown-marker", "html-in-text", "merge-conflict-marker", "unclosed-char", "designator-malformed"] {
+        effect_of(code, &mut none);
+    }
+    assert!(!none.any());
+    // the words: all four effects make one note: the general sentence once, then run together, no numbers, irregular, unclosed in that order
+    let w = en().source_note_words("en");
+    let text = w.note(e.run_together, e.no_verse_numbers, e.irregular, e.unclosed_note).unwrap();
+    assert_eq!(text, format!("{GENERAL} {RUN_TOGETHER} {NO_NUMBERS} {IRREGULAR} {UNCLOSED}"));
+    assert_eq!(text.matches(GENERAL).count(), 1);
+    assert!(chapter_effects(&[]).is_empty());
 }

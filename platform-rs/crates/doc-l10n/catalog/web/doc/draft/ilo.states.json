@@ -332,7 +332,7 @@
     "state": "draft"
   },
   "doc_finding_src_note_explain": {
-    "en": "8f64a33b",
+    "en": "c56aa49a",
     "state": "draft"
   },
   "doc_finding_src_note_title": {
@@ -437,10 +437,6 @@
   },
   "doc_findings_source_fix_hint": {
     "en": "ded3e45a",
-    "state": "draft"
-  },
-  "doc_findings_source_hint": {
-    "en": "1a701663",
     "state": "draft"
   },
   "doc_findings_source_origin": {

@@ -19,6 +19,7 @@ const GENERAL: &str = "This comes from the source resource, not from DOC. DOC pr
 const RUN_TOGETHER: &str = "Some verse numbers in this book are not written in the form the text format requires, so some verses are printed run together.";
 const NO_NUMBERS: &str = "The verse numbers of this chapter are not marked in the source text, so it is printed without them.";
 const IRREGULAR: &str = "Some verses of this chapter are missing, repeated or out of order in the source text.";
+const UNCLOSED: &str = "A note in this chapter is not closed in the source text, so the text after it is printed in the note, not in the verse.";
 
 fn draft_languages() -> Vec<String> {
     let dir = Path::new(env!("CARGO_MANIFEST_DIR")).join("catalog/draft");
@@ -30,7 +31,7 @@ fn draft_languages() -> Vec<String> {
 #[test]
 fn the_english_words_are_the_captains_wording_and_name_no_tool() {
     let en = off().source_note_words("en");
-    assert_eq!((en.general.as_str(), en.run_together.as_str(), en.no_verse_numbers.as_str(), en.irregular.as_str()), (GENERAL, RUN_TOGETHER, NO_NUMBERS, IRREGULAR));
+    assert_eq!((en.general.as_str(), en.run_together.as_str(), en.no_verse_numbers.as_str(), en.irregular.as_str(), en.unclosed_note.as_str()), (GENERAL, RUN_TOGETHER, NO_NUMBERS, IRREGULAR, UNCLOSED));
     assert!(!en.draft && en.language == "en");
     // an English tag, an empty one and a language the catalog does not know all answer in English
     for tag in ["", "en-GB", "xx"] {
@@ -39,9 +40,9 @@ fn the_english_words_are_the_captains_wording_and_name_no_tool() {
         assert_eq!(on().source_note_words(tag).language, "en", "{tag}");
     }
     // neutral: no tool, no "error", "bug" or "fix"
-    for text in [GENERAL, RUN_TOGETHER, NO_NUMBERS, IRREGULAR] {
+    for text in [GENERAL, RUN_TOGETHER, NO_NUMBERS, IRREGULAR, UNCLOSED] {
         let lower = text.to_lowercase();
-        for word in ["sefer", "kitchen", "error", "bug", "fix", "wrong", "mistake", "repair"] {
+        for word in ["sefer", "kitchen", "error", "bug", "fix", "wrong", "mistake", "repair", "never", "lost"] {
             assert!(!lower.contains(word), "{word} in {text}");
         }
     }
@@ -54,15 +55,21 @@ fn the_english_words_are_the_captains_wording_and_name_no_tool() {
 #[test]
 fn the_note_is_the_general_sentence_and_one_sentence_per_effect_in_the_order_of_the_captain() {
     let w = off().source_note_words("en");
-    assert_eq!(w.note(false, false, false), None);
-    assert_eq!(w.note(true, false, false).unwrap(), format!("{GENERAL} {RUN_TOGETHER}"));
-    assert_eq!(w.note(false, true, false).unwrap(), format!("{GENERAL} {NO_NUMBERS}"));
-    assert_eq!(w.note(false, false, true).unwrap(), format!("{GENERAL} {IRREGULAR}"));
-    // two effects: a second sentence, run together first, no numbers second, irregular last
-    assert_eq!(w.note(true, true, false).unwrap(), format!("{GENERAL} {RUN_TOGETHER} {NO_NUMBERS}"));
-    assert_eq!(w.note(true, false, true).unwrap(), format!("{GENERAL} {RUN_TOGETHER} {IRREGULAR}"));
-    assert_eq!(w.note(false, true, true).unwrap(), format!("{GENERAL} {NO_NUMBERS} {IRREGULAR}"));
-    assert_eq!(w.note(true, true, true).unwrap(), format!("{GENERAL} {RUN_TOGETHER} {NO_NUMBERS} {IRREGULAR}"));
+    assert_eq!(w.note(false, false, false, false), None);
+    assert_eq!(w.note(true, false, false, false).unwrap(), format!("{GENERAL} {RUN_TOGETHER}"));
+    assert_eq!(w.note(false, true, false, false).unwrap(), format!("{GENERAL} {NO_NUMBERS}"));
+    assert_eq!(w.note(false, false, true, false).unwrap(), format!("{GENERAL} {IRREGULAR}"));
+    assert_eq!(w.note(false, false, false, true).unwrap(), format!("{GENERAL} {UNCLOSED}"));
+    // two effects: a second sentence, run together first, no numbers second, irregular third, the unclosed note last
+    assert_eq!(w.note(true, true, false, false).unwrap(), format!("{GENERAL} {RUN_TOGETHER} {NO_NUMBERS}"));
+    assert_eq!(w.note(true, false, true, false).unwrap(), format!("{GENERAL} {RUN_TOGETHER} {IRREGULAR}"));
+    assert_eq!(w.note(false, true, true, false).unwrap(), format!("{GENERAL} {NO_NUMBERS} {IRREGULAR}"));
+    assert_eq!(w.note(true, false, false, true).unwrap(), format!("{GENERAL} {RUN_TOGETHER} {UNCLOSED}"));
+    assert_eq!(w.note(false, false, true, true).unwrap(), format!("{GENERAL} {IRREGULAR} {UNCLOSED}"));
+    assert_eq!(w.note(true, true, true, false).unwrap(), format!("{GENERAL} {RUN_TOGETHER} {NO_NUMBERS} {IRREGULAR}"));
+    // all four: one note, the general sentence once, the four effects in order
+    assert_eq!(w.note(true, true, true, true).unwrap(), format!("{GENERAL} {RUN_TOGETHER} {NO_NUMBERS} {IRREGULAR} {UNCLOSED}"));
+    assert_eq!(w.note(true, true, true, true).unwrap().matches(GENERAL).count(), 1);
 }
 
 #[test]
@@ -89,7 +96,7 @@ fn a_draft_is_read_only_under_the_switch_and_moves_the_version() {
         let shown = draft.source_note_words(lang);
         assert!(shown.draft, "{lang}: the machine draft is marked");
         assert_ne!(shown.general, GENERAL, "{lang}");
-        for text in [&shown.general, &shown.run_together, &shown.no_verse_numbers, &shown.irregular] {
+        for text in [&shown.general, &shown.run_together, &shown.no_verse_numbers, &shown.irregular, &shown.unclosed_note] {
             assert!(!text.trim().is_empty(), "{lang}");
             assert!(!text.contains('{') && !text.contains('}'), "{lang}: no placeholder in {text}");
         }
@@ -98,7 +105,7 @@ fn a_draft_is_read_only_under_the_switch_and_moves_the_version() {
     let fr = draft.source_note_words("fr");
     assert_eq!(fr.language, "fr");
     assert!(fr.general.starts_with("Cela vient de la ressource source"), "{}", fr.general);
-    assert_eq!(fr.note(false, true, false).unwrap(), format!("{} {}", fr.general, fr.no_verse_numbers));
+    assert_eq!(fr.note(false, true, false, false).unwrap(), format!("{} {}", fr.general, fr.no_verse_numbers));
     // two languages never share a version, and a changed sentence is another version
     assert_ne!(draft.source_note_words("fr").version(), draft.source_note_words("es-419").version());
     let mut changed: SourceNoteWords = en.clone();
@@ -112,7 +119,7 @@ fn chinese_joins_its_sentences_without_a_space_and_the_others_with_one() {
     let zh = on().source_note_words("zh");
     assert_eq!(zh.language, "zh");
     assert_eq!(zh.joiner(), "");
-    assert_eq!(zh.note(true, false, false).unwrap(), format!("{}{}", zh.general, zh.run_together));
+    assert_eq!(zh.note(true, false, false, false).unwrap(), format!("{}{}", zh.general, zh.run_together));
     assert!(zh.general.ends_with('。') && zh.run_together.ends_with('。'));
     for lang in ["fr", "th", "arb", "ur", "my"] {
         assert_eq!(on().source_note_words(lang).joiner(), " ", "{lang}");
@@ -123,7 +130,7 @@ fn chinese_joins_its_sentences_without_a_space_and_the_others_with_one() {
 fn the_right_to_left_drafts_are_arabic_script_without_invisible_characters() {
     for lang in ["arb", "fa", "ur"] {
         let w = on().source_note_words(lang);
-        for text in [&w.general, &w.run_together, &w.no_verse_numbers, &w.irregular] {
+        for text in [&w.general, &w.run_together, &w.no_verse_numbers, &w.irregular, &w.unclosed_note] {
             assert!(text.chars().any(|c| ('\u{600}'..='\u{6ff}').contains(&c)), "{lang}: {text}");
             for c in text.chars() {
                 let invisible = matches!(c, '\u{ad}' | '\u{61c}' | '\u{180e}' | '\u{200b}'..='\u{200f}' | '\u{2028}'..='\u{202e}' | '\u{2060}'..='\u{2064}' | '\u{2066}'..='\u{206f}' | '\u{feff}');
@@ -138,7 +145,7 @@ fn no_draft_names_a_tool_or_says_error() {
     // DOC's own words only: the same neutral rule in every language, by the Latin-script names a draft could carry over from a tool
     for lang in draft_languages() {
         let w = on().source_note_words(&lang);
-        for text in [&w.general, &w.run_together, &w.no_verse_numbers, &w.irregular] {
+        for text in [&w.general, &w.run_together, &w.no_verse_numbers, &w.irregular, &w.unclosed_note] {
             let lower = text.to_lowercase();
             assert!(!lower.contains("sefer") && !lower.contains("kitchen"), "{lang}: {text}");
             assert!(text.contains("DOC") == (text == &w.general), "{lang}: DOC is named in the general sentence only: {text}");

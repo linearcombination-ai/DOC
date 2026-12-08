@@ -61,7 +61,6 @@
           <summary class="findings-group-title"
             >{$t('doc_findings_group_source')} ({grouped.source.length})</summary
           >
-          <p class="findings-hint">{$t('doc_findings_source_hint')}</p>
           {#if hasSourceText}
             <p class="findings-hint" data-testid="doc-findings-source-origin">
               {$t('doc_findings_source_origin')}

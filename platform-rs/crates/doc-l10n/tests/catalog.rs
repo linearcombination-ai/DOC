@@ -146,7 +146,7 @@ fn every_id_the_code_asks_for_exists_and_its_placeholders_match() {
     assert!(problems.is_empty(), "{}", problems.join("\n"));
 }
 
-/// Ids the code builds at run time (a type code in the id; the four sentences of the source notes, which `doc_l10n::SOURCE_NOTE_IDS` lists and `Labeler::source_note_words` reads),
+/// Ids the code builds at run time (a type code in the id; the five sentences of the source notes, which `doc_l10n::SOURCE_NOTE_IDS` lists and `Labeler::source_note_words` reads),
 /// checked by their own tests instead.
 const DYNAMIC_PREFIXES: &[&str] = &["doc_resource_name_", "common_source_note_"];
 

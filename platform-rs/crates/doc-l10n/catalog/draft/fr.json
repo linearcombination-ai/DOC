@@ -5,6 +5,7 @@
   "common_source_note_general": "Cela vient de la ressource source, pas de DOC. DOC a imprimé le texte tel que la ressource le contient.",
   "common_source_note_no_verse_numbers": "Les numéros de verset de ce chapitre ne sont pas indiqués dans le texte source, il est donc imprimé sans eux.",
   "common_source_note_run_together": "Certains numéros de verset de ce livre ne sont pas écrits sous la forme qu'exige le format du texte, de sorte que certains versets sont imprimés à la suite les uns des autres.",
+  "common_source_note_unclosed_note": "Une note de ce chapitre n'est pas fermée dans le texte source, donc le texte qui la suit est imprimé dans la note et non dans le verset.",
   "common_source_note_verses_irregular": "Certains versets de ce chapitre sont manquants, répétés ou dans le désordre dans le texte source.",
   "common_stet_no_verse_text": "Aucun texte biblique n'est disponible pour {language} dans le catalogue source, ses cellules de versets sont donc vides.",
   "doc_chapter_label": "Chapitre {number}",

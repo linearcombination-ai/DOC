@@ -5,6 +5,7 @@
   "common_source_note_general": "Ini berasal dari sumber daya sumber, bukan dari DOC. DOC mencetak teks sebagaimana adanya pada sumber daya itu.",
   "common_source_note_no_verse_numbers": "Nomor ayat pasal ini tidak ditandai dalam teks sumber, sehingga pasal ini dicetak tanpa nomor ayat.",
   "common_source_note_run_together": "Beberapa nomor ayat dalam kitab ini tidak ditulis dalam bentuk yang diminta oleh format teks, sehingga beberapa ayat dicetak menyambung.",
+  "common_source_note_unclosed_note": "Sebuah catatan dalam pasal ini tidak ditutup dalam teks sumber, sehingga teks setelahnya dicetak di dalam catatan, bukan di dalam ayat.",
   "common_source_note_verses_irregular": "Beberapa ayat pasal ini hilang, berulang, atau tidak berurutan dalam teks sumber.",
   "common_stet_no_verse_text": "Teks Alkitab untuk {language} tidak tersedia di katalog sumber, sehingga sel ayatnya kosong.",
   "doc_chapter_label": "Pasal {number}",

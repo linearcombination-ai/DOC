@@ -5,6 +5,7 @@
   "common_source_note_general": "ይህ ከምንጭ ሀብቱ የመጣ ነው፤ ከDOC አይደለም። DOC ጽሑፉን ሀብቱ እንዳለው አትሞታል።",
   "common_source_note_no_verse_numbers": "የዚህ ምዕራፍ የቁጥር ቁጥሮች በምንጭ ጽሑፉ ውስጥ አልተመለከቱም፤ ስለዚህ ያለ እነርሱ ታትሟል።",
   "common_source_note_run_together": "በዚህ መጽሐፍ ውስጥ አንዳንድ የቁጥር ቁጥሮች የጽሑፍ ቅርጸቱ በሚጠይቀው መልኩ አልተጻፉም፤ ስለዚህ አንዳንድ ቁጥሮች ተያይዘው ታትመዋል።",
+  "common_source_note_unclosed_note": "በዚህ ምዕራፍ ውስጥ ያለ አንድ ማስታወሻ በምንጭ ጽሑፉ ውስጥ አልተዘጋም፤ ስለዚህ ከእሱ በኋላ ያለው ጽሑፍ በቁጥሩ ውስጥ ሳይሆን በማስታወሻው ውስጥ ታትሟል።",
   "common_source_note_verses_irregular": "የዚህ ምዕራፍ አንዳንድ ቁጥሮች በምንጭ ጽሑፉ ውስጥ ጎድለዋል፣ ተደግመዋል ወይም ከቅደም ተከተል ውጭ ናቸው።",
   "common_stet_no_verse_text": "በምንጭ ካታሎጉ ውስጥ ለ{language} የመጽሐፍ ቅዱስ ጽሑፍ ስለሌለ የቁጥር ሴሎቹ ባዶ ናቸው።",
   "doc_chapter_label": "ምዕራፍ {number}",

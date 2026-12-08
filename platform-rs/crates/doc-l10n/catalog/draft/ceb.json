@@ -5,6 +5,7 @@
   "common_source_note_general": "Kini gikan sa gigikanan nga kahinguhaan, dili gikan sa DOC. Gi-imprinta sa DOC ang teksto sama sa naa sa kahinguhaan.",
   "common_source_note_no_verse_numbers": "Ang mga numero sa bersikulo niini nga kapitulo wala gimarkahan sa gigikanan nga teksto, busa giimprinta kini nga wala niini.",
   "common_source_note_run_together": "Ang pipila ka numero sa bersikulo niini nga libro wala isulat sa porma nga gikinahanglan sa format sa teksto, busa ang pipila ka bersikulo giimprinta nga magkadugtong.",
+  "common_source_note_unclosed_note": "Ang usa ka nota niini nga kapitulo wala masira sa gigikanan nga teksto, mao nga ang teksto human niini giimprinta sa nota, dili sa bersikulo.",
   "common_source_note_verses_irregular": "Ang pipila ka bersikulo niini nga kapitulo nawala, gisubli o dili sunod-sunod sa gigikanan nga teksto.",
   "common_stet_no_verse_text": "Walay teksto sa Bibliya nga anaa alang sa {language} sa gigikanan nga katalogo, busa walay sulod ang mga selda sa bersikulo niini.",
   "doc_chapter_label": "Kapitulo {number}",

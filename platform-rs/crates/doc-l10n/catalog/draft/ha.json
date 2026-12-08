@@ -5,6 +5,7 @@
   "common_source_note_general": "Wannan ya fito daga albarkatun tushe, ba daga DOC ba. DOC ya buga rubutun yadda yake a cikin albarkatun.",
   "common_source_note_no_verse_numbers": "Ba a yi alamar lambobin ayoyin wannan babi a cikin rubutun tushe ba, saboda haka an buga shi ba tare da su ba.",
   "common_source_note_run_together": "Wasu lambobin ayoyi a cikin wannan littafi ba a rubuta su a tsarin da fom ɗin rubutu ke buƙata ba, saboda haka an buga wasu ayoyi a manne da juna.",
+  "common_source_note_unclosed_note": "Wani bayanin kula a wannan babi ba a rufe shi ba a cikin rubutun tushe, don haka rubutun da ke bayansa an buga shi a cikin bayanin kula, ba a cikin aya ba.",
   "common_source_note_verses_irregular": "Wasu ayoyin wannan babi sun ɓace, an maimaita su ko ba a jera su daidai ba a cikin rubutun tushe.",
   "common_stet_no_verse_text": "Babu rubutun Littafi Mai Tsarki da ake da shi na {language} a cikin kundin tushe, saboda haka ɗakunan ayoyinsa babu komai a ciki.",
   "doc_chapter_label": "Babi na {number}",

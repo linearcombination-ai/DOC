@@ -5,6 +5,7 @@
   "common_source_note_general": "Galing ito sa pinagmulang mapagkukunan, hindi sa DOC. Inilimbag ng DOC ang teksto ayon sa nasa mapagkukunan.",
   "common_source_note_no_verse_numbers": "Ang mga numero ng talata ng kabanatang ito ay hindi minarkahan sa tekstong pinagmulan, kaya inilimbag ito nang wala ang mga iyon.",
   "common_source_note_run_together": "Ang ilang numero ng talata sa aklat na ito ay hindi nakasulat sa anyong hinihingi ng format ng teksto, kaya may mga talatang nailimbag na magkakadikit.",
+  "common_source_note_unclosed_note": "May tala sa kabanatang ito na hindi isinara sa tekstong pinagmulan, kaya ang teksto pagkatapos nito ay nakalimbag sa tala at hindi sa talata.",
   "common_source_note_verses_irregular": "May mga talata ng kabanatang ito na nawawala, inuulit o hindi magkakasunod sa tekstong pinagmulan.",
   "common_stet_no_verse_text": "Walang available na tekstong biblikal para sa {language} sa katalogong pinagmulan, kaya walang laman ang mga selda ng talata nito.",
   "doc_chapter_label": "Kabanata {number}",

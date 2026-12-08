@@ -526,6 +526,14 @@ describe('the pointer sentence setting (DOC_SOURCE_FIX_HINT)', () => {
     )
   })
 
+  it('the unclosed note is explained as the document prints it: the text after it is in the note, not in the verse', () => {
+    expect(messageIds(parseFindings([{ code: 'unclosed-note', origin: 'source', severity: 'warning' }])[0]).explain).toBe('doc_finding_src_note_explain')
+    expect(english['doc_finding_src_note_explain']).toBe(
+      'A note starts but is not closed, so the text after it is printed in the note, not in the verse.'
+    )
+    expect(english['doc_finding_src_note_explain']).not.toMatch(/\b(never|lost|may)\b/i)
+  })
+
   it('the capital-case book name note is an info record about the source with its own plain words, and no user-facing message says "never"', () => {
     const [f] = parseFindings([
       { code: 'book_name_from_toc', severity: 'info', origin: 'source', lang: 'id', resource: 'ayt', book: 'gen', h: 'KEJADIAN', shown: 'Kejadian', marker: 'toc1', detail: 'text' }

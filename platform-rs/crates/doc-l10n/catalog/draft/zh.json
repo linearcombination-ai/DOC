@@ -5,6 +5,7 @@
   "common_source_note_general": "这来自源资源，而不是来自 DOC。DOC 按资源原有的样子打印了文本。",
   "common_source_note_no_verse_numbers": "本章的节号在源文本中没有标出，所以打印时没有节号。",
   "common_source_note_run_together": "本书中有些节号没有按文本格式要求的形式书写，所以有些经节被连在一起打印。",
+  "common_source_note_unclosed_note": "本章有一条注释在源文本中没有结束，因此其后的文字被印在注释中，而不是印在经节中。",
   "common_source_note_verses_irregular": "本章有些经节在源文本中缺失、重复或顺序混乱。",
   "common_stet_no_verse_text": "源目录中没有{language}的圣经文本，因此其经文单元格为空。",
   "doc_chapter_label": "第{number}章",

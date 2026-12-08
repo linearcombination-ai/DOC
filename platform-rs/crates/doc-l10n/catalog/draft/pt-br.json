@@ -5,6 +5,7 @@
   "common_source_note_general": "Isto vem do recurso de origem, não do DOC. O DOC imprimiu o texto como o recurso o tem.",
   "common_source_note_no_verse_numbers": "Os números de versículo deste capítulo não estão marcados no texto de origem; por isso, ele é impresso sem eles.",
   "common_source_note_run_together": "Alguns números de versículo deste livro não estão escritos na forma que o formato do texto exige; por isso, alguns versículos são impressos juntos.",
+  "common_source_note_unclosed_note": "Uma nota deste capítulo não está fechada no texto de origem, por isso o texto que vem depois dela é impresso na nota, e não no versículo.",
   "common_source_note_verses_irregular": "Alguns versículos deste capítulo estão ausentes, repetidos ou fora de ordem no texto de origem.",
   "common_stet_no_verse_text": "Não há texto bíblico disponível para {language} no catálogo de origem; por isso, suas células de versículo estão vazias.",
   "doc_chapter_label": "Capítulo {number}",

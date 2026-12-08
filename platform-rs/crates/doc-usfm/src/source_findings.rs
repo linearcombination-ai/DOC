@@ -31,7 +31,7 @@ pub const MAX_SAMPLES: usize = 3;
 pub const MAX_CHAPTERS: usize = 12;
 
 /// The kitchen lint codes DOC reports: the ones that point at an effect a reader of the document can see (a verse run into the previous one, a verse
-/// without its number, a chapter or verse repeated or out of order, text lost into a note). Everything else is counted, not reported.
+/// without its number, a chapter or verse repeated or out of order, a note that is not closed: the text after it is printed in the note, not in the verse). Everything else is counted, not reported.
 pub const SHIPPED: &[&str] = &[
     "unknown-marker",
     "designator-malformed",
