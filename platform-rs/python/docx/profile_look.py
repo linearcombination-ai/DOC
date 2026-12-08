@@ -9,7 +9,7 @@ import style_table
 from profiles_p3 import BLACK, COMMON_TAIL, PROPOSED
 from style_table import Profile, Style
 
-style_table.CUSTOM_IDS.update({"IndentedDefinitionText", "LineSpace", "UlbPoetry1", "UlbPoetry2", "UlbChapterNumber", "VerseNumber", "UlbText"})
+style_table.CUSTOM_IDS.update({"IndentedDefinitionText", "LineSpace", "UlbPoetry1", "UlbPoetry2", "UlbChapterNumber", "VerseNumber", "UlbText", "NoteText", "NoteCaller"})
 
 _base = tuple(s for s in PROPOSED.styles if s.id not in {"IndentedText", "UlbText", "Heading1"})
 
@@ -35,5 +35,8 @@ LOOK = Profile(
         Style("ListNumber2", "List Number 2", css="li.num-2", list_kind="number", contextual_spacing=True, q_format=False, left_in=0.5),
         Style("ListNumber3", "List Number 3", css="li.num-3", list_kind="number", contextual_spacing=True, q_format=False, left_in=0.75),
         Style("ListBullet3", "List Bullet 3", css="li.bullet-3", list_kind="bullet", contextual_spacing=True, q_format=False, left_in=0.5),
+        # a footnote or cross reference of a Bible chapter: its note under the text (9 pt, as Python's `.footnotes` 0.75 em) and its caller, in the text and at the head of the note
+        Style("NoteText", "Note Text", css="p.doc-note", size_pt=9.0, after_pt=2.0),
+        Style("NoteCaller", "Note Caller", kind="character", based_on="DefaultParagraphFont", css="sup.doc-note-caller", vert_align="superscript"),
     ),
 )

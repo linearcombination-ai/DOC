@@ -54,8 +54,24 @@ fn oracle_text(html: &str) -> String {
     tight(&out.replace("&amp;", "&").replace("&lt;", "<").replace("&gt;", ">").replace("&#x27;", "'").replace("&quot;", "\""))
 }
 
+/// The chapter's HTML without its footnotes and cross references: a caller (`<sup class="doc-note-caller" ...>N</sup>`) and the note block after the text (`<p class="doc-note">`
+/// paragraphs). The oracle is the verse text, which has none of them; their own tests are `doc-canon/tests/notes.rs` and `doc-usfm/tests/notes.rs`.
+fn without_notes(html: &str) -> String {
+    let body = html.find("<p class=\"doc-note\">").map_or(html, |at| &html[..at]);
+    let mut out = String::with_capacity(body.len());
+    let mut rest = body;
+    while let Some(at) = rest.find("<sup class=\"doc-note-caller\"") {
+        out.push_str(&rest[..at]);
+        rest = rest[at..].find("</sup>").map_or("", |end| &rest[at + end + "</sup>".len()..]);
+    }
+    out.push_str(rest);
+    out
+}
+
 /// The docx chapter's verses: label to text, cut at every verse number.
 fn chapter_verses(html: &str) -> BTreeMap<String, String> {
+    let html = without_notes(html);
+    let html = html.as_str();
     let mut out: BTreeMap<String, String> = BTreeMap::new();
     let mut rest = html;
     let mut label: Option<String> = None;

@@ -57,17 +57,22 @@ pub fn fence_verse_number(number: &str) -> String {
     format!("{VERSE_NUMBER_MARK}{number}{VERSE_NUMBER_MARK}")
 }
 
-/// The HTML of a right-to-left part with each verse number (`<sup class="vn">N</sup>`) fenced ([`fence_verse_number`]); the rest of the markup is untouched.
-pub fn fence_verse_numbers_in_html(content: &str) -> String {
-    const OPEN: &str = "<sup class=\"vn\">";
+/// The class of the caller of a footnote or cross reference (`<sup class="doc-note-caller">`, in the text and at the head of its note) and of the reference at the head of a
+/// note (`<b class="doc-note-ref">1:2</b>`). Both are digits and punctuation, so in a right-to-left part they are fenced like a verse number ([`fence_verse_number`]).
+pub const NOTE_CALLER_CLASS: &str = "doc-note-caller";
+pub const NOTE_REF_CLASS: &str = "doc-note-ref";
+
+/// `content` with the text of each element that begins with `open` (up to the next `close`) passed through `fence`; the rest of the markup is untouched.
+fn fence_elements(content: &str, open: &str, close: &str, fence: fn(&str) -> String) -> String {
     let mut out = String::with_capacity(content.len() + 16);
     let mut rest = content;
-    while let Some(at) = rest.find(OPEN) {
-        let (before, after_open) = rest.split_at(at + OPEN.len());
+    while let Some(at) = rest.find(open) {
+        let Some(gt) = rest[at..].find('>') else { break };
+        let (before, after_open) = rest.split_at(at + gt + 1);
         out.push_str(before);
-        match after_open.find("</sup>") {
+        match after_open.find(close) {
             Some(end) => {
-                out.push_str(&fence_verse_number(&after_open[..end]));
+                out.push_str(&fence(&after_open[..end]));
                 rest = &after_open[end..];
             }
             None => {
@@ -77,6 +82,40 @@ pub fn fence_verse_numbers_in_html(content: &str) -> String {
     }
     out.push_str(rest);
     out
+}
+
+/// A verse number, a note reference or a caller's text fenced; an empty one stays empty.
+fn fence_text(text: &str) -> String {
+    if text.is_empty() {
+        String::new()
+    } else {
+        fence_verse_number(text)
+    }
+}
+
+/// The inside of a caller: a footnote's is a link (`<a ...>1</a>`) whose text is fenced, a cross reference's is the text itself.
+fn fence_caller_inner(inner: &str) -> String {
+    if inner.starts_with("<a ") {
+        if let Some(gt) = inner.find('>') {
+            let (open, rest) = inner.split_at(gt + 1);
+            if let Some(end) = rest.find("</a>") {
+                return format!("{open}{}{}", fence_text(&rest[..end]), &rest[end..]);
+            }
+        }
+    }
+    fence_text(inner)
+}
+
+/// The HTML of a right-to-left part with each verse number (`<sup class="vn">N</sup>`), each note caller (`<sup class="doc-note-caller" ...>`) and each note reference
+/// (`<b class="doc-note-ref">`) fenced ([`fence_verse_number`]); the rest of the markup is untouched.
+pub fn fence_verse_numbers_in_html(content: &str) -> String {
+    let numbers = fence_elements(content, "<sup class=\"vn\">", "</sup>", fence_verse_number_text);
+    let callers = fence_elements(&numbers, &format!("<sup class=\"{NOTE_CALLER_CLASS}\""), "</sup>", fence_caller_inner);
+    fence_elements(&callers, &format!("<b class=\"{NOTE_REF_CLASS}\">"), "</b>", fence_text)
+}
+
+fn fence_verse_number_text(number: &str) -> String {
+    fence_verse_number(number)
 }
 
 /// The CSS rule of the notice paragraph.

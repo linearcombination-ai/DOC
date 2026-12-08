@@ -135,6 +135,8 @@ pub fn rtl_css(p: &Look) -> String {
     // the verse notice is words of the label set, so it is Arabic-script text in a document whose label language is right to left; that script has no italic, and the engine would
     // slant it by shearing the letters (seen in the Prince PDF of the Arabic sample), so it is upright there. In a left-to-right document it stays italic
     r.push(format!("html[dir=rtl] p.{} {{ font-style: normal; }}", crate::html::VERSE_NOTICE_CLASS));
+    // the same for a note's quotation or alternate translation (`<i>` inside `p.doc-note`)
+    r.push(format!("div.{RTL_PART_CLASS} p.doc-note i {{ font-style: normal; }}"));
     r.join("\n")
 }
 

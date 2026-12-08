@@ -44,6 +44,7 @@ STYLE_FOR: dict[tuple[str, str], str] = {
     ("p", "verse-notice"): "Normal",
     ("p", "ulb-text"): "UlbText", ("p", "ulb-poetry-1"): "UlbPoetry1", ("p", "ulb-poetry-2"): "UlbPoetry2",
     ("p", "ulb-chapter-num"): "UlbChapterNumber",
+    ("p", "doc-note"): "NoteText",
     ("li", "num-2"): "ListNumber2", ("li", "num-3"): "ListNumber3", ("li", "bullet-3"): "ListBullet3",
 }
 BLOCKS = {"h1", "h2", "h3", "h4", "h5", "h6", "p", "li"}
@@ -54,6 +55,10 @@ LINK_RPR = '<w:rStyle w:val="PlainHyperlinkChar0"/>'
 # a cross-reference link (a Translation Notes reference to another note, a Translation Words link in a note) is a real internal hyperlink with no character style
 # (captain: no underline and no colour on these in Word)
 XREF_CLASS = "doc-xref"
+# a footnote or cross reference of a Bible chapter: its paragraph (`p.doc-note`, style NoteText), its caller (`sup.doc-note-caller`, character style NoteCaller, in the text
+# and at the head of the note) and, inside a note's paragraph only, `b` (the reference at its head) and `i` (a quotation or alternate translation)
+NOTE_CLASS = "doc-note"
+NOTE_CALLER_CLASS = "doc-note-caller"
 
 
 def bookmark_name(anchor: str) -> str:
@@ -73,6 +78,9 @@ class Body(HTMLParser):
         self.implicit = False  # the open paragraph is the one that text outside any block opened (`_open_implicit`), not one a block tag opened
         self.runs: list[str] = []
         self.sup = False
+        self.sup_caller = False  # the sup being read is a note caller
+        self.bold = False  # inside a note paragraph: the text is in a `b`
+        self.italic = False  # ... or in an `i`
         self.list_num_id = 0
         self.next_num_id = 20
         self.nums: list[int] = []
@@ -117,6 +125,12 @@ class Body(HTMLParser):
             self.cur_ids, self.pending_ids = self.pending_ids, []
         elif tag == "sup":
             self.sup = True
+            self.sup_caller = NOTE_CALLER_CLASS in cls.split()
+        elif tag in ("b", "i") and self.cur == ("p", NOTE_CLASS):
+            if tag == "b":
+                self.bold = True
+            else:
+                self.italic = True
         elif tag == "br":
             self.runs.append("<w:r><w:br/></w:r>")
         elif tag == "a" and self.cur is not None:
@@ -143,6 +157,11 @@ class Body(HTMLParser):
     def handle_endtag(self, tag: str) -> None:
         if tag == "sup":
             self.sup = False
+            self.sup_caller = False
+        elif tag == "b":
+            self.bold = False
+        elif tag == "i":
+            self.italic = False
         elif tag == "a":
             self._end_link()
         elif tag in ("ol", "ul"):
@@ -224,10 +243,16 @@ class Body(HTMLParser):
                 if self.implicit and not self.runs:
                     text = text.lstrip()
                 rpr = ""
-                if self.sup:
+                if self.sup and self.sup_caller:
+                    rpr += '<w:rStyle w:val="NoteCaller"/>'
+                elif self.sup:
                     rpr += '<w:rStyle w:val="VerseNumber"/>'
                 elif self.link_start >= 0 and self.link_target and not self.link_plain:
                     rpr += LINK_RPR
+                if self.bold:
+                    rpr += "<w:b/>"
+                if self.italic:
+                    rpr += "<w:i/>"
                 if self.cur == ("p", "verse-notice"):
                     # the notice for a language with no verse text: Normal, with the quiet look on its runs (no style of its own, so no other document changes)
                     rpr += '<w:i/><w:color w:val="767676"/><w:sz w:val="18"/>'

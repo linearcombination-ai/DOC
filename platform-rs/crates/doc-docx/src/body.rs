@@ -18,6 +18,11 @@ const FRAME: &str = r#"<w:framePr w:dropCap="drop" w:lines="2" w:hSpace="72" w:w
 const LINK_RPR: &str = r#"<w:rStyle w:val="PlainHyperlinkChar0"/>"#;
 /// The class of a cross-reference link (`doc_model::model::XREF_CLASS`; the writer depends on no stage, so the value is written once more here and a test pins them equal).
 pub const XREF_CLASS: &str = "doc-xref";
+/// The class of a note's paragraph (a footnote or cross reference under a chapter's text or a verse), of its caller (`sup`) and of the reference at its head (`b`): the table
+/// maps the paragraph to `NoteText` and the caller to the character style `NoteCaller`; inside a note paragraph `b` is bold and `i` italic (nowhere else).
+pub const NOTE_CLASS: &str = "doc-note";
+const NOTE_CALLER_CLASS: &str = "doc-note-caller";
+const NOTE_REF_CLASS: &str = "doc-note-ref";
 const BLOCKS: [&str; 8] = ["h1", "h2", "h3", "h4", "h5", "h6", "p", "li"];
 const REL_FONT_TABLE: &str = "http://schemas.openxmlformats.org/officeDocument/2006/relationships/fontTable";
 const DECL: &str = r#"<?xml version="1.0" encoding="UTF-8" standalone="yes"?>"#;
@@ -41,6 +46,7 @@ fn style_for(tag: &str, cls: &str) -> Option<&'static str> {
         ("p", "ulb-poetry-1") => "UlbPoetry1",
         ("p", "ulb-poetry-2") => "UlbPoetry2",
         ("p", "ulb-chapter-num") => "UlbChapterNumber",
+        ("p", NOTE_CLASS) => "NoteText",
         ("li", "num-2") => "ListNumber2",
         ("li", "num-3") => "ListNumber3",
         ("li", "bullet-3") => "ListBullet3",
@@ -87,6 +93,13 @@ pub struct Body {
     implicit: bool,
     runs: Vec<String>,
     sup: bool,
+    /// the `sup` being read is a note caller (`class="doc-note-caller"`): the character style `NoteCaller`, not `VerseNumber`
+    sup_caller: bool,
+    /// inside a note paragraph: the text is in a `b` (the reference at the head of the note) or an `i` (a quotation or alternate translation)
+    bold: bool,
+    italic: bool,
+    /// the `b` being read is the note's reference (`class="doc-note-ref"`): digits and a colon, fenced in a right-to-left part like a verse number
+    note_ref: bool,
     list_num_id: i64,
     next_num_id: i64,
     /// the `w:numId` of every ordered list, in order
@@ -224,6 +237,14 @@ impl Body {
             self.cur_ids = std::mem::take(&mut self.pending_ids);
         } else if tag == "sup" {
             self.sup = true;
+            self.sup_caller = cls.split(doc_look::is_py_space).any(|w| w == NOTE_CALLER_CLASS);
+        } else if (tag == "b" || tag == "i") && self.in_note() {
+            if tag == "b" {
+                self.bold = true;
+                self.note_ref = cls.split(doc_look::is_py_space).any(|w| w == NOTE_REF_CLASS);
+            } else {
+                self.italic = true;
+            }
         } else if tag == "br" {
             self.runs.push("<w:r><w:br/></w:r>".into());
         } else if tag == "a" && self.cur.is_some() {
@@ -261,9 +282,20 @@ impl Body {
         String::new()
     }
 
+    /// the open block is a note's paragraph
+    fn in_note(&self) -> bool {
+        self.cur.as_ref().is_some_and(|(t, c)| t == "p" && c == NOTE_CLASS)
+    }
+
     fn end(&mut self, tag: &str) {
         if tag == "sup" {
             self.sup = false;
+            self.sup_caller = false;
+        } else if tag == "b" {
+            self.bold = false;
+            self.note_ref = false;
+        } else if tag == "i" {
+            self.italic = false;
         } else if tag == "a" {
             self.end_link();
         } else if tag == "ol" || tag == "ul" {
@@ -321,7 +353,9 @@ impl Body {
             if self.implicit && self.runs.is_empty() {
                 text = text.trim_start_matches(doc_look::is_py_space).to_string();
             }
-            let style = if self.sup {
+            let style = if self.sup && self.sup_caller {
+                r#"<w:rStyle w:val="NoteCaller"/>"#
+            } else if self.sup {
                 r#"<w:rStyle w:val="VerseNumber"/>"#
             } else if self.link_start.is_some() && !self.link_target.is_empty() && !self.link_plain {
                 // an `a` with a target: the text is styled as a link, whether or not the hyperlink is written at the end
@@ -333,7 +367,8 @@ impl Body {
             // a verse number in right-to-left text is fenced by a right-to-left mark on each side: the number is a run of digits, a weak character that the bidi algorithm joins to a
             // left-to-right neighbour (W7), so after a verse that ends in Latin letters (a name, a URL, a numeral run) the number would sit on the wrong side of that run's
             // full stop, and before a verse that begins with Latin letters it would read after them. The marks are strong right-to-left and invisible; see `VERSE_NUMBER_MARK`
-            let verse_rtl = self.part_rtl && self.sup && !py_strip(&text).is_empty();
+            // (a note's caller and the reference at its head are fenced the same way: they are digits too)
+            let verse_rtl = self.part_rtl && (self.sup || self.note_ref) && !py_strip(&text).is_empty();
             let run_text = if verse_rtl { doc_look::html::fence_verse_number(&text) } else { text.clone() };
             // text of a script the Latin face lacks (Gujarati, Arabic, ...) is a run that names a face Word has for it; Latin, Greek and Cyrillic text is one run as before
             for seg in script::segments_in(&run_text, self.label) {
@@ -343,14 +378,18 @@ impl Body {
                 // the notice's quiet look: italic, grey, 9 pt, after `w:rFonts` in the schema's order (the complex-script twins only for text of a complex script, as `doc-wordtable` does).
                 // In a document whose label language is right to left the notice is upright: Arabic script has no italic, and Word would slant the letters by shearing them (the PDF
                 // does the same, `rtl_css`: `html[dir=rtl] p.verse-notice { font-style: normal }`), so there is no `w:i` and no `w:iCs` on its runs; the grey and the size stay.
+                let complex = seg.script.is_some_and(|s| s.slot == script::Slot::ComplexScript);
+                // a note's reference is bold and its quotation italic (`w:b`, `w:bCs` for complex-script text, `w:i`, `w:iCs`: the schema's order, after `w:rFonts`); in a right-to-left
+                // part the quotation is upright (Arabic script has no italic and Word would shear the letters, as for the notice; the PDF's `div.rtl p.doc-note i` does the same)
+                let italic = self.italic && !self.part_rtl;
+                let note_face = format!("{}{}", if self.bold { if complex { "<w:b/><w:bCs/>" } else { "<w:b/>" } } else { "" }, if italic { if complex { "<w:i/><w:iCs/>" } else { "<w:i/>" } } else { "" });
                 let after = if notice {
-                    let complex = seg.script.is_some_and(|s| s.slot == script::Slot::ComplexScript);
                     let h = doc_look::html::NOTICE_HALF_POINTS;
                     let italic = if self.label.is_some() { "" } else { "<w:i/>" };
                     let italic_cs = if complex && self.label.is_none() { "<w:iCs/>" } else { "" };
                     format!(r#"{italic}{italic_cs}<w:color w:val="{}"/><w:sz w:val="{h}"/>{}"#, doc_look::html::NOTICE_COLOR, if complex { format!(r#"<w:szCs w:val="{h}"/>"#) } else { String::new() })
                 } else {
-                    String::new()
+                    note_face
                 };
                 let mut inner = script::rpr_inner(style, &after, seg.script);
                 // the number's run is itself right to left in a right-to-left part (`w:rtl`, the same condition as the paragraph's `w:bidi`): Word 2013 on Windows lays the run out by its own

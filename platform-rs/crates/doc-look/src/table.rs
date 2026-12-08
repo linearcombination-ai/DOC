@@ -1,4 +1,4 @@
-//! The style table: 27 styles, the page and the license text, as `static` data. Port of python/docxgen/profiles_p3.py (`PROPOSED`) and
+//! The style table: 29 styles, the page and the license text, as `static` data. Port of python/docxgen/profiles_p3.py (`PROPOSED`) and
 //! profile_look.py (`LOOK`); the field names and the order of the styles are the Python's, so `serde_json::to_string(&LOOK)` is the dump the golden
 //! `tests/golden/look.json` holds. Change a look here and both the docx and the PDF follow.
 
@@ -150,6 +150,9 @@ pub static LOOK: Look = Look {
         Style { id: "ListNumber2", name: "List Number 2", css: Some("li.num-2"), list_kind: Some("number"), contextual_spacing: true, q_format: false, left_in: Some(0.5), ..D },
         Style { id: "ListNumber3", name: "List Number 3", css: Some("li.num-3"), list_kind: Some("number"), contextual_spacing: true, q_format: false, left_in: Some(0.75), ..D },
         Style { id: "ListBullet3", name: "List Bullet 3", css: Some("li.bullet-3"), list_kind: Some("bullet"), contextual_spacing: true, q_format: false, left_in: Some(0.5), ..D },
+        // a footnote or cross reference of a Bible chapter: its note under the text (9 pt, as Python's `.footnotes` 0.75 em) and its caller, in the text and at the head of the note
+        Style { id: "NoteText", name: "Note Text", css: Some("p.doc-note"), size_pt: Some(9.0), after_pt: Some(2.0), ..D },
+        Style { id: "NoteCaller", name: "Note Caller", kind: "character", based_on: Some("DefaultParagraphFont"), css: Some("sup.doc-note-caller"), vert_align: Some("superscript"), ..D },
     ],
     license: LICENSE,
 };

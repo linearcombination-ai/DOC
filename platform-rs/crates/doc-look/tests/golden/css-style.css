@@ -21,3 +21,5 @@ li.num-3 { margin-top: 0; padding-top: 0pt; margin-bottom: 4pt; margin-left: 0.7
 li.num-3:not(:last-child) { margin-bottom: 0; }
 li.bullet-3 { margin-top: 0; padding-top: 0pt; margin-bottom: 4pt; margin-left: 0.5in; }
 li.bullet-3:not(:last-child) { margin-bottom: 0; }
+p.doc-note { font-size: 9.0pt; margin-top: 0; padding-top: 0pt; margin-bottom: 2.0pt; margin-left: 0in; }
+sup.doc-note-caller { vertical-align: super; font-size: 58%; line-height: 0; }

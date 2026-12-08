@@ -1,6 +1,6 @@
 //! The look of the generated documents, as data and its emitters (port of python/docx/style_table.py, profile_look.py and python/pdf_look.py).
 //!
-//! One table ([`table::LOOK`]: 27 styles, the page, the license text) is read by every emitter, so the docx and the PDF cannot disagree:
+//! One table ([`table::LOOK`]: 29 styles, the page, the license text) is read by every emitter, so the docx and the PDF cannot disagree:
 //!  - [`docx`]: `word/styles.xml` and `word/numbering.xml`;
 //!  - [`css`]: the PDF's stylesheet (per-style rules, the Word behaviours a table cannot say, the margin boxes of the running header and footer);
 //!  - [`html`]: the PDF's HTML document of a request (front matter, stylesheet, the core's parts).

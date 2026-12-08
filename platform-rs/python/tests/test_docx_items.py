@@ -234,6 +234,56 @@ def test_a_link_to_an_id_on_an_empty_element_goes_to_a_bookmark_that_exists_and_
     assert warnings == ["internal link to #d has no target in the document; left as text"]
 
 
+NOTE_CALLER = '<sup class="doc-note-caller" id="footnote-caller-en-ulb-luk-{ch}-1"><a class="doc-xref" href="#footnote-target-en-ulb-luk-{ch}-1">1</a></sup>'
+NOTE_TARGET = '<sup class="doc-note-caller" id="footnote-target-en-ulb-luk-{ch}-1"><a class="doc-xref" href="#footnote-caller-en-ulb-luk-{ch}-1">1</a></sup>'
+
+
+def _chapter_with_a_note(ch: int) -> str:
+    return (
+        f'<p class="ulb-chapter-num">{ch}</p>\n<p class="ulb-text"><sup class="vn">1</sup>Text'
+        + NOTE_CALLER.format(ch=ch)
+        + " more</p>\n"
+        + '<p class="doc-note">'
+        + NOTE_TARGET.format(ch=ch)
+        + ' <b class="doc-note-ref">'
+        + f"{ch}:1</b> Or <i>another</i> wording</p>\n"
+    )
+
+
+def test_the_note_ids_of_two_chapters_have_four_bookmarks_and_each_link_goes_to_its_own_note(tmp_path: Path) -> None:
+    """A footnote's caller and its note link to each other; the ids are unique over the document (the chapter is in the id), so each of the four links lands on the bookmark of its
+    own pair and the four bookmark names (a hash of the id) are different and valid for Word."""
+    doc, warnings = _doc_of([_p(_chapter_with_a_note(1) + _chapter_with_a_note(2))], tmp_path)
+    assert warnings == []
+    names = [b.get(f"{W}name", "") for b in doc.body().iter(f"{W}bookmarkStart")]
+    assert len(names) == 4 and len(set(names)) == 4
+    ids = [f"footnote-{kind}-en-ulb-luk-{ch}-1" for ch in (1, 2) for kind in ("caller", "target")]
+    assert sorted(names) == sorted(gen_docx.bookmark_name(i) for i in ids)
+    assert all(len(n) <= 40 and n.replace("_", "").isalnum() for n in names)
+    anchors = [a for a in (h.get(f"{W}anchor", "") for h in doc.body().iter(f"{W}hyperlink")) if a]
+    assert sorted(anchors) == sorted(names), "each bookmark is linked to once: a caller to its note, a note back to its caller"
+    assert docx_check.links(doc) == []
+    # the note is a NoteText paragraph, the callers are in the NoteCaller character style (not the verse number's), the reference is bold and the quotation italic
+    notes = [p for p in doc.paragraphs() if doc.style_of(p) == "NoteText"]
+    assert len(notes) == 2
+    xml = doc.parts["word/document.xml"].decode("utf-8")
+    assert xml.count('<w:rStyle w:val="NoteCaller"/>') == 4 and xml.count('<w:rStyle w:val="VerseNumber"/>') == 2
+    bold = [r for p in notes for r in p.iter(f"{W}b")]
+    italic = [r for p in notes for r in p.iter(f"{W}i")]
+    assert len(bold) == 2 and len(italic) == 2, "the reference and the quotation of each note, in the note paragraphs"
+    assert not [p for p in doc.paragraphs() if doc.style_of(p) == "UlbText" and (list(p.iter(f"{W}i")) or list(p.iter(f"{W}b")))], "the verse text has neither"
+    assert docx_check.text_of(notes[1]) == "1 2:1 Or another wording"
+    styles = doc.parts["word/styles.xml"].decode("utf-8")
+    assert 'w:styleId="NoteText"' in styles and 'w:styleId="NoteCaller"' in styles
+
+
+def test_a_cross_reference_to_a_note_of_the_document_works_and_one_to_a_missing_note_is_text(tmp_path: Path) -> None:
+    html = _chapter_with_a_note(1) + '<p class="indented"><a class="doc-xref" href="#footnote-target-en-ulb-luk-1-1">live</a> <a class="doc-xref" href="#footnote-target-en-ulb-luk-9-1">dead</a></p>'
+    doc, warnings = _doc_of([_p(html)], tmp_path)
+    assert warnings == ["internal link to #footnote-target-en-ulb-luk-9-1 has no target in the document; left as text"]
+    assert len([h for h in doc.body().iter(f"{W}hyperlink") if h.get(f"{W}anchor")]) == 3
+
+
 def test_an_empty_title_string_is_an_empty_subtitle_paragraph(tmp_path: Path) -> None:
     doc, _ = _doc_of([_p("<p>x</p>")], tmp_path, t1="Only one", t2="")
     first = [doc.style_of(p) for p in doc.body().findall(f"{W}p")][:4]

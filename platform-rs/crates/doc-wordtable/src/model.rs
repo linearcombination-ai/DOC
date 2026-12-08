@@ -116,7 +116,7 @@ pub struct Fonts {
 /// Where the fonts, sizes, paragraph and character styles and the page come from.
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub enum Look {
-    /// DOC's look (`doc-look`: the table of 27 styles the converged DOC writer reads, the page of "Proposed DOC format.docx"). Passages uses it. Only the
+    /// DOC's look (`doc-look`: the table of 29 styles the converged DOC writer reads, the page of "Proposed DOC format.docx"). Passages uses it. Only the
     /// *look* is taken: the table, the keep-together rules and the reference styles are the caller's, and none of DOC's paragraph or interleaving rules apply.
     Doc,
     /// python-docx's default template (Cambria body text, A4 as the caller says): the look the Python Passages output had, kept for a table document that must

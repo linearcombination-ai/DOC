@@ -162,3 +162,37 @@ fn a_verse_number_in_a_right_to_left_part_is_fenced_and_nowhere_else() {
     assert!(!part_html(part, false, true, None).contains('\u{200F}'));
     assert_eq!(part_html(part, false, false, None), part);
 }
+
+/// A footnote of a Bible chapter in a right-to-left part: its callers (in the verse and at the head of the note) and the reference at the head of the note are fenced by
+/// U+200F like a verse number, and the text of the note (Arabic, Urdu or Persian with a Latin or Greek word in it) is left as it is: the paragraph takes its direction from
+/// the part's wrapper (`dir="rtl"`), not from its first letter. A left-to-right part has none of it.
+#[test]
+fn a_note_in_a_right_to_left_part_has_its_callers_and_reference_fenced_and_its_text_alone() {
+    let mark = '\u{200F}';
+    let cases = [
+        ("ar", "arb", "ملاحظة: الكلمة اليونانية <i>λόγος</i> تعني Word"),
+        ("ur", "urd", "نوٹ: یونانی لفظ <i>λόγος</i> کا مطلب Word ہے"),
+        ("fa", "pes", "یادداشت: واژهٔ یونانی <i>λόγος</i> یعنی Word"),
+    ];
+    for (lang, _code, text) in cases {
+        let caller = r##"<sup class="doc-note-caller" id="footnote-caller-x-ulb-jhn-1-1"><a class="doc-xref" href="#footnote-target-x-ulb-jhn-1-1">1</a></sup>"##;
+        let target = r##"<sup class="doc-note-caller" id="footnote-target-x-ulb-jhn-1-1"><a class="doc-xref" href="#footnote-caller-x-ulb-jhn-1-1">1</a></sup>"##;
+        let part = format!(
+            "<p class=\"ulb-text\"><sup class=\"vn\">1</sup>كلمة{caller} أخرى</p>\n<p class=\"doc-note\">{target} <b class=\"doc-note-ref\">1:1</b> {text}</p>\n<p class=\"doc-note\"><b class=\"doc-note-ref\">1:1</b> Acts 1:1</p>\n"
+        );
+        let out = part_html(&part, true, true, Some(lang));
+        let fenced_caller = format!("<a class=\"doc-xref\" href=\"#footnote-target-x-ulb-jhn-1-1\">{mark}1{mark}</a>");
+        let fenced_target = format!("<a class=\"doc-xref\" href=\"#footnote-caller-x-ulb-jhn-1-1\">{mark}1{mark}</a>");
+        assert!(out.contains(&fenced_caller) && out.contains(&fenced_target), "{lang}: {out}");
+        assert_eq!(out.matches(&format!("<b class=\"doc-note-ref\">{mark}1:1{mark}</b>")).count(), 2, "{lang}: the reference of each note");
+        assert!(out.contains(text), "{lang}: the text of the note is untouched");
+        assert!(!out.contains("dir=\"auto\""), "{lang}: the direction is the part's");
+        // only the marks were added, and the ids are as they were
+        let stripped = out.replace(mark, "");
+        assert!(stripped.contains(&part), "{lang}: nothing but the marks was added");
+        // a left-to-right part of the same markup is its own string
+        assert_eq!(part_html(&part, false, false, None), part);
+    }
+    // the italic of the alternate-translation words is upright in a right-to-left document (the look of the notice's rule)
+    assert!(rtl_css(&LOOK).contains("div.rtl p.doc-note i { font-style: normal; }"));
+}

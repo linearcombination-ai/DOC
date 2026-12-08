@@ -151,6 +151,13 @@ fn text_outside_a_block_is_a_paragraph_as_in_the_verse_layouts() {
     check("verse-layout")
 }
 
+/// A book with footnotes and a cross reference (two chapters of Luke in the look shape, `ulb_chapter_html_with`'s): the callers, the note paragraphs, the links between them
+/// and the bookmarks are byte for byte what the Python twin writes.
+#[test]
+fn a_book_with_notes_is_the_pythons_document() {
+    check("notes")
+}
+
 #[test]
 fn edge_cases() {
     check("edge")
