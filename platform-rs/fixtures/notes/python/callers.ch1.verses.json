@@ -1,0 +1,10 @@
+[
+ [
+  "1",
+  "<span class=\"verse\">\nOne\n<sup class=\"caller\" id=\"footnote-caller-1\"><a href=\"#footnote-target-1\">1</a></sup> two\n<sup class=\"caller\" id=\"footnote-caller-2\"><a href=\"#footnote-target-2\"></a></sup> three\n<sup class=\"caller\" id=\"footnote-caller-3\"><a href=\"#footnote-target-3\">3</a></sup> four\n<sup class=\"caller\" id=\"footnote-caller-4\"><a href=\"#footnote-target-4\">a</a></sup> five\n<sup class=\"caller\" id=\"footnote-caller-5\"><a href=\"#footnote-target-5\">5</a></sup> six.\n</span>"
+ ],
+ [
+  "2",
+  "<span class=\"verse\">\nSeven\n<sup class=\"caller\">1</sup> eight\n<sup class=\"caller\"></sup> nine\n<sup class=\"caller\">3</sup>\n</span>"
+ ]
+]

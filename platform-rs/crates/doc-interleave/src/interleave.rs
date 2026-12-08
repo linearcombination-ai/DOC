@@ -448,10 +448,15 @@ impl<'a> Ctx<'a> {
 
     /// `note` is the chapter's source note, given for the first verse of the chapter only: it follows the section's heading and comes before the verse.
     #[allow(clippy::too_many_arguments)]
-    fn usfm_and_tw_verse(&self, book_name: &str, n: u32, verse_ref: &str, book: &UsfmBook, verse: &str, note: Option<&str>, tw: Option<&TwBook>, rtl: bool) -> Vec<Part> {
+    fn usfm_and_tw_verse(&self, book_name: &str, n: u32, verse_ref: &str, book: &UsfmBook, verse: &Verse, note: Option<&str>, tw: Option<&TwBook>, rtl: bool) -> Vec<Part> {
         let mut parts = vec![Part::new(h1(&format!("{book_name} {n}:{verse_ref}")), rtl), Part::resource_heading(h1(&book.resource_type_name), &book.resource_type, &book.resource_type_name, rtl)];
         parts.extend(note.filter(|n| !n.is_empty()).map(|n| Part::new(n, rtl)));
-        parts.push(Part::new(verse_span(verse), rtl));
+        parts.push(Part::new(verse_span(&verse.html), rtl));
+        // the verse's own footnotes and cross references, under the verse (a part of their own: the Translation Words found in the verse are the verse's)
+        if !verse.notes.is_empty() {
+            parts.push(Part::new(verse.notes.clone(), rtl));
+        }
+        let verse = verse.html.as_str();
         if let Some(tw) = tw {
             parts.extend(tw::content_parts(tw, verse, self.tw_mode(), self.rule));
         }
@@ -637,7 +642,7 @@ fn usfm_by_verse_book(ctx: &mut Ctx, lb: &LangBook, usfm: &UsfmBook) -> Res<Vec<
         let Some(verses) = chapter.verses.as_ref().filter(|v| !v.is_empty()) else { continue };
         ctx.note_findings_for_chapter(&usfm.lang_code, usfm.book_code, n, verses, &[("tn", lb.tn), ("tnc", lb.tnc), ("tq", lb.tq)]);
         for (at, verse) in verses.iter().enumerate() {
-            parts.extend(ctx.usfm_and_tw_verse(&usfm.national_book_name, n, &verse.label.raw, usfm, &verse.html, chapter.note.as_deref().filter(|_| at == 0), lb.tw, rtl));
+            parts.extend(ctx.usfm_and_tw_verse(&usfm.national_book_name, n, &verse.label.raw, usfm, verse, chapter.note.as_deref().filter(|_| at == 0), lb.tw, rtl));
             parts.extend(ctx.non_usfm_verse(lb.tn, lb.tnc, lb.tq, &verse.label, n, rtl)?);
             if let Some(s) = lb.usfm2 {
                 let Some(c2) = s.chapters.get(n) else {
@@ -654,7 +659,7 @@ fn usfm_by_verse_book(ctx: &mut Ctx, lb: &LangBook, usfm: &UsfmBook) -> Res<Vec<
                     continue;
                 };
                 if let Some(v2) = c2.verses.as_ref().and_then(|vs| vs.iter().find(|v| v.label.matches(&verse.label, ctx.compat.verse_key_padding))) {
-                    parts.extend(ctx.usfm_and_tw_verse(&s.national_book_name, n, &verse.label.raw, s, &v2.html, c2.note.as_deref().filter(|_| at == 0), lb.tw, rtl));
+                    parts.extend(ctx.usfm_and_tw_verse(&s.national_book_name, n, &verse.label.raw, s, v2, c2.note.as_deref().filter(|_| at == 0), lb.tw, rtl));
                 }
             }
         }
@@ -1009,7 +1014,7 @@ fn usfm_by_verse_chapter<'a>(ctx: &mut Ctx<'a>, book: BookCode, sel: &BookSel<'a
             let secondary_verses = usfm2_chapter.and_then(|c| c.verses.as_ref()).filter(|v| !v.is_empty());
             ctx.note_findings_for_chapter(lang, book, n, primary_verses, &[("tn", tn), ("tnc", tnc), ("tq", tq)]);
             for (at, verse) in primary_verses.iter().enumerate() {
-                parts.extend(ctx.usfm_and_tw_verse(&usfm.national_book_name, n, &verse.label.raw, usfm, &verse.html, chapter.note.as_deref().filter(|_| at == 0), *tw, rtl));
+                parts.extend(ctx.usfm_and_tw_verse(&usfm.national_book_name, n, &verse.label.raw, usfm, verse, chapter.note.as_deref().filter(|_| at == 0), *tw, rtl));
                 for (nb, _) in [(tn, 0), (tnc, 1), (tq, 2)] {
                     let Some(nb) = nb else { continue };
                     let Some(nch) = nb.chapters.get(n) else { continue };
@@ -1020,7 +1025,7 @@ fn usfm_by_verse_chapter<'a>(ctx: &mut Ctx<'a>, book: BookCode, sel: &BookSel<'a
                 }
                 if let (Some(s), Some(sv)) = (usfm2, secondary_verses) {
                     if let Some(v2) = sv.iter().find(|v| v.label.matches(&verse.label, ctx.compat.verse_key_padding)) {
-                        parts.extend(ctx.usfm_and_tw_verse(&s.national_book_name, n, &verse.label.raw, s, &v2.html, usfm2_chapter.and_then(|c| c.note.as_deref()).filter(|_| at == 0), *tw, rtl));
+                        parts.extend(ctx.usfm_and_tw_verse(&s.national_book_name, n, &verse.label.raw, s, v2, usfm2_chapter.and_then(|c| c.note.as_deref()).filter(|_| at == 0), *tw, rtl));
                     }
                 }
             }

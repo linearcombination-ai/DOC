@@ -50,6 +50,11 @@ pub struct VerseModel {
     /// mask reads it (whitespace collapsed, notes and markers removed), empty pieces dropped. `text` is these texts run together
     /// with a space between. For `doc-verse`.
     pub segments: Vec<Segment>,
+    /// The verse text cut where its notes (footnotes and cross references) stand: empty when the verse has no note, else one entry more than the verse has notes (the text
+    /// before the first note, between each two, after the last), each with its whitespace collapsed and its ends trimmed. The pieces run together are `text` (the cut is made
+    /// from the chapter blocks and checked against the mask's text; if the two disagree the whole text is the first piece and the notes follow it). `text` and `text_doc` are
+    /// not changed by notes: STET and Passages read those. For the DOC and look renderers that print the callers where the notes stood ([`crate::notes`]).
+    pub note_pieces: Vec<String>,
 }
 
 /// One piece of a verse: see [`VerseModel::segments`].
@@ -82,13 +87,43 @@ impl VerseModel {
     }
 }
 
-/// One run of a paragraph: a verse number, text, or a note (footnote or cross reference text,
-/// kept apart from the prose).
+/// One run of a paragraph: a verse number, text, or a note (a footnote or cross reference, kept apart from the prose).
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub enum Run {
     Verse(String),
     Text(String),
-    Note(String),
+    Note(Note),
+}
+
+/// A footnote or cross reference as the source wrote it: the marker that opened it, its caller and its parts (one per character marker inside it).
+/// STET and Passages never see a note (the verse text has none); DOC prints it ([`crate::notes`]).
+#[derive(Clone, Debug, PartialEq, Eq)]
+pub struct Note {
+    /// `f`, `fe`, `ef` (footnotes), `x` or `ex` (cross references).
+    pub marker: String,
+    /// The caller as written: `+` (numbered by DOC), `-` (none) or any other character.
+    pub caller: String,
+    pub parts: Vec<NotePart>,
+}
+
+/// A piece of a note: the character marker it sits in (`fr` the reference, `ft` the text, `fq` and `fqa` a quotation or alternate translation, `xo`, `xt`, ...; empty for
+/// text outside any character marker) and its text as the source has it (whitespace not collapsed).
+#[derive(Clone, Debug, PartialEq, Eq)]
+pub struct NotePart {
+    pub marker: String,
+    pub text: String,
+}
+
+impl Note {
+    /// A cross reference (`\x`, `\ex`); the others are footnotes.
+    pub fn is_cross_reference(&self) -> bool {
+        matches!(self.marker.as_str(), "x" | "ex")
+    }
+}
+
+/// The markers that open a note.
+pub(crate) fn is_note_marker(m: &str) -> bool {
+    matches!(m, "f" | "fe" | "ef" | "x" | "ex")
 }
 
 /// A structural block of a chapter in source order. Headings are their own objects (P3b).
@@ -260,11 +295,44 @@ fn respace_runs(blocks: &mut [Block], verses: &[VerseModel]) {
 /// The chapter blocks from onion's USJ, one entry per `\c` in source order.
 fn usj_blocks(bytes: &[u8], tokens: &[usfm_onion::Token], tree: &usfm_onion::cst::Cst) -> Vec<Vec<Block>> {
     use serde_json::Value;
-    fn runs(node: &Value, out: &mut Vec<Run>, in_note: bool) {
+    /// The text of a USJ node and everything inside it, in order.
+    fn flat(node: &Value, out: &mut String) {
+        match node {
+            Value::String(t) => out.push_str(t),
+            Value::Object(o) => {
+                if let Some(Value::Array(c)) = o.get("content") {
+                    for n in c {
+                        flat(n, out);
+                    }
+                }
+            }
+            _ => {}
+        }
+    }
+    /// A note node: its marker, caller and one part per character marker directly inside it (text outside a character marker is a part with no marker).
+    fn note_of(o: &serde_json::Map<String, Value>) -> Note {
+        let marker = o.get("marker").and_then(Value::as_str).unwrap_or("f").to_string();
+        let caller = o.get("caller").and_then(Value::as_str).unwrap_or("").to_string();
+        let mut parts: Vec<NotePart> = Vec::new();
+        if let Some(Value::Array(c)) = o.get("content") {
+            for n in c {
+                let (m, mut text) = match n {
+                    Value::Object(co) => (co.get("marker").and_then(Value::as_str).unwrap_or("").to_string(), String::new()),
+                    _ => (String::new(), String::new()),
+                };
+                flat(n, &mut text);
+                if !text.is_empty() {
+                    parts.push(NotePart { marker: m, text });
+                }
+            }
+        }
+        Note { marker, caller, parts }
+    }
+    fn runs(node: &Value, out: &mut Vec<Run>) {
         match node {
             Value::String(t) => {
                 if !t.is_empty() {
-                    out.push(if in_note { Run::Note(t.clone()) } else { Run::Text(t.clone()) });
+                    out.push(Run::Text(t.clone()));
                 }
             }
             Value::Object(o) => {
@@ -273,10 +341,13 @@ fn usj_blocks(bytes: &[u8], tokens: &[usfm_onion::Token], tree: &usfm_onion::cst
                     out.push(Run::Verse(o.get("number").and_then(Value::as_str).unwrap_or("").to_string()));
                     return;
                 }
-                let note = in_note || ty == "note" || o.get("marker").and_then(Value::as_str).is_some_and(|m| matches!(m, "f" | "fe" | "x"));
+                if ty == "note" || o.get("marker").and_then(Value::as_str).is_some_and(is_note_marker) {
+                    out.push(Run::Note(note_of(o)));
+                    return;
+                }
                 if let Some(Value::Array(c)) = o.get("content") {
                     for n in c {
-                        runs(n, out, note);
+                        runs(n, out);
                     }
                 }
             }
@@ -297,7 +368,7 @@ fn usj_blocks(bytes: &[u8], tokens: &[usfm_onion::Token], tree: &usfm_onion::cst
             };
             if floating && seen_chapter {
                 let mut rs = Vec::new();
-                runs(node, &mut rs, false);
+                runs(node, &mut rs);
                 if let Some(last) = chapters.last_mut() {
                     match last.last_mut() {
                         Some(Block::Para { marker, runs: r }) if marker.is_empty() => r.extend(rs),
@@ -317,7 +388,7 @@ fn usj_blocks(bytes: &[u8], tokens: &[usfm_onion::Token], tree: &usfm_onion::cst
                     let mut rs = Vec::new();
                     if let Some(Value::Array(c)) = o.get("content") {
                         for n in c {
-                            runs(n, &mut rs, false);
+                            runs(n, &mut rs);
                         }
                     }
                     let Some(last) = chapters.last_mut() else { continue };
@@ -402,7 +473,7 @@ pub fn parse_book_with(source: &str, gaps: &Gaps) -> UsfmModel {
                 from = at;
                 marker = name.to_string();
             }
-            verses.push(VerseModel { glued: !rest.is_empty(), label_doc, label, first: v.first, last: v.last, text, text_doc, headings_after: Vec::new(), segments });
+            verses.push(VerseModel { glued: !rest.is_empty(), label_doc, label, first: v.first, last: v.last, text, text_doc, headings_after: Vec::new(), segments, note_pieces: Vec::new() });
         }
         let title = table.titles.iter().find(|t| t.at >= row.start && t.at < row.end).map(|t| collapse(&source[t.at as usize..t.end as usize]));
         let label = source[row.label_start as usize..row.label_end as usize].trim().to_string();
@@ -414,6 +485,10 @@ pub fn parse_book_with(source: &str, gaps: &Gaps) -> UsfmModel {
         });
         let mut blocks = blocks_by_chapter.next().unwrap_or_default();
         respace_runs(&mut blocks, &verses);
+        let cuts = crate::notes::verse_pieces(&blocks, &verses);
+        for (v, pieces) in verses.iter_mut().zip(cuts) {
+            v.note_pieces = pieces;
+        }
         // headings stay separate objects; remember which verse each follows (D34's as-built glue)
         let mut vi: Option<usize> = None;
         // a heading with no verse after it in the chapter (`\s` just before the next `\c`) belongs to the next
@@ -651,7 +726,7 @@ pub fn doc_interior(text: &str) -> String {
     tighten_apostrophes(&s)
 }
 
-fn escape(s: &str) -> String {
+pub(crate) fn escape(s: &str) -> String {
     s.replace('&', "&amp;").replace('<', "&lt;").replace('>', "&gt;")
 }
 

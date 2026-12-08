@@ -8,6 +8,7 @@
 //! The sample collapses all `\p` of a run of prose into one paragraph and breaks paragraphs only at poetry;
 //! that is what `UlbOptions::collapse_paragraphs` (default on) reproduces. Turning it off honours each `\p`/`\m`.
 
+use crate::notes::{self, NoteEntry, NoteIds, Shape};
 use crate::usfm::{Block, ChapterModel, Run};
 
 #[derive(Clone, Copy, Debug)]
@@ -38,9 +39,13 @@ fn poetry_level(marker: &str) -> Option<u32> {
     }
 }
 
-fn runs_html(runs: &[Run], tab_after_first_verse: bool) -> String {
+/// A block's runs as HTML. `callers` are the markup of the block's notes in order (each stands where its note was).
+fn runs_html(runs: &[Run], tab_after_first_verse: bool, callers: &[String]) -> String {
     let mut out = String::new();
     let mut first = true;
+    let mut note_at = 0;
+    // the previous run was a note: a space that opens the text after it is a space of the verse and is kept (the text pieces on both sides of a note were joined without one)
+    let mut after_note = false;
     for r in runs {
         match r {
             Run::Verse(l) => {
@@ -48,20 +53,27 @@ fn runs_html(runs: &[Run], tab_after_first_verse: bool) -> String {
                 if first && tab_after_first_verse {
                     out.push('\t');
                 }
+                after_note = false;
             }
             Run::Text(t) => {
-                let t: String = t.split_whitespace().collect::<Vec<_>>().join(" ");
-                if !t.is_empty() {
-                    let lead = if first && tab_after_first_verse { "" } else { " " };
-                    let _ = lead;
-                    out.push_str(&esc(&t));
+                let collapsed: String = t.split_whitespace().collect::<Vec<_>>().join(" ");
+                if !collapsed.is_empty() {
+                    if after_note && t.starts_with(char::is_whitespace) && !out.ends_with(' ') && !out.is_empty() {
+                        out.push(' ');
+                    }
+                    out.push_str(&esc(&collapsed));
                 }
                 // keep the single space USFM puts between a text run and the next verse number
                 if matches!(r, Run::Text(raw) if raw.ends_with(char::is_whitespace)) {
                     out.push(' ');
                 }
+                after_note = false;
             }
-            Run::Note(_) => {}
+            Run::Note(_) => {
+                out.push_str(callers.get(note_at).map_or("", String::as_str));
+                note_at += 1;
+                after_note = true;
+            }
         }
         first = false;
     }
@@ -69,8 +81,20 @@ fn runs_html(runs: &[Run], tab_after_first_verse: bool) -> String {
 }
 
 /// The chapter as semantic HTML. Section headings are objects of their own in the model and are not part of
-/// the ULB text block (the sample shows none inside the ULB section).
+/// the ULB text block (the sample shows none inside the ULB section). The notes print as [`ulb_chapter_html_with`] has them, under ids that are not unique to a
+/// document (for a caller that has no document: a test, a comparison of the text).
 pub fn ulb_chapter_html(c: &ChapterModel, o: &UlbOptions) -> String {
+    ulb_chapter_html_with(c, o, &NoteIds::default())
+}
+
+/// [`ulb_chapter_html`] for a document: the callers stand where the notes were (`sup.doc-note-caller`, a link to the note) and the notes follow the chapter's text, one
+/// `p.doc-note` each, footnotes first and then cross references ([`notes`]). `ids` make the links unique in the whole document.
+pub fn ulb_chapter_html_with(c: &ChapterModel, o: &UlbOptions, ids: &NoteIds) -> String {
+    let entries: Vec<NoteEntry<'_>> = notes::entries(c);
+    let mut callers: Vec<Vec<String>> = vec![Vec::new(); c.blocks.len()];
+    for e in &entries {
+        callers[e.block].push(notes::caller_html(e, c.number, ids, Shape::Look));
+    }
     let mut out = String::new();
     if o.chapter_number {
         out.push_str(&format!("<p class=\"ulb-chapter-num\">{}</p>\n", c.number));
@@ -82,17 +106,17 @@ pub fn ulb_chapter_html(c: &ChapterModel, o: &UlbOptions) -> String {
             prose.clear();
         }
     };
-    for b in &c.blocks {
+    for (bi, b) in c.blocks.iter().enumerate() {
         let Block::Para { marker, runs } = b else { continue };
         if marker == "b" {
             continue;
         }
         if let Some(level) = poetry_level(marker) {
             flush(&mut prose, &mut out);
-            out.push_str(&format!("<p class=\"ulb-poetry-{level}\">{}</p>\n", runs_html(runs, true).trim_end()));
+            out.push_str(&format!("<p class=\"ulb-poetry-{level}\">{}</p>\n", runs_html(runs, true, &callers[bi]).trim_end()));
             continue;
         }
-        let html = runs_html(runs, false);
+        let html = runs_html(runs, false, &callers[bi]);
         if html.trim().is_empty() {
             continue;
         }
@@ -111,5 +135,6 @@ pub fn ulb_chapter_html(c: &ChapterModel, o: &UlbOptions) -> String {
         }
     }
     flush(&mut prose, &mut out);
+    out.push_str(&notes::chapter_notes_html(c, ids, Shape::Look));
     out
 }

@@ -443,12 +443,17 @@ pub fn parse(p: &Prepared, infos: &[RepoInfo], readers_by_segment: &HashMap<Stri
                 chapter_notes = crate::source_notes::notes_for_book(&hits, words, html_shapes);
             }
             let opts = doc_canon::look::UlbOptions::default();
+            let note_ids = doc_canon::notes::NoteIds::new(&[req.lang_code.as_str(), req.resource_type.as_str(), book]);
             let chapters: Vec<Value> = model
                 .chapters
                 .iter()
                 .map(|c| {
-                    let verses: Vec<Value> = c.verses.iter().map(|v| json!([v.label_doc, doc_canon::usfm::verse_html(&v.text_doc)])).collect();
-                    let content = if html_shapes { doc_canon::usfm::chapter_html_plain(c.number, &c.verses, c.has_p) } else { doc_canon::look::ulb_chapter_html(c, &opts) };
+                    // The notes (footnotes and cross references) print: the caller where the note stood, the notes after the chapter's text in a chapter layout, under each verse in a
+                    // verse layout. The ids are unique in the whole document: the language, resource type and book of this USFM, then the chapter and the note's place in it.
+                    let shape = if html_shapes { doc_canon::notes::Shape::Doc } else { doc_canon::notes::Shape::Look };
+                    let rows = doc_canon::notes::chapter_verses(c, &note_ids, shape);
+                    let verses: Vec<Value> = rows.iter().map(|r| if r.notes.is_empty() { json!([r.label, r.html]) } else { json!([r.label, r.html, r.notes]) }).collect();
+                    let content = if html_shapes { doc_canon::notes::chapter_html_doc(c, &note_ids) } else { doc_canon::look::ulb_chapter_html_with(c, &opts, &note_ids) };
                     let mut chapter = json!({"content": content, "verses": verses});
                     if let Some(note) = chapter_notes.get(&c.number) {
                         chapter["note"] = json!(note);

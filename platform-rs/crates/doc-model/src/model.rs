@@ -113,21 +113,44 @@ impl VerseLabel {
     }
 }
 
-/// One verse: label plus HTML. JSON form `["01", "<p>..."]`.
+/// One verse: label plus HTML, and the verse's own notes (footnotes and cross references) as HTML when it has any. JSON form `["01", "<p>..."]`, or `["01", "<p>...", "<p>notes"]`
+/// for a verse with notes: a verse layout prints them under the verse as a part of their own, so the words found in the verse (Translation Words) are the verse's, not the notes'.
 #[derive(Clone, Debug, Deserialize, Serialize, PartialEq, Eq)]
-#[serde(from = "(String, String)", into = "(String, String)")]
+#[serde(from = "VerseWire", into = "VerseWire")]
 pub struct Verse {
     pub label: VerseLabel,
     pub html: String,
+    /// The HTML of the verse's notes; empty for a verse with none (the common case, and the two-element JSON form).
+    pub notes: String,
 }
-impl From<Verse> for (String, String) {
+
+/// The JSON forms of a [`Verse`]: a pair, or a triple when the verse has notes.
+#[derive(Deserialize, Serialize)]
+#[serde(untagged)]
+enum VerseWire {
+    Plain(String, String),
+    WithNotes(String, String, String),
+}
+impl From<Verse> for VerseWire {
     fn from(v: Verse) -> Self {
-        (v.label.raw, v.html)
+        if v.notes.is_empty() {
+            VerseWire::Plain(v.label.raw, v.html)
+        } else {
+            VerseWire::WithNotes(v.label.raw, v.html, v.notes)
+        }
+    }
+}
+impl From<VerseWire> for Verse {
+    fn from(w: VerseWire) -> Self {
+        match w {
+            VerseWire::Plain(raw, html) => Verse { label: VerseLabel::parse(&raw), html, notes: String::new() },
+            VerseWire::WithNotes(raw, html, notes) => Verse { label: VerseLabel::parse(&raw), html, notes },
+        }
     }
 }
 impl From<(String, String)> for Verse {
     fn from((raw, html): (String, String)) -> Self {
-        Verse { label: VerseLabel::parse(&raw), html }
+        Verse { label: VerseLabel::parse(&raw), html, notes: String::new() }
     }
 }
 

@@ -13,6 +13,7 @@
 
 pub mod chapter_labels;
 pub mod kitchen_gaps;
+pub mod notes;
 pub mod source_findings;
 mod source_detect;
 pub mod stitch;
