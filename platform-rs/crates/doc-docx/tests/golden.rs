@@ -151,6 +151,12 @@ fn text_outside_a_block_is_a_paragraph_as_in_the_verse_layouts() {
     check("verse-layout")
 }
 
+/// A verse layout with a verse's own notes: the verse is a bare span (a paragraph of the Normal style) that holds the caller, its notes are a part of their own after it.
+#[test]
+fn a_verse_layout_with_notes_is_the_pythons_document() {
+    check("verse-layout-notes")
+}
+
 /// A book with footnotes and a cross reference (two chapters of Luke in the look shape, `ulb_chapter_html_with`'s): the callers, the note paragraphs, the links between them
 /// and the bookmarks are byte for byte what the Python twin writes.
 #[test]

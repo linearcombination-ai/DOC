@@ -1,0 +1,23 @@
+{
+ "book": "Luke",
+ "title1": "One",
+ "title2": "Two",
+ "year": 2026,
+ "parts": [
+  {
+   "content": "<h1 class=\"resource-title\">Luke 1:2</h1>"
+  },
+  {
+   "content": "<h1 class=\"resource-title\">Unlocked Literal Bible</h1>"
+  },
+  {
+   "content": "<span class=\"verse\">\njust as those who from the beginning were eyewitnesses.\n<sup class=\"doc-note-caller\" id=\"footnote-caller-en-ulb-luk-1-1\"><a class=\"doc-xref\" href=\"#footnote-target-en-ulb-luk-1-1\">1</a></sup> handed down to us. \n</span>"
+  },
+  {
+   "content": "<p class=\"doc-note\"><sup class=\"doc-note-caller\" id=\"footnote-target-en-ulb-luk-1-1\"><a class=\"doc-xref\" href=\"#footnote-caller-en-ulb-luk-1-1\">1</a></sup> <b class=\"doc-note-ref\">1:2</b> Or <i>servants of the word</i></p>\n"
+  },
+  {
+   "content": "<span class=\"verse\">\n<sup class=\"vn\">3</sup>A verse with no note.\n</span>"
+  }
+ ]
+}
