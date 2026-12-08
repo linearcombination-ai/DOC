@@ -8,6 +8,7 @@
   "common_source_note_unclosed_note": "ملاحظة في هذا الأصحاح غير مغلقة في النص المصدر، لذا يُطبع النص الذي بعدها داخل الملاحظة لا في الآية.",
   "common_source_note_verses_irregular": "بعض الآيات في هذا الأصحاح مفقودة أو مكررة أو غير مرتبة في النص المصدر.",
   "common_stet_no_verse_text": "لا يتوفر نص الكتاب المقدس للغة {language} في الفهرس المصدر، لذا فإن خلايا الآيات فيها فارغة.",
+  "common_tw_link_out": "كلمات الترجمة الخاصة بـ{language} غير مطبوعة في هذا المستند. وهي متاحة على الإنترنت: {url}",
   "doc_chapter_label": "الأصحاح {number}",
   "doc_generated_on": "تاريخ الإنشاء: {timestamp}",
   "doc_page_footer": "الصفحة {page} من {pages}",

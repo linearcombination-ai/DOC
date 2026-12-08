@@ -8,6 +8,7 @@
   "common_source_note_unclosed_note": "Een noot in dit hoofdstuk is in de brontekst niet gesloten, daarom wordt de tekst erna in de noot afgedrukt en niet in het vers.",
   "common_source_note_verses_irregular": "Sommige verzen van dit hoofdstuk ontbreken, worden herhaald of staan in de brontekst in de verkeerde volgorde.",
   "common_stet_no_verse_text": "Voor {language} is geen bijbeltekst beschikbaar in de broncatalogus, dus de versvakken zijn leeg.",
+  "common_tw_link_out": "De Vertaalwoorden voor {language} zijn niet in dit document afgedrukt. Ze zijn online beschikbaar: {url}",
   "doc_chapter_label": "Hoofdstuk {number}",
   "doc_generated_on": "Gegenereerd op {timestamp}",
   "doc_page_footer": "Pagina {page} van {pages}",

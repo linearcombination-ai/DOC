@@ -36,6 +36,9 @@ pub struct BugCompat {
     /// D31 (P3): the Translation Words matcher uses Python's `\b` (splits inside Khmer, Sinhala
     /// and Indic words, and at apostrophes). Off: UAX #29 word segmentation.
     pub tw_python_word_boundary: bool,
+    /// Python's Translation Words are made from Bible text: a language with Translation Words and no Bible book in the request prints none (a request of Translation Words only
+    /// is an empty document). Off: in link mode that language gets a page with a heading and the link to its Translation Words (`tw::link_out_parts`). On only in the Python-parity set.
+    pub tw_without_bible_prints_nothing: bool,
 }
 
 impl BugCompat {
@@ -50,6 +53,7 @@ impl BugCompat {
             static_chapter_table: true,
             blo_bc_intro_quirk: true,
             tw_python_word_boundary: true,
+            tw_without_bible_prints_nothing: true,
         }
     }
     pub fn fixed() -> BugCompat {
@@ -63,6 +67,7 @@ impl BugCompat {
             static_chapter_table: false,
             blo_bc_intro_quirk: false,
             tw_python_word_boundary: false,
+            tw_without_bible_prints_nothing: false,
         }
     }
 }
@@ -1037,6 +1042,29 @@ fn usfm_by_verse_chapter<'a>(ctx: &mut Ctx<'a>, book: BookCode, sel: &BookSel<'a
     Ok(parts)
 }
 
+/// Link mode, a language with Translation Words and no Bible book in the request: the page of its link to the Translation Words (heading and one paragraph), after the last part
+/// made for that language (at the end when none was), once for each language. With several languages the heading names the language (`Translation Words (ceb)`).
+fn link_out_pages(ctx: &mut Ctx<'_>, parts: &mut Vec<Part>) {
+    let mut langs: Vec<&str> = Vec::new();
+    for tw_book in &ctx.books.tw {
+        if !langs.contains(&tw_book.lang_code.as_str()) {
+            langs.push(&tw_book.lang_code);
+        }
+    }
+    let several = langs.len() > 1;
+    for tw_book in &ctx.books.tw {
+        let lang = tw_book.lang_code.as_str();
+        if ctx.books.usfm.iter().any(|u| u.lang_code == lang) || ctx.books.tw.iter().take_while(|b| !std::ptr::eq(*b, tw_book)).any(|b| b.lang_code == lang) {
+            continue;
+        }
+        let label_language = ctx.labels.get(lang).map_or("en", |set| set.language.as_str());
+        let suffix = if several { format!(" ({lang})") } else { String::new() };
+        let page = tw::link_out_parts(tw_book, label_language, &suffix);
+        let at = parts.iter().rposition(|p| p.lang.as_deref() == Some(lang)).map_or(parts.len(), |i| i + 1);
+        parts.splice(at..at, page);
+    }
+}
+
 // ================================================================== entry
 
 /// `assemble_content`: the interleaver for the request's strategy, then (include mode,
@@ -1098,6 +1126,9 @@ pub fn build_with_labels(req: &ValidRequest, books: &Books, compat: BugCompat, r
                 p.lang = Some(tw_book.lang_code.clone());
             }
         }
+    }
+    if !compat.tw_without_bible_prints_nothing && req.tw_mode == TwMode::Link && req.strategy != Strategy::Stet {
+        link_out_pages(&mut ctx, &mut parts);
     }
     if rule.name() != "python_b" {
         // captain 2026-11-25: the kitchen rule is applied to every script; for the scripts without

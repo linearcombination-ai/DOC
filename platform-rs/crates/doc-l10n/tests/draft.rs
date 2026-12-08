@@ -42,7 +42,7 @@ fn never_drafted() -> BTreeSet<String> {
 fn wanted() -> BTreeSet<String> {
     let en = doc_l10n::store().english();
     let skip = never_drafted();
-    en.ids().filter(|id| !skip.contains(*id)).filter(|id| id.starts_with("doc_") || id.starts_with("passages_") || *id == "common_list_separator" || *id == "common_bridge_note" || *id == "common_stet_no_verse_text" || *id == "common_no_passage_text" || id.starts_with("common_source_note_")).map(str::to_string).collect()
+    en.ids().filter(|id| !skip.contains(*id)).filter(|id| id.starts_with("doc_") || id.starts_with("passages_") || *id == "common_list_separator" || *id == "common_bridge_note" || *id == "common_stet_no_verse_text" || *id == "common_no_passage_text" || *id == "common_tw_link_out" || id.starts_with("common_source_note_")).map(str::to_string).collect()
 }
 
 #[test]
@@ -65,7 +65,7 @@ fn the_switch_reads_draft_and_nothing_else_is_draft() {
 #[test]
 fn every_draft_is_marked_draft_never_approved_and_passes_the_catalog_checks() {
     let want = wanted();
-    assert_eq!(want.len(), 30, "18 DOC ids (25 less the seven Bible version names; `doc_generated_on` is the 25th), 4 Passages ids, the bridge note, the notice, the passage line and the five sentences of the source notes: {want:?}");
+    assert_eq!(want.len(), 31, "18 DOC ids (25 less the seven Bible version names; `doc_generated_on` is the 25th), 4 Passages ids, the bridge note, the notice, the passage line, the sentence of the Translation Words link page and the five sentences of the source notes: {want:?}");
     let store = shipped_store(Approval::Draft);
     assert_eq!(store.draft_languages(), langs().iter().map(String::as_str).collect::<Vec<_>>());
     assert!(langs().len() >= 6, "the six languages of the first round are still there: {:?}", langs());
@@ -340,4 +340,38 @@ fn the_draft_finding_says_which_words_are_machine_drafted_in_the_approved_senten
         assert_eq!(finding["message"], want.as_str());
         assert_eq!((finding["code"].as_str(), finding["severity"].as_str(), finding["lang"].as_str()), (Some("labels_used_draft"), Some("info"), Some(lang)));
     }
+}
+
+#[test]
+fn the_sentence_of_the_translation_words_link_page_is_english_with_the_switch_off_and_a_draft_in_every_language_with_it_on() {
+    let url = "https://bibleineverylanguage.org/resources/languages/ceb?resource-type=tw";
+    let english = "The Translation Words for Cebuano (ceb) are not printed in this document. They are available online: https://bibleineverylanguage.org/resources/languages/ceb?resource-type=tw";
+    let read = |lang: &str| doc_l10n::tw_link_out_text(lang, "Cebuano (ceb)", url).unwrap_or_else(|| doc_l10n::fmt("common_tw_link_out", &[("language", "Cebuano (ceb)".into()), ("url", url.into())]));
+    assert_eq!(read("en"), english);
+    assert_eq!(read("xx"), english, "a language the catalog does not know reads English");
+    for word in ["error", "bug", "fix", "wrong", "mistake"] {
+        assert!(!english.to_lowercase().contains(word), "{word}");
+    }
+    // the process runs with the switch off: no draft is read
+    if std::env::var(doc_l10n::APPROVAL_ENV).is_err() {
+        for lang in langs() {
+            assert_eq!(read(&lang), english, "{lang}: a draft is never read with the switch off");
+        }
+    }
+    let on_store = shipped_store(Approval::Draft);
+    let off_store = shipped_store(Approval::Required);
+    for lang in langs() {
+        let lang = lang.as_str();
+        assert!(off_store.readable(lang, "common_tw_link_out").is_none(), "{lang}");
+        let (entry, is_draft) = on_store.readable_kind(lang, "common_tw_link_out").unwrap_or_else(|| panic!("{lang}: no readable draft"));
+        assert!(is_draft && entry.state == State::Draft, "{lang}");
+        let text = doc_l10n::Message::new(entry.message.source()).format(lang, &[("language", "Cebuano (ceb)".into()), ("url", "URL".into())]).unwrap();
+        assert!(text.contains("Cebuano (ceb)") && text.contains("URL"), "{lang}: {text}");
+    }
+    // outside every label group, so a set that carries only this draft is marked draft too
+    for group in [Group::Doc, Group::Passages, Group::Stet] {
+        assert!(!group.prefixes().iter().any(|p| "common_tw_link_out".starts_with(p)), "{group:?}");
+    }
+    let (a, b) = (on().resolve(Group::Doc, "fr"), off().resolve(Group::Doc, "fr"));
+    assert!(a.draft && !b.draft && a.version != b.version);
 }

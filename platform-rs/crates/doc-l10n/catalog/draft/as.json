@@ -8,6 +8,7 @@
   "common_source_note_unclosed_note": "এই অধ্যায়ৰ এটা টোকা উৎস পাঠত বন্ধ কৰা হোৱা নাই, সেয়ে ইয়াৰ পিছৰ পাঠ পদত নহয়, টোকাতহে ছপা কৰা হৈছে।",
   "common_source_note_verses_irregular": "এই অধ্যায়ৰ কিছুমান পদ উৎস পাঠত নাই, পুনৰাবৃত্তি হৈছে বা ক্ৰমৰ বাহিৰত আছে।",
   "common_stet_no_verse_text": "উৎস তালিকাত {language}ৰ বাবে বাইবেলৰ কোনো পাঠ উপলব্ধ নাই, সেয়েহে ইয়াৰ পদৰ ঘৰবোৰ খালী।",
+  "common_tw_link_out": "{language}ৰ বাবে অনুবাদ শব্দবোৰ এই নথিত ছপা কৰা হোৱা নাই। সেইবোৰ অনলাইনত উপলব্ধ: {url}",
   "doc_chapter_label": "অধ্যায় {number}",
   "doc_generated_on": "{timestamp}ত সৃষ্টি কৰা হৈছে",
   "doc_page_footer": "পৃষ্ঠা {page} / {pages}",

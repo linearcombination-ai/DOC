@@ -8,6 +8,7 @@
   "common_source_note_unclosed_note": "Misy naoty iray ao amin'ity toko ity tsy voakatona tao amin'ny lahatsoratra loharano, ka ny lahatsoratra aorian'izany dia voatonta ao anaty naoty, fa tsy ao amin'ny andininy.",
   "common_source_note_verses_irregular": "Misy andininy amin'ity toko ity very, averina na tsy araka ny filaharana ao amin'ny lahatsoratra loharano.",
   "common_stet_no_verse_text": "Tsy misy lahatsoratry ny Baiboly ho an'ny {language} ao amin'ny katalaogy loharano, ka foana ny efitra andininy azy.",
+  "common_tw_link_out": "Tsy voatonta ato amin'ity antontan-taratasy ity ny Teny momba ny fandikana ho an'ny {language}. Hita an-tserasera izy ireo: {url}",
   "doc_chapter_label": "Toko {number}",
   "doc_generated_on": "Namoronina tamin'ny {timestamp}",
   "doc_page_footer": "Pejy {page} amin'ny {pages}",

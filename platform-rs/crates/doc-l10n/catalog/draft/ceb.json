@@ -8,6 +8,7 @@
   "common_source_note_unclosed_note": "Ang usa ka nota niini nga kapitulo wala masira sa gigikanan nga teksto, mao nga ang teksto human niini giimprinta sa nota, dili sa bersikulo.",
   "common_source_note_verses_irregular": "Ang pipila ka bersikulo niini nga kapitulo nawala, gisubli o dili sunod-sunod sa gigikanan nga teksto.",
   "common_stet_no_verse_text": "Walay teksto sa Bibliya nga anaa alang sa {language} sa gigikanan nga katalogo, busa walay sulod ang mga selda sa bersikulo niini.",
+  "common_tw_link_out": "Ang Mga Pulong sa Paghubad alang sa {language} wala giimprenta niini nga dokumento. Anaa kini online: {url}",
   "doc_chapter_label": "Kapitulo {number}",
   "doc_generated_on": "Gihimo kaniadtong {timestamp}",
   "doc_page_footer": "Panid {page} sa {pages}",

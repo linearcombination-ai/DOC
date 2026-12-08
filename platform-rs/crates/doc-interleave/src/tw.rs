@@ -66,6 +66,44 @@ pub fn words_in(tw: &TwBook, content: &str, rule: &dyn WordRule) -> Vec<(String,
     out
 }
 
+/// The page of a language's Translation Words on Bible In Every Language: the one address every word link of link mode and the link-out page of a document with no Bible
+/// use (`lang_code` as the request wrote it, for example `es-419`).
+pub fn biel_tw_url(lang_code: &str) -> String {
+    format!("https://bibleineverylanguage.org/resources/languages/{lang_code}?resource-type=tw")
+}
+
+/// The characters that make a left-to-right isolate: the address in a right-to-left paragraph is drawn left to right as one unit and does not wrap with its tail alone.
+const LRI: char = '\u{2066}';
+const PDI: char = '\u{2069}';
+
+/// The page that stands in for the Translation Words of a language when the document has no Bible of that language (so no per-chapter list): a heading with the resource
+/// type's name (`name_suffix`: ` (ceb)` when the document has several languages) and one paragraph with the sentence `common_tw_link_out` and the link to
+/// [`biel_tw_url`], the address printed as the link text. `label_language` is the language of the document's labels for this language (English unless an approved text, or under
+/// the draft switch a draft, exists).
+pub fn link_out_parts(tw: &TwBook, label_language: &str, name_suffix: &str) -> Vec<Part> {
+    // the sentence is DOC's own words: it is escaped as text, and the address is put in as the link after the escaping (a marker no message contains stands for it)
+    const MARK: &str = "\u{e000}";
+    let shown = doc_l10n::language_shown((!tw.lang_name.is_empty()).then_some(tw.lang_name.as_str()), &tw.lang_code);
+    let url = biel_tw_url(&tw.lang_code);
+    let text = doc_l10n::tw_link_out_text(label_language, &shown, MARK).unwrap_or_else(|| doc_l10n::fmt("common_tw_link_out", &[("language", shown.as_str().into()), ("url", MARK.into())]));
+    let sentence = escape_text(&text);
+    let rtl = tw.lang_direction.is_rtl();
+    let link = format!("<a href='{url}'>{url}</a>");
+    let link = if rtl { format!("{LRI}{link}{PDI}") } else { link };
+    let mut parts = vec![
+        Part::resource_heading(h1(&format!("{}{}", tw.resource_type_name, name_suffix)), &tw.resource_type, &tw.resource_type_name, rtl),
+        Part::new(format!("<div>{}</div>", sentence.replace(MARK, &link)), rtl),
+    ];
+    for p in &mut parts {
+        p.lang = Some(tw.lang_code.clone());
+    }
+    parts
+}
+
+fn escape_text(s: &str) -> String {
+    s.replace('&', "&amp;").replace('<', "&lt;").replace('>', "&gt;")
+}
+
 /// `translation_words_content`: heading part and list part, or nothing.
 pub fn content_parts(tw: &TwBook, content: &str, mode: TwMode, rule: &dyn WordRule) -> Vec<Part> {
     let words = words_in(tw, content, rule);
@@ -77,8 +115,9 @@ pub fn content_parts(tw: &TwBook, content: &str, mode: TwMode, rule: &dyn WordRu
         .iter()
         .map(|(word, stem)| match mode {
             TwMode::Link => format!(
-                "<span><a href='https://bibleineverylanguage.org/resources/languages/{}?resource-type=tw'>{}</a></span>",
-                tw.lang_code, word
+                "<span><a href='{}'>{}</a></span>",
+                biel_tw_url(&tw.lang_code),
+                word
             ),
             TwMode::Include | TwMode::IncludeUsed => format!("<span><a href='#{}-{}'>{}</a></span>", tw.lang_code, stem, word),
         })

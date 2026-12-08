@@ -8,6 +8,7 @@
   "common_source_note_unclosed_note": "Une note de ce chapitre n'est pas fermée dans le texte source, donc le texte qui la suit est imprimé dans la note et non dans le verset.",
   "common_source_note_verses_irregular": "Certains versets de ce chapitre sont manquants, répétés ou dans le désordre dans le texte source.",
   "common_stet_no_verse_text": "Aucun texte biblique n'est disponible pour {language} dans le catalogue source, ses cellules de versets sont donc vides.",
+  "common_tw_link_out": "Les mots de traduction pour {language} ne sont pas imprimés dans ce document. Ils sont disponibles en ligne : {url}",
   "doc_chapter_label": "Chapitre {number}",
   "doc_generated_on": "Généré le {timestamp}",
   "doc_page_footer": "Page {page} sur {pages}",

@@ -8,6 +8,7 @@
   "common_source_note_unclosed_note": "ਇਸ ਅਧਿਆਇ ਦਾ ਇੱਕ ਨੋਟ ਸਰੋਤ ਪਾਠ ਵਿੱਚ ਬੰਦ ਨਹੀਂ ਕੀਤਾ ਗਿਆ, ਇਸ ਲਈ ਉਸ ਤੋਂ ਬਾਅਦ ਦਾ ਪਾਠ ਆਇਤ ਵਿੱਚ ਨਹੀਂ, ਨੋਟ ਵਿੱਚ ਛਾਪਿਆ ਗਿਆ ਹੈ।",
   "common_source_note_verses_irregular": "ਇਸ ਅਧਿਆਇ ਦੀਆਂ ਕੁਝ ਆਇਤਾਂ ਸਰੋਤ ਪਾਠ ਵਿੱਚ ਗੁੰਮ ਹਨ, ਦੁਹਰਾਈਆਂ ਗਈਆਂ ਹਨ ਜਾਂ ਕ੍ਰਮ ਤੋਂ ਬਾਹਰ ਹਨ।",
   "common_stet_no_verse_text": "ਸਰੋਤ ਸੂਚੀ ਵਿੱਚ {language} ਲਈ ਬਾਈਬਲ ਦਾ ਪਾਠ ਉਪਲਬਧ ਨਹੀਂ ਹੈ, ਇਸ ਲਈ ਇਸ ਦੇ ਆਇਤਾਂ ਦੇ ਖਾਨੇ ਖਾਲੀ ਹਨ।",
+  "common_tw_link_out": "{language} ਲਈ ਅਨੁਵਾਦ ਸ਼ਬਦ ਇਸ ਦਸਤਾਵੇਜ਼ ਵਿੱਚ ਛਾਪੇ ਨਹੀਂ ਗਏ। ਇਹ ਔਨਲਾਈਨ ਉਪਲਬਧ ਹਨ: {url}",
   "doc_chapter_label": "ਅਧਿਆਇ {number}",
   "doc_generated_on": "{timestamp} ਨੂੰ ਤਿਆਰ ਕੀਤਾ ਗਿਆ",
   "doc_page_footer": "ਪੰਨਾ {page} / {pages}",

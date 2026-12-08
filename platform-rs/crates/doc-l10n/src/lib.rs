@@ -193,6 +193,14 @@ pub fn no_passage_text_note(label_language: &str) -> String {
         .unwrap_or_else(|| text("common_no_passage_text").to_string())
 }
 
+/// The sentence of the page that stands in for the Translation Words of a language the document does not print (`common_tw_link_out`), in the language of `label_language`:
+/// its approved message when the catalog has one (none yet), else, only under the approval switch `draft`, its machine draft; `None` when neither is readable (the caller then
+/// reads the English message with [`fmt`]). `shown` is [`language_shown`], `url` the address of the language's Translation Words. Read outside every label group, like
+/// [`no_verse_text_notice`] (a language must not lose its approved labels for it).
+pub fn tw_link_out_text(label_language: &str, shown: &str, url: &str) -> Option<String> {
+    store().readable(label_language, "common_tw_link_out").and_then(|e| Message::new(e.message.source()).format(label_language, &[("language", shown.into()), ("url", url.into())]).ok())
+}
+
 /// The type codes of the resources whose names the catalog holds (`doc_resource_name_<code>`, a hyphen in the code is an underscore in the id): the same 17 as
 /// the lookup table `RESOURCE_TYPE_CODES_AND_NAMES`, which a test holds equal. `udb` is not one of them, and so has no name, as before.
 pub const RESOURCE_TYPE_CODES: [&str; 17] = ["ayt", "bc", "blv", "bpb", "cuv", "f10", "nav", "reg", "rg", "tbi", "tn", "tn-condensed", "tq", "tw", "ugnt", "uhb", "ulb"];

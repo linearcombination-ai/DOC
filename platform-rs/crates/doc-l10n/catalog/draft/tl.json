@@ -8,6 +8,7 @@
   "common_source_note_unclosed_note": "May tala sa kabanatang ito na hindi isinara sa tekstong pinagmulan, kaya ang teksto pagkatapos nito ay nakalimbag sa tala at hindi sa talata.",
   "common_source_note_verses_irregular": "May mga talata ng kabanatang ito na nawawala, inuulit o hindi magkakasunod sa tekstong pinagmulan.",
   "common_stet_no_verse_text": "Walang available na tekstong biblikal para sa {language} sa katalogong pinagmulan, kaya walang laman ang mga selda ng talata nito.",
+  "common_tw_link_out": "Ang Mga Salita sa Pagsasalin para sa {language} ay hindi nakalimbag sa dokumentong ito. Makukuha ang mga ito online: {url}",
   "doc_chapter_label": "Kabanata {number}",
   "doc_generated_on": "Nabuo noong {timestamp}",
   "doc_page_footer": "Pahina {page} ng {pages}",

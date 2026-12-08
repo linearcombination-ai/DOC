@@ -8,6 +8,7 @@
   "common_source_note_unclosed_note": "Uma nota deste capítulo não está fechada no texto de origem, por isso o texto que vem depois dela é impresso na nota, e não no versículo.",
   "common_source_note_verses_irregular": "Alguns versículos deste capítulo estão ausentes, repetidos ou fora de ordem no texto de origem.",
   "common_stet_no_verse_text": "Não há texto bíblico disponível para {language} no catálogo de origem; por isso, suas células de versículo estão vazias.",
+  "common_tw_link_out": "As palavras de tradução de {language} não estão impressas neste documento. Elas estão disponíveis on-line: {url}",
   "doc_chapter_label": "Capítulo {number}",
   "doc_generated_on": "Gerado em {timestamp}",
   "doc_page_footer": "Página {page} de {pages}",

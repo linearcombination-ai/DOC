@@ -8,6 +8,7 @@
   "common_source_note_unclosed_note": "A note in this chapter is not closed in the source text, so the text after it is printed in the note, not in the verse.",
   "common_source_note_verses_irregular": "Some verses of this chapter are missing, repeated or out of order in the source text.",
   "common_stet_no_verse_text": "No Bible text is available for {language} in the source catalog, so its verse cells are empty.",
+  "common_tw_link_out": "The Translation Words for {language} are not printed in this document. They are available online: {url}",
   "doc_chapter_label": "Chapter {number}",
   "doc_generated_on": "Generated on {timestamp}",
   "doc_page_footer": "Page {page} of {pages}",

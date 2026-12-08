@@ -8,6 +8,7 @@
   "common_source_note_unclosed_note": "Wani bayanin kula a wannan babi ba a rufe shi ba a cikin rubutun tushe, don haka rubutun da ke bayansa an buga shi a cikin bayanin kula, ba a cikin aya ba.",
   "common_source_note_verses_irregular": "Wasu ayoyin wannan babi sun ɓace, an maimaita su ko ba a jera su daidai ba a cikin rubutun tushe.",
   "common_stet_no_verse_text": "Babu rubutun Littafi Mai Tsarki da ake da shi na {language} a cikin kundin tushe, saboda haka ɗakunan ayoyinsa babu komai a ciki.",
+  "common_tw_link_out": "Ba a buga Kalmomin Fassara na {language} a cikin wannan takarda ba. Ana samunsu a kan layi: {url}",
   "doc_chapter_label": "Babi na {number}",
   "doc_generated_on": "An ƙirƙira a ranar {timestamp}",
   "doc_page_footer": "Shafi na {page} cikin {pages}",

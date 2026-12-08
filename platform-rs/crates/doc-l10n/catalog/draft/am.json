@@ -8,6 +8,7 @@
   "common_source_note_unclosed_note": "በዚህ ምዕራፍ ውስጥ ያለ አንድ ማስታወሻ በምንጭ ጽሑፉ ውስጥ አልተዘጋም፤ ስለዚህ ከእሱ በኋላ ያለው ጽሑፍ በቁጥሩ ውስጥ ሳይሆን በማስታወሻው ውስጥ ታትሟል።",
   "common_source_note_verses_irregular": "የዚህ ምዕራፍ አንዳንድ ቁጥሮች በምንጭ ጽሑፉ ውስጥ ጎድለዋል፣ ተደግመዋል ወይም ከቅደም ተከተል ውጭ ናቸው።",
   "common_stet_no_verse_text": "በምንጭ ካታሎጉ ውስጥ ለ{language} የመጽሐፍ ቅዱስ ጽሑፍ ስለሌለ የቁጥር ሴሎቹ ባዶ ናቸው።",
+  "common_tw_link_out": "ለ{language} የትርጉም ቃላት በዚህ ሰነድ ውስጥ አልታተሙም። በመስመር ላይ ይገኛሉ፦ {url}",
   "doc_chapter_label": "ምዕራፍ {number}",
   "doc_generated_on": "የተፈጠረው {timestamp}",
   "doc_page_footer": "ገጽ {page} ከ{pages}",
