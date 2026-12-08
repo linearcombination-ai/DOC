@@ -232,7 +232,8 @@ def same_items_in_numeric_order(rust: JsonValue, python: JsonValue) -> bool:
         return False
 
     def multiset(items: list[JsonValue]) -> list[str]:
-        return sorted(json.dumps(x, sort_keys=True) for x in items)
+        # (the book name is set aside, as for every read route of a run with the names rule `written`: it is its own accepted difference)
+        return sorted(json.dumps({k: v for k, v in x.items() if k != "book_name"} if isinstance(x, dict) else x, sort_keys=True) for x in items)
 
     return multiset(rust) == multiset(python) and numerically_ordered(rust)
 
