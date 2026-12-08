@@ -15,6 +15,8 @@ import os
 
 import fastapi.testclient as testclient
 import httpx
+import pytest
+import usfm_repair_off
 
 
 class RemoteClient(httpx.Client):
@@ -25,3 +27,8 @@ class RemoteClient(httpx.Client):
 
 
 testclient.TestClient = RemoteClient  # type: ignore[misc,assignment]
+
+
+def pytest_collection_modifyitems(config: pytest.Config, items: list[pytest.Item]) -> None:
+    """The named allowance `usfm-repair-off` (see usfm_repair_off.py): six documents that need DOC's USFM repair are skipped on this stack."""
+    usfm_repair_off.apply(items)

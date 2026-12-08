@@ -971,6 +971,7 @@ version = "0.0.4"
 dependencies = [
  "bttwriter",
  "doc-model",
+ "doc-usfm",
  "fancy-regex 0.14.0",
  "mise",
  "serde_json",

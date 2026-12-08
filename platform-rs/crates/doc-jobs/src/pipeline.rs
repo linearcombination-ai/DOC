@@ -333,7 +333,8 @@ pub fn parse(p: &Prepared, infos: &[RepoInfo], readers_by_segment: &HashMap<Stri
             books_of.entry(repo.segment.as_str()).or_default().push(req.book.as_str());
         }
     }
-    let check_usfm = std::env::var("DOC_CHECK_USFM").map(|v| v != "false" && v != "0").unwrap_or(true);
+    // findings about the source text are reported once per (language, resource type, book), however many requests read the same book
+    let mut source_seen: HashSet<(String, String, String)> = HashSet::new();
     for repo in infos {
         let req = &p.valid.resources[repo.index];
         let book = req.book.as_str();
@@ -363,19 +364,14 @@ pub fn parse(p: &Prepared, infos: &[RepoInfo], readers_by_segment: &HashMap<Stri
                 UsfmFound::Writer(files) => doc_canon::stitch::stitch_writer_book(&files, book, ""),
             };
             let source = remove_xml_incompatible_chars(&source);
-            // DOC repairs the USFM of resources it knows to be defective, chapter by chapter, before converting it (`CHECK_USFM` and
-            // `CHECK_ALL_BOOKS_FOR_LANGUAGE`, both on in DOC's `.env`); chapter labels come out first unless the request asks for them.
-            let source = if check_usfm && !source.is_empty() && doc_canon::usfm_fixes::needs_fixing(&req.lang_code, &req.resource_type, book, true) {
-                let labelled = if p.valid.options.use_chapter_labels { source.clone() } else { doc_canon::usfm_fixes::remove_chapter_labels(&source) };
-                let repaired = doc_canon::usfm_fixes::fix_book(&labelled);
-                if repaired != source {
-                    findings.push(json!({"code": "usfm_repaired", "severity": "info", "lang": req.lang_code, "book": book, "message": doc_l10n::text("finding_usfm_repaired")}));
-                }
-                repaired
-            } else {
-                source
-            };
+            // DOC does not repair USFM (captain, 2026-12-08): the text is parsed as the source has it, and what is wrong with it is reported below as findings.
+            // The `\cl` lines come out unless the request asks for chapter labels (Python's `ensure_no_chapter_labels`: a label, not a defect).
+            let source = if p.valid.options.use_chapter_labels { source } else { doc_canon::chapter_labels::remove_chapter_labels(&source) };
             let model = doc_canon::usfm::parse_book(&source);
+            if !source.is_empty() && source_seen.insert((req.lang_code.clone(), req.resource_type.clone(), book.to_lowercase())) {
+                let ctx = doc_canon::source_findings::Context { lang: &req.lang_code, resource: &req.resource_type, repo: Some(repo.url.as_str()), book };
+                findings.extend(doc_canon::source_findings::findings_json(&source, &model, &ctx));
+            }
             let opts = doc_canon::look::UlbOptions::default();
             let chapters: Vec<Value> = model
                 .chapters

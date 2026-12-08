@@ -47,7 +47,9 @@ impl Catalog for FakeCatalog {
                     row("https://content.example.org/WA-Catalog/qxr_ulb", "ulb", "qxr", "Qxr").replace(r#""direction":"ltr""#, r#""direction":"rtl""#), row("https://content.example.org/WA-Catalog/pes_ulb", "ulb", "pes", "Pes"),
                     // zh: only notes and questions are Primary (its Bible text, WA-Catalog/zh_cuv, is the Rust-only augmented row of the snapshot); my: a ULB; zq: notes only, no Bible text anywhere
                     row("https://content.example.org/WA-Catalog/zh_tn", "tn", "zh", "Chinese"), row("https://content.example.org/WA-Catalog/zh_tq", "tq", "zh", "Chinese"),
-                    row("https://content.example.org/WA-Catalog/my_ulb", "ulb", "my", "Burmese"), row("https://content.example.org/WA-Catalog/zq_tn", "tn", "zq", "Zq")];
+                    row("https://content.example.org/WA-Catalog/my_ulb", "ulb", "my", "Burmese"), row("https://content.example.org/WA-Catalog/zq_tn", "tn", "zq", "Zq"),
+                    // qxs: a ULB whose book has a defect in the source (markup in the text of verse 2): DOC shows it as it is and says where it is
+                    row("https://content.example.org/WA-Catalog/qxs_ulb", "ulb", "qxs", "Qxs")];
                 format!(r#"{{"data":{{"git_repo":[{}]}}}}"#, rows.join(","))
             }
             Query::Augmented => r#"{"data":{"git_repo":[]}}"#.to_string(),
@@ -77,6 +79,7 @@ impl Acquirer for FakeGit {
                     "hi_jud_text_reg" => jude("hi-reg"),
                     "zh_cuv" => jude("zh-cuv"),
                     "my_ulb" => jude("my-ulb"),
+                    "qxs_ulb" => "\\id JUD\n\\h Jude\n\\c 1\n\\p\n\\v 1 qxs one\n\\v 2 qxs <b>two</b>\n\\v 3 qxs three\n".to_string(),
                     _ => jude(tag),
                 };
                 Acquired { url: r.url.clone(), segment: r.segment.clone(), reader: Arc::new(MemRepo::new().with("66-JUD.usfm", &usfm)), freshness: Freshness::Fetched, age_secs: 0, refresh_error: None, root: None }
@@ -570,4 +573,27 @@ async fn the_empty_column_and_empty_cell_samples_are_kept_when_asked() {
 fn payload_two_books() -> String {
     let r = |lang: &str, book: &str, name: &str, v: &str| json!({"is_available": true, "reference": {"book_code": book, "book_name": name, "end_chapter": null, "end_chapter_verse_ref": null, "lang_code": lang, "start_chapter": 1, "start_chapter_verse_ref": v}});
     json!({"bible_references": [r("my", "jud", "Jude", "1-2"), r("es-419", "jud", "Jude", "1-2"), r("my", "mat", "Matthew", "1"), r("es-419", "mat", "Matthew", "1")], "lang0_code": "my", "lang0_name": "my", "lang1_code": "es-419", "lang1_name": "es-419"}).to_string()
+}
+
+/// DOC does not repair USFM (captain's decision): a defect in the source is shown as the source has it, and the finding says where it is.
+#[tokio::test]
+async fn a_defect_in_the_source_is_reported_with_its_place_and_the_text_is_not_repaired() {
+    let dir = tempfile::tempdir().unwrap();
+    let h = handler(dir.path(), Compat::as_built(), FakeGit(Arc::new(AtomicUsize::new(0))));
+    let key = h.make(noop, &two_lang_payload("en", "qxs"), &run()).await.unwrap();
+    let dirs = Dirs::new(dir.path().to_path_buf());
+    let job: Value = serde_json::from_slice(&std::fs::read(job_path(&dirs, &key)).unwrap()).unwrap();
+    let rows = job["rows"].as_array().unwrap();
+    assert_eq!(rows.len(), 1, "{rows:?}");
+    assert!(cell_text(&rows[0]["cells"][1]).contains("qxs one"), "{}", cell_text(&rows[0]["cells"][1]));
+    let findings: Vec<Value> = serde_json::from_slice(&std::fs::read(dirs.findings_path(&key)).unwrap()).unwrap();
+    let hit = findings.iter().find(|f| f["code"] == "html-in-text").unwrap_or_else(|| panic!("{findings:?}"));
+    assert_eq!(hit["origin"], "source");
+    assert_eq!(hit["lang"], "qxs");
+    assert_eq!(hit["book"], "jud");
+    assert_eq!(hit["chapter"], 1);
+    assert_eq!(hit["verse"], 2);
+    assert!(!findings.iter().any(|f| f["code"] == "usfm_repaired"), "{findings:?}");
+    // a clean source has no finding of its own origin
+    assert!(!findings.iter().any(|f| f["origin"] == "source" && f["lang"] == "en"), "{findings:?}");
 }

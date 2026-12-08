@@ -74,9 +74,10 @@ fn read_usfm_source(dir: &Path, repo: &str, lang: &str, book: &str) -> Option<St
         doc_canon::stitch::stitch_writer_book(&files, book, "")
     };
     let source = doc_lookup::pytext::remove_xml_incompatible_chars(&source);
-    let source = doc_canon::usfm_fixes::remove_chapter_labels(&source);
+    let source = doc_canon::chapter_labels::remove_chapter_labels(&source);
     let source = doc_verse::source::for_compat(&source, &Compat::as_built()).into_owned();
     let resource_type = repo.rsplit('_').next().unwrap_or("");
+    // TEST-ONLY ORACLE: the repaired text Python's own run parsed (the oracle files were made from it). DOC's product code does not repair USFM.
     Some(if doc_canon::usfm_fixes::needs_fixing(lang, resource_type, book, true) { doc_canon::usfm_fixes::fix_book(&source) } else { source })
 }
 

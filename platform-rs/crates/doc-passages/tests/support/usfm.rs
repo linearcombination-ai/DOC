@@ -1,4 +1,4 @@
-//! Reading the USFM of a pinned repository the way the job reads it (a single `.usfm` file, or a Writer repository stitched; `\cl` removed; the known repairs),
+//! Reading the USFM of a pinned repository the way the job reads it (a single `.usfm` file, or a Writer repository stitched; `\cl` removed; Python's repairs applied by the test-only oracle: DOC itself does not repair),
 //! for the tests that build Passages from real USFM (`DOC_VERSE_PINS`, see `ci/fetch_pins.sh`).
 #![allow(dead_code, clippy::unwrap_used, clippy::expect_used, clippy::panic)]
 
@@ -34,9 +34,10 @@ pub fn read_usfm_source(dir: &Path, repo: &str, lang: &str, book: &str) -> Optio
         doc_canon::stitch::stitch_writer_book(&files, book, "")
     };
     let source = doc_lookup::pytext::remove_xml_incompatible_chars(&source);
-    let source = doc_canon::usfm_fixes::remove_chapter_labels(&source);
+    let source = doc_canon::chapter_labels::remove_chapter_labels(&source);
     let source = doc_verse::source::for_compat(&source, &Compat::as_built()).into_owned();
     let resource_type = repo.rsplit('_').next().unwrap_or("");
+    // TEST-ONLY ORACLE: the repaired text Python's own run parsed (the oracle files were made from it). DOC's product code does not repair USFM.
     Some(if doc_canon::usfm_fixes::needs_fixing(lang, resource_type, book, true) { doc_canon::usfm_fixes::fix_book(&source) } else { source })
 }
 

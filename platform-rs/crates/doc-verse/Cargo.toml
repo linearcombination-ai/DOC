@@ -14,8 +14,8 @@ thiserror.workspace = true
 doc-usfm = { path = "../doc-usfm" }
 
 [dev-dependencies]
-# the corpus test reads real repositories the way the job does (stitching Writer repositories, the known USFM repairs); nothing else uses these
-doc-canon = { path = "../doc-canon" }
+# the corpus test reads real repositories the way the job does (stitching Writer repositories; the Python repair oracle stands in for what the oracle files were made from); nothing else uses these
+doc-canon = { path = "../doc-canon", features = ["python-parity-oracle"] }
 doc-lookup.workspace = true
 flate2 = "1"
 serde_json.workspace = true

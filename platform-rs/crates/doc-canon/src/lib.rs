@@ -94,9 +94,11 @@ impl NameProvider for KitchenCanon {
 // `usfm` and `kitchen_gaps` moved to `doc-usfm` (no interleaver dependency); the old paths stay.
 pub use doc_usfm::kitchen_gaps;
 pub use doc_usfm::stitch;
+#[cfg(feature = "python-parity-oracle")]
 pub use doc_usfm::usfm_fixes;
+pub use doc_usfm::chapter_labels;
+pub use doc_usfm::source_findings;
 pub mod look;
-pub mod repairs;
 pub use doc_usfm::usfm;
 
 pub fn fold(s: &str) -> String {

@@ -7769,37 +7769,11 @@
  {
   "id": "tests/e2e/doc/test_dynamic_usfm_fixes.py::test_known_defective_usfm_cases[gwg-reg-php]",
   "markers": [
-   "usfm_fixes"
+   "usfm_fixes",
+   "skip"
   ],
-  "skip": null,
-  "calls": [
-   {
-    "op": "post",
-    "path": "/documents",
-    "json": {
-     "email_address": "fake@example.com",
-     "assembly_strategy_kind": "lbo",
-     "assembly_layout_kind": "1c",
-     "generate_pdf": true,
-     "generate_epub": false,
-     "generate_docx": false,
-     "resource_requests": [
-      {
-       "lang_code": "gwg",
-       "resource_type": "reg",
-       "book_code": "php"
-      }
-     ]
-    },
-    "rid": "rec-191"
-   },
-   {
-    "op": "check",
-    "check": "verses",
-    "rid": "rec-191",
-    "suffix": "pdf"
-   }
-  ],
+  "skip": "Skipped: usfm-repair-off: DOC does not repair USFM; this document has no verses until the source is repaired, the defect is reported as a finding",
+  "calls": [],
   "custom": null
  },
  {
@@ -7841,37 +7815,11 @@
  {
   "id": "tests/e2e/doc/test_dynamic_usfm_fixes.py::test_known_defective_usfm_cases[iba-x-ibanempran-reg-2co]",
   "markers": [
-   "usfm_fixes"
+   "usfm_fixes",
+   "skip"
   ],
-  "skip": null,
-  "calls": [
-   {
-    "op": "post",
-    "path": "/documents",
-    "json": {
-     "email_address": "fake@example.com",
-     "assembly_strategy_kind": "lbo",
-     "assembly_layout_kind": "1c",
-     "generate_pdf": true,
-     "generate_epub": false,
-     "generate_docx": false,
-     "resource_requests": [
-      {
-       "lang_code": "iba-x-ibanempran",
-       "resource_type": "reg",
-       "book_code": "2co"
-      }
-     ]
-    },
-    "rid": "rec-197"
-   },
-   {
-    "op": "check",
-    "check": "verses",
-    "rid": "rec-197",
-    "suffix": "pdf"
-   }
-  ],
+  "skip": "Skipped: usfm-repair-off: DOC does not repair USFM; this document has no verses until the source is repaired, the defect is reported as a finding",
+  "calls": [],
   "custom": null
  },
  {
@@ -7913,73 +7861,21 @@
  {
   "id": "tests/e2e/doc/test_dynamic_usfm_fixes.py::test_known_defective_usfm_cases[iba-x-ibanempran-reg-eph]",
   "markers": [
-   "usfm_fixes"
+   "usfm_fixes",
+   "skip"
   ],
-  "skip": null,
-  "calls": [
-   {
-    "op": "post",
-    "path": "/documents",
-    "json": {
-     "email_address": "fake@example.com",
-     "assembly_strategy_kind": "lbo",
-     "assembly_layout_kind": "1c",
-     "generate_pdf": true,
-     "generate_epub": false,
-     "generate_docx": false,
-     "resource_requests": [
-      {
-       "lang_code": "iba-x-ibanempran",
-       "resource_type": "reg",
-       "book_code": "eph"
-      }
-     ]
-    },
-    "rid": "rec-198"
-   },
-   {
-    "op": "check",
-    "check": "verses",
-    "rid": "rec-198",
-    "suffix": "pdf"
-   }
-  ],
+  "skip": "Skipped: usfm-repair-off: DOC does not repair USFM; this document has no verses until the source is repaired, the defect is reported as a finding",
+  "calls": [],
   "custom": null
  },
  {
   "id": "tests/e2e/doc/test_dynamic_usfm_fixes.py::test_known_defective_usfm_cases[iba-x-ibanempran-reg-jud]",
   "markers": [
-   "usfm_fixes"
+   "usfm_fixes",
+   "skip"
   ],
-  "skip": null,
-  "calls": [
-   {
-    "op": "post",
-    "path": "/documents",
-    "json": {
-     "email_address": "fake@example.com",
-     "assembly_strategy_kind": "lbo",
-     "assembly_layout_kind": "1c",
-     "generate_pdf": true,
-     "generate_epub": false,
-     "generate_docx": false,
-     "resource_requests": [
-      {
-       "lang_code": "iba-x-ibanempran",
-       "resource_type": "reg",
-       "book_code": "jud"
-      }
-     ]
-    },
-    "rid": "rec-199"
-   },
-   {
-    "op": "check",
-    "check": "verses",
-    "rid": "rec-199",
-    "suffix": "pdf"
-   }
-  ],
+  "skip": "Skipped: usfm-repair-off: DOC does not repair USFM; this document has no verses until the source is repaired, the defect is reported as a finding",
+  "calls": [],
   "custom": null
  },
  {
@@ -10829,37 +10725,11 @@
  {
   "id": "tests/e2e/doc/test_dynamic_usfm_fixes.py::test_known_defective_usfm_cases[ruc-reg-1ti]",
   "markers": [
-   "usfm_fixes"
+   "usfm_fixes",
+   "skip"
   ],
-  "skip": null,
-  "calls": [
-   {
-    "op": "post",
-    "path": "/documents",
-    "json": {
-     "email_address": "fake@example.com",
-     "assembly_strategy_kind": "lbo",
-     "assembly_layout_kind": "1c",
-     "generate_pdf": true,
-     "generate_epub": false,
-     "generate_docx": false,
-     "resource_requests": [
-      {
-       "lang_code": "ruc",
-       "resource_type": "reg",
-       "book_code": "1ti"
-      }
-     ]
-    },
-    "rid": "rec-281"
-   },
-   {
-    "op": "check",
-    "check": "verses",
-    "rid": "rec-281",
-    "suffix": "pdf"
-   }
-  ],
+  "skip": "Skipped: usfm-repair-off: DOC does not repair USFM; this document has no verses until the source is repaired, the defect is reported as a finding",
+  "calls": [],
   "custom": null
  },
  {
@@ -11477,37 +11347,11 @@
  {
   "id": "tests/e2e/doc/test_dynamic_usfm_fixes.py::test_known_defective_usfm_cases[scg-x-mayau-reg-luk]",
   "markers": [
-   "usfm_fixes"
+   "usfm_fixes",
+   "skip"
   ],
-  "skip": null,
-  "calls": [
-   {
-    "op": "post",
-    "path": "/documents",
-    "json": {
-     "email_address": "fake@example.com",
-     "assembly_strategy_kind": "lbo",
-     "assembly_layout_kind": "1c",
-     "generate_pdf": true,
-     "generate_epub": false,
-     "generate_docx": false,
-     "resource_requests": [
-      {
-       "lang_code": "scg-x-mayau",
-       "resource_type": "reg",
-       "book_code": "luk"
-      }
-     ]
-    },
-    "rid": "rec-297"
-   },
-   {
-    "op": "check",
-    "check": "verses",
-    "rid": "rec-297",
-    "suffix": "pdf"
-   }
-  ],
+  "skip": "Skipped: usfm-repair-off: DOC does not repair USFM; this document has no verses until the source is repaired, the defect is reported as a finding",
+  "calls": [],
   "custom": null
  },
  {

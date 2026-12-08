@@ -27,6 +27,8 @@ tokio.workspace = true
 tracing.workspace = true
 
 [dev-dependencies]
+# test-only: the Python repair oracle (tests/support/usfm.rs); the product code above does not enable it
+doc-canon = { path = "../doc-canon", features = ["python-parity-oracle"] }
 doc-docx = { path = "../doc-docx" }
 flate2 = "1"
 roxmltree = "0.20"

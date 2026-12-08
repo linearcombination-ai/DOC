@@ -16,7 +16,8 @@ use std::collections::BTreeMap;
 
 use crate::kitchen_gaps::{self, Gaps};
 use doc_model::model::{Finding, FindingCode, Severity};
-use usfm_onion::lint::lint;
+use crate::source_findings::{self, Hit, Producer, SourceSeverity};
+use usfm_onion::lint::{lint, Severity as LintSeverity, NO_TOKEN};
 use usfm_onion::usj::usj;
 use usfm_onion::{cst, lex, mask, toc};
 
@@ -61,7 +62,7 @@ pub struct Segment {
 /// Markers that start a paragraph of the verse text: the prose, poetry and list paragraph markers (USFM 3), and `qs` (Selah),
 /// which the sidecar sets in a `div` of its own. Not `b` (a blank line): the sidecar writes two `<br/>` and the text that follows
 /// stays in the paragraph it was in.
-fn starts_line(name: &str) -> bool {
+pub(crate) fn starts_line(name: &str) -> bool {
     let base = name.trim_end_matches(|c: char| c.is_ascii_digit());
     matches!(base, "p" | "m" | "po" | "pr" | "cls" | "pmo" | "pm" | "pmc" | "pmr" | "pi" | "mi" | "nb" | "pc" | "ph" | "q" | "qr" | "qc" | "qa" | "qm" | "qd" | "lh" | "li" | "lf" | "lim" | "qs")
 }
@@ -135,8 +136,11 @@ pub struct UsfmModel {
     pub book: String,
     pub headers: Headers,
     pub chapters: Vec<ChapterModel>,
-    /// onion lint findings: code name to count (kebab-case names as kitchen publishes them).
+    /// onion lint findings: code name to count (kebab-case names as kitchen publishes them), every code.
     pub lint: BTreeMap<String, u32>,
+    /// The observations of the lint codes DOC reports (`source_findings::SHIPPED`), each with its place (chapter, verse, line) and kitchen's own English sentence,
+    /// in the order of the text. DOC does not repair the source: these say what the source has, and the text is not changed.
+    pub lint_hits: Vec<Hit>,
     pub bytes: usize,
 }
 
@@ -438,8 +442,48 @@ pub fn parse_book_with(source: &str, gaps: &Gaps) -> UsfmModel {
     }
 
     let report = lint(bytes, &tokens, &tree);
+    // the line starts, built when the first reportable observation needs one
+    let mut line_starts: Option<Vec<usize>> = None;
     for o in &report.observations {
-        *model.lint.entry(o.code.row().name.to_string()).or_default() += 1;
+        let row = o.code.row();
+        *model.lint.entry(row.name.to_string()).or_default() += 1;
+        if !source_findings::is_shipped(row.name) {
+            continue;
+        }
+        // a code gated by the declared `\usfm` version says nothing; the formatter's channel is never reported
+        let source_severity = match row.severity_at(report.declared_version) {
+            Some(LintSeverity::Error) => SourceSeverity::Error,
+            Some(LintSeverity::Warning) => SourceSeverity::Warning,
+            Some(LintSeverity::Info | LintSeverity::Hint) => SourceSeverity::Info,
+            Some(LintSeverity::Form) | None => continue,
+        };
+        let Some(anchor) = tokens.get(o.anchor as usize) else { continue };
+        if row.name == "unknown-marker" && !source_findings::unknown_marker_matters(source, anchor.start as usize, usize::from(anchor.len)) {
+            continue;
+        }
+        let marker_text = |i: u32| -> String {
+            tokens.get(i as usize).and_then(|t| source.get(t.start as usize..t.start as usize + usize::from(t.len))).unwrap_or("").trim().to_string()
+        };
+        let second = if o.second == NO_TOKEN { String::new() } else { marker_text(o.second) };
+        let message = row.template.replace("{anchor}", &marker_text(o.anchor)).replace("{second}", &second).replace("{aux}", &o.aux.to_string());
+        let sid = table.locate(anchor.start);
+        let starts = line_starts.get_or_insert_with(|| {
+            let mut v = vec![0];
+            v.extend(source.match_indices('\n').map(|(i, _)| i + 1));
+            v
+        });
+        let line = u32::try_from(starts.partition_point(|s| *s <= anchor.start as usize)).unwrap_or(u32::MAX);
+        model.lint_hits.push(Hit {
+            code: row.name.to_string(),
+            producer: Producer::Kitchen,
+            source_severity,
+            chapter: u32::from(sid.chapter),
+            first: u32::from(sid.first),
+            last: u32::from(sid.last),
+            line,
+            byte: anchor.start,
+            message,
+        });
     }
     model
 }

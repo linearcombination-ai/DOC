@@ -22,6 +22,7 @@ from types import TracebackType
 
 import fastapi.testclient as testclient
 import pytest
+import usfm_repair_off
 
 JsonValue = None | bool | int | float | str | list["JsonValue"] | dict[str, "JsonValue"]
 
@@ -75,6 +76,11 @@ def _check(name: str) -> Callable[..., str]:
 
 def pytest_addoption(parser: pytest.Parser) -> None:
     parser.addoption("--catalogue-out", action="store", default="catalogue.json")
+
+
+def pytest_collection_modifyitems(config: pytest.Config, items: list[pytest.Item]) -> None:
+    """The named allowance `usfm-repair-off` (see usfm_repair_off.py): the six documents are catalogued as skipped."""
+    usfm_repair_off.apply(items)
 
 
 def pytest_configure(config: pytest.Config) -> None:

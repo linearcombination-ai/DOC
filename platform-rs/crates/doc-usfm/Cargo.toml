@@ -17,3 +17,12 @@ unicode-general-category = "1"
 usfm_onion = { path = "../../_exp/kitchen/onion" }
 bttwriter = { path = "../../_exp/kitchen/bttwriter" }
 mise = { path = "../../_exp/kitchen/mise" }
+
+[features]
+# TEST-ONLY: DOC's Python USFM repair rules (`usfm_fixes`), kept as an oracle for the Python-parity comparisons. DOC does not repair USFM: no product crate may
+# enable this feature (tests/no_usfm_repair.rs in doc-jobs checks the manifests), so a production build has no repair code at all and nothing at run time can switch it on.
+python-parity-oracle = []
+
+[dev-dependencies]
+# the crate's own unit tests of the oracle (`cargo test -p doc-usfm` runs them)
+doc-usfm = { path = ".", features = ["python-parity-oracle"] }

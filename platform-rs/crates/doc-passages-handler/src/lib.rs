@@ -1,5 +1,5 @@
 //! The handler of the job kind `passages.docx`. The flow is DOC's `generate_docx_document` for Passages, as stages with the legacy progress strings:
-//! parse the request, answer from the cache when the document is fresh, locate the USFM repositories in the catalog, clone them, read and repair the USFM,
+//! parse the request, answer from the cache when the document is fresh, locate the USFM repositories in the catalog, clone them, read the USFM (not repaired: its defects are findings),
 //! build the passages with the core (`doc-passages`), write the Word document (`docx`, over `doc-wordtable`) and send it by email when the request has an address.
 //!
 //! **Output**: `passages_<key>.docx` (the name DOC's Python gives it) with `<key>.job.json` (the [`PassagesDocJob`]: paragraphs, runs, keep-together plan, the
@@ -130,10 +130,12 @@ fn parse_wanted(wanted: &[(String, String, RepoRef)], readers: &HashMap<String, 
             UsfmFound::Writer(files) => doc_canon::stitch::stitch_writer_book(&files, book, ""),
         };
         let source = doc_lookup::pytext::remove_xml_incompatible_chars(&source);
-        let source = doc_canon::usfm_fixes::remove_chapter_labels(&source);
+        let source = doc_canon::chapter_labels::remove_chapter_labels(&source);
         let source = doc_verse::source::for_compat(&source, &compat.verse()).into_owned();
-        let source = if doc_canon::usfm_fixes::needs_fixing(lang, &repo.resource_type, book, true) { doc_canon::usfm_fixes::fix_book(&source) } else { source };
+        // DOC does not repair USFM (captain, 2026-12-08): the book is parsed as the source has it; what is wrong with it is a finding
         let model = doc_usfm::usfm::parse_book(&source);
+        let ctx = doc_canon::source_findings::Context { lang, resource: &repo.resource_type, repo: Some(repo.url.as_str()), book };
+        findings.extend(doc_canon::source_findings::findings_json(&source, &model, &ctx));
         out.push((lang.clone(), BookVerses::from_usfm(&model)));
     }
     Ok(out)

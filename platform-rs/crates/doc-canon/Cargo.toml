@@ -25,3 +25,7 @@ unicode-general-category = "1"
 usfm_onion = { path = "../../_exp/kitchen/onion" }
 bttwriter = { path = "../../_exp/kitchen/bttwriter" }
 mise = { path = "../../_exp/kitchen/mise" }
+
+[features]
+# TEST-ONLY, see doc-usfm: the Python USFM repair rules as an oracle for parity tests. No product crate enables it.
+python-parity-oracle = ["doc-usfm/python-parity-oracle"]

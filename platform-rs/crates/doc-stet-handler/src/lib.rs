@@ -1,6 +1,6 @@
 //! The handler of the job kind `stet.docx`. The flow is DOC's `generate_docx_document` for STET as stages with the legacy progress strings: parse the request, answer
 //! from the cache when the document is fresh, read the language's Word file (`stet_<lang0>.docx` in `STET_DIR`) with the doc-wordread reader, read both languages' book
-//! lists from the catalog, decide the USFM types, locate and clone the repositories of the books the references name, read and repair the USFM, build the entries with
+//! lists from the catalog, decide the USFM types, locate and clone the repositories of the books the references name, read the USFM (not repaired: its defects are findings), build the entries with
 //! the core (`doc-stet`), make the job, write the Word document (`docx`, over `doc-wordtable`) and send it by email when the request has an address.
 //!
 //! **Output**: `<key>.docx` (the name DOC's Python gives it: `docx_filepath(key)`, the key itself holds `_stet_`; DOC's UI links `<key>.docx` and its e2e test reads it) with `<key>.job.json` (the [`StetDocJob`]: entries with definition blocks, passages and badges, the
@@ -122,14 +122,16 @@ fn read_book(item: &(String, String, RepoRef), readers: &HashMap<String, Arc<dyn
         UsfmFound::Writer(files) => doc_canon::stitch::stitch_writer_book(&files, book, ""),
     };
     let text = doc_lookup::pytext::remove_xml_incompatible_chars(&text);
-    let text = doc_canon::usfm_fixes::remove_chapter_labels(&text);
-    let text = if doc_canon::usfm_fixes::needs_fixing(lang, &repo.resource_type, book, true) { doc_canon::usfm_fixes::fix_book(&text) } else { text };
+    let text = doc_canon::chapter_labels::remove_chapter_labels(&text);
     // the name the language gives the book (DOC's usfm_book_content): its markers, the manifest, front/title.txt, else the English name
     let (national, name_findings) = booklist::usfm_book_name(&ws, repo, lang, book, &text);
     findings.extend(name_findings.iter().map(|f| serde_json::to_value(f).unwrap_or(Value::Null)));
     let national_book_name = if national.is_empty() { booklist::english_name(book).unwrap_or(book).to_string() } else { national };
     let text = doc_verse::source::for_compat(&text, &compat.verse()).into_owned();
+    // DOC does not repair USFM (captain, 2026-12-08): the book is parsed as the source has it; what is wrong with it is a finding
     let model = doc_usfm::usfm::parse_book(&text);
+    let ctx = doc_canon::source_findings::Context { lang, resource: &repo.resource_type, repo: Some(repo.url.as_str()), book };
+    findings.extend(doc_canon::source_findings::findings_json(&text, &model, &ctx));
     let resource_type_name = doc_l10n::resource_type_name(type_code).map(str::to_string).unwrap_or_default();
     Ok(Some(LoadedBook { lang: lang.clone(), resource_type_name, national_book_name, verses: BookVerses::from_usfm(&model) }))
 }

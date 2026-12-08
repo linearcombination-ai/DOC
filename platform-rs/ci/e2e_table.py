@@ -4,7 +4,8 @@
 
 Each directory holds one or more junit XML files (the CI runs three groups per stack; a directory is searched recursively for `*.xml`). The output is
 markdown: one row per test file (passed / failed / skipped on each stack), then every test whose outcome differs, with the first line of the
-failure message, then the failures both stacks share. mypy --strict clean, no typing.Any.
+failure message, then the failures both stacks share. A test the Rust stack skips under the named allowance `usfm-repair-off` (DOC does not repair
+USFM, see e2e/usfm_repair_off.py) and DOC's stack passes is listed apart, with its count, and is not counted as a difference. mypy --strict clean, no typing.Any.
 """
 
 from __future__ import annotations
@@ -15,6 +16,9 @@ import sys
 import xml.etree.ElementTree as ET
 from dataclasses import dataclass
 from pathlib import Path
+
+
+ALLOWANCE = "usfm-repair-off"
 
 
 @dataclass(frozen=True)
@@ -101,10 +105,15 @@ def render(rs: dict[str, Outcome], doc: dict[str, Outcome]) -> str:
         for i, v in enumerate([total, tp, tf, tsk, dp, df, dsk]):
             totals[i] += v
     lines.append("| **total** | " + " | ".join(f"**{t}**" for t in totals) + " |")
-    differ = [(n, rs.get(n), doc.get(n)) for n in sorted({*rs, *doc}) if (rs.get(n) or Outcome("absent", "")).status != (doc.get(n) or Outcome("absent", "")).status]
+    differ_all = [(n, rs.get(n), doc.get(n)) for n in sorted({*rs, *doc}) if (rs.get(n) or Outcome("absent", "")).status != (doc.get(n) or Outcome("absent", "")).status]
+    allowed = [d for d in differ_all if d[1] is not None and d[1].status == "skipped" and ALLOWANCE in d[1].detail and d[2] is not None and d[2].status == "passed"]
+    differ = [d for d in differ_all if d not in allowed]
     lines += ["", f"### Outcome differs between the stacks ({len(differ)})", "", "| test | RS | DOC | RS detail | DOC detail |", "|---|---|---|---|---|"]
     for name, a, b in differ:
         lines.append(f"| {name} | {a.status if a else 'absent'} | {b.status if b else 'absent'} | {cell(a)} | {cell(b)} |")
+    lines += ["", f"### Named allowance `{ALLOWANCE}` ({len(allowed)})", ""]
+    lines += ["DOC does not repair USFM; the Rust stack skips these documents (no verses without the repair), DOC's stack passes them. Not counted as a difference above.", ""]
+    lines += [f"* `{n}`" for n, _, _ in allowed]
     both = [(n, rs[n]) for n in sorted(rs) if rs[n].status == "failed" and n in doc and doc[n].status == "failed"]
     lines += ["", f"### Fail on both stacks ({len(both)})", ""]
     lines += [f"* `{n}`: {o.detail}" for n, o in both]

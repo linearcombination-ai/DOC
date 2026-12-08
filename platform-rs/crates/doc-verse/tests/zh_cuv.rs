@@ -55,7 +55,7 @@ fn the_chinese_union_version_matches_the_verse_tables_but_for_the_known_differen
         assert!(!counts.is_empty(), "{code}: not a book of the table");
         let source = std::fs::read_to_string(f).unwrap();
         let source = doc_lookup::pytext::remove_xml_incompatible_chars(&source);
-        let source = doc_canon::usfm_fixes::remove_chapter_labels(&source);
+        let source = doc_canon::chapter_labels::remove_chapter_labels(&source);
         let source = doc_verse::source::for_compat(&source, &compat).into_owned();
         let bv: BookVerses = BookVerses::from_usfm(&doc_usfm::usfm::parse_book(&source));
         assert!(bv.has_text(), "{code}: no text");

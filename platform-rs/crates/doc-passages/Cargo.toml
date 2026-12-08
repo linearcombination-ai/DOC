@@ -28,4 +28,4 @@ unicode-general-category = "1"
 doc-wordread = { path = "../doc-wordread" }
 flate2 = "1"
 doc-usfm = { path = "../doc-usfm" }
-doc-canon = { path = "../doc-canon" }
+doc-canon = { path = "../doc-canon", features = ["python-parity-oracle"] }  # test-only: the Python repair oracle (tests/support/usfm.rs)

@@ -1,6 +1,12 @@
-//! DOC's on-the-fly USFM repairs (`usfm_error_detection_and_fixes.py`, applied by `parsing.split_usfm_by_chapters`), ported rule for rule.
+//! TEST-ONLY ORACLE (Cargo feature `python-parity-oracle`, off in every product build): DOC's Python on-the-fly USFM repairs
+//! (`usfm_error_detection_and_fixes.py`, applied by `parsing.split_usfm_by_chapters`), ported rule for rule.
 //!
-//! DOC fixes only resources it knows to be defective: with `CHECK_ALL_BOOKS_FOR_LANGUAGE` (on in DOC's `.env`) every book of a language that has any
+//! **DOC does not repair USFM** (captain's decision, 2026-12-08: Sefer does that; DOC only reports what is in the source, see `source_findings`). No product
+//! crate calls this module and it is not compiled without the feature, so no mode, setting, header or environment variable can turn repair on. It stays
+//! only so the tests that compare the verse model with what Python's own repaired text gave can still feed the parser the text Python fed it
+//! (`doc-verse`, `doc-passages` and the two handlers' test support), and so the census of what the old rules did stays reproducible.
+//!
+//! Python fixed only resources it knew to be defective: with `CHECK_ALL_BOOKS_FOR_LANGUAGE` (on in its `.env`) every book of a language that has any
 //! known defective resource, else exactly the listed (language, type, book) triples. The fixes work on one chapter's text (what follows the
 //! `\c <n>` marker) and are regular expressions with look-behind, so this module uses `fancy-regex`. Where Python behaviour differs from Rust's
 //! (Unicode digits in `int()`, a pattern built from text that is not a valid regular expression) the difference is noted at the line.
@@ -16,7 +22,6 @@ fn rx(pattern: &str) -> Regex {
 }
 
 static CHAPTER: LazyLock<Regex> = LazyLock::new(|| rx(r"\\c\s+\d+"));
-static CHAPTER_LABEL: LazyLock<Regex> = LazyLock::new(|| rx(r"\\cl\s+[^\n]+"));
 static DOT_AFTER_VERSE: LazyLock<Regex> = LazyLock::new(|| rx(r"(\\v\s*\d+)\s*\.\s*(\S)"));
 static MARKER_WITHOUT_V: LazyLock<Regex> = LazyLock::new(|| rx(r"\\(\d+)\s*\.?\s*(\S+)"));
 static SPACE_BEFORE_NUMBER: LazyLock<Regex> = LazyLock::new(|| rx(r"(?<!\\c\s)(?<!\\v\s)(?<!\\v\s\d)(?<!\\q\d\s)(?<!\\li)(?<!\\li\d)(?<=\S)(?<!\\\S)(\d+)(?=\s)"));
@@ -34,19 +39,9 @@ static VERSE_IN_CONTEXT: LazyLock<Regex> = LazyLock::new(|| rx(r"\\v \d+"));
 static WORD_NUMBER: LazyLock<Regex> = LazyLock::new(|| rx(r"\b\d+\b"));
 static WORD_NUMBER_PERIOD: LazyLock<Regex> = LazyLock::new(|| rx(r"\b(\d+)\."));
 
-/// `ensure_no_chapter_labels`: DOC removes every `\cl` line before it splits the USFM into chapters unless the request asks for chapter labels.
-pub fn remove_chapter_labels(usfm: &str) -> String {
-    let mut out = String::with_capacity(usfm.len());
-    let mut last = 0;
-    for m in CHAPTER_LABEL.find_iter(usfm).filter_map(Result::ok) {
-        out.push_str(&usfm[last..m.start()]);
-        last = m.end();
-    }
-    out.push_str(&usfm[last..]);
-    out
-}
+pub use crate::chapter_labels::remove_chapter_labels;
 
-/// Whether DOC checks (and so repairs) this resource: `check_all_books_for_language` as in DOC's `.env` is true.
+/// Whether Python checked (and so repaired) this resource: `check_all_books_for_language` as in DOC's `.env` is true.
 pub fn needs_fixing(lang_code: &str, resource_type: &str, book_code: &str, check_all_books_for_language: bool) -> bool {
     if check_all_books_for_language {
         RESOURCES_WITH_USFM_DEFECTS.iter().any(|(l, _, _)| *l == lang_code)
