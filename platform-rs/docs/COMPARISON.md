@@ -243,6 +243,29 @@ RAN in CI (`docker stats`; at rest after the smoke test in run 2; under load sam
 
 Notes: the API's 206 MiB after the smoke test is the catalog snapshot (about 20,000 rows, held once a lookup endpoint has been used); under the e2e load the API only enqueues, so it stays small. The pyworker's peak (861 MiB) is Prince and WeasyPrint on whole books; its 3 GiB limit was never approached. **CPU peaks** (percent of one core): pyworker 203, worker 112, api 3; DOC's Celery worker 394. After the smoke test the whole Rust stack holds about 375 MiB; a freshly started stack about 87 MiB (the soak paragraph below).
 
+## Passages and STET text: the corrected set is the product, Python's text is a CI pin
+
+The captain's call (round 101): the platform never drops, reorders, glues together or inserts source text in Passages and STET. So the product's default is the corrected set,
+and Python's text is reachable only by naming it (`DOC_PASSAGES_MODE=as_built`, `DOC_STET_MODE=as_built`), which only the comparison jobs do.
+
+| App | Default (nothing set) | Still off |
+|---|---|---|
+| Passages | `middle_chapters`, `headings_apart`, `tight_word_markup`, `tight_notes`, `numeric_verse_sort`, `bridge_text_under_each_member` | nothing |
+| STET | `accumulate_verses`, `spaced_flat_text`, `headings_apart`, `tight_word_markup`, `tight_notes`, `lenient_verse_grammar`, `bridge_aware_lookup`, `bullet_styles` | `badge_counts_references`, `heading_separator`, `localize_any_tail`, `skip_suspect_rows` (layout only, as built) |
+
+The STET job reads each language's book list in the fixed mode: one repository or book code that cannot be used is a finding (`repo_*`, `unknown_book_code`, ...) and the
+language still gets its list, instead of an empty list and the source language's book names in every reference.
+
+**Two kinds of comparison with Python.** The jobs that need Python's text (`passages-lc`, `stet-lc`, the L-C runs) pin the as_built set: `DOC_PASSAGES_MODE=as_built` with
+`DOC_PASSAGES_COMPAT=-bridge_text_under_each_member`, `DOC_STET_MODE=as_built`; they allow no text difference. A second run of each, `--product-default`, compares the product
+default with Python and allows exactly the **named text allowances** of `ci/text_allowances.py`, each with its reason, each counted in cells (`text-white-space`,
+`text-headings-apart`, `text-middle-chapters`, `text-bridge-under-member`, `text-more-verses` (STET), `text-row-planning`) and, for the verse list, `verse-list-numeric-order`
+(`ci/passages_lc.py`). A cell with any other difference (text the Rust side changed, text it added that no allowance explains) fails the run. The counts are in the job summary.
+
+**Nothing is silent.** Where source text cannot be used in full the document's findings file says so: Passages `cross_chapter_middle_included` (info) and
+`cross_chapter_middle_skipped` (warning, as built), `chapter_not_found`, `verse_not_found`; STET `range_verses_not_found`, `verse_reference_not_understood`,
+`verse_part_dropped`, `verse_missing`, `chapter_missing`, `range_text_overwritten` (as built).
+
 ## Weaknesses
 
 * **One of DOC's 28 UI tests differs by default** (the book-name rule, above): a captain decision with a one-line switch and a CI proof, but the default table reads 17 / 1 / 10 until the captain says whether DOC's normalisation or the translators' text should be the default.

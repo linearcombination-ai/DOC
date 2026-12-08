@@ -38,6 +38,7 @@ from pathlib import Path
 from xml.etree import ElementTree as ET
 
 import passages_docx_compare as pdc
+import text_allowances as txt
 from passages_docx_compare import El
 
 A4 = (11906, 16838)
@@ -237,6 +238,8 @@ def compare_parts(rust: Doc, python: Doc, allow: frozenset[str], relaxed: bool =
     pairs = (("body", prepare_body(rust.body, allow), prepare_body(python.body, allow)), ("header", prepare_chrome(rust.header, allow), prepare_chrome(python.header, allow)), ("footer", prepare_chrome(rust.footer, allow), prepare_chrome(python.footer, allow)))
     for name, ra, pa in pairs:
         a, b = pdc.norm(ra), pdc.norm(pa)
+        if name == "body":
+            txt.apply(a, b, allow)
         if relaxed:
             relax_white_space(a)
             relax_white_space(b)
@@ -246,6 +249,11 @@ def compare_parts(rust: Doc, python: Doc, allow: frozenset[str], relaxed: bool =
     if "styles" not in allow:
         diffs.append("styles: not comparable without the `styles` allowance (the looks differ)")
     return diffs
+
+
+def text_counts(rust: Doc, python: Doc, allow: frozenset[str]) -> txt.TextCounts:
+    """What the text allowances of `text_allowances.py` explained in this pair (cells per allowance)."""
+    return txt.apply(pdc.norm(prepare_body(rust.body, allow)), pdc.norm(prepare_body(python.body, allow)), allow)
 
 
 def cells_with_white_space_differences(rust: Doc, python: Doc, allow: frozenset[str]) -> int:
@@ -359,14 +367,24 @@ def main(argv: list[str]) -> int:
     ap.add_argument("--expect-identical", type=int, default=0)
     ap.add_argument("--strict", action="store_true", help="the allow-list off: report every difference")
     ap.add_argument("--rtl-markup", action="store_true", help="the documents are right-to-left variants: `w:bidi` and `w:bidiVisual` are allowed (and required) on the Rust side; without it any is a difference")
+    ap.add_argument(
+        "--text-allowances",
+        action="store_true",
+        help="the Rust documents are made with the product default (the corrected text flags): the named text allowances of `text_allowances.py` apply, each counted in cells; "
+        "without it the text must be Python's (the as_built pin)",
+    )
     a = ap.parse_args(argv)
     allow = frozenset() if a.strict else ALLOWANCE_NAMES
     if a.rtl_markup:
         allow = allow | {pdc.RTL_MARKUP.name}
+    if a.text_allowances:
+        allow = allow | txt.TEXT_ALLOWANCE_NAMES
     names = sorted(p.stem for p in a.rust.glob("*.docx"))
     identical, failed, not_as_allowed = 0, 0, 0
     white_space_cells = 0
     white_space_docs = 0
+    text_total = txt.TextCounts()
+    cells_total = 0
     for name in names:
         py = a.python / f"{name}.docx"
         if not py.exists():
@@ -375,6 +393,14 @@ def main(argv: list[str]) -> int:
             continue
         rust_doc, py_doc = load(a.rust / f"{name}.docx"), load(py)
         diffs, ws = compare(rust_doc, py_doc, allow)
+        if a.text_allowances:
+            tc = text_counts(rust_doc, py_doc, allow)
+            text_total.differing += tc.differing
+            cells_total += sum(1 for e in walk(rust_doc.body) if e.tag == "tc")
+            for k, v in tc.cells.items():
+                text_total.cells[k] = text_total.cells.get(k, 0) + v
+            if tc.differing:
+                print(f"{name}: {tc.differing} cells differ in text as allowed: {dict(sorted(tc.cells.items()))}")
         if a.rtl_markup and not has_rtl_markup(rust_doc):
             diffs.append("no right-to-left markup (`w:bidiVisual` and `w:bidi`) in a document of an `--rtl-markup` run: it is a left-to-right document")
         problems = rust_problems(rust_doc) if allow else []
@@ -401,6 +427,9 @@ def main(argv: list[str]) -> int:
         for al in (*ALLOWANCES, *((pdc.RTL_MARKUP,) if a.rtl_markup else ())):
             extra = f" ({white_space_cells} cells in {white_space_docs} documents)" if al.name == "source-white-space" else (f" ({len(names)} of {len(names)} documents)" if al.name != "script-fonts" else "")
             print(f"  - {al.name}{extra}: {al.reason}")
+    if a.text_allowances:
+        for line in txt.report(cells_total, text_total):
+            print(line)
     if identical < a.expect_identical:
         print(f"expected at least {a.expect_identical} identical")
         return 1

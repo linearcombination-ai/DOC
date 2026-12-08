@@ -13,6 +13,11 @@ polls `GET /passages/task_status/{id}`, fetches the finished document from each 
 * the read routes: `GET /passages/stet_verse_list/{lang}` and the five survey routes of the Reviewer's Guide, JSON equal for the languages given;
 * the 422 envelope of a malformed request (the status and the `status_code` field; the message wording is not compared).
 
+Two ways to run it. The default compares **Python's text**: the Rust stack is started with `DOC_PASSAGES_MODE=as_built` (and the bridge flag off), because the product's default is
+the corrected text set (the captain's call: no source text dropped, reordered, glued together or inserted) and every difference not in the lists above must fail. With
+`--product-default` the Rust stack runs with the product's default and the differences of the corrected flags are **named allowances** (`ci/text_allowances.py`, each with its
+reason and its count of cells; the verse list's numeric order is `verse-list-numeric-order`, counted in lists): anything else still fails.
+
 Writes `OUT_DIR/rs/<name>.docx`, `OUT_DIR/py/<name>.docx` and `OUT_DIR/lc.json` (every request: both statuses, states, and the verdict). Exit 1 on any
 difference that is not allowed. CI only (Python is the reference here); standard library only.
 """
@@ -145,6 +150,21 @@ def run_request(name: str, body: bytes, side: dict[str, str], out: Path, timeout
         if fstatus == 200:
             out.mkdir(parents=True, exist_ok=True)
             (out / f"{name}.docx").write_bytes(fix_clock(content))
+        if side.get("findings"):
+            # the Rust job's findings file, kept beside the documents; the codes are counted so a run says what the product noted (a middle chapter, a bridge, a missing chapter ...)
+            key = fname.removesuffix(".docx")
+            gstatus, found = call("GET", f"{side['files']}/{key}.findings.json")
+            if gstatus == 200:
+                out.mkdir(parents=True, exist_ok=True)
+                (out / f"{name}.findings.json").write_bytes(found)
+                doc = parse(found)
+                items = doc.get("findings", doc) if isinstance(doc, dict) else doc
+                if isinstance(items, list):
+                    codes: dict[str, int] = {}
+                    for it in items:
+                        code = str(it.get("code", "?")) if isinstance(it, dict) else "?"
+                        codes[code] = codes.get(code, 0) + 1
+                    print(f"  {name}: Rust findings by code {dict(sorted(codes.items()))}")
     return rec
 
 
@@ -177,6 +197,44 @@ def unexpected_differences(compare_output: str) -> list[str]:
         if current is not None and pattern is not None and not re.search(pattern, line.strip()):
             out.append(f"{current}: a difference that is not the expected kind: {line.strip()}")
     return out
+
+
+VERSE_LIST_ROUTE = "/passages/stet_verse_list/"
+VERSE_LIST_ORDER = (
+    "verse-list-numeric-order",
+    "the verse list of the Reviewer's Guide is sorted by verse number (flag numeric_verse_sort: 2 before 19); Python sorts the verse numbers as strings (19 before 2). The same references "
+    "in another order; only in a run with `--product-default`, and only if the Rust list is in numeric order within each chapter",
+)
+
+
+def numerically_ordered(items: list[JsonValue]) -> bool:
+    """Whether, within one book and chapter, the verse numbers of the references never go down."""
+    last: dict[tuple[str, int], int] = {}
+    for it in items:
+        if not isinstance(it, dict):
+            return False
+        book, chapter, verse = it.get("book_code"), it.get("start_chapter"), it.get("start_chapter_verse_ref")
+        if not (isinstance(book, str) and isinstance(chapter, int) and isinstance(verse, str)):
+            return False
+        try:
+            n = int(verse)
+        except ValueError:
+            continue
+        if last.get((book, chapter), n) > n:
+            return False
+        last[(book, chapter)] = n
+    return True
+
+
+def same_items_in_numeric_order(rust: JsonValue, python: JsonValue) -> bool:
+    """The `verse-list-numeric-order` allowance: the same references (as a multiset) in another order, the Rust list in numeric order."""
+    if not (isinstance(rust, list) and isinstance(python, list)) or len(rust) != len(python):
+        return False
+
+    def multiset(items: list[JsonValue]) -> list[str]:
+        return sorted(json.dumps(x, sort_keys=True) for x in items)
+
+    return multiset(rust) == multiset(python) and numerically_ordered(rust)
 
 
 def describe_difference(rust: JsonValue, python: JsonValue, limit: int = 6) -> list[str]:
@@ -216,6 +274,12 @@ def main(argv: list[str]) -> int:
         "which are counted and reported; `doc` (DOC's normalisation) must be identical",
     )
     ap.add_argument("--reads-only", action="store_true", help="only the read routes (the second pass, with the names rule `doc`)")
+    ap.add_argument(
+        "--product-default",
+        action="store_true",
+        help="the Rust stack runs with the product's default (the corrected text flags): the named text allowances apply (`ci/text_allowances.py`, `verse-list-numeric-order`), each counted; "
+        "without it the Rust stack must be pinned to `DOC_PASSAGES_MODE=as_built` and the text must be Python's",
+    )
     a = ap.parse_args(argv)
 
     oracle = json.loads(gzip.open(FIXTURE, "rt", encoding="utf-8").read())
@@ -228,7 +292,7 @@ def main(argv: list[str]) -> int:
         name = item["name"]
         # `email_address` is required (null for no mail) in DOC's model, and the oracle's requests, recorded from the core, do not carry it
         body = json.dumps({"email_address": None, **item["request"]}).encode()
-        r = run_request(name, body, rs, a.out / "rs", a.timeout)
+        r = run_request(name, body, {**rs, "findings": "1"} if a.product_default else rs, a.out / "rs", a.timeout)
         p = run_request(name, body, py, a.out / "py", a.timeout)
         verdict = "same"
         expected = EXPECTED_DIFFERENT.get(name)
@@ -254,7 +318,8 @@ def main(argv: list[str]) -> int:
                 (a.out / "rs-only").mkdir(parents=True, exist_ok=True)
                 only_rust.rename(a.out / "rs-only" / only_rust.name)
         compare = subprocess.run(
-            [sys.executable, str(HERE / "passages_docx_compare.py"), str(a.out / "rs"), str(a.out / "py"), "--expect-identical", str(15 - len(EXPECTED_DOC_DIFFERENT)), "--allow", ",".join(EXPECTED_DOC_DIFFERENT)],
+            [sys.executable, str(HERE / "passages_docx_compare.py"), str(a.out / "rs"), str(a.out / "py"), "--expect-identical", str(15 - len(EXPECTED_DOC_DIFFERENT)), "--allow", ",".join(EXPECTED_DOC_DIFFERENT)]
+            + (["--text-allowances"] if a.product_default else []),
             capture_output=True,
             text=True,
         )
@@ -264,6 +329,7 @@ def main(argv: list[str]) -> int:
         problems.extend(unexpected_differences(compare.stdout))
 
     reads: dict[str, JsonValue] = {}
+    order_lists = 0
     for lang in [x for x in a.langs.split(",") if x]:
         for route in SURVEY_ROUTES:
             path = route.format(lang=lang)
@@ -271,6 +337,12 @@ def main(argv: list[str]) -> int:
             pstat, praw = call("GET", py["api"] + path)
             rbody, pbody = parse(rraw), parse(praw)
             same = rstat == pstat and rbody == pbody
+            ordered = not same and rstat == pstat and a.product_default and path.startswith(VERSE_LIST_ROUTE) and same_items_in_numeric_order(rbody, pbody)
+            if ordered:
+                order_lists += 1
+                reads[path] = {"rust": rstat, "python": pstat, "same": False, "allowance": VERSE_LIST_ORDER[0]}
+                print(f"GET {path}: Rust {rstat}, Python {pstat}: the same {len(rbody) if isinstance(rbody, list) else 0} references in numeric order, as allowed ({VERSE_LIST_ORDER[0]})")
+                continue
             names = not same and rstat == pstat and a.names == "written" and names_only(rbody, pbody)
             reads[path] = {"rust": rstat, "python": pstat, "same": same, "names_only": names}
             verdict = "same" if same else ("differs in book names only (DOC_BOOK_NAME_RULE=written: names kept as written)" if names else "DIFFERENT")
@@ -281,6 +353,8 @@ def main(argv: list[str]) -> int:
                 if not names:
                     problems.append(f"GET {path} differs (Rust {rstat}, Python {pstat})")
     report["reads"] = reads
+    if a.product_default:
+        print(f"allowance {VERSE_LIST_ORDER[0]} ({order_lists} lists): {VERSE_LIST_ORDER[1]}")
 
     if a.reads_only:
         print(f"read routes with DOC_BOOK_NAME_RULE={a.names}: {len(problems)} problems")

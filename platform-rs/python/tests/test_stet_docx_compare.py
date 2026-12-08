@@ -139,3 +139,23 @@ def test_rtl_markup_is_a_difference_unless_the_rtl_allowance_is_on_and_then_only
     # a different word is still found with the allowance on
     c = sdc.load(make(tmp_path / "other.docx", rust.replace(">a<", ">b<"), RUST_HEADER, RUST_FOOTER, RUST_STYLES))
     assert sdc.compare(c, b, rtl)[0] != []
+
+
+def test_the_text_allowances_explain_the_product_defaults_text_and_nothing_else(tmp_path: Path) -> None:
+    import text_allowances as txt  # noqa: PLC0415
+
+    with_text = sdc.ALLOWANCE_NAMES | txt.TEXT_ALLOWANCE_NAMES
+    # the verses of a range: Python prints the last one only, the product all of them (accumulate_verses)
+    diffs, _ = pair(tmp_path, "alpha six seven", "seven", allow=with_text)
+    assert diffs == []
+    diffs, _ = pair(tmp_path, "alpha six seven", "seven")
+    assert diffs, "without `--text-allowances` the text must be Python's"
+    # white space (spaced_flat_text, tight words and notes) is the text-white-space allowance
+    diffs, _ = pair(tmp_path, "alpha beta", "alphabeta", allow=with_text)
+    assert diffs == []
+    # a heading python nested in the verse: the Rust side has less
+    diffs, _ = pair(tmp_path, "alpha", "alpha A heading", allow=with_text)
+    assert diffs == []
+    # changed text is never explained
+    diffs, _ = pair(tmp_path, "gamma", "alpha", allow=with_text)
+    assert diffs

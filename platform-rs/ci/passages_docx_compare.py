@@ -43,6 +43,8 @@ from dataclasses import dataclass, field
 from pathlib import Path
 from xml.etree import ElementTree as ET
 
+import text_allowances as ta
+
 W = "http://schemas.openxmlformats.org/wordprocessingml/2006/main"
 THEME_A = "http://schemas.openxmlformats.org/drawingml/2006/main"
 DROPPED_ATTRS = {"space", "Ignorable"}
@@ -548,6 +550,7 @@ def prepare(doc: Doc, allow: frozenset[str], rust_side: bool) -> Prepared:
 def compare(rust: Doc, python: Doc, allow: frozenset[str] = frozenset()) -> list[str]:
     """The structural differences, with the allowances (names of `ALLOWANCES`) applied; no allowance: every difference."""
     r, p = prepare(rust, allow, True), prepare(python, allow, False)
+    ta.apply(r.body, p.body, allow)
     diffs: list[str] = []
     for name in ("body", "header", "footer"):
         d = first_difference(getattr(r, name), getattr(p, name))
@@ -558,6 +561,15 @@ def compare(rust: Doc, python: Doc, allow: frozenset[str] = frozenset()) -> list
         if rs != ps:
             diffs.append(f"styles `{key}`: Rust {rs} against Python {ps}")
     return diffs
+
+
+def text_counts(rust: Doc, python: Doc, allow: frozenset[str]) -> ta.TextCounts:
+    """What the text allowances of `ta` explained in this pair (cells per allowance)."""
+    return ta.apply(prepare(rust, allow, True).body, prepare(python, allow, False).body, allow)
+
+
+def count_cells(doc: Doc) -> int:
+    return sum(1 for e in walk(doc.body) if e.tag == "tc")
 
 
 def allowances_used(rust: Doc, python: Doc, names: frozenset[str] = ALLOWANCE_NAMES) -> list[str]:
@@ -671,6 +683,12 @@ def main(argv: list[str]) -> int:
     ap.add_argument("--allow", default="", help="comma list of document names that may differ (their differences are printed all the same)")
     ap.add_argument("--strict", action="store_true", help="the look allow-list off: report every difference, as in stage 3")
     ap.add_argument("--rtl-markup", action="store_true", help="the documents are right-to-left variants: `w:bidi` and `w:bidiVisual` are allowed (and required) on the Rust side")
+    ap.add_argument(
+        "--text-allowances",
+        action="store_true",
+        help="the Rust documents are made with the product default (the corrected text flags): the named text allowances of `text_allowances.py` apply, each counted in cells; "
+        "without it the text must be Python's (the as_built pin)",
+    )
     a = ap.parse_args(argv)
     allowed = {n for n in a.allow.split(",") if n}
     allow = frozenset() if a.strict else ALLOWANCE_NAMES
@@ -678,6 +696,8 @@ def main(argv: list[str]) -> int:
     names = sorted(p.stem for p in a.rust.glob("*.docx"))
     identical, failed, look_failed = 0, 0, 0
     used: dict[str, int] = {}
+    text_total = ta.TextCounts()
+    cells_total = 0
     python_tabs: list[tuple[str, int]] = []
     for name in names:
         py = a.python / (f"{name}.json.gz" if a.python_dumps else f"{name}.docx")
@@ -692,6 +712,9 @@ def main(argv: list[str]) -> int:
             doc_allow = doc_allow | {RTL_MARKUP.name}
         if a.rtl_markup:
             doc_allow = doc_allow | {RTL_VERSE_NUMBER.name}
+        if a.text_allowances:
+            # Passages: no `text-more-verses` (that is STET's: an extra verse here is a middle chapter or a bridge, or it is not allowed)
+            doc_allow = doc_allow | (ta.TEXT_ALLOWANCE_NAMES - {ta.MORE_VERSES.name})
         diffs = compare(rust_doc, py_doc, doc_allow)
         if allow:
             diffs += [f"{part}: {m}" for part, el in (("body", rust_doc.body), ("header", rust_doc.header), ("footer", rust_doc.footer)) for m in rtl_verse_number_problems(el)]
@@ -700,6 +723,14 @@ def main(argv: list[str]) -> int:
         problems = rust_look_problems(rust_doc, look) if allow else []
         if not python_tabs:
             python_tabs = footer_layout(py_doc)[0]
+        if a.text_allowances:
+            tc_counts = text_counts(rust_doc, py_doc, doc_allow)
+            text_total.differing += tc_counts.differing
+            cells_total += count_cells(rust_doc)
+            for k, v in tc_counts.cells.items():
+                text_total.cells[k] = text_total.cells.get(k, 0) + v
+            if tc_counts.differing:
+                print(f"{name}: {tc_counts.differing} cells differ in text as allowed: {dict(sorted(tc_counts.cells.items()))}")
         if not diffs:
             identical += 1
             for n in allowances_used(rust_doc, py_doc, doc_allow) if allow else []:
@@ -722,6 +753,9 @@ def main(argv: list[str]) -> int:
         print("expected look differences from Python's documents (the allow-list; every other difference is a failure):")
         for al in (*ALLOWANCES, KEEP_TOGETHER_PAGE, *((RTL_MARKUP, RTL_VERSE_NUMBER) if a.rtl_markup else ())):
             print(f"  - {al.name} ({used.get(al.name, 0)} of {len(names)} documents differ here): {al.reason}")
+        if a.text_allowances:
+            for line in ta.report(cells_total, text_total):
+                print(line)
         if python_tabs:
             print(f"Python's footer tab stops, for the record: {python_tabs} (Rust's: centre {look.usable // 2}, right {look.usable})")
     if identical < a.expect_identical:

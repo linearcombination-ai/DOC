@@ -140,7 +140,7 @@ jobs:
         working-directory: platform-rs
         run: |
           MYPYPATH=python/docx mypy --strict e2e/e2e_remote.py ci/check_compose.py ci/check_build_paths.py ci/e2e_table.py ci/loadgen.py ci/stats_summary.py \
-            ci/docx_check.py ci/docx_pages.py ci/docx_real.py ci/docx_single.py ci/docx_compare.py ci/native_parity.py ci/pdf_look_check.py ci/look_golden.py ci/docx_golden.py ci/gen_entities.py ci/check_deps.py ci/passages_docx_compare.py ci/stet_docx_compare.py ci/passages_lc.py ci/stet_lc.py ci/abu_diag.py ci/wordread_oracle.py ci/gen_verse_oracle.py ci/gen_stet_tables.py ci/gen_stet_oracle.py ci/check_frontend_fence.py ci/check_logical_css.py ci/refresh_gateway_relations.py ci/refresh_gateway_flags.py ci/draft_gateway_curation.py ci/gen_gateways.py ci/gen_web_states.py ci/gen_label_states.py ci/draft_labels.py ci/refresh_augmented_repos.py ci/languages_oracle.py python/pdf_look.py python/pdfcheck.py python/tests/docx_fixture.py python/tests/test_docx_items.py python/tests/test_docx_pages.py python/tests/test_docx_compare.py python/tests/test_passages_docx_compare.py python/tests/test_stet_docx_compare.py python/tests/test_native_parity.py python/tests/test_pdf_look.py python/tests/test_gateway_relations.py python/tests/test_gateway_flags.py python/tests/test_label_drafts.py python/tests/test_gateway_curation.py python/tests/test_augmented_repos.py
+            ci/docx_check.py ci/docx_pages.py ci/docx_real.py ci/docx_single.py ci/docx_compare.py ci/native_parity.py ci/pdf_look_check.py ci/look_golden.py ci/docx_golden.py ci/gen_entities.py ci/check_deps.py ci/passages_docx_compare.py ci/stet_docx_compare.py ci/text_allowances.py ci/passages_lc.py ci/stet_lc.py ci/abu_diag.py ci/wordread_oracle.py ci/gen_verse_oracle.py ci/gen_stet_tables.py ci/gen_stet_oracle.py ci/check_frontend_fence.py ci/check_logical_css.py ci/refresh_gateway_relations.py ci/refresh_gateway_flags.py ci/draft_gateway_curation.py ci/gen_gateways.py ci/gen_web_states.py ci/gen_label_states.py ci/draft_labels.py ci/refresh_augmented_repos.py ci/languages_oracle.py python/pdf_look.py python/pdfcheck.py python/tests/docx_fixture.py python/tests/test_docx_items.py python/tests/test_docx_pages.py python/tests/test_docx_compare.py python/tests/test_passages_docx_compare.py python/tests/test_stet_docx_compare.py python/tests/test_native_parity.py python/tests/test_pdf_look.py python/tests/test_gateway_relations.py python/tests/test_gateway_flags.py python/tests/test_label_drafts.py python/tests/test_gateway_curation.py python/tests/test_augmented_repos.py
           python ci/check_no_any.py python ci e2e scripts
       - name: Python tests of the docx writer (items 2, 8, 9, 10, 11), of the PDF look (item 12) and of the CI comparison scripts
         working-directory: platform-rs
@@ -1350,6 +1350,18 @@ jobs:
           code=${PIPESTATUS[0]}
           { echo '### Passages read routes with DOC_BOOK_NAME_RULE=doc'; echo '```'; tail -n 40 ../ci-out/lc-doc-names.txt; echo '```'; } >> "$GITHUB_STEP_SUMMARY"
           exit "$code"
+      - name: "The 18 requests again with the Rust stack on the product's default (nothing pinned: the corrected text flags): every difference from Python's text is a named allowance (ci/text_allowances.py, verse-list-numeric-order), counted"
+        if: always()
+        working-directory: platform-rs
+        run: |
+          set +e
+          docker compose down -v
+          API_HOST_PORT=5005 FILESERVER_HOST_PORT=8089 FRONTEND_HOST_PORT=8001 docker compose up -d --no-build valkey api worker worker-apps gateway
+          API_HOST_PORT=5005 FILESERVER_HOST_PORT=8089 bash ci/wait-healthy.sh 300 valkey api worker worker-apps gateway
+          python3 ci/passages_lc.py --product-default --rs-api http://localhost:5005 --rs-files http://localhost:8089 --py-api http://localhost:15005 --py-files http://localhost:18089 --out ../ci-out/lc-product 2>&1 | tee ../ci-out/lc-product.txt
+          code=${PIPESTATUS[0]}
+          { echo '### Passages: Rust stack on the product default against DOC FastAPI stack (named text allowances)'; echo '```'; tail -n 70 ../ci-out/lc-product.txt; echo '```'; } >> "$GITHUB_STEP_SUMMARY"
+          exit "$code"
       - name: Logs
         if: always()
         run: |
@@ -1439,6 +1451,18 @@ jobs:
           ls -la ci-out/abu
           python3 platform-rs/ci/abu_diag.py ci-out/abu 2>&1 | tee ci-out/abu-diagnosis.txt
           { echo '### abu 1 Thessalonians 1:10'; echo '```'; head -n 80 ci-out/abu-diagnosis.txt; echo '```'; } >> "$GITHUB_STEP_SUMMARY"
+      - name: "The 7 real pairs again with the Rust stack on the product's default (nothing pinned: the corrected text flags): every difference from Python's text is a named allowance (ci/text_allowances.py), counted"
+        if: always()
+        working-directory: platform-rs
+        run: |
+          set +e
+          docker compose down -v
+          API_HOST_PORT=5005 FILESERVER_HOST_PORT=8089 FRONTEND_HOST_PORT=8001 docker compose up -d --no-build valkey api worker worker-apps gateway
+          API_HOST_PORT=5005 FILESERVER_HOST_PORT=8089 bash ci/wait-healthy.sh 300 valkey api worker worker-apps gateway
+          python3 ci/stet_lc.py --phase real --product-default --rs-api http://localhost:5005 --rs-files http://localhost:8089 --py-api http://localhost:15005 --py-files http://localhost:18089 --out ../ci-out/lc-real-product 2>&1 | tee ../ci-out/lc-real-product.txt
+          code=${PIPESTATUS[0]}
+          { echo '### STET real pairs: Rust stack on the product default against DOC FastAPI stack (named text allowances)'; echo '```'; tail -n 70 ../ci-out/lc-real-product.txt; echo '```'; } >> "$GITHUB_STEP_SUMMARY"
+          exit "$code"
       - name: Both stacks again with the 4 crafted sources' two files as their STET directory
         if: always()
         working-directory: platform-rs

@@ -10,6 +10,10 @@ sides) and the 422 of a malformed request. `crafted`: the 4 crafted sources' req
 Each request is posted to `POST /stet/documents_docx` on both stacks (no address: nothing is mailed), `GET /stet/task_status/{id}` is polled, the finished document is
 fetched from each file server (`<result>.docx`) and compared in content with `ci/stet_docx_compare.py` (the look differences are its explicit allow-list; the footer's
 clock is rewritten to one fixed value in both copies). Exit 1 on any difference that is not allowed. CI only (Python is the reference here); standard library only.
+
+Two ways to run it. The default compares **Python's text**: the Rust stack is started with `DOC_STET_MODE=as_built`, because the product's default is the corrected text set (the
+captain's call: no source text dropped, glued together or inserted). With `--product-default` the Rust stack runs with the product's default and the differences of the
+corrected flags are **named allowances** (`ci/text_allowances.py`, each with its reason and its count of cells); anything else still fails.
 """
 
 from __future__ import annotations
@@ -129,7 +133,14 @@ def main(argv: list[str]) -> int:
     ap.add_argument("--py-files", required=True)
     ap.add_argument("--out", required=True)
     ap.add_argument("--timeout", type=float, default=600.0)
+    ap.add_argument(
+        "--product-default",
+        action="store_true",
+        help="the Rust stack runs with the product's default (the corrected text flags): the named text allowances apply (`ci/text_allowances.py`), each counted; "
+        "without it the Rust stack must be pinned to `DOC_STET_MODE=as_built` and the text must be Python's",
+    )
     a = ap.parse_args(argv[1:])
+    text_flag = ["--text-allowances"] if a.product_default else []
     out = Path(a.out)
     docs = json.load(gzip.open(FIXTURE))["docs"]
     names = [n for n, d in docs.items() if bool(d["crafted"]) == (a.phase == "crafted")]
@@ -169,13 +180,13 @@ def main(argv: list[str]) -> int:
                 src = out / side / f"{n}.docx"
                 if src.is_file():
                     src.rename(out / "known" / side / f"{n}.docx")
-        cmp = subprocess.run([sys.executable, str(HERE / "stet_docx_compare.py"), str(out / "rs"), str(out / "py"), "--expect-identical", str(len(names) - len(known))], capture_output=True, text=True)
+        cmp = subprocess.run([sys.executable, str(HERE / "stet_docx_compare.py"), str(out / "rs"), str(out / "py"), "--expect-identical", str(len(names) - len(known)), *text_flag], capture_output=True, text=True)
         print(cmp.stdout)
         if cmp.returncode != 0:
             problems.append("documents: " + cmp.stderr.strip()[-300:])
         for n in known:
             reason, patterns = KNOWN_DIFFERENT[n]
-            kc = subprocess.run([sys.executable, str(HERE / "stet_docx_compare.py"), str(out / "known" / "rs"), str(out / "known" / "py")], capture_output=True, text=True)
+            kc = subprocess.run([sys.executable, str(HERE / "stet_docx_compare.py"), str(out / "known" / "rs"), str(out / "known" / "py"), *text_flag], capture_output=True, text=True)
             lines = [ln.strip() for ln in kc.stdout.splitlines() if ln.startswith("    ")]
             odd = [ln for ln in lines if not re.search(r"^body: .*: text '.*' against '.*'$", ln) and not any(re.search(p, ln) for p in patterns)]
             print(f"{n}: a known difference ({len(lines)} lines, {len(odd)} not of the known kind): {reason}")
