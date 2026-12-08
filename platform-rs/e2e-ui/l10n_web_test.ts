@@ -1150,3 +1150,176 @@ test.describe('the resource types page names the types in the language of the pa
     await expect(page.getByText('Translation Notes (vi)')).toBeVisible()
   })
 })
+
+// The findings note (docs/L10N.md, "Findings note"): after a document is generated, the result page of DOC (`frontend/src/routes/settings`) fetches `<key>.findings.json` from the
+// file server and shows a quiet "N notes about this document" next to the download link, opening into the findings in plain words in the page language, in two groups, with the
+// finding's own English text under "Technical detail". A document with no findings, no file or a file that cannot be read shows nothing at all and no error.
+//
+// The wizard's data calls, the generation (`POST /documents_docx`, `GET /task_status/…`, which the page polls every five seconds) and the findings file are stubbed, so the test does
+// not depend on the data of the day, on the approval switch of the stack or on a real job; the Chinese messages are a fixture of the ids the page asks for. What the real backend writes in
+// the file is checked by the Rust job tests (`doc-jobs`) and the real drafts by the catalog tests; the stub entries are in the shapes the pipeline writes (`message`; the core's `detail`).
+test.describe('the findings note on the result page', () => {
+  const KEY = 'findings_fixture_key'
+  const ZH: Record<string, string> = {
+    common_language_name: '简体中文',
+    common_language_english_name: 'Chinese (Simplified)',
+    doc_findings_note: '关于此文档的说明：{count}',
+    doc_findings_group_document: '关于您的文档',
+    doc_findings_group_source: '关于源资源',
+    doc_findings_technical: '技术细节',
+    doc_findings_severity_warning: '警告',
+    doc_finding_no_verse_text_title: '此语言没有圣经文本',
+    doc_finding_repo_unavailable_title: '源资源库不可用'
+  }
+  const FINDINGS = [
+    { code: 'no_verse_text_notice', severity: 'info', lang: 'gu', message: 'No Bible text is available for gu in the source catalog; the document says so in a note near its top' },
+    { code: 'usfm_not_found', severity: 'warning', lang: 'fr', book: 'jud', repo: 'https://git.door43.org/x/fr_ulb', message: 'https://git.door43.org/x/fr_ulb has no USFM file for jud; the book is empty in the document' },
+    { code: 'english_book_name_in_source', severity: 'info', lang: 'es-419', resource: 'tn', book: 'rom', count: 4, samples: ['Rom 12:18'], message: '4 reference(s) in the tn source text of es-419 are written with an English book name', detail: '4 reference(s) in the tn source text of es-419 are written with an English book name (e.g. Rom 12:18)' },
+    { code: 'repo_unavailable', severity: 'error', repo: 'fr_tn', detail: 'timeout after 3 attempt(s): git clone fr_tn' },
+    { code: 'chapter_beyond_table', severity: 'warning', book: 'rev', chapter: 23, detail: 'static table says 22' }
+  ]
+  const TYPES = [['tn', 'Translation Notes']]
+
+  const errors = (page: Page) => {
+    const seen: string[] = []
+    page.on('pageerror', (e) => seen.push(String(e)))
+    return seen
+  }
+
+  /** Through the wizard to the review page with everything stubbed, generate, and wait until the page says it is complete. `findings` answers the findings file. */
+  async function generate(page: Page, findings: Parameters<Page['route']>[1], chinese = false) {
+    await page.route('**/l10n/web/languages', (route) =>
+      route.fulfill({ json: { approval: 'draft', languages: [{ code: 'en', name: 'English', english_name: 'English' }, { code: 'zh', name: '简体中文', english_name: 'Chinese (Simplified)' }] } })
+    )
+    await page.route('**/l10n/web/catalog/zh**', (route) => route.fulfill({ json: { requested: 'zh', language: 'zh', approval: 'draft', version: 'fixture', messages: ZH } }))
+    await page.route('**/resource_types/vi/**', (route) => route.fulfill({ json: TYPES }))
+    await page.route(/\/documents(_docx)?$/, (route) => route.fulfill({ json: { task_id: 'findings-task' } }))
+    await page.route('**/task_status/findings-task', (route) => route.fulfill({ json: { state: 'SUCCESS', result: KEY } }))
+    await page.route(`**/${KEY}.findings.json`, findings)
+    await page.goto(DOC_LANGUAGES)
+    await expect(page.getByText('Tiếng Việt (Vietnamese)')).toBeVisible({ timeout: 90_000 })
+    await page.getByText('Tiếng Việt (Vietnamese)').click()
+    await page.locator('button.next-button:visible').click()
+    await expect(page.getByPlaceholder('Search NT books')).toBeVisible({ timeout: 90_000 })
+    await page.locator('input[type=checkbox]').first().check({ timeout: 90_000 })
+    await page.locator('button.next-button:visible').click()
+    await page.waitForURL('**/resource_types', { timeout: 90_000 })
+    await page.locator('label[for^=lang0-resourcetype-]', { has: page.getByText('tn', { exact: true }) }).locator('input[type=checkbox]').check()
+    await page.locator('button.next-button:visible').click()
+    await page.waitForURL('**/settings', { timeout: 90_000 })
+    if (chinese) await pick(page, 'chinese', /简体中文/)
+    await page.getByRole('button', { name: 'Generate File' }).click()
+    await expect(page.getByText('Complete!')).toBeVisible({ timeout: 60_000 }) // the page polls every five seconds
+  }
+
+  const note = (page: Page) => page.getByTestId('doc-findings')
+
+  test('a document with findings shows a count next to the download link; the details are grouped, ordered by severity, and keep the English detail', async ({ page }) => {
+    test.setTimeout(240_000)
+    const seen = errors(page)
+    await generate(page, (route) => route.fulfill({ json: FINDINGS }))
+    // the quiet note: the count of all findings, next to the download link, and nothing of the details yet
+    await expect(note(page)).toBeVisible()
+    await expect(note(page).locator('summary').first()).toHaveText('5 notes about this document')
+    await expect(page.getByText('About your document')).toBeHidden()
+    await expect(page.getByText('Verses not found')).toBeHidden()
+    await expect(note(page).locator('xpath=preceding-sibling::a[1]')).toContainText('Download') // right after the download link
+    // the worst severity decides the note's look
+    await expect(note(page)).toHaveAttribute('data-worst', 'error')
+
+    await note(page).locator('summary').first().click()
+    const document = note(page).locator('section[data-group=document]')
+    await expect(document.getByRole('heading', { name: 'About your document' })).toBeVisible()
+    // the requester's findings, the warning before the two info lines
+    await expect(document.locator('li')).toHaveCount(3)
+    await expect(document.locator('li').nth(0)).toHaveAttribute('data-code', 'usfm_not_found')
+    await expect(document.locator('li').nth(0)).toContainText('Verses not found')
+    await expect(document.locator('li').nth(0)).toContainText('has no scripture file for this book')
+    await expect(document.locator('li').nth(1)).toHaveAttribute('data-severity', 'info')
+    await expect(document.locator('li').nth(1)).toContainText('No Bible text for this language')
+    await expect(document.locator('li').nth(2)).toContainText('English book names in the source text')
+    // the technical reader's text stays: closed until asked for, then the backend's own English with the book, the chapter, the counts and the samples
+    const technical = document.locator('li').nth(2).locator('details')
+    await expect(technical.getByText('4 reference(s) in the tn source text')).toBeHidden()
+    await technical.locator('summary').click()
+    await expect(technical.getByText('Rom 12:18')).toBeVisible()
+    await expect(technical.getByText('english_book_name_in_source')).toBeVisible()
+
+    // the maintainers' findings are collapsed behind their own disclosure, the error first
+    const source = note(page).locator('details[data-group=source]')
+    const sourceSummary = source.locator(':scope > summary')
+    await expect(sourceSummary).toHaveText('About the source resources (2)')
+    await expect(source.getByText('Source repository unavailable')).toBeHidden()
+    await sourceSummary.click()
+    await expect(source.locator('li')).toHaveCount(2)
+    await expect(source.locator('li').nth(0)).toHaveAttribute('data-severity', 'error')
+    await expect(source.locator('li').nth(0)).toContainText('Source repository unavailable')
+    await expect(source.locator('li').nth(0)).toContainText('Problem')
+    await expect(source.locator('li').nth(1)).toContainText('Chapter beyond the usual range')
+    await expect(source.locator('li').nth(1)).toContainText('rev · 23')
+    expect(seen).toEqual([])
+  })
+
+  test('only info findings make the quietest note; a code the page does not know is shown under the generic title with its own text', async ({ page }) => {
+    test.setTimeout(240_000)
+    await generate(page, (route) => route.fulfill({ json: [FINDINGS[0], { code: 'a_code_from_the_future', severity: 'warning', message: 'something DOC has not told the page about' }] }))
+    await expect(note(page).locator('summary').first()).toHaveText('2 notes about this document')
+    await expect(note(page)).toHaveAttribute('data-worst', 'warning')
+    await note(page).locator('summary').first().click()
+    const unknown = note(page).locator('li[data-code=a_code_from_the_future]')
+    await expect(unknown).toContainText('Other note')
+    await unknown.locator('summary').click()
+    await expect(unknown).toContainText('something DOC has not told the page about')
+    await expect(note(page).locator('details[data-group=source]')).toHaveCount(0) // no maintainer finding: no second group
+  })
+
+  test('the note, the groups and the titles are in the language of the page (Chinese), the English detail stays English', async ({ page }) => {
+    test.setTimeout(240_000)
+    await generate(page, (route) => route.fulfill({ json: FINDINGS }), true)
+    await expect(note(page).locator('summary').first()).toHaveText('关于此文档的说明：5')
+    await note(page).locator('summary').first().click()
+    await expect(note(page).getByRole('heading', { name: '关于您的文档' })).toBeVisible()
+    await expect(note(page).locator('li[data-code=no_verse_text_notice]')).toContainText('此语言没有圣经文本')
+    await expect(note(page).locator('li[data-code=usfm_not_found]')).toContainText('警告')
+    await expect(note(page).locator('details[data-group=source] > summary')).toHaveText('关于源资源 (2)')
+    // a message the fixture has no Chinese for is the English one, per message
+    await expect(note(page).locator('li[data-code=usfm_not_found]')).toContainText('Verses not found')
+    const technical = note(page).locator('li[data-code=no_verse_text_notice] details')
+    await expect(technical.locator('summary')).toHaveText('技术细节')
+    await technical.locator('summary').click()
+    await expect(technical.locator('p')).toHaveAttribute('lang', 'en')
+    await expect(technical.locator('p')).toContainText('No Bible text is available for gu in the source catalog')
+  })
+
+  test('a document with no findings shows nothing at all', async ({ page }) => {
+    test.setTimeout(240_000)
+    const seen = errors(page)
+    await generate(page, (route) => route.fulfill({ json: [] }))
+    await expect(page.getByText('Complete!')).toBeVisible()
+    await expect(page.getByText('Download').first()).toBeVisible()
+    await expect(note(page)).toHaveCount(0)
+    await expect(page.locator('main, body').first()).not.toContainText('notes about this document')
+    expect(seen).toEqual([])
+  })
+
+  for (const [name, answer] of [
+    ['no file (404, as the Python stack answers)', (route: Parameters<Parameters<Page['route']>[1]>[0]) => route.fulfill({ status: 404, body: 'Not Found' })],
+    ['a server error', (route: Parameters<Parameters<Page['route']>[1]>[0]) => route.fulfill({ status: 500, body: 'oops' })],
+    ['a body that is not JSON', (route: Parameters<Parameters<Page['route']>[1]>[0]) => route.fulfill({ status: 200, contentType: 'application/json', body: '[{"code": "usfm_not_found", ' })],
+    ['an HTML page where the file should be', (route: Parameters<Parameters<Page['route']>[1]>[0]) => route.fulfill({ status: 200, contentType: 'text/html', body: '<html><body>index</body></html>' })],
+    ['JSON that is not a list', (route: Parameters<Parameters<Page['route']>[1]>[0]) => route.fulfill({ json: { error: 'nope' } })],
+    ['a failed request', (route: Parameters<Parameters<Page['route']>[1]>[0]) => route.abort('failed')]
+  ] as const) {
+    test(`${name}: the page is as it was, with no note and no error`, async ({ page }) => {
+      test.setTimeout(240_000)
+      const seen = errors(page)
+      await generate(page, answer)
+      await expect(page.getByText('Complete!')).toBeVisible()
+      await expect(page.getByText('Download').first()).toBeVisible()
+      await expect(note(page)).toHaveCount(0)
+      await expect(page.getByText('notes about this document')).toHaveCount(0)
+      await expect(page.getByText('We\'re sorry')).toHaveCount(0) // the page's error text
+      expect(seen).toEqual([])
+    })
+  }
+})

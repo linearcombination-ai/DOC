@@ -2,6 +2,7 @@
   import { t } from '$lib/l10n'
   import { env } from '$env/dynamic/public'
   import DownloadButton from './DownloadButton.svelte'
+  import DocumentFindings from './DocumentFindings.svelte'
   import { documentReadyStore, errorStore } from '$lib/stores/NotificationStore'
   import { langCodesStore, langCountStore } from '$lib/stores/LanguagesStore'
   import { otBookStore, ntBookStore, bookCountStore } from '$lib/stores/BooksStore'
@@ -177,6 +178,11 @@
   $: docxDownloadUrl = `${fileServerUrl}/${$documentRequestKeyStore}.docx`
   let htmlDownloadUrl: string
   $: htmlDownloadUrl = `${fileServerUrl}/${$documentRequestKeyStore}.html`
+  // What was left out, repaired or substituted, as the platform's backend writes it next to the document (DOC's own stack writes none: no note then)
+  let findingsUrl: string
+  $: findingsUrl = $documentRequestKeyStore
+    ? `${fileServerUrl}/${$documentRequestKeyStore}.findings.json`
+    : ''
 
   function viewFromUrl(url: string) {
     console.log(`url: ${url}`)
@@ -236,6 +242,7 @@
               linkText={$t('doc_download_pdf')}
               url={pdfDownloadUrl}
             />
+            <DocumentFindings url={findingsUrl} />
           </div>
         {/if}
         {#if $generateDocxStore}
@@ -245,6 +252,7 @@
               linkText={$t('common_download_docx')}
               url={docxDownloadUrl}
             />
+            <DocumentFindings url={findingsUrl} />
           </div>
           <div class="mt-4 text-[#33445C]">
             <p>

@@ -534,3 +534,144 @@ fn a_half_space_in_a_persian_message_leaves_the_placeholders_and_the_formatting_
     assert_eq!(names, vec!["count".to_string()]);
     assert_eq!(m.format("fa", &[("count", Arg::Int(2))]).unwrap(), "\u{2068}2\u{2069} کتاب\u{200C}های زبان\u{200C}ها");
 }
+
+/// `UsfmVerseNumberGlued` → `usfm_verse_number_glued`: how serde writes the variants of the findings' code enums (`rename_all = "snake_case"`).
+fn snake(variant: &str) -> String {
+    let mut out = String::new();
+    for (i, c) in variant.chars().enumerate() {
+        if c.is_ascii_uppercase() {
+            if i > 0 {
+                out.push('_');
+            }
+            out.push(c.to_ascii_lowercase());
+        } else {
+            out.push(c);
+        }
+    }
+    out
+}
+
+/// The variants of `pub enum FindingCode { ... }` in a source file, as the codes serde writes.
+fn finding_code_variants(path: &str) -> BTreeSet<String> {
+    let src = fs::read_to_string(root().join(path)).unwrap();
+    let start = src.find("pub enum FindingCode {").unwrap_or_else(|| panic!("{path}: no FindingCode"));
+    let body = &src[start..];
+    let body = &body[..body.find("\n}").unwrap()];
+    body.lines().map(str::trim).filter(|l| !l.starts_with("//") && !l.starts_with("pub enum")).filter_map(|l| l.strip_suffix(',')).filter(|v| !v.is_empty() && v.chars().all(|c| c.is_ascii_alphanumeric())).map(snake).collect()
+}
+
+/// The codes the page's table (`frontend/src/lib/findings.ts`, `FINDING_MESSAGES`) knows, with the group and the ids of their title and explanation. The entries are
+/// `code: M('group', 'title_id', 'explain_id')`, however the formatter wraps them.
+fn findings_table() -> BTreeMap<String, (String, String, String)> {
+    let src = fs::read_to_string(root().join("../frontend/src/lib/findings.ts")).unwrap();
+    let flat = src.split_whitespace().collect::<Vec<_>>().join(" ");
+    let mut table = BTreeMap::new();
+    let mut rest = flat.as_str();
+    while let Some(at) = [rest.find(": M( '"), rest.find(": M('")].into_iter().flatten().min() {
+        let code: String = rest[..at].chars().rev().take_while(|c| c.is_ascii_lowercase() || c.is_ascii_digit() || *c == '_').collect::<Vec<_>>().into_iter().rev().collect();
+        let after = &rest[at + 3..];
+        let end = after.find(')').expect("a closed M(...)");
+        let args: Vec<&str> = after[..end].split('\'').enumerate().filter(|(i, _)| i % 2 == 1).map(|(_, a)| a).collect();
+        assert_eq!(args.len(), 3, "a table entry of findings.ts: {code} {args:?}");
+        table.insert(code, (args[0].to_string(), args[1].to_string(), args[2].to_string()));
+        rest = &after[end..];
+    }
+    assert!(table.len() >= 40, "the table of findings.ts was read: {}", table.len());
+    table
+}
+
+/// Every finding code has a place in the page's table (a group, a title, an explanation), and the table names no code that does not exist: a code added to the platform makes
+/// this test fail until someone decides which group it belongs to and whether it has a message of its own. The inventory is read from the sources: the resource-level
+/// `FindingCode` of doc-contract (the `/findings` routes), the document-level one of doc-model (the core's findings in the findings file), and the codes the job and the
+/// label chain write (`"code": "…"`). The codes of the Passages and STET handlers that DOC's page never gets (their own findings files) are listed here and are not in the table.
+#[test]
+fn every_finding_code_of_the_platform_has_a_group_and_a_message_in_the_page_table() {
+    let mut codes: BTreeSet<String> = BTreeSet::new();
+    codes.extend(finding_code_variants("crates/doc-contract/src/finding.rs"));
+    codes.extend(finding_code_variants("crates/doc-model/src/model.rs"));
+    for file in ["crates/doc-jobs/src/pipeline.rs", "crates/doc-l10n/src/labeler.rs"] {
+        let src = fs::read_to_string(root().join(file)).unwrap();
+        let mut rest = src.as_str();
+        while let Some(at) = rest.find("\"code\": \"") {
+            rest = &rest[at + 9..];
+            let code: String = rest.chars().take_while(|c| c.is_ascii_lowercase() || *c == '_').collect();
+            if !code.is_empty() {
+                codes.insert(code);
+            }
+        }
+    }
+    // the email step names its findings in a tuple, not a `"code"` literal
+    for code in ["email_in_doubt", "email_not_sent"] {
+        assert!(fs::read_to_string(root().join("crates/doc-jobs/src/pipeline.rs")).unwrap().contains(&format!("\"{code}\"")), "{code} is still written by the pipeline");
+        codes.insert(code.to_string());
+    }
+    assert!(codes.len() >= 40, "the inventory found the codes: {}", codes.len());
+
+    let table = findings_table();
+    let en = english();
+    let missing: Vec<&String> = codes.iter().filter(|c| !table.contains_key(*c)).collect();
+    assert!(missing.is_empty(), "finding codes with no entry in frontend/src/lib/findings.ts (add a group and a message): {missing:?}");
+    let unknown: Vec<&String> = table.keys().filter(|c| !codes.contains(*c)).collect();
+    assert!(unknown.is_empty(), "the page's table names codes the platform does not write: {unknown:?}");
+    for (code, (group, title, explain)) in &table {
+        assert!(group == "document" || group == "source", "{code}: group `{group}`");
+        for id in [title, explain] {
+            assert!(en.get(id).is_some_and(|t| !t.trim().is_empty()), "{code}: `{id}` is in the English catalog");
+        }
+    }
+    // the groups the design names: a language with no text, a name that fell back or came from the shared list, labels that fell back, English book names in source, verses not found
+    // are the requester's; an unavailable or stale repository, an unreadable file, an invalid catalog row, a bad manifest are the maintainers'
+    for code in ["no_verse_text_notice", "name_from_kitchen", "name_fell_back_to_english", "labels_fell_back", "english_book_name_in_source", "usfm_not_found"] {
+        assert_eq!(table[code].0, "document", "{code}");
+    }
+    for code in ["repo_unavailable", "repo_served_stale", "repo_unreadable", "catalog_row_invalid", "catalog_served_stale", "manifest_unreadable"] {
+        assert_eq!(table[code].0, "source", "{code}");
+    }
+}
+
+/// The messages of the findings note (`doc_finding_*` for the codes, `doc_findings_*` for the note, its groups and its severities) exist in English, every drafted language has every
+/// one of them, with the placeholders the English has, and the plain-language messages are one line.
+#[test]
+fn the_findings_messages_are_in_english_and_in_every_drafted_language() {
+    let en = english();
+    let ids: Vec<&String> = en.keys().filter(|i| i.starts_with("doc_finding_") || i.starts_with("doc_findings_")).collect();
+    assert_eq!(ids.len(), 68, "the findings messages: 8 for the note and 30 codes' worth of title and explanation: {ids:?}");
+    // the table names a title and an explanation that exist, and every `doc_finding_*_title` has its `_explain`
+    for id in &ids {
+        if let Some(stem) = id.strip_suffix("_title").filter(|_| id.starts_with("doc_finding_")) {
+            assert!(en.contains_key(&format!("{stem}_explain")), "`{id}` has an explanation");
+        }
+        assert!(!en[*id].contains('\n'), "`{id}` is one line");
+    }
+    let table = findings_table();
+    let used: BTreeSet<&String> = table.values().flat_map(|(_, t, e)| [t, e]).collect();
+    for id in ids.iter().filter(|i| i.starts_with("doc_finding_")) {
+        assert!(used.contains(id), "`{id}` is used by a code of the page's table");
+    }
+    let languages = draft_languages();
+    assert!(languages.len() >= 37, "the drafted languages: {}", languages.len());
+    let mut checked = 0;
+    for (area, lang, messages, _) in web_drafts() {
+        if area != "doc" {
+            continue;
+        }
+        let messages = flat(messages);
+        for id in &ids {
+            let text = messages.get(*id).unwrap_or_else(|| panic!("doc/{lang}: `{id}` is drafted"));
+            assert!(!text.trim().is_empty(), "doc/{lang}: `{id}` is not empty");
+            assert!(!text.contains('\n'), "doc/{lang}: `{id}` is one line");
+            let want: BTreeSet<String> = Message::new(en[*id].clone()).placeholders().unwrap().into_iter().collect();
+            let got: BTreeSet<String> = Message::new(text.clone()).placeholders().unwrap_or_else(|e| panic!("doc/{lang}: `{id}` does not parse: {e}")).into_iter().collect();
+            assert_eq!(got, want, "doc/{lang}: `{id}` has the placeholders of the English");
+        }
+        // the note takes a count: it formats for every count (an ICU plural has its `other` branch) and the number shows where the form is the general one (a form may spell
+        // "one note" out, as Arabic does)
+        let note = Message::new(messages["doc_findings_note"].clone());
+        for n in [0, 1, 2, 3, 5, 11, 21, 100] {
+            note.format("en", &[("count", Arg::Int(n))]).unwrap_or_else(|e| panic!("doc/{lang}: the note formats for {n}: {e}"));
+        }
+        assert!(note.format("en", &[("count", Arg::Int(3))]).unwrap().contains('3'), "doc/{lang}: the count shows in the note");
+        checked += 1;
+    }
+    assert_eq!(checked, languages.len(), "every drafted language was read");
+}

@@ -268,6 +268,7 @@ its last catalog fetch), `catalog.last_success_unix_s`, `disk`. `status` stays `
 | `stalled recoveries` increasing | Workers dying | Look for OOM kills (`dmesg`), reduce `DOC_JOBD_CONCURRENCY`. |
 | A user says the email never came | `doc_email_total{outcome}` / the document's `findings` | `email_not_sent` (refused for good) or `email_in_doubt` (an attempt died or lost the connection after the message was handed to the server: not resent, by design) are in `<key>.findings.json`. |
 | A user sees English book names (`Rom 12:18`) inside a non-English note, question or word | the document's `<key>.findings.json` | `english_book_name_in_source` (info; one per language, resource and book, with `count` and `samples`). DOC leaves the source text as written by design; the fix is in the tn, tq or tw resource (docs/L10N.md). |
+| A user asks where the notes about their document come from, or the note is missing | the document's `<key>.findings.json` on the file server (`curl $FILES/<key>.findings.json`) | The result page shows that file's entries in plain words (docs/L10N.md, "Findings note"); no note means the file has no entries, is not there (404: DOC's own Python stack writes none), is not served with CORS (`Access-Control-Allow-Origin`), or is not a JSON list: the page hides all of these silently on purpose, so check the file first. A language that shows the English message has no draft or the stack runs `DOC_L10N_APPROVAL=required`. |
 
 ### Email, exactly
 
