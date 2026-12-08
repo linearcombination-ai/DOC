@@ -42,8 +42,6 @@
   "doc_finding_manifest_title": "Không đọc được tệp mô tả tài nguyên",
   "doc_finding_name_english_explain": "Sách này không có tên trong ngôn ngữ được yêu cầu, nên tên tiếng Anh của sách được dùng.",
   "doc_finding_name_english_title": "Tên sách bằng tiếng Anh",
-  "doc_finding_name_from_kitchen_explain": "Không có tài nguyên nào trong yêu cầu này cho biết tên của sách này, nên tài liệu dùng tên trong danh sách tên sách chung của DOC.",
-  "doc_finding_name_from_kitchen_title": "Tên sách lấy từ danh sách chung",
   "doc_finding_name_looks_english_explain": "Tài nguyên đặt cho sách này đúng tên tiếng Anh, nên có thể chưa được dịch.",
   "doc_finding_name_looks_english_title": "Tên sách giống tiếng Anh",
   "doc_finding_no_verse_text_explain": "Danh mục nguồn không có văn bản Kinh Thánh cho ngôn ngữ này, nên cột của nó trong tài liệu để trống. Tài liệu có ghi chú về điều này ở gần đầu trang.",

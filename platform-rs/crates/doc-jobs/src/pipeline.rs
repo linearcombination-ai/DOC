@@ -532,7 +532,7 @@ pub fn parse(p: &Prepared, infos: &[RepoInfo], readers_by_segment: &HashMap<Stri
     // The language's own names, read before the books: the verse headings of the notes and questions use the same names the running header and the
     // title page show (the language's own scripture, else kitchen's name for it; English when neither has one). Headings only: the notes' own
     // text and links are as the resource wrote them.
-    let book_names = header_book_names(&p.valid.resources, usfm_names, &doc_canon::KitchenCanon::new(), &mut findings);
+    let book_names = header_book_names(&p.valid.resources, usfm_names, &doc_canon::KitchenCanon::new());
     let heading_names = heading_names_for(&dtos, &book_names);
     let own_names = own_names_for(&dtos, &book_names, &doc_canon::KitchenCanon::new());
     let settings = ReaderSettings {
@@ -635,8 +635,8 @@ pub fn english_book_name_findings(found: &[readers::EnglishRefs]) -> Vec<Value> 
 /// The names the running header can show: the USFM books' own (`usfm_names`), then, for each requested resource of a language the scripture of
 /// which is not in the request (Translation Notes, Questions, Words, Contents or the like on their own), the name kitchen holds for that book in
 /// that language: the source `/book_codes_for_lang` uses for a book no resource of the language names. English only when the language is English
-/// or kitchen has nothing for it (the part is then named by `attach_book_names` from the English table). Each name taken from kitchen is an info finding.
-fn header_book_names(resources: &[doc_request::request::ResourceRequest], usfm_names: Vec<(String, String, String)>, names: &dyn doc_model::names::NameProvider, findings: &mut Vec<Value>) -> Vec<(String, String, String)> {
+/// or kitchen has nothing for it (the part is then named by `attach_book_names` from the English table). A name taken from kitchen is logged at debug level, not raised as a finding.
+fn header_book_names(resources: &[doc_request::request::ResourceRequest], usfm_names: Vec<(String, String, String)>, names: &dyn doc_model::names::NameProvider) -> Vec<(String, String, String)> {
     let mut out = usfm_names;
     for r in resources {
         let code = r.book.as_str().to_lowercase();
@@ -649,7 +649,8 @@ fn header_book_names(resources: &[doc_request::request::ResourceRequest], usfm_n
         let provided = if english { None } else { names.national_name(&r.lang_code, r.book) };
         let name = match provided {
             Some(n) if !n.is_fallback && !n.text.is_empty() => {
-                findings.push(json!({"code": "name_from_kitchen", "severity": "info", "lang": r.lang_code, "book": code, "message": doc_l10n::fmt("finding_name_from_kitchen", &[("lang", r.lang_code.to_string().as_str().into()), ("book", code.to_string().as_str().into()), ("name", format!("{:?}", n.text).as_str().into()), ("locale", format!("{:?}", n.locale).as_str().into())])}));
+                // not a finding: the document ends with the right name in the right language and the reader has nothing to do; the log says where it came from
+                tracing::debug!(lang = %r.lang_code, book = %code, name = %n.text, locale = ?n.locale, "book name taken from the shared names list: no resource of the language in this request names the book");
                 n.text
             }
             _ => r.book.english_name().to_string(),
@@ -690,7 +691,7 @@ pub fn attach_book_names(parts: &mut Value, names: &[(String, String, String)]) 
 /// The name of the first requested resource's book in its language, for a document none of whose parts names a book (Translation Words in link mode
 /// leave the body empty): kitchen's name for the language, else the English one.
 fn first_book_fallback(first: &doc_request::request::ResourceRequest) -> String {
-    let names = header_book_names(std::slice::from_ref(first), Vec::new(), &doc_canon::KitchenCanon::new(), &mut Vec::new());
+    let names = header_book_names(std::slice::from_ref(first), Vec::new(), &doc_canon::KitchenCanon::new());
     names.into_iter().next().map_or_else(|| first.book.english_name().to_string(), |(_, _, n)| n)
 }
 
@@ -1298,30 +1299,25 @@ mod header_name_tests {
     #[test]
     fn every_single_resource_type_of_a_language_gets_the_localized_name() {
         for (rt, kind) in [("tn", ResourceKind::Tn), ("tn-condensed", ResourceKind::Tnc), ("tq", ResourceKind::Tq), ("bc", ResourceKind::Bc), ("tw", ResourceKind::Tw)] {
-            let mut findings = Vec::new();
-            let names = header_book_names(&[req("ceb", rt, kind, "luk")], Vec::new(), &Fake, &mut findings);
+            let names = header_book_names(&[req("ceb", rt, kind, "luk")], Vec::new(), &Fake);
             assert_eq!(names, vec![("ceb".to_string(), "luk".to_string(), "Lucas".to_string())], "{rt}");
-            assert_eq!(findings.len(), 1, "{rt}: one finding says where the name came from");
         }
     }
 
     #[test]
     fn english_and_unknown_languages_keep_the_english_name_and_usfm_names_win() {
-        let mut findings = Vec::new();
         let res = [req("en", "tn", ResourceKind::Tn, "luk"), req("zzz", "tn", ResourceKind::Tn, "luk"), req("ceb", "ulb", ResourceKind::Usfm, "luk")];
         let usfm = vec![("ceb".to_string(), "luk".to_string(), "Ang Lucas".to_string())];
-        let names = header_book_names(&res, usfm, &Fake, &mut findings);
+        let names = header_book_names(&res, usfm, &Fake);
         assert!(names.contains(&("en".to_string(), "luk".to_string(), "Luke".to_string())));
         assert!(names.contains(&("zzz".to_string(), "luk".to_string(), "Luke".to_string())));
         assert!(names.contains(&("ceb".to_string(), "luk".to_string(), "Ang Lucas".to_string())));
-        assert!(findings.is_empty());
     }
 
     #[test]
     fn a_usfm_book_that_only_has_the_english_name_takes_kitchens() {
-        let mut findings = Vec::new();
         let usfm = vec![("ceb".to_string(), "luk".to_string(), "Luke".to_string())];
-        let names = header_book_names(&[req("ceb", "ulb", ResourceKind::Usfm, "luk")], usfm, &Fake, &mut findings);
+        let names = header_book_names(&[req("ceb", "ulb", ResourceKind::Usfm, "luk")], usfm, &Fake);
         assert_eq!(names, vec![("ceb".to_string(), "luk".to_string(), "Lucas".to_string())]);
     }
 
@@ -1331,7 +1327,7 @@ mod header_name_tests {
         use crate::titles::{title_page_strings, TitleDto};
         let dto = |lang: &str, name: &str| TitleDto { lang_code: lang.into(), lang_name: name.into(), localized_lang_name: name.into(), resource_type_name: "Translation Notes".into(), book_code: "luk".into() };
         let res = [req("ceb", "tn", ResourceKind::Tn, "luk"), req("en", "tn", ResourceKind::Tn, "luk"), req("zzz", "tn", ResourceKind::Tn, "luk")];
-        let names = header_book_names(&res, Vec::new(), &Fake, &mut Vec::new());
+        let names = header_book_names(&res, Vec::new(), &Fake);
         let (one, two) = title_page_strings(&[dto("ceb", "Cebuano"), dto("en", "English")], &names);
         assert_eq!(one, "Cebuano (Cebuano): Translation Notes for Lucas");
         assert_eq!(two, "English (English): Translation Notes for Luke");

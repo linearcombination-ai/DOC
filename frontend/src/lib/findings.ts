@@ -61,8 +61,6 @@ const M = (group: Group, title: FindingId, explain: FindingId): FindingMessage =
 type FindingId =
   | 'doc_finding_no_verse_text_title'
   | 'doc_finding_no_verse_text_explain'
-  | 'doc_finding_name_from_kitchen_title'
-  | 'doc_finding_name_from_kitchen_explain'
   | 'doc_finding_name_english_title'
   | 'doc_finding_name_english_explain'
   | 'doc_finding_labels_fell_back_title'
@@ -158,11 +156,6 @@ export const FINDING_MESSAGES: Record<string, FindingMessage> = {
     'document',
     'doc_finding_no_verse_text_title',
     'doc_finding_no_verse_text_explain'
-  ),
-  name_from_kitchen: M(
-    'document',
-    'doc_finding_name_from_kitchen_title',
-    'doc_finding_name_from_kitchen_explain'
   ),
   name_fell_back_to_english: M(
     'document',

@@ -42,8 +42,6 @@
   "doc_finding_manifest_title": "Resource manifest unreadable",
   "doc_finding_name_english_explain": "This book has no name in the requested language, so its English name is used.",
   "doc_finding_name_english_title": "Book name in English",
-  "doc_finding_name_from_kitchen_explain": "No resource in this request gives the name of this book, so the document uses the name from DOC's shared list of book names.",
-  "doc_finding_name_from_kitchen_title": "Book name from the shared names list",
   "doc_finding_name_looks_english_explain": "The resource gives this book the same name as in English, so it may not have been translated.",
   "doc_finding_name_looks_english_title": "Book name looks like English",
   "doc_finding_no_verse_text_explain": "The source catalog has no Bible text for this language, so its column in the document is empty. The document says so in a note near its top.",

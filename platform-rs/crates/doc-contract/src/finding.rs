@@ -64,8 +64,6 @@ pub enum FindingCode {
     UnknownBookCode,
     /// The owner prefix of a repository name was stripped (`update_repo_components`).
     OwnerPrefixStripped,
-    /// A book had no name in the resource; kitchen's national name was used.
-    NameFromKitchen,
     /// A book had no name anywhere in the requested language; the English name was used.
     NameFellBackToEnglish,
     /// The resource's own name equals the English name in a non-English language.

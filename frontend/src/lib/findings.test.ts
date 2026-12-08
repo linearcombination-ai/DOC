@@ -266,6 +266,11 @@ describe('the plain-language messages of the codes', () => {
     expect(english[OTHER_MESSAGE.explain]).toBeTruthy()
   })
 
+  it('the book name from the shared names list is no finding any more (captain, 2026-12-08): no code, no message', () => {
+    expect(FINDING_MESSAGES['name_from_kitchen']).toBeUndefined()
+    expect(Object.keys(english).filter((id) => id.includes('name_from_kitchen'))).toEqual([])
+  })
+
   it('every finding message of the English catalog is used by a code (or is the generic one)', () => {
     const used = new Set<string>([OTHER_MESSAGE.title, OTHER_MESSAGE.explain])
     for (const m of Object.values(FINDING_MESSAGES)) {
@@ -280,7 +285,6 @@ describe('the plain-language messages of the codes', () => {
     // the document-level codes of doc-jobs (pipeline.rs, labeler.rs) and of the core (doc-model FindingCode) that a requester or a maintainer can act on
     const pipeline = [
       'no_verse_text_notice',
-      'name_from_kitchen',
       'labels_fell_back',
       'labels_used_draft',
       'english_book_name_in_source',
@@ -300,7 +304,6 @@ describe('the plain-language messages of the codes', () => {
       'repo_served_stale',
       'repo_unreadable',
       'unknown_book_code',
-      'name_from_kitchen',
       'name_fell_back_to_english',
       'name_looks_english',
       'manifest_unreadable'
@@ -311,7 +314,6 @@ describe('the plain-language messages of the codes', () => {
   it("splits as the design says: the requester's things in the document group, the maintainers' in the source group", () => {
     const doc = [
       'no_verse_text_notice',
-      'name_from_kitchen',
       'name_fell_back_to_english',
       'labels_fell_back',
       'english_book_name_in_source',

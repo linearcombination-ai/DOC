@@ -42,8 +42,6 @@
   "doc_finding_manifest_title": "Manifes sumber daya tidak dapat dibaca",
   "doc_finding_name_english_explain": "Kitab ini tidak memiliki nama dalam bahasa yang diminta, sehingga nama Inggrisnya dipakai.",
   "doc_finding_name_english_title": "Nama kitab dalam bahasa Inggris",
-  "doc_finding_name_from_kitchen_explain": "Tidak ada sumber daya dalam permintaan ini yang memberi nama kitab ini, sehingga dokumen memakai nama dari daftar nama kitab bersama milik DOC.",
-  "doc_finding_name_from_kitchen_title": "Nama kitab dari daftar nama bersama",
   "doc_finding_name_looks_english_explain": "Sumber daya memberi kitab ini nama yang sama dengan bahasa Inggris, sehingga mungkin belum diterjemahkan.",
   "doc_finding_name_looks_english_title": "Nama kitab tampak seperti bahasa Inggris",
   "doc_finding_no_verse_text_explain": "Katalog sumber tidak memiliki teks Alkitab untuk bahasa ini, sehingga kolomnya di dokumen kosong. Dokumen menyebutkannya dalam catatan di dekat bagian atas.",

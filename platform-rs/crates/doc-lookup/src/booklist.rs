@@ -493,18 +493,14 @@ pub fn book_codes_for_lang(
 }
 
 /// Fixed mode: a book without a name in any resource: kitchen's national name if it has one,
-/// else DOC's English name; both are reported.
+/// else DOC's English name; only the English fallback is reported (a finding), the kitchen name is logged.
 fn fallback_name(lang: &str, code: &str, existing: String, names: &dyn NameProvider, findings: &mut Vec<Finding>) -> String {
     let Some(book) = doc_model::model::BookCode::parse(code) else {
         return existing;
     };
     if let Some(provided) = names.national_name(lang, book) {
         if !provided.is_fallback && !provided.text.is_empty() {
-            findings.push(
-                Finding::new(FindingCode::NameFromKitchen, Severity::Info, format!("no name in the resource; kitchen {:?} gives {:?}", provided.locale, provided.text))
-                    .lang(lang)
-                    .book(code),
-            );
+            // not a finding: the name is right and the reader has nothing to do (the job logs where a header name came from)
             return provided.text;
         }
     }

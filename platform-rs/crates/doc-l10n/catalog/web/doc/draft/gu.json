@@ -42,8 +42,6 @@
   "doc_finding_manifest_title": "સંસાધન મેનિફેસ્ટ વાંચી શકાતું નથી",
   "doc_finding_name_english_explain": "માગેલી ભાષામાં આ પુસ્તકનું નામ નથી, તેથી તેનું અંગ્રેજી નામ વપરાયું છે.",
   "doc_finding_name_english_title": "અંગ્રેજીમાં પુસ્તકનું નામ",
-  "doc_finding_name_from_kitchen_explain": "આ વિનંતીનું કોઈ સંસાધન આ પુસ્તકનું નામ આપતું નથી, તેથી દસ્તાવેજ DOC ની પુસ્તકનામોની સહિયારી યાદીમાંથી નામ લે છે.",
-  "doc_finding_name_from_kitchen_title": "સહિયારી યાદીમાંથી પુસ્તકનું નામ",
   "doc_finding_name_looks_english_explain": "સંસાધન આ પુસ્તકને અંગ્રેજીમાં છે તે જ નામ આપે છે, તેથી કદાચ તેનો અનુવાદ થયો નથી.",
   "doc_finding_name_looks_english_title": "પુસ્તકનું નામ અંગ્રેજી જેવું લાગે છે",
   "doc_finding_no_verse_text_explain": "સ્રોત કેટલોગમાં આ ભાષા માટે બાઇબલ લખાણ નથી, તેથી દસ્તાવેજમાં તેનો સ્તંભ ખાલી છે. દસ્તાવેજ ટોચ પાસેની નોંધમાં આ જણાવે છે.",

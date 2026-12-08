@@ -42,8 +42,6 @@
   "doc_finding_manifest_title": "فایل مشخصات منبع خوانده نمی‌شود",
   "doc_finding_name_english_explain": "این کتاب در زبان درخواستی نامی ندارد، بنابراین نام انگلیسی آن استفاده می‌شود.",
   "doc_finding_name_english_title": "نام کتاب به انگلیسی",
-  "doc_finding_name_from_kitchen_explain": "هیچ منبعی در این درخواست نام این کتاب را نداده است، بنابراین سند از فهرست مشترک نام کتاب‌های DOC استفاده می‌کند.",
-  "doc_finding_name_from_kitchen_title": "نام کتاب از فهرست نام‌های مشترک",
   "doc_finding_name_looks_english_explain": "منبع برای این کتاب همان نام انگلیسی را گذاشته است، بنابراین ممکن است ترجمه نشده باشد.",
   "doc_finding_name_looks_english_title": "نام کتاب انگلیسی به نظر می‌رسد",
   "doc_finding_no_verse_text_explain": "فهرست منابع مبدأ متن کتاب مقدس برای این زبان ندارد، بنابراین ستون آن در سند خالی است. سند این موضوع را در یادداشتی نزدیک ابتدای خود اعلام می‌کند.",

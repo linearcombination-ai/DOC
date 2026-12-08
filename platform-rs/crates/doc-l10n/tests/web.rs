@@ -645,7 +645,7 @@ fn every_finding_code_of_the_platform_has_a_group_and_a_message_in_the_page_tabl
     }
     // the groups the design names: a language with no text, a name that fell back or came from the shared list, labels that fell back, English book names in source, verses not found
     // are the requester's; an unavailable or stale repository, an unreadable file, an invalid catalog row, a bad manifest are the maintainers'
-    for code in ["no_verse_text_notice", "name_from_kitchen", "name_fell_back_to_english", "labels_fell_back", "english_book_name_in_source", "usfm_not_found"] {
+    for code in ["no_verse_text_notice", "name_fell_back_to_english", "labels_fell_back", "english_book_name_in_source", "usfm_not_found"] {
         assert_eq!(table[code].0, "document", "{code}");
     }
     for code in ["repo_unavailable", "repo_served_stale", "repo_unreadable", "catalog_row_invalid", "catalog_served_stale", "manifest_unreadable"] {
@@ -659,7 +659,7 @@ fn every_finding_code_of_the_platform_has_a_group_and_a_message_in_the_page_tabl
 fn the_findings_messages_are_in_english_and_in_every_drafted_language() {
     let en = english();
     let ids: Vec<&String> = en.keys().filter(|i| i.starts_with("doc_finding_") || i.starts_with("doc_findings_")).collect();
-    assert_eq!(ids.len(), 103, "the findings messages: 11 for the note and 46 codes' worth (pairs) of title and explanation: {ids:?}");
+    assert_eq!(ids.len(), 101, "the findings messages: 11 for the note and 45 codes' worth (pairs) of title and explanation: {ids:?}");
     // the table names a title and an explanation that exist, and every `doc_finding_*_title` has its `_explain`
     for id in &ids {
         if let Some(stem) = id.strip_suffix("_title").filter(|_| id.starts_with("doc_finding_")) {
