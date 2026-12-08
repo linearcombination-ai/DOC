@@ -109,10 +109,13 @@ pub fn label_suffix(sets: &BTreeMap<String, LabelSet>, valid: &doc_request::requ
     key_suffix(valid.resources.iter().filter_map(|r| sets.get(r.lang_code.as_str())))
 }
 
-/// [`prepare`] with the labeler that resolves the label languages (tests give one with a fixture language; every process uses the shipped one). The findings setting is off:
-/// the key is DOC's own plus the labels' suffix, as it was before the setting existed.
+/// [`prepare`] with the labeler that resolves the label languages (tests give one with a fixture language; every process uses the shipped one). The key is DOC's own plus the
+/// labels' suffix, as it was before the findings setting existed (the golden key tests; the product's key is [`prepare_with_findings`]).
 pub fn prepare_with(labeler: &Labeler, raw: &Value) -> Result<Prepared, Vec<doc_request::request::Violation>> {
-    prepare_with_findings(labeler, false, raw)
+    let valid = doc_request::request::validate(raw)?;
+    let sets = label_sets(labeler, &valid);
+    let key = format!("{}{}", doc_request::request::request_key(&valid), label_suffix(&sets, &valid));
+    Ok(Prepared { key, raw: raw.clone(), valid })
 }
 
 /// The language of the words the notes of a document are written in: the first requested language's label set (the one the title page, the footer and the notice for a
@@ -121,21 +124,31 @@ pub fn note_language(sets: &BTreeMap<String, LabelSet>, valid: &doc_request::req
     valid.resources.first().and_then(|r| sets.get(&r.lang_code)).map(|s| s.language.clone()).unwrap_or_else(|| "en".to_string())
 }
 
-/// The cache-key suffix of the findings setting: `_n<8 hex>` that follows the words of the notes (their language, their sentences, whether any is a draft), so a document made
-/// with the notes never shares a key with one made without them, a reworded sentence or a draft later approved is another key, and a document of a deployment with the setting
-/// off has the key it always had.
-pub fn findings_suffix(words: &SourceNoteWords) -> String {
-    format!("_n{}", words.version())
+/// The cache-key suffix of the findings setting. The key of a document whose label language is English stays DOC's own (`request_key`, pinned by the golden hashes) with the
+/// setting on, which is the default, so what compares keys with DOC's (the e2e suites, the Python stack) keeps working; the setting is told apart from it in the other
+/// direction and by the notes' words:
+///
+/// * **off**: `_nf`, so a document made without the notes never shares a key with one made with them (the cache outlives a restart that flips the setting);
+/// * **on, the notes' words are English** (every English label set, and every language whose words are the English ones: no draft is read under the approval switch `required`):
+///   nothing, DOC's own key;
+/// * **on, the notes' words are another language's**: `_n<8 hex>`, the hash of the words ([`SourceNoteWords::version`]: language, sentences, draft or not), so a reworded
+///   sentence or a draft later approved is another key.
+pub fn findings_suffix(findings: bool, words: &SourceNoteWords) -> String {
+    if !findings {
+        "_nf".to_string()
+    } else if words.language == "en" {
+        String::new()
+    } else {
+        format!("_n{}", words.version())
+    }
 }
 
-/// [`prepare_with`] with the findings setting: `findings` on puts [`findings_suffix`] at the end of the key, off leaves the key as [`prepare_with`] gives it.
+/// [`prepare_with`] with the findings setting: the key carries [`findings_suffix`] at its end.
 pub fn prepare_with_findings(labeler: &Labeler, findings: bool, raw: &Value) -> Result<Prepared, Vec<doc_request::request::Violation>> {
     let valid = doc_request::request::validate(raw)?;
     let sets = label_sets(labeler, &valid);
-    let mut key = format!("{}{}", doc_request::request::request_key(&valid), label_suffix(&sets, &valid));
-    if findings {
-        key.push_str(&findings_suffix(&labeler.source_note_words(&note_language(&sets, &valid))));
-    }
+    let words = labeler.source_note_words(&note_language(&sets, &valid));
+    let key = format!("{}{}{}", doc_request::request::request_key(&valid), label_suffix(&sets, &valid), findings_suffix(findings, &words));
     Ok(Prepared { key, raw: raw.clone(), valid })
 }
 

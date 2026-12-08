@@ -7,7 +7,7 @@ use std::collections::{BTreeMap, HashMap};
 use std::sync::Arc;
 
 use doc_jobs::core_stage::{run_core_with_readers, CoreResult};
-use doc_jobs::pipeline::{label_sets, look_body, note_draft_findings, note_language, parse, prepare, prepare_with_findings, Parsed, RepoInfo};
+use doc_jobs::pipeline::{label_sets, look_body, note_draft_findings, note_language, parse, prepare, prepare_with, prepare_with_findings, Parsed, RepoInfo};
 use doc_l10n::{shipped_store, Approval, LabelSet, Labeler, SourceNoteWords};
 use doc_lookup::reader::{MemRepo, RepoReader};
 use serde_json::{json, Value};
@@ -147,17 +147,21 @@ fn with_the_findings_setting_off_there_is_no_note_no_source_finding_and_the_same
     let without_notes: Vec<&Value> = on.parts.as_array().unwrap().iter().filter(|p| !p["content"].as_str().unwrap().contains("verse-notice")).collect();
     assert_eq!(on.parts.as_array().unwrap().len() - without_notes.len(), 7);
     assert_eq!(Value::Array(without_notes.into_iter().cloned().collect()), off.parts, "the setting adds the notes to the document and changes nothing else");
-    // the findings setting is part of the key: off is DOC's key, on is the key with the notes' version after it, which follows the words
+    // the findings setting is part of the key: on with English words is DOC's own key (the golden keys, the Python stack's), off is told apart by `_nf`
+    let own = prepare(&s.raw).unwrap().key;
     let key_off = prepare_with_findings(&en(), false, &s.raw).unwrap().key;
     let key_on = prepare_with_findings(&en(), true, &s.raw).unwrap().key;
-    assert_eq!(key_off, prepare(&s.raw).unwrap().key, "off is the key the document always had");
-    assert!(key_on.starts_with(&key_off) && key_on.len() == key_off.len() + 10 && key_on[key_off.len()..].starts_with("_n"), "{key_off} {key_on}");
+    assert_eq!(key_on, own, "the product's default key is DOC's own for English notes");
+    assert_eq!(key_off, format!("{own}_nf"), "a document made without the notes never shares a key with one made with them");
     // a draft language's notes are another key (read only under the approval switch)
     let draft = Labeler::with_store(shipped_store(Approval::Draft));
     let fr = setup("fr", "ltr", DEFECTIVE, "lbo").raw;
     let required = prepare_with_findings(&Labeler::with_store(shipped_store(Approval::Required)), true, &fr).unwrap().key;
     let drafted = prepare_with_findings(&draft, true, &fr).unwrap().key;
     assert_ne!(required, drafted);
+    let plain = prepare_with(&draft, &fr).unwrap().key;
+    assert!(drafted.starts_with(&plain) && drafted[plain.len()..].starts_with("_n") && drafted.len() == plain.len() + 10, "{plain} {drafted}");
+    assert!(prepare_with_findings(&draft, false, &fr).unwrap().key.ends_with("_nf"));
 }
 
 /// The parts of the document in `structure`, and the contents of the parts that are notes.
