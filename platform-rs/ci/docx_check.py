@@ -18,6 +18,7 @@ Standard library only. mypy --strict clean, no typing.Any.
 from __future__ import annotations
 
 import json
+import re
 import sys
 import zipfile
 from dataclasses import dataclass, field
@@ -278,6 +279,60 @@ def link_counts(doc: Docx) -> dict[str, int]:
     hyper = list(doc.body().iter(f"{W}hyperlink"))
     internal = sum(1 for h in hyper if h.get(f"{W}anchor") is not None)
     return {"internal": internal, "external": len(hyper) - internal, "bookmarks": len(list(doc.body().iter(f"{W}bookmarkStart")))}
+
+
+# `Luke 1:1`, `Lucas 1:1-3`, `ལུཀཱ 1:1`: a book name, a space, chapter:verse (a range or a list after it)
+VERSE_REF = re.compile(r"^.+ \d+:\d+(?:[-,\u2013]\d+)*$")
+
+
+def style_counts(doc: Docx) -> dict[str, int]:
+    """Paragraphs by style id."""
+    counts: dict[str, int] = {}
+    for p in doc.paragraphs():
+        style = doc.style_of(p) or "Normal"
+        counts[style] = counts.get(style, 0) + 1
+    return counts
+
+
+def tn_look(doc: Docx) -> list[str]:
+    """The Proposed doc format's levels for the verse notes, in a document made of Translation Notes (alone or with a Bible, no Translation Questions: those keep DOC's own
+    levels by decision): the verse reference is a Heading 2 and never a Heading 4, the note title a Heading 4 (so no Heading 5 is left), the note text Indented definition text.
+    This is the check that fails when the look is not applied to the notes (it was not, whenever the verse heading carried an `id`, which is how the product writes it by default)."""
+    problems: list[str] = []
+    h2 = h4 = 0
+    for p in doc.paragraphs():
+        style, text = doc.style_of(p), text_of(p).strip()
+        if style == "Heading2" and VERSE_REF.match(text):
+            h2 += 1
+        elif style == "Heading4" and VERSE_REF.match(text):
+            h4 += 1
+    counts = style_counts(doc)
+    if h2 == 0:
+        problems.append("no verse reference is a Heading 2")
+    if h4:
+        problems.append(f"{h4} verse references are Heading 4, DOC's own level: the Translation Notes look was not applied")
+    if counts.get("Heading5", 0):
+        problems.append(f"{counts['Heading5']} paragraphs are Heading 5 (the note titles should be Heading 4)")
+    if counts.get("IndentedDefinitionText", 0) == 0:
+        problems.append("no note text is Indented definition text")
+    return problems
+
+
+def tw_link_page(doc: Docx, url: str) -> list[str]:
+    """A document of Translation Words only, in link mode, is not empty: a Heading 1 (the resource title) and a paragraph with a working external hyperlink to `url`, printed as its text."""
+    problems: list[str] = []
+    if not any(doc.style_of(p) == "Heading1" and text_of(p).strip() for p in doc.paragraphs()):
+        problems.append("no Heading 1: the document has no resource title")
+    found = False
+    for h in doc.body().iter(f"{W}hyperlink"):
+        rid = h.get(f"{R}id")
+        if rid in doc.rels and doc.rels[rid][2] and doc.rels[rid][1] == url:
+            found = True
+            if url not in text_of(h):
+                problems.append(f"the link to {url} does not print the address as its text: {text_of(h)!r}")
+    if not found:
+        problems.append(f"no hyperlink to {url}")
+    return problems
 
 
 CHECKS = {"title_page": title_page, "no_blank_page": no_blank_page, "headers": headers, "links": links}

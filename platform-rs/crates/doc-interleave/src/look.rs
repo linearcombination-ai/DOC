@@ -115,12 +115,18 @@ fn heading_level(tag: &str) -> Option<u32> {
     }
 }
 
+/// The verse notes of Translation Notes are one `<div>` whose first element is the verse heading, an `h4`. The heading may carry attributes
+/// (`<h4 id="...">` when `xref_links` is on), so the tag is read as an element and not as the literal text `<h4>`.
+fn is_tn_notes_part(content: &str) -> bool {
+    elements(content).first().is_some_and(|e| e.tag == "div" && elements(e.inner).first().is_some_and(|c| c.tag == "h4"))
+}
+
 fn kind_of(res: Res, content: &str, seen_scripture: bool) -> Kind {
     match res {
         Res::Ulb => Kind::Scripture,
         Res::Tw => Kind::TwList,
         Res::Tn => {
-            if content.contains("<h4>") && elements(content).first().is_some_and(|e| e.tag == "div") {
+            if is_tn_notes_part(content) {
                 Kind::TnNotes
             } else {
                 Kind::TnIntro
@@ -309,6 +315,27 @@ mod tests {
         assert_eq!(spanish.content, english.content, "the same section under a heading in Spanish");
         assert_eq!(no_code.content, plain, "the words alone no longer classify (the code does)");
         assert_eq!(notes_after(heading("Bible Commentary", Some("tq"))).content, plain, "a type the look does not restructure");
+    }
+
+    /// With `xref_links` on the verse heading is `<h4 id="...">`: the part is still the notes (verse reference level 2, note title level 4, the note text indented).
+    #[test]
+    fn notes_whose_verse_heading_carries_an_id_are_classified_as_notes() {
+        let with_id = "<div><h4 id=\"en-065-ch-001-v-001\">Jude 1:1</h4><h5>Note</h5><p>text</p></div>";
+        let without = "<div><h4>Jude 1:1</h4><h5>Note</h5><p>text</p></div>";
+        let mut a = vec![heading("Translation Notes", Some("tn")), Part::new(with_id, false)];
+        let mut b = vec![heading("Translation Notes", Some("tn")), Part::new(without, false)];
+        restructure(&mut a);
+        restructure(&mut b);
+        assert_eq!(a[1].content, "<h2 class=\"tn-verse-ref\" id=\"en-065-ch-001-v-001\">Jude 1:1</h2>\n<h4 class=\"tn-note\">Note</h4>\n<p class=\"indented\">text</p>\n");
+        assert_eq!(b[1].content, a[1].content.replace(" id=\"en-065-ch-001-v-001\"", ""), "the same look with and without the id");
+    }
+
+    /// A `div` that does not start with the heading is not the notes, whatever it contains further in.
+    #[test]
+    fn a_div_that_starts_with_something_else_is_not_the_notes() {
+        assert!(!is_tn_notes_part("<div><p>x</p><h4>Note</h4></div>"));
+        assert!(!is_tn_notes_part("<h4 id=\"a\">Jude 1:1</h4>"));
+        assert!(is_tn_notes_part("<div><h4 id=\"a\" class=\"b\">Jude 1:1</h4></div>"));
     }
 
     #[test]

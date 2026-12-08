@@ -1,0 +1,71 @@
+"""The two docx checks of `ci/docx_check.py` that `ci/docx_looks.py` runs on real documents: the look of the Translation Notes (`tn_look`) and the page of a document of
+Translation Words only (`tw_link_page`). Documents are built from parts in code (the Python generator, the twin of the Rust writer); run from platform-rs: `python -m pytest python/tests`.
+mypy --strict clean, no typing.Any."""
+
+from __future__ import annotations
+
+import sys
+from pathlib import Path
+
+HERE = Path(__file__).resolve().parent
+sys.path.insert(0, str(HERE))
+sys.path.insert(0, str(HERE.parent / "docx"))
+sys.path.insert(0, str(HERE.parent.parent / "ci"))
+import docx_check  # noqa: E402
+import docx_fixture  # noqa: E402
+import gen_docx  # noqa: E402
+
+URL = "https://bibleineverylanguage.org/resources/languages/en?resource-type=tw"
+
+
+def doc_of(parts: list[dict[str, object]], tmp_path: Path) -> docx_check.Docx:
+    data, _ = gen_docx.build(parts, "Jude", "t1", "t2", 2026)
+    path = tmp_path / "x.docx"
+    path.write_bytes(data)
+    return docx_check.Docx.open(path)
+
+
+TN_LOOKED = '<h1 class="resource-title">Translation Notes</h1>' + "".join(
+    f'<h2 class="tn-verse-ref" id="en-065-ch-001-v-00{n}">Jude 1:{n}</h2>\n<h4 class="tn-note">Note</h4>\n<p class="indented">Text of the note.</p>' for n in (1, 2, 3)
+)
+TN_UNLOOKED = '<h1 class="resource-title">Translation Notes</h1>' + "".join(f'<h4 id="en-065-ch-001-v-00{n}">Jude 1:{n}</h4>\n<h5>Note</h5>\n<p>Text of the note.</p>' for n in (1, 2, 3))
+
+
+def test_the_notes_look_passes_when_the_verse_reference_is_a_heading_2(tmp_path: Path) -> None:
+    assert docx_check.tn_look(doc_of([docx_fixture.part(TN_LOOKED)], tmp_path)) == []
+
+
+def test_the_notes_look_fails_on_the_levels_the_look_missed_once(tmp_path: Path) -> None:
+    problems = docx_check.tn_look(doc_of([docx_fixture.part(TN_UNLOOKED)], tmp_path))
+    assert any("no verse reference is a Heading 2" in p for p in problems), problems
+    assert any("3 verse references are Heading 4" in p for p in problems), problems
+    assert any("3 paragraphs are Heading 5" in p for p in problems), problems
+    assert any("Indented definition text" in p for p in problems), problems
+
+
+def test_a_book_name_in_another_script_and_a_verse_range_are_verse_references() -> None:
+    for text in ("Luke 1:1", "Lucas 1:1-3", "யூதா 1:3", "Jude 1:1–2", "ယုဒ 1:1,3"):
+        assert docx_check.VERSE_REF.match(text), text
+    for text in ("Introduction to Jude", "Jude 1 General Notes", "Notes 2"):
+        assert not docx_check.VERSE_REF.match(text), text
+
+
+def tw_page(url: str) -> list[dict[str, object]]:
+    return [docx_fixture.part('<h1 class="resource-title">Translation Words</h1>'),
+            docx_fixture.part(f'<p class="tw-list">The Translation Words for English (en) are not printed in this document. They are available online: <a href="{url}">{url}</a></p>')]
+
+
+def test_the_translation_words_only_page_has_a_heading_and_the_link(tmp_path: Path) -> None:
+    assert docx_check.tw_link_page(doc_of(tw_page(URL), tmp_path), URL) == []
+
+
+def test_an_empty_translation_words_only_document_fails(tmp_path: Path) -> None:
+    problems = docx_check.tw_link_page(doc_of([docx_fixture.part("<p>x</p>")], tmp_path), URL)
+    assert any("no Heading 1" in p for p in problems), problems
+    assert any(f"no hyperlink to {URL}" in p for p in problems), problems
+
+
+def test_a_link_to_another_address_is_not_the_link_to_the_languages_words(tmp_path: Path) -> None:
+    other = URL.replace("/en?", "/ceb?")
+    problems = docx_check.tw_link_page(doc_of(tw_page(other), tmp_path), URL)
+    assert any("no hyperlink to" in p for p in problems), problems
