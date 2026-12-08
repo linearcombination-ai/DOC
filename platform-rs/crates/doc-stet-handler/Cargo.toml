@@ -9,6 +9,9 @@ publish.workspace = true
 [lints]
 workspace = true
 
+[features]
+# TEST AND CI ONLY (see doc-contract): compiles the Python-parity (`as_built`) code of this crate and of the crates it forwards to. No product build enables it.
+python-parity = ["doc-contract/python-parity", "doc-lookup/python-parity", "doc-ports/python-parity", "doc-app/python-parity", "doc-verse/python-parity", "doc-stet/python-parity", "doc-jobs/python-parity"]
 [dependencies]
 doc-l10n.workspace = true
 doc-jobs = { path = "../doc-jobs" }
@@ -29,6 +32,7 @@ tokio.workspace = true
 tracing.workspace = true
 
 [dev-dependencies]
+doc-stet-handler = { path = ".", features = ["python-parity"] }  # the as_built code is compared with DOC's Python in this crate's tests
 doc-docx = { path = "../doc-docx" }
 flate2 = "1"
 roxmltree = "0.20"

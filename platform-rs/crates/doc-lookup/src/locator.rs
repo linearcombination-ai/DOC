@@ -127,6 +127,7 @@ pub fn repos_to_clone(lang: &str, repos: &[RepoEntry], mode: Mode) -> (Vec<RepoR
         let segment = get_last_segment(&repo.repo_url, lang);
         let raw: Vec<String> = segment.split('_').map(str::to_string).collect();
         let components = match mode {
+            #[cfg(feature = "python-parity")]
             Mode::AsBuilt => raw,
             Mode::Fixed => {
                 let mut updated = update_repo_components(&raw);

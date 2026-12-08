@@ -14,7 +14,9 @@ use std::sync::{Arc, OnceLock};
 use std::time::{Duration, Instant};
 
 use doc_contract::{Finding, FindingCode, Severity};
-use doc_lookup::catalog::{self, AsBuilt, Malformed, Query, RepoEntry};
+#[cfg(feature = "python-parity")]
+use doc_lookup::catalog::AsBuilt;
+use doc_lookup::catalog::{self, Malformed, Query, RepoEntry};
 use doc_lookup::reader::RepoReader;
 use thiserror::Error;
 
@@ -81,6 +83,7 @@ pub struct CatalogSnapshot {
 
 #[derive(Debug, Default)]
 struct Parses {
+    #[cfg(feature = "python-parity")]
     as_built: OnceLock<AsBuilt>,
     fixed: OnceLock<FixedParse>,
 }
@@ -98,6 +101,8 @@ impl CatalogSnapshot {
         CatalogSnapshot { id: self.id, query: self.query, body: self.body.clone(), stale, age_secs, parses: self.parses.clone() }
     }
 
+    /// DOC's parse of the catalog (feature `python-parity`: the product parses with `fixed` only).
+    #[cfg(feature = "python-parity")]
     pub fn as_built(&self) -> &AsBuilt {
         self.parses.as_built.get_or_init(|| catalog::parse_as_built(&self.body, self.query))
     }

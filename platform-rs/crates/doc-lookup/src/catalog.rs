@@ -35,7 +35,8 @@ pub enum Query {
     Augmented,
 }
 
-/// What the as-built parse did.
+/// What the as-built parse did (feature `python-parity`: the product has no as-built parse).
+#[cfg(feature = "python-parity")]
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub enum AsBuilt {
     /// Valid rows, sorted by `repo_url` as DOC sorts them.
@@ -76,6 +77,7 @@ fn valid_row(row: &Value) -> Result<RepoEntry, String> {
     })
 }
 
+#[cfg(feature = "python-parity")]
 fn rows_of(body: &[u8]) -> Result<Vec<Value>, AsBuilt> {
     let Ok(json) = serde_json::from_slice::<Value>(body) else {
         return Err(AsBuilt::EmptyCached("response is not JSON".into()));
@@ -105,6 +107,7 @@ fn type_name(v: &Value) -> &'static str {
 
 /// DOC's `valid_repos` comprehension: rows whose `content.resource_type` and `content.language`
 /// are not null.
+#[cfg(feature = "python-parity")]
 fn doc_filter(rows: Vec<Value>) -> Result<Vec<Value>, AsBuilt> {
     let mut kept = Vec::new();
     for row in rows {
@@ -132,7 +135,8 @@ fn doc_filter(rows: Vec<Value>) -> Result<Vec<Value>, AsBuilt> {
     Ok(keyed.into_iter().map(|(_, r)| r).collect())
 }
 
-/// `fetch_source_data` semantics for a 200 response body.
+/// `fetch_source_data` semantics for a 200 response body (feature `python-parity`).
+#[cfg(feature = "python-parity")]
 pub fn parse_as_built(body: &[u8], _query: Query) -> AsBuilt {
     let rows = match rows_of(body) {
         Ok(r) => r,

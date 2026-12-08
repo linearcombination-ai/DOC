@@ -1,10 +1,12 @@
-//! The compatibility flags of the verse layer. `as_built()` reproduces DOC's Python apps (every flag off), `fixed()` repairs
-//! what the earlier reports registered (every flag on). A flag is named for the **fixed** behaviour it switches on.
+//! The compatibility flags of the verse layer. `fixed()` repairs what the earlier reports registered (every flag on). A flag is named for the **fixed** behaviour it
+//! switches on. `as_built()` reproduces DOC's Python apps (every flag off) and exists **only** in a build with the Cargo feature `python-parity` (the comparison with
+//! DOC's Python in CI and the tests; no product build has it): a product build has no way to turn a flag off, by code or by setting.
 
 use doc_contract::Mode;
 
 /// One flag per register entry; see each field.
-#[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+#[cfg_attr(feature = "python-parity", derive(Default))] // the default of the derive is Python's set (every flag off): the product has no such default
 pub struct Compat {
     /// S3/P4: a verse number inside a bridge (`3` in `3-4`) finds the bridge. As built the map is keyed by the label as the
     /// sidecar printed it, so `3` finds nothing and the verse prints empty.
@@ -34,9 +36,12 @@ pub const FLAG_NAMES: [&str; 6] = ["bridge_aware_lookup", "middle_chapters", "he
 pub enum CompatError {
     #[error("unknown compat flag `{0}` (known: bridge_aware_lookup, middle_chapters, headings_apart, spaced_flat_text, tight_word_markup, tight_notes)")]
     UnknownFlag(String),
+    #[error("`-{0}` switches a correction off, which is Python's behaviour: only a build with the Cargo feature `python-parity` (CI and tests) can do that")]
+    OffNeedsPythonParity(String),
 }
 
 impl Compat {
+    #[cfg(feature = "python-parity")]
     pub const fn as_built() -> Compat {
         Compat { bridge_aware_lookup: false, middle_chapters: false, headings_apart: false, spaced_flat_text: false, tight_word_markup: false, tight_notes: false }
     }
@@ -45,6 +50,7 @@ impl Compat {
     }
     pub const fn from_mode(mode: Mode) -> Compat {
         match mode {
+            #[cfg(feature = "python-parity")]
             Mode::AsBuilt => Compat::as_built(),
             Mode::Fixed => Compat::fixed(),
         }
@@ -58,6 +64,12 @@ impl Compat {
                 Some(n) => (false, n),
                 None => (true, raw),
             };
+            #[cfg(not(feature = "python-parity"))]
+            {
+                if !on {
+                    return Err(CompatError::OffNeedsPythonParity(name.to_string()));
+                }
+            }
             match name {
                 "bridge_aware_lookup" => self.bridge_aware_lookup = on,
                 "middle_chapters" => self.middle_chapters = on,

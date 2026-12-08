@@ -61,23 +61,26 @@ impl Config {
                 String::new()
             }
         };
+        // `fixed` is the only mode of a product build: a setting that asks for `as_built` is refused at start-up (it needs a `python-parity` build, which is for the
+        // comparison with DOC's Python in CI and for tests; no product image has it), and so is the book-name rule `doc`
         let raw_mode = e.get("DOC_SHELL_MODE").map(str::to_string);
         let mode = match raw_mode {
             None => Mode::Fixed,
             Some(m) => match Mode::parse(&m) {
                 Some(mode) => mode,
                 None => {
-                    e.problems.push(format!("DOC_SHELL_MODE={m:?} must be as_built or fixed"));
-                    Mode::AsBuilt
+                    e.problems.push(format!("DOC_SHELL_MODE={m:?} must be {}", if cfg!(feature = "python-parity") { "as_built or fixed" } else { "fixed (`as_built` exists only in a python-parity build)" }));
+                    Mode::Fixed
                 }
             },
         };
         let name_rule = match e.get("DOC_BOOK_NAME_RULE").map(str::to_string) {
             None => doc_lookup::booklist::NameRule::Written,
             Some(r) if r == "written" => doc_lookup::booklist::NameRule::Written,
+            #[cfg(feature = "python-parity")]
             Some(r) if r == "doc" => doc_lookup::booklist::NameRule::Doc,
             Some(r) => {
-                e.problems.push(format!("DOC_BOOK_NAME_RULE={r:?} must be written or doc"));
+                e.problems.push(format!("DOC_BOOK_NAME_RULE={r:?} must be {}", if cfg!(feature = "python-parity") { "written or doc" } else { "written (`doc` exists only in a python-parity build)" }));
                 doc_lookup::booklist::NameRule::Written
             }
         };
@@ -119,6 +122,7 @@ impl Config {
         let app = AppConfig {
             default_mode: mode,
             request_deadline: e.secs("DOC_SHELL_REQUEST_DEADLINE_SECS", 300),
+            #[cfg(feature = "python-parity")]
             as_built_failure_memory: catalog.ttl,
             name_rule,
             ..AppConfig::default()

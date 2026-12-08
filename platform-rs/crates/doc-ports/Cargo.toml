@@ -7,9 +7,14 @@ rust-version.workspace = true
 publish.workspace = true
 [lints]
 workspace = true
+[features]
+# TEST AND CI ONLY (see doc-contract): compiles the Python-parity (`as_built`) code of this crate and of the crates it forwards to. No product build enables it.
+python-parity = ["doc-contract/python-parity", "doc-lookup/python-parity"]
 [dependencies]
 doc-l10n.workspace = true
 doc-contract.workspace = true
 doc-lookup.workspace = true
 thiserror.workspace = true
 serde_json.workspace = true
+[dev-dependencies]
+doc-ports = { path = ".", features = ["python-parity"] }  # the as_built code is compared with DOC's Python in this crate's tests

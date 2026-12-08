@@ -4,25 +4,33 @@
 use serde::{Deserialize, Serialize};
 use utoipa::ToSchema;
 
-/// `as_built` reproduces DOC's FastAPI responses including its defects; `fixed` repairs the
-/// defects the earlier reports found. Both stay until the content team rules.
+// The doc comment of this type is the schema description of the OpenAPI document (utoipa), which a product build must not use to mention the parity mode: the notes are plain comments.
+// `as_built` reproduces DOC's FastAPI responses including its defects. It exists **only** in a build with the Cargo feature `python-parity` (the comparison with DOC's Python
+// in CI and the unit tests): without the feature there is no `AsBuilt` value, no emulation code behind it, and nothing a request, a header or an environment variable
+// could select (captain, 2026-12-08; guarded by `doc-jobs/tests/no_python_parity.rs`). No product manifest enables the feature.
+/// The platform's behaviour: `fixed` repairs the defects the earlier reports found, reports what it skipped or substituted as findings, and is the only mode of a product build.
 #[derive(Clone, Copy, Debug, Default, PartialEq, Eq, Hash, Serialize, Deserialize, ToSchema)]
 #[serde(rename_all = "snake_case")]
 pub enum Mode {
-    #[default]
+    /// DOC's behaviour with its defects (comparison and tests only; feature `python-parity`).
+    #[cfg(feature = "python-parity")]
     AsBuilt,
+    #[default]
     Fixed,
 }
 
 impl Mode {
     pub fn as_str(self) -> &'static str {
         match self {
+            #[cfg(feature = "python-parity")]
             Mode::AsBuilt => "as_built",
             Mode::Fixed => "fixed",
         }
     }
+    /// `fixed` always; `as_built` (and its spellings) only in a `python-parity` build: in a product build it is not a mode and parses to `None`.
     pub fn parse(s: &str) -> Option<Mode> {
         match s.trim().to_ascii_lowercase().as_str() {
+            #[cfg(feature = "python-parity")]
             "as_built" | "as-built" | "asbuilt" => Some(Mode::AsBuilt),
             "fixed" => Some(Mode::Fixed),
             _ => None,

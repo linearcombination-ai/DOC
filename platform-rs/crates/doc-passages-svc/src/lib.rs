@@ -207,6 +207,7 @@ fn lang_param(raw: &str, mode: Mode) -> Result<String, Response> {
         return Err(not_found());
     }
     match mode {
+        #[cfg(feature = "python-parity")]
         Mode::AsBuilt => Ok(raw.to_string()),
         Mode::Fixed => LangCode::parse(raw, "lang_code").map(|l| l.as_str().to_string()).map_err(|e| (StatusCode::UNPROCESSABLE_ENTITY, Json(e.body())).into_response()),
     }

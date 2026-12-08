@@ -1,8 +1,8 @@
 //! The use cases. Generic over the ports, so the fault-injection tests substitute fakes or the real
 //! adapters pointed at mock servers, and the shell wires the production adapters.
 //!
-//! `AsBuilt` additionally emulates two behaviours of DOC's process-wide state that are defects
-//! worth reproducing exactly until the content team rules:
+//! In a build with the Cargo feature `python-parity` (the comparison with DOC's Python in CI and the tests; no product build has it) `AsBuilt` additionally emulates two
+//! behaviours of DOC's process-wide state that are defects, reproduced exactly for that comparison:
 //! * a data-API failure is turned into an empty catalog and remembered for the cache TTL (180 s),
 //!   so a transient failure is served as `[]` for three minutes;
 //! * every book-list request appends DOC's six augmentation entries to the *cached* catalog list,
@@ -19,7 +19,9 @@ use std::time::{Duration, Instant};
 use doc_contract::wire::{BookEntry, ChaptersInBooks, LanguageEntry, ResourceTypeEntry};
 use doc_contract::{Finding, FindingCode, Mode};
 use doc_lookup::booklist;
-use doc_lookup::catalog::{AsBuilt, Query, RepoEntry};
+#[cfg(feature = "python-parity")]
+use doc_lookup::catalog::AsBuilt;
+use doc_lookup::catalog::{Query, RepoEntry};
 use doc_lookup::locator::{self, RepoRef};
 use doc_lookup::reader::Workspace;
 use doc_lookup::restypes;
@@ -37,13 +39,14 @@ pub struct AppConfig {
     /// A request's whole budget (data API, clones, parsing). DOC's gunicorn timeout is 120 s; the
     /// work continues in the background past a request's deadline, so a generous value costs little.
     pub request_deadline: Duration,
-    /// How long as_built remembers a data-API failure (DOC: the 180 s TTL cache).
+    /// How long as_built remembers a data-API failure (DOC: the 180 s TTL cache). Only a `python-parity` build has the emulation.
+    #[cfg(feature = "python-parity")]
     pub as_built_failure_memory: Duration,
     /// The most a request waits for the augmented-repositories query before the committed snapshot stands in (the query keeps running for the next request).
     pub augmented_wait: Duration,
     /// How long a failed augmented query is remembered (the snapshot is served meanwhile, so a broken small query costs a request no waiting).
     pub augmented_failure_memory: Duration,
-    /// How `Fixed` mode treats the book names translators wrote: kept as written (default) or normalised the way DOC does.
+    /// How the book list treats the book names translators wrote: kept as written (default) or normalised the way DOC does.
     pub name_rule: booklist::NameRule,
     /// The offer list of resource types hides a USFM type whose cloned files have no verse text (the deliberate difference from DOC, `restypes::TextCheck`). `false`: DOC's rule, a type is offered when its files exist.
     pub offer_needs_verse_text: bool,
@@ -51,7 +54,7 @@ pub struct AppConfig {
 
 impl Default for AppConfig {
     fn default() -> Self {
-        AppConfig { default_mode: Mode::AsBuilt, request_deadline: Duration::from_secs(300), as_built_failure_memory: Duration::from_secs(180), augmented_wait: Duration::from_secs(20), augmented_failure_memory: Duration::from_secs(60), name_rule: booklist::NameRule::Written, offer_needs_verse_text: true }
+        AppConfig { default_mode: Mode::Fixed, request_deadline: Duration::from_secs(300), #[cfg(feature = "python-parity")] as_built_failure_memory: Duration::from_secs(180), augmented_wait: Duration::from_secs(20), augmented_failure_memory: Duration::from_secs(60), name_rule: booklist::NameRule::Written, offer_needs_verse_text: true }
     }
 }
 
@@ -67,11 +70,13 @@ pub enum AppError {
 
 #[derive(Default)]
 struct AsBuiltState {
-    /// Query -> until when a failure is remembered.
+    /// Query -> until when a failure is remembered (`as_built` only).
+    #[cfg(feature = "python-parity")]
     failed_until: HashMap<Query, Instant>,
-    /// The augmentation DOC appended to the cached primary list: (snapshot id, extras).
+    /// The augmentation DOC appended to the cached primary list: (snapshot id, extras) (`as_built` only).
+    #[cfg(feature = "python-parity")]
     polluted: Option<(u64, Vec<RepoEntry>)>,
-    /// Until when a failed augmented query is remembered (both modes).
+    /// Until when a failed augmented query is remembered.
     augmented_failed_until: Option<Instant>,
 }
 
@@ -88,6 +93,8 @@ pub struct App<C: Catalog, A: Acquirer> {
 /// A catalog as a use case sees it.
 struct Repos {
     repos: Vec<RepoEntry>,
+    /// The catalog the rows came from: the key of the `as_built` cache-pollution emulation.
+    #[cfg(feature = "python-parity")]
     snapshot_id: u64,
     findings: Vec<Finding>,
 }
@@ -114,11 +121,14 @@ impl<C: Catalog, A: Acquirer> App<C, A> {
 
     /// The catalog rows for a query, or `None` where DOC would have answered with an empty list.
     async fn repos(&self, query: Query, mode: Mode, deadline: Deadline) -> Result<Option<Repos>, AppError> {
-        if mode == Mode::AsBuilt {
-            if let Some(until) = self.lock().failed_until.get(&query) {
-                if Instant::now() < *until {
-                    debug!(?query, "as_built: serving the remembered data-API failure as an empty catalog");
-                    return Ok(None);
+        #[cfg(feature = "python-parity")]
+        {
+            if mode == Mode::AsBuilt {
+                if let Some(until) = self.lock().failed_until.get(&query) {
+                    if Instant::now() < *until {
+                        debug!(?query, "as_built: serving the remembered data-API failure as an empty catalog");
+                        return Ok(None);
+                    }
                 }
             }
         }
@@ -127,6 +137,7 @@ impl<C: Catalog, A: Acquirer> App<C, A> {
             Err(e) => {
                 return match mode {
                     Mode::Fixed => Err(AppError::Catalog(e)),
+                    #[cfg(feature = "python-parity")]
                     Mode::AsBuilt => {
                         warn!(?query, error = %e, "as_built: the data API failed; answering with an empty catalog and remembering it, as DOC does");
                         self.lock().failed_until.insert(query, Instant::now() + self.cfg.as_built_failure_memory);
@@ -139,8 +150,9 @@ impl<C: Catalog, A: Acquirer> App<C, A> {
         // runs on the blocking pool so the runtime threads that answer `/health/status` stay responsive.
         let work = move || -> Result<Option<Repos>, AppError> {
             match mode {
+                #[cfg(feature = "python-parity")]
                 Mode::AsBuilt => match snapshot.as_built() {
-                    AsBuilt::Repos(r) => Ok(Some(Repos { repos: r.clone(), snapshot_id: snapshot.id, findings: Vec::new() })),
+                    AsBuilt::Repos(r) => Ok(Some(Repos { repos: r.clone(), #[cfg(feature = "python-parity")] snapshot_id: snapshot.id, findings: Vec::new() })),
                     AsBuilt::EmptyCached(reason) => {
                         warn!(?query, reason = %reason, "as_built: the catalog answer is discarded, as DOC does");
                         Ok(None)
@@ -151,7 +163,7 @@ impl<C: Catalog, A: Acquirer> App<C, A> {
                     Ok((r, findings)) => {
                         let mut findings = findings.clone();
                         findings.extend(snapshot.stale_finding());
-                        Ok(Some(Repos { repos: r.clone(), snapshot_id: snapshot.id, findings }))
+                        Ok(Some(Repos { repos: r.clone(), #[cfg(feature = "python-parity")] snapshot_id: snapshot.id, findings }))
                     }
                     Err(m) => Err(AppError::Catalog(CatalogError::Malformed { attempts: 1, detail: m.to_string() })),
                 },
@@ -223,11 +235,14 @@ impl<C: Catalog, A: Acquirer> App<C, A> {
         if let Some(r) = primary {
             findings.extend(r.findings.clone());
             p = r.repos;
-            if mode == Mode::AsBuilt {
-                // DOC's cached list may carry the augmentation of an earlier book-list request
-                if let Some((id, extras)) = &self.lock().polluted {
-                    if *id == r.snapshot_id {
-                        p.extend(extras.iter().cloned());
+            #[cfg(feature = "python-parity")]
+            {
+                if mode == Mode::AsBuilt {
+                    // DOC's cached list may carry the augmentation of an earlier book-list request
+                    if let Some((id, extras)) = &self.lock().polluted {
+                        if *id == r.snapshot_id {
+                            p.extend(extras.iter().cloned());
+                        }
                     }
                 }
             }
@@ -238,6 +253,7 @@ impl<C: Catalog, A: Acquirer> App<C, A> {
     }
 
     /// The repositories of `lang` and the primary catalog's augmentation, as DOC's list path sees them.
+    #[cfg_attr(not(feature = "python-parity"), allow(unused_variables))] // `mutate_cache` is the as_built emulation's
     async fn locate(&self, lang: &str, mode: Mode, deadline: Deadline, mutate_cache: bool, filter_excluded: bool) -> Result<Option<(Vec<RepoRef>, Vec<Finding>)>, AppError> {
         let Some(r) = self.repos(Query::Primary, mode, deadline).await? else {
             return Ok(None);
@@ -252,6 +268,7 @@ impl<C: Catalog, A: Acquirer> App<C, A> {
             repos = locator::filter_excluded(repos);
         }
         match mode {
+            #[cfg(feature = "python-parity")]
             Mode::AsBuilt if mutate_cache => {
                 // `add_data_not_supplied_by_data_api(data.git_repo)` appends to the cached list
                 let mut st = self.lock();
@@ -265,6 +282,7 @@ impl<C: Catalog, A: Acquirer> App<C, A> {
                 };
                 repos.extend(appended);
             }
+            #[cfg(feature = "python-parity")]
             Mode::AsBuilt => {
                 // resource_types works on a filtered copy: the cached list is not touched, but a
                 // pollution an earlier book-list request left is visible
@@ -355,7 +373,7 @@ impl<C: Catalog, A: Acquirer> App<C, A> {
                 Outcome { value: o.value, findings }
             }
             Err(Abort(reason)) => {
-                warn!(lang, reason = %reason, "as_built: DOC swallows this into an empty list");
+                warn!(lang, reason = %reason, "the list could not be made; answering with an empty list");
                 Outcome { value: Vec::new(), findings }
             }
         };
@@ -420,7 +438,7 @@ impl<C: Catalog, A: Acquirer> App<C, A> {
                 Ok(Outcome { value: o.value, findings })
             }
             Err(Abort(reason)) => {
-                warn!(lang, reason = %reason, "as_built: DOC swallows this into an empty list");
+                warn!(lang, reason = %reason, "the list could not be made; answering with an empty list");
                 Ok(Outcome { value: Vec::new(), findings })
             }
         }

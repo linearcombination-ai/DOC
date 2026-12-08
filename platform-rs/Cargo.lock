@@ -543,6 +543,7 @@ name = "doc-app"
 version = "0.0.4"
 dependencies = [
  "doc-acquire",
+ "doc-app",
  "doc-contract",
  "doc-lookup",
  "doc-model",
@@ -574,6 +575,7 @@ dependencies = [
 name = "doc-catalog"
 version = "0.0.4"
 dependencies = [
+ "doc-catalog",
  "doc-contract",
  "doc-flight",
  "doc-lookup",
@@ -590,6 +592,7 @@ dependencies = [
 name = "doc-contract"
 version = "0.0.4"
 dependencies = [
+ "doc-contract",
  "serde",
  "serde_json",
  "thiserror",
@@ -671,6 +674,7 @@ dependencies = [
  "doc-contract",
  "doc-docx",
  "doc-interleave",
+ "doc-jobs",
  "doc-l10n",
  "doc-look",
  "doc-lookup",
@@ -745,6 +749,7 @@ version = "0.0.4"
 dependencies = [
  "doc-contract",
  "doc-l10n",
+ "doc-lookup",
  "doc-model",
  "fancy-regex 0.20.2",
  "serde",
@@ -784,6 +789,7 @@ dependencies = [
  "doc-l10n",
  "doc-lookup",
  "doc-model",
+ "doc-passages",
  "doc-request",
  "doc-usfm",
  "doc-verse",
@@ -810,6 +816,7 @@ dependencies = [
  "doc-lookup",
  "doc-model",
  "doc-passages",
+ "doc-passages-handler",
  "doc-ports",
  "doc-usfm",
  "doc-verse",
@@ -833,6 +840,7 @@ dependencies = [
  "doc-lookup",
  "doc-model",
  "doc-passages",
+ "doc-passages-svc",
  "doc-ports",
  "doc-wordread",
  "flate2",
@@ -854,6 +862,7 @@ dependencies = [
  "doc-contract",
  "doc-l10n",
  "doc-lookup",
+ "doc-ports",
  "serde_json",
  "thiserror",
 ]
@@ -881,6 +890,7 @@ dependencies = [
  "doc-lookup",
  "doc-model",
  "doc-ports",
+ "doc-shell",
  "jsonschema",
  "reqwest",
  "serde",
@@ -903,6 +913,7 @@ dependencies = [
  "doc-lookup",
  "doc-model",
  "doc-request",
+ "doc-stet",
  "doc-verse",
  "doc-wordread",
  "flate2",
@@ -928,6 +939,7 @@ dependencies = [
  "doc-model",
  "doc-ports",
  "doc-stet",
+ "doc-stet-handler",
  "doc-usfm",
  "doc-verse",
  "doc-wordread",
@@ -953,6 +965,7 @@ dependencies = [
  "doc-model",
  "doc-ports",
  "doc-stet",
+ "doc-stet-svc",
  "doc-wordread",
  "reqwest",
  "serde",
@@ -987,6 +1000,7 @@ dependencies = [
  "doc-contract",
  "doc-lookup",
  "doc-usfm",
+ "doc-verse",
  "flate2",
  "serde_json",
  "thiserror",

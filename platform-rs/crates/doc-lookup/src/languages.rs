@@ -31,9 +31,14 @@ pub fn lang_codes_and_names(
     mode: Mode,
 ) -> Vec<LanguageEntry> {
     let gateway: HashSet<&str> = gateway.iter().copied().collect();
-    if mode == Mode::AsBuilt && primary.is_empty() {
-        return Vec::new();
+    #[cfg(feature = "python-parity")]
+    {
+        if mode == Mode::AsBuilt && primary.is_empty() {
+            return Vec::new();
+        }
     }
+    #[cfg(not(feature = "python-parity"))]
+    let _ = mode;
     let mut seen: HashSet<(String, String, bool)> = HashSet::new();
     let mut values: Vec<LanguageEntry> = Vec::new();
     for repo in primary.iter().chain(extra.iter()) {

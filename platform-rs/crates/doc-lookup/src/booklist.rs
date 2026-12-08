@@ -101,6 +101,7 @@ fn manifest_names(ws: &Workspace, dir: &str, mode: Mode, repo: &str, findings: &
     };
     let fail = |msg: String, findings: &mut Vec<Finding>| -> Result<Vec<(String, Title)>, Abort> {
         match mode {
+            #[cfg(feature = "python-parity")]
             Mode::AsBuilt => Err(Abort(format!("manifest {candidate}: {msg}"))),
             Mode::Fixed => {
                 findings.push(Finding::new(FindingCode::ManifestUnreadable, Severity::Warning, format!("{candidate}: {msg}")).repo(repo));
@@ -135,6 +136,7 @@ fn manifest_names(ws: &Workspace, dir: &str, mode: Mode, repo: &str, findings: &
             let (ident, title) = (&book["identifier"], &book["title"]);
             if !matches!(book, Yaml::Hash(_)) || matches!(ident, Yaml::BadValue) || matches!(title, Yaml::BadValue) {
                 match mode {
+                    #[cfg(feature = "python-parity")]
                     Mode::AsBuilt => return Err(Abort(format!("manifest {candidate}: project without identifier/title (KeyError)"))),
                     Mode::Fixed => {
                         findings.push(Finding::new(FindingCode::ManifestUnreadable, Severity::Warning, format!("{candidate}: project entry without identifier/title")).repo(repo));
@@ -180,6 +182,7 @@ fn title_file_name(ws: &Workspace, dir: &str, mode: Mode, repo: &str, findings: 
         Ok(None) => return Ok(String::new()),
         Err(e) => {
             return match mode {
+                #[cfg(feature = "python-parity")]
                 Mode::AsBuilt => Err(Abort(format!("{path}: {e}"))),
                 Mode::Fixed => {
                     findings.push(Finding::new(FindingCode::RepoUnreadable, Severity::Warning, format!("{path}: {e}")).repo(repo));
@@ -190,6 +193,7 @@ fn title_file_name(ws: &Workspace, dir: &str, mode: Mode, repo: &str, findings: 
     };
     match mode {
         // the entire file, stripped
+        #[cfg(feature = "python-parity")]
         Mode::AsBuilt => Ok(py_strip(&remove_xml_incompatible_chars(&raw)).to_string()),
         // kitchen's rule (bttwriter stitch): the first non-empty line
         Mode::Fixed => {
@@ -228,6 +232,16 @@ pub fn usfm_book_name(ws: &Workspace, repo: &RepoRef, lang: &str, book: &str, so
     (maybe_correct_book_name(lang, &name), findings)
 }
 
+/// DOC's book names are always normalised in `as_built`; in `fixed` the caller says.
+#[cfg(feature = "python-parity")]
+fn normalised(normalize: bool, mode: Mode) -> bool {
+    normalize || mode == Mode::AsBuilt
+}
+#[cfg(not(feature = "python-parity"))]
+fn normalised(normalize: bool, _mode: Mode) -> bool {
+    normalize
+}
+
 /// `get_book_names_from_usfm_metadata`: `(code, name)` in file order, a repeated code keeping its
 /// first position and last value (a Python dict).
 fn usfm_metadata_names(ws: &Workspace, repo: &RepoRef, lang: &str, mode: Mode, normalize: bool, findings: &mut Vec<Finding>) -> Result<Vec<(String, String)>, Abort> {
@@ -236,6 +250,7 @@ fn usfm_metadata_names(ws: &Workspace, repo: &RepoRef, lang: &str, mode: Mode, n
         let stem = path_stem(&file).to_lowercase();
         let Some(code) = stem.split('-').nth(1).map(str::to_string) else {
             match mode {
+                #[cfg(feature = "python-parity")]
                 Mode::AsBuilt => return Err(Abort(format!("{file}: no '-' in file name (IndexError)"))),
                 Mode::Fixed => {
                     findings.push(Finding::new(FindingCode::UnknownBookCode, Severity::Warning, format!("{} has no book code in its name", path_name(&file))).repo(&repo.url));
@@ -247,6 +262,7 @@ fn usfm_metadata_names(ws: &Workspace, repo: &RepoRef, lang: &str, mode: Mode, n
             Ok(Some(t)) => t,
             Ok(None) => continue,
             Err(e) => match mode {
+                #[cfg(feature = "python-parity")]
                 Mode::AsBuilt => return Err(Abort(format!("{file}: {e}"))),
                 Mode::Fixed => {
                     findings.push(Finding::new(FindingCode::RepoUnreadable, Severity::Warning, format!("{}: {e}", path_name(&file))).repo(&repo.url).book(&code));
@@ -255,7 +271,7 @@ fn usfm_metadata_names(ws: &Workspace, repo: &RepoRef, lang: &str, mode: Mode, n
             },
         };
         let front = usfm_frontmatter(&text);
-        let name = book_name_from_frontmatter(&front, lang, &repo.resource_type, normalize || mode == Mode::AsBuilt);
+        let name = book_name_from_frontmatter(&front, lang, &repo.resource_type, normalised(normalize, mode));
         match out.iter_mut().find(|(c, _)| *c == code) {
             Some(slot) => slot.1 = name,
             None => out.push((code, name)),
@@ -284,6 +300,7 @@ fn non_localized_names(ws: &Workspace, repo: &RepoRef, mode: Mode, findings: &mu
                 }
             }
             None => match mode {
+                #[cfg(feature = "python-parity")]
                 Mode::AsBuilt => return Err(Abort(format!("scandir {}: FileNotFoundError", repo.segment))),
                 Mode::Fixed => {
                     // the repository was not fetched: already reported as RepoUnavailable
@@ -332,6 +349,7 @@ pub fn book_codes_for_lang(
                         None => String::new(),
                         Some(Title::Text(t)) => t,
                         Some(Title::NotText(kind)) => match mode {
+                            #[cfg(feature = "python-parity")]
                             Mode::AsBuilt => return Err(Abort(format!("manifest title for {code} is {kind} (AttributeError)"))),
                             Mode::Fixed => {
                                 findings.push(Finding::new(FindingCode::ManifestUnreadable, Severity::Warning, format!("title of {code} is {kind}")).repo(&repo.url).book(&code));
@@ -341,6 +359,7 @@ pub fn book_codes_for_lang(
                     }
                 };
                 let final_name = match mode {
+                    #[cfg(feature = "python-parity")]
                     Mode::AsBuilt => maybe_correct_book_name(lang, &normalize_localized_book_name(&chosen)),
                     Mode::Fixed if normalize => maybe_correct_book_name(lang, &normalize_localized_book_name(&chosen)),
                     Mode::Fixed => maybe_correct_book_name(lang, py_strip(&chosen)),
@@ -355,6 +374,7 @@ pub fn book_codes_for_lang(
             let title = title_file_name(ws, &repo.segment, mode, &repo.url, &mut findings)?;
             let code = repo.components[1].clone();
             let final_name = match mode {
+                #[cfg(feature = "python-parity")]
                 Mode::AsBuilt => maybe_correct_book_name(lang, &normalize_localized_book_name(&title)),
                 Mode::Fixed if normalize => maybe_correct_book_name(lang, &normalize_localized_book_name(&title)),
                 Mode::Fixed => maybe_correct_book_name(lang, &title),
@@ -385,6 +405,7 @@ pub fn book_codes_for_lang(
         }
     }
     let mut merged: Vec<(usize, String, String)> = Vec::new();
+    #[cfg(feature = "python-parity")]
     let mut unknown: Vec<String> = Vec::new();
     for code in &codes {
         let local = localized_map.iter().find(|(c, _)| c == code).map(|(_, n)| n.as_str()).unwrap_or("");
@@ -401,6 +422,7 @@ pub fn book_codes_for_lang(
                 merged.push((i, code.clone(), name));
             }
             None => match mode {
+                #[cfg(feature = "python-parity")]
                 Mode::AsBuilt => unknown.push(code.clone()),
                 Mode::Fixed => findings.push(
                     Finding::new(FindingCode::UnknownBookCode, Severity::Warning, format!("{code:?} is not a canonical book code; the entry was skipped"))
@@ -410,9 +432,12 @@ pub fn book_codes_for_lang(
             },
         }
     }
-    if mode == Mode::AsBuilt && !unknown.is_empty() {
-        unknown.sort();
-        return Err(Abort(format!("KeyError: {:?} (not in BOOK_ID_MAP)", unknown[0])));
+    #[cfg(feature = "python-parity")]
+    {
+        if mode == Mode::AsBuilt && !unknown.is_empty() {
+            unknown.sort();
+            return Err(Abort(format!("KeyError: {:?} (not in BOOK_ID_MAP)", unknown[0])));
+        }
     }
     merged.sort_by_key(|(i, _, _)| *i);
     let value = merged.into_iter().map(|(_, c, n)| BookEntry(c, n)).collect();

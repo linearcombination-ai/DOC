@@ -1,7 +1,9 @@
 //! The compatibility flags of Passages: the platform's `as_built`/`fixed` pattern (`doc_contract::Mode`), one boolean per register entry, a flag named
 //! for the **fixed** behaviour it switches on. **The product runs `Compat::fixed()`** (the captain's call: the platform never drops, reorders, glues together or
 //! inserts source text; `DOC_PASSAGES_MODE` unset is `fixed`). `Compat::as_built()` reproduces DOC's Python (flags off) except for the two things the captain
-//! decided to change in both modes, and is reachable only by asking for it (`DOC_PASSAGES_MODE=as_built`: the comparison with Python in CI):
+//! decided to change in both modes. It exists **only** in a build with the Cargo feature `python-parity` (the comparison with Python in CI and the tests; no product
+//! build has it, captain 2026-12-08): a product build refuses `DOC_PASSAGES_MODE=as_built`, and refuses a `-flag` in `DOC_PASSAGES_COMPAT`, because switching a
+//! correction off is Python's behaviour. The set of flags Python has (`baseline`) stays, private, as the reference the cache key and the findings describe a set against:
 //!
 //! * **Pairing** (register P1): the two languages' passages are paired by the identity of the reference, never by position, so lists of unequal length
 //!   or in a different order cannot drop or misalign a passage. This is not a flag: there is no mode in which Passages pairs by position.
@@ -33,19 +35,28 @@ pub const FLAG_NAMES: [&str; 6] = ["middle_chapters", "headings_apart", "tight_w
 pub enum CompatError {
     #[error("unknown compat flag `{0}` (known: middle_chapters, headings_apart, tight_word_markup, tight_notes, numeric_verse_sort, bridge_text_under_each_member)")]
     UnknownFlag(String),
-    #[error("unknown mode `{0}` (known: as_built, fixed)")]
+    #[error("unknown mode `{0}` (known: fixed; `as_built` exists only in a build with the Cargo feature `python-parity`)")]
     UnknownMode(String),
+    #[error("`-{0}` switches a correction off, which is Python's behaviour: only a build with the Cargo feature `python-parity` (CI and tests) can do that")]
+    OffNeedsPythonParity(String),
 }
 
 impl Compat {
-    pub const fn as_built() -> Compat {
+    /// DOC's Python (but for the two decisions made in both modes): the reference a set is described against (the cache key hashes the difference). Not a mode.
+    const fn baseline() -> Compat {
         Compat { middle_chapters: false, headings_apart: false, tight_word_markup: false, tight_notes: false, numeric_verse_sort: false, bridge_text_under_each_member: true }
+    }
+    /// DOC's Python: the comparison with it in CI and the tests (feature `python-parity`; a product build has no such set).
+    #[cfg(feature = "python-parity")]
+    pub const fn as_built() -> Compat {
+        Compat::baseline()
     }
     pub const fn fixed() -> Compat {
         Compat { middle_chapters: true, headings_apart: true, tight_word_markup: true, tight_notes: true, numeric_verse_sort: true, bridge_text_under_each_member: true }
     }
     pub const fn from_mode(mode: Mode) -> Compat {
         match mode {
+            #[cfg(feature = "python-parity")]
             Mode::AsBuilt => Compat::as_built(),
             Mode::Fixed => Compat::fixed(),
         }
@@ -62,6 +73,12 @@ impl Compat {
                 Some(n) => (false, n),
                 None => (true, raw),
             };
+            #[cfg(not(feature = "python-parity"))]
+            {
+                if !on {
+                    return Err(CompatError::OffNeedsPythonParity(name.to_string()));
+                }
+            }
             match name {
                 "middle_chapters" => self.middle_chapters = on,
                 "headings_apart" => self.headings_apart = on,
@@ -75,8 +92,8 @@ impl Compat {
         Ok(self)
     }
 
-    /// `DOC_PASSAGES_MODE` (`fixed` when unset: the captain's call; `as_built` is DOC's Python, for the comparison with it) and `DOC_PASSAGES_COMPAT` (the
-    /// individual flags on top of it).
+    /// `DOC_PASSAGES_MODE` (`fixed` when unset: the captain's call; `as_built`, DOC's Python for the comparison with it, only in a `python-parity` build) and
+    /// `DOC_PASSAGES_COMPAT` (the individual flags on top of it; a `-flag` only in a `python-parity` build).
     pub fn from_env() -> Result<Compat, CompatError> {
         Compat::from_values(std::env::var("DOC_PASSAGES_MODE").ok().as_deref(), std::env::var("DOC_PASSAGES_COMPAT").ok().as_deref())
     }
@@ -85,6 +102,7 @@ impl Compat {
     pub fn from_values(mode: Option<&str>, flags: Option<&str>) -> Result<Compat, CompatError> {
         let base = match mode.map(str::trim).filter(|m| !m.is_empty()) {
             None => Compat::fixed(),
+            #[cfg(feature = "python-parity")]
             Some(m) if m.eq_ignore_ascii_case("as_built") => Compat::as_built(),
             Some(m) if m.eq_ignore_ascii_case("fixed") => Compat::fixed(),
             Some(other) => return Err(CompatError::UnknownMode(other.to_string())),
@@ -112,9 +130,9 @@ impl Compat {
         FLAG_NAMES.iter().zip(self.flags()).filter(|(_, on)| *on).map(|(n, _)| *n).collect()
     }
 
-    /// How this set differs from `as_built()`: `+name` for a flag on that the preset has off, `-name` for one off that it has on. Empty for the default.
+    /// How this set differs from Python's (`baseline`): `+name` for a flag on that the preset has off, `-name` for one off that it has on. Empty for the default.
     pub fn differences_from_as_built(&self) -> Vec<String> {
-        let base = Compat::as_built().flags();
+        let base = Compat::baseline().flags();
         FLAG_NAMES.iter().zip(self.flags()).zip(base).filter(|((_, now), b)| now != b).map(|((n, now), _)| format!("{}{n}", if now { '+' } else { '-' })).collect()
     }
 }

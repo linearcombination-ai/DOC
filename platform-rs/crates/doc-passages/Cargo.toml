@@ -10,6 +10,9 @@ publish.workspace = true
 workspace = true
 
 # Only the lower crates (`ci/check_deps.py`): no shell, no interleaver, no STET.
+[features]
+# TEST AND CI ONLY (see doc-contract): compiles the Python-parity (`as_built`) code of this crate and of the crates it forwards to. No product build enables it.
+python-parity = ["doc-contract/python-parity", "doc-lookup/python-parity", "doc-verse/python-parity"]
 [dependencies]
 doc-l10n.workspace = true
 doc-contract.workspace = true
@@ -25,6 +28,7 @@ thiserror = { workspace = true }
 unicode-general-category = "1"
 
 [dev-dependencies]
+doc-passages = { path = ".", features = ["python-parity"] }  # the as_built code is compared with DOC's Python in this crate's tests
 doc-wordread = { path = "../doc-wordread" }
 flate2 = "1"
 doc-usfm = { path = "../doc-usfm" }

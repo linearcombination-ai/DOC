@@ -141,6 +141,7 @@ pub fn get_resource_types_checked(repos: &[RepoRef], book_codes: &[String], ws: 
                     });
                 }
                 None => match mode {
+                    #[cfg(feature = "python-parity")]
                     Mode::AsBuilt => return Err(Abort(format!("scandir {}: FileNotFoundError", repo.segment))),
                     Mode::Fixed => continue, // not fetched: reported by the acquirer
                 },

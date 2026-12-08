@@ -1,0 +1,15 @@
+# TEST AND CI ONLY. Overlay of the comparison jobs of CI (passages-lc, stet-lc, and the e2e-ui-passages step with DOC_BOOK_NAME_RULE=doc): it points the three services that run
+# Rust code at the PARITY images, built by the workflow job `build-parity` from containers/core.Dockerfile with the Cargo feature that compiles the Python-parity (`as_built`)
+# behaviour (--build-arg CARGO_FEATURES=<the feature>). Only in that image do DOC_PASSAGES_MODE=as_built, DOC_STET_MODE=as_built, DOC_BOOK_NAME_RULE=doc and the X-Doc-Mode
+# request header exist; the product images (doc-rs/core:local, doc-rs/worker:local, docker-compose.yml) are built without it and refuse them (captain, 2026-12-08).
+#
+#   docker compose -f docker-compose.yml -f docker-compose.python-parity.yml up -d --no-build valkey api worker worker-apps gateway
+#
+# No product stack uses this file (platform-rs/crates/doc-jobs/tests/no_python_parity.rs checks it).
+services:
+  api:
+    image: doc-rs/core:parity
+  worker:
+    image: doc-rs/worker:parity
+  worker-apps:
+    image: doc-rs/worker:parity

@@ -8,12 +8,16 @@ publish.workspace = true
 [lints]
 workspace = true
 
+[features]
+# TEST AND CI ONLY (see doc-contract): compiles the Python-parity (`as_built`) code of this crate and of the crates it forwards to. No product build enables it.
+python-parity = ["doc-contract/python-parity"]
 [dependencies]
 doc-contract.workspace = true
 thiserror.workspace = true
 doc-usfm = { path = "../doc-usfm" }
 
 [dev-dependencies]
+doc-verse = { path = ".", features = ["python-parity"] }  # the as_built code is compared with DOC's Python in this crate's tests
 # the corpus test reads real repositories the way the job does (stitching Writer repositories; the Python repair oracle stands in for what the oracle files were made from); nothing else uses these
 doc-canon = { path = "../doc-canon", features = ["python-parity-oracle"] }
 doc-lookup.workspace = true

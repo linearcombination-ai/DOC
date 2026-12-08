@@ -357,12 +357,8 @@ export interface components {
             boolean
         ];
         LocItem: string | number;
-        /**
-         * @description `as_built` reproduces DOC's FastAPI responses including its defects; `fixed` repairs the
-         *     defects the earlier reports found. Both stay until the content team rules.
-         * @enum {string}
-         */
-        Mode: "as_built" | "fixed";
+        /** @description The platform's behaviour: `fixed` repairs the defects the earlier reports found, reports what it skipped or substituted as findings, and is the only mode of a product build. */
+        Mode: "fixed";
         RequestProblem: {
             loc: components["schemas"]["LocItem"][];
             msg: string;
@@ -441,10 +437,7 @@ export interface operations {
     book_codes_for_lang: {
         parameters: {
             query?: never;
-            header?: {
-                /** @description fixed or as_built; absent: the deployment mode (DOC_SHELL_MODE, default fixed) */
-                "X-Doc-Mode"?: components["schemas"]["Mode"] | null;
-            };
+            header?: never;
             path: {
                 /** @description language code */
                 lang_code: string;
@@ -462,7 +455,7 @@ export interface operations {
                     "application/json": components["schemas"]["BookEntry"][];
                 };
             };
-            /** @description invalid path parameter (fixed mode) */
+            /** @description invalid path parameter */
             422: {
                 headers: {
                     [name: string]: unknown;
@@ -471,7 +464,7 @@ export interface operations {
                     "application/json": components["schemas"]["ValidationBody"];
                 };
             };
-            /** @description data API unavailable (fixed mode) */
+            /** @description data API unavailable */
             503: {
                 headers: {
                     [name: string]: unknown;
@@ -485,10 +478,7 @@ export interface operations {
     book_codes_for_lang_from_usfm_only: {
         parameters: {
             query?: never;
-            header?: {
-                /** @description fixed or as_built; absent: the deployment mode (DOC_SHELL_MODE, default fixed) */
-                "X-Doc-Mode"?: components["schemas"]["Mode"] | null;
-            };
+            header?: never;
             path: {
                 /** @description language code */
                 lang_code: string;
@@ -506,7 +496,7 @@ export interface operations {
                     "application/json": components["schemas"]["BookEntry"][];
                 };
             };
-            /** @description invalid path parameter (fixed mode) */
+            /** @description invalid path parameter */
             422: {
                 headers: {
                     [name: string]: unknown;
@@ -515,7 +505,7 @@ export interface operations {
                     "application/json": components["schemas"]["ValidationBody"];
                 };
             };
-            /** @description data API unavailable (fixed mode) */
+            /** @description data API unavailable */
             503: {
                 headers: {
                     [name: string]: unknown;
@@ -660,10 +650,7 @@ export interface operations {
     findings_book_codes_for_lang: {
         parameters: {
             query?: never;
-            header?: {
-                /** @description fixed or as_built; absent: the deployment mode (DOC_SHELL_MODE, default fixed) */
-                "X-Doc-Mode"?: components["schemas"]["Mode"] | null;
-            };
+            header?: never;
             path: {
                 /** @description language code */
                 lang_code: string;
@@ -681,7 +668,7 @@ export interface operations {
                     "application/json": components["schemas"]["WithFindings_Vec_BookEntry"];
                 };
             };
-            /** @description data API unavailable (fixed mode) */
+            /** @description data API unavailable */
             503: {
                 headers: {
                     [name: string]: unknown;
@@ -695,10 +682,7 @@ export interface operations {
     findings_book_codes_usfm_only: {
         parameters: {
             query?: never;
-            header?: {
-                /** @description fixed or as_built; absent: the deployment mode (DOC_SHELL_MODE, default fixed) */
-                "X-Doc-Mode"?: components["schemas"]["Mode"] | null;
-            };
+            header?: never;
             path: {
                 /** @description language code */
                 lang_code: string;
@@ -716,7 +700,7 @@ export interface operations {
                     "application/json": components["schemas"]["WithFindings_Vec_BookEntry"];
                 };
             };
-            /** @description data API unavailable (fixed mode) */
+            /** @description data API unavailable */
             503: {
                 headers: {
                     [name: string]: unknown;
@@ -730,10 +714,7 @@ export interface operations {
     findings_resource_types: {
         parameters: {
             query?: never;
-            header?: {
-                /** @description fixed or as_built; absent: the deployment mode (DOC_SHELL_MODE, default fixed) */
-                "X-Doc-Mode"?: components["schemas"]["Mode"] | null;
-            };
+            header?: never;
             path: {
                 /** @description language code */
                 lang_code: string;
@@ -753,7 +734,7 @@ export interface operations {
                     "application/json": components["schemas"]["WithFindings_Vec_ResourceTypeEntry"];
                 };
             };
-            /** @description data API unavailable (fixed mode) */
+            /** @description data API unavailable */
             503: {
                 headers: {
                     [name: string]: unknown;
@@ -767,10 +748,7 @@ export interface operations {
     findings_shared_book_codes: {
         parameters: {
             query?: never;
-            header?: {
-                /** @description fixed or as_built; absent: the deployment mode (DOC_SHELL_MODE, default fixed) */
-                "X-Doc-Mode"?: components["schemas"]["Mode"] | null;
-            };
+            header?: never;
             path: {
                 /** @description first language */
                 lang0_code: string;
@@ -790,7 +768,7 @@ export interface operations {
                     "application/json": components["schemas"]["WithFindings_Vec_BookEntry"];
                 };
             };
-            /** @description data API unavailable (fixed mode) */
+            /** @description data API unavailable */
             503: {
                 headers: {
                     [name: string]: unknown;
@@ -824,10 +802,7 @@ export interface operations {
     language_codes_and_names: {
         parameters: {
             query?: never;
-            header?: {
-                /** @description fixed or as_built; absent: the deployment mode (DOC_SHELL_MODE, default fixed) */
-                "X-Doc-Mode"?: components["schemas"]["Mode"] | null;
-            };
+            header?: never;
             path?: never;
             cookie?: never;
         };
@@ -842,16 +817,7 @@ export interface operations {
                     "application/json": components["schemas"]["LanguageEntry"][];
                 };
             };
-            /** @description invalid header value */
-            422: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["ValidationBody"];
-                };
-            };
-            /** @description data API unavailable (fixed mode) */
+            /** @description data API unavailable */
             503: {
                 headers: {
                     [name: string]: unknown;
@@ -885,10 +851,7 @@ export interface operations {
     resource_types: {
         parameters: {
             query?: never;
-            header?: {
-                /** @description fixed or as_built; absent: the deployment mode (DOC_SHELL_MODE, default fixed) */
-                "X-Doc-Mode"?: components["schemas"]["Mode"] | null;
-            };
+            header?: never;
             path: {
                 /** @description language code */
                 lang_code: string;
@@ -908,7 +871,7 @@ export interface operations {
                     "application/json": components["schemas"]["ResourceTypeEntry"][];
                 };
             };
-            /** @description invalid path parameter (fixed mode) */
+            /** @description invalid path parameter */
             422: {
                 headers: {
                     [name: string]: unknown;
@@ -917,7 +880,7 @@ export interface operations {
                     "application/json": components["schemas"]["ValidationBody"];
                 };
             };
-            /** @description data API unavailable (fixed mode) */
+            /** @description data API unavailable */
             503: {
                 headers: {
                     [name: string]: unknown;
@@ -931,10 +894,7 @@ export interface operations {
     shared_book_codes: {
         parameters: {
             query?: never;
-            header?: {
-                /** @description fixed or as_built; absent: the deployment mode (DOC_SHELL_MODE, default fixed) */
-                "X-Doc-Mode"?: components["schemas"]["Mode"] | null;
-            };
+            header?: never;
             path: {
                 /** @description first language */
                 lang0_code: string;
@@ -954,7 +914,7 @@ export interface operations {
                     "application/json": components["schemas"]["BookEntry"][];
                 };
             };
-            /** @description invalid path parameter (fixed mode) */
+            /** @description invalid path parameter */
             422: {
                 headers: {
                     [name: string]: unknown;
@@ -963,7 +923,7 @@ export interface operations {
                     "application/json": components["schemas"]["ValidationBody"];
                 };
             };
-            /** @description data API unavailable (fixed mode) */
+            /** @description data API unavailable */
             503: {
                 headers: {
                     [name: string]: unknown;

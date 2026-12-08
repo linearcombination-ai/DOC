@@ -1,8 +1,10 @@
 //! The compatibility flags of STET: the platform's `as_built`/`fixed` pattern (`doc_contract::Mode`), one boolean per register entry, a flag named for the
 //! **fixed** behaviour it switches on. **The product runs [`Compat::product`]** (the captain's call: STET never drops, glues together or inserts source text, so
 //! the six text flags are on, the bridge text and the bullet styles stay on, and the four layout-only flags stay as built). `Compat::as_built()` reproduces
-//! DOC's Python exactly and is reachable only by asking for it (`DOC_STET_MODE=as_built`, the comparison with Python in CI); [`Compat::parity`] is Python plus the
-//! two earlier decisions (bridge text, bullet styles); `fixed()` switches every repair on; single flags are overridable by a list (`DOC_STET_MODE`, `DOC_STET_COMPAT`).
+//! DOC's Python exactly and exists **only** in a build with the Cargo feature `python-parity` (the comparison with Python in CI and the tests; no product build has it,
+//! captain 2026-12-08), as does [`Compat::parity`], Python plus the two earlier decisions (bridge text, bullet styles). A product build refuses `DOC_STET_MODE=as_built`
+//! and a `-flag` in `DOC_STET_COMPAT` (switching a correction off is Python's behaviour); `fixed()` switches every repair on; flags may be switched on by a list
+//! (`DOC_STET_COMPAT`). The set of flags Python has (`baseline`) stays, private, as the reference the cache key and the findings describe a set against.
 //!
 //! The flag the captain asked to *see* before deciding was [`Compat::bullet_styles`] (a definition paragraph whose style name contains "Bullet" is a list item): he saw
 //! the off and on samples for Gujarati and Indonesian (round 9) and found ON clearly better, so the default set has it on; it stays switchable (`-bullet_styles`).
@@ -58,12 +60,15 @@ pub const FLAG_NAMES: [&str; 12] = [
 pub enum CompatError {
     #[error("unknown compat flag `{0}` (known: accumulate_verses, badge_counts_references, bridge_aware_lookup, lenient_verse_grammar, localize_any_tail, bullet_styles, skip_suspect_rows, heading_separator, headings_apart, spaced_flat_text, tight_word_markup, tight_notes)")]
     UnknownFlag(String),
-    #[error("unknown mode `{0}` (known: as_built, fixed)")]
+    #[error("unknown mode `{0}` (known: fixed; `as_built` exists only in a build with the Cargo feature `python-parity`)")]
     UnknownMode(String),
+    #[error("`-{0}` switches a correction off, which is Python's behaviour: only a build with the Cargo feature `python-parity` (CI and tests) can do that")]
+    OffNeedsPythonParity(String),
 }
 
 impl Compat {
-    pub const fn as_built() -> Compat {
+    /// DOC's Python: the reference a set is described against (the cache key hashes the difference). Not a mode.
+    const fn baseline() -> Compat {
         Compat {
             accumulate_verses: false,
             badge_counts_references: false,
@@ -79,12 +84,18 @@ impl Compat {
             tight_notes: false,
         }
     }
-    /// DOC's Python plus **two decisions of the captain** (the oracle sets of the tests): the text of a bridge under every member verse
+    /// DOC's Python exactly: the comparison with it in CI and the tests (feature `python-parity`; a product build has no such set).
+    #[cfg(feature = "python-parity")]
+    pub const fn as_built() -> Compat {
+        Compat::baseline()
+    }
+    /// DOC's Python plus **two decisions of the captain** (the oracle sets of the tests; feature `python-parity`): the text of a bridge under every member verse
     /// ([`Compat::bridge_aware_lookup`], round 8) and the bullet styles ([`Compat::bullet_styles`], round 9). Every other register entry stays as built.
     /// Before the captain's call on the text flags this was what STET ran with; now it is only the comparison set of the tests (`-bridge_aware_lookup,-bullet_styles`
     /// on it is `as_built()`).
+    #[cfg(feature = "python-parity")]
     pub const fn parity() -> Compat {
-        let mut c = Compat::as_built();
+        let mut c = Compat::baseline();
         c.bridge_aware_lookup = true;
         c.bullet_styles = true;
         c
@@ -93,7 +104,9 @@ impl Compat {
     /// six text-affecting flags `accumulate_verses`, `spaced_flat_text`, `headings_apart`, `tight_word_markup`, `tight_notes` and `lenient_verse_grammar`.
     /// The four layout-only flags (`badge_counts_references`, `heading_separator`, `localize_any_tail`, `skip_suspect_rows`) stay as built.
     pub const fn product() -> Compat {
-        let mut c = Compat::parity();
+        let mut c = Compat::baseline();
+        c.bridge_aware_lookup = true;
+        c.bullet_styles = true;
         c.accumulate_verses = true;
         c.spaced_flat_text = true;
         c.headings_apart = true;
@@ -120,6 +133,7 @@ impl Compat {
     }
     pub const fn from_mode(mode: Mode) -> Compat {
         match mode {
+            #[cfg(feature = "python-parity")]
             Mode::AsBuilt => Compat::as_built(),
             Mode::Fixed => Compat::fixed(),
         }
@@ -149,6 +163,12 @@ impl Compat {
                 Some(n) => (false, n),
                 None => (true, raw),
             };
+            #[cfg(not(feature = "python-parity"))]
+            {
+                if !on {
+                    return Err(CompatError::OffNeedsPythonParity(name.to_string()));
+                }
+            }
             match name {
                 "accumulate_verses" => self.accumulate_verses = on,
                 "badge_counts_references" => self.badge_counts_references = on,
@@ -168,7 +188,8 @@ impl Compat {
         Ok(self)
     }
 
-    /// `DOC_STET_MODE` (unset: [`Compat::product`], the captain's set; `as_built`: Python exactly; `fixed`: every repair) and `DOC_STET_COMPAT` (the individual flags on top of it).
+    /// `DOC_STET_MODE` (unset: [`Compat::product`], the captain's set; `fixed`: every repair; `as_built`, Python exactly, only in a `python-parity` build) and `DOC_STET_COMPAT` (the
+    /// individual flags on top of it; a `-flag` only in a `python-parity` build).
     pub fn from_env() -> Result<Compat, CompatError> {
         Compat::from_values(std::env::var("DOC_STET_MODE").ok().as_deref(), std::env::var("DOC_STET_COMPAT").ok().as_deref())
     }
@@ -178,6 +199,7 @@ impl Compat {
     pub fn from_values(mode: Option<&str>, flags: Option<&str>) -> Result<Compat, CompatError> {
         let base = match mode.map(str::trim).filter(|m| !m.is_empty()) {
             None => Compat::product(),
+            #[cfg(feature = "python-parity")]
             Some(m) if m.eq_ignore_ascii_case("as_built") => Compat::as_built(),
             Some(m) if m.eq_ignore_ascii_case("fixed") => Compat::fixed(),
             Some(other) => return Err(CompatError::UnknownMode(other.to_string())),
@@ -205,9 +227,9 @@ impl Compat {
         FLAG_NAMES.iter().zip(self.flags()).filter(|(_, on)| *on).map(|(n, _)| *n).collect()
     }
 
-    /// How this set differs from `as_built()`: `+name` for a flag on that the preset has off. Empty for the default.
+    /// How this set differs from Python's (`baseline`): `+name` for a flag on that the preset has off. Empty for Python's own.
     pub fn differences_from_as_built(&self) -> Vec<String> {
-        let base = Compat::as_built().flags();
+        let base = Compat::baseline().flags();
         FLAG_NAMES.iter().zip(self.flags()).zip(base).filter(|((_, now), b)| now != b).map(|((n, now), _)| format!("{}{n}", if now { '+' } else { '-' })).collect()
     }
 }

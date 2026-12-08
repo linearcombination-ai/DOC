@@ -2,7 +2,7 @@
   "openapi": "3.1.0",
   "info": {
     "title": "DOC shell (Rust, P4)",
-    "description": "Endpoints 1 to 7 of the DOC stack report, behaviour-compatible with DOC's FastAPI in `as_built` mode.",
+    "description": "Endpoints 1 to 7 of the DOC stack report, DOC's list endpoints with the platform's corrections (`fixed`): input is validated, a failure is a typed error, and what was skipped or substituted comes back as findings.",
     "license": {
       "name": ""
     },
@@ -25,22 +25,6 @@
             "schema": {
               "type": "string"
             }
-          },
-          {
-            "name": "X-Doc-Mode",
-            "in": "header",
-            "description": "fixed or as_built; absent: the deployment mode (DOC_SHELL_MODE, default fixed)",
-            "required": false,
-            "schema": {
-              "oneOf": [
-                {
-                  "$ref": "#/components/schemas/Mode"
-                },
-                {
-                  "type": "null"
-                }
-              ]
-            }
           }
         ],
         "responses": {
@@ -58,7 +42,7 @@
             }
           },
           "422": {
-            "description": "invalid path parameter (fixed mode)",
+            "description": "invalid path parameter",
             "content": {
               "application/json": {
                 "schema": {
@@ -68,7 +52,7 @@
             }
           },
           "503": {
-            "description": "data API unavailable (fixed mode)",
+            "description": "data API unavailable",
             "content": {
               "application/json": {
                 "schema": {
@@ -96,22 +80,6 @@
             "schema": {
               "type": "string"
             }
-          },
-          {
-            "name": "X-Doc-Mode",
-            "in": "header",
-            "description": "fixed or as_built; absent: the deployment mode (DOC_SHELL_MODE, default fixed)",
-            "required": false,
-            "schema": {
-              "oneOf": [
-                {
-                  "$ref": "#/components/schemas/Mode"
-                },
-                {
-                  "type": "null"
-                }
-              ]
-            }
           }
         ],
         "responses": {
@@ -129,7 +97,7 @@
             }
           },
           "422": {
-            "description": "invalid path parameter (fixed mode)",
+            "description": "invalid path parameter",
             "content": {
               "application/json": {
                 "schema": {
@@ -139,7 +107,7 @@
             }
           },
           "503": {
-            "description": "data API unavailable (fixed mode)",
+            "description": "data API unavailable",
             "content": {
               "application/json": {
                 "schema": {
@@ -317,22 +285,6 @@
             "schema": {
               "type": "string"
             }
-          },
-          {
-            "name": "X-Doc-Mode",
-            "in": "header",
-            "description": "fixed or as_built; absent: the deployment mode (DOC_SHELL_MODE, default fixed)",
-            "required": false,
-            "schema": {
-              "oneOf": [
-                {
-                  "$ref": "#/components/schemas/Mode"
-                },
-                {
-                  "type": "null"
-                }
-              ]
-            }
           }
         ],
         "responses": {
@@ -347,7 +299,7 @@
             }
           },
           "503": {
-            "description": "data API unavailable (fixed mode)",
+            "description": "data API unavailable",
             "content": {
               "application/json": {
                 "schema": {
@@ -375,22 +327,6 @@
             "schema": {
               "type": "string"
             }
-          },
-          {
-            "name": "X-Doc-Mode",
-            "in": "header",
-            "description": "fixed or as_built; absent: the deployment mode (DOC_SHELL_MODE, default fixed)",
-            "required": false,
-            "schema": {
-              "oneOf": [
-                {
-                  "$ref": "#/components/schemas/Mode"
-                },
-                {
-                  "type": "null"
-                }
-              ]
-            }
           }
         ],
         "responses": {
@@ -405,7 +341,7 @@
             }
           },
           "503": {
-            "description": "data API unavailable (fixed mode)",
+            "description": "data API unavailable",
             "content": {
               "application/json": {
                 "schema": {
@@ -442,22 +378,6 @@
             "schema": {
               "type": "string"
             }
-          },
-          {
-            "name": "X-Doc-Mode",
-            "in": "header",
-            "description": "fixed or as_built; absent: the deployment mode (DOC_SHELL_MODE, default fixed)",
-            "required": false,
-            "schema": {
-              "oneOf": [
-                {
-                  "$ref": "#/components/schemas/Mode"
-                },
-                {
-                  "type": "null"
-                }
-              ]
-            }
           }
         ],
         "responses": {
@@ -472,7 +392,7 @@
             }
           },
           "503": {
-            "description": "data API unavailable (fixed mode)",
+            "description": "data API unavailable",
             "content": {
               "application/json": {
                 "schema": {
@@ -509,22 +429,6 @@
             "schema": {
               "type": "string"
             }
-          },
-          {
-            "name": "X-Doc-Mode",
-            "in": "header",
-            "description": "fixed or as_built; absent: the deployment mode (DOC_SHELL_MODE, default fixed)",
-            "required": false,
-            "schema": {
-              "oneOf": [
-                {
-                  "$ref": "#/components/schemas/Mode"
-                },
-                {
-                  "type": "null"
-                }
-              ]
-            }
           }
         ],
         "responses": {
@@ -539,7 +443,7 @@
             }
           },
           "503": {
-            "description": "data API unavailable (fixed mode)",
+            "description": "data API unavailable",
             "content": {
               "application/json": {
                 "schema": {
@@ -576,24 +480,6 @@
         ],
         "summary": "All languages: `[code, \"national (english)\", is_gateway]`, sorted by display name.",
         "operationId": "language_codes_and_names",
-        "parameters": [
-          {
-            "name": "X-Doc-Mode",
-            "in": "header",
-            "description": "fixed or as_built; absent: the deployment mode (DOC_SHELL_MODE, default fixed)",
-            "required": false,
-            "schema": {
-              "oneOf": [
-                {
-                  "$ref": "#/components/schemas/Mode"
-                },
-                {
-                  "type": "null"
-                }
-              ]
-            }
-          }
-        ],
         "responses": {
           "200": {
             "description": "languages",
@@ -608,18 +494,8 @@
               }
             }
           },
-          "422": {
-            "description": "invalid header value",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/ValidationBody"
-                }
-              }
-            }
-          },
           "503": {
-            "description": "data API unavailable (fixed mode)",
+            "description": "data API unavailable",
             "content": {
               "application/json": {
                 "schema": {
@@ -674,22 +550,6 @@
             "schema": {
               "type": "string"
             }
-          },
-          {
-            "name": "X-Doc-Mode",
-            "in": "header",
-            "description": "fixed or as_built; absent: the deployment mode (DOC_SHELL_MODE, default fixed)",
-            "required": false,
-            "schema": {
-              "oneOf": [
-                {
-                  "$ref": "#/components/schemas/Mode"
-                },
-                {
-                  "type": "null"
-                }
-              ]
-            }
           }
         ],
         "responses": {
@@ -707,7 +567,7 @@
             }
           },
           "422": {
-            "description": "invalid path parameter (fixed mode)",
+            "description": "invalid path parameter",
             "content": {
               "application/json": {
                 "schema": {
@@ -717,7 +577,7 @@
             }
           },
           "503": {
-            "description": "data API unavailable (fixed mode)",
+            "description": "data API unavailable",
             "content": {
               "application/json": {
                 "schema": {
@@ -754,22 +614,6 @@
             "schema": {
               "type": "string"
             }
-          },
-          {
-            "name": "X-Doc-Mode",
-            "in": "header",
-            "description": "fixed or as_built; absent: the deployment mode (DOC_SHELL_MODE, default fixed)",
-            "required": false,
-            "schema": {
-              "oneOf": [
-                {
-                  "$ref": "#/components/schemas/Mode"
-                },
-                {
-                  "type": "null"
-                }
-              ]
-            }
           }
         ],
         "responses": {
@@ -787,7 +631,7 @@
             }
           },
           "422": {
-            "description": "invalid path parameter (fixed mode)",
+            "description": "invalid path parameter",
             "content": {
               "application/json": {
                 "schema": {
@@ -797,7 +641,7 @@
             }
           },
           "503": {
-            "description": "data API unavailable (fixed mode)",
+            "description": "data API unavailable",
             "content": {
               "application/json": {
                 "schema": {
@@ -1256,9 +1100,8 @@
       },
       "Mode": {
         "type": "string",
-        "description": "`as_built` reproduces DOC's FastAPI responses including its defects; `fixed` repairs the\ndefects the earlier reports found. Both stay until the content team rules.",
+        "description": "The platform's behaviour: `fixed` repairs the defects the earlier reports found, reports what it skipped or substituted as findings, and is the only mode of a product build.",
         "enum": [
-          "as_built",
           "fixed"
         ]
       },
