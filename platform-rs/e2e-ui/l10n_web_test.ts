@@ -9,6 +9,7 @@
 // It is not one of DOC's own test files (frontend/tests/e2e): they run against DOC's own stack too, which has no such route. CI mounts this directory into the tests image.
 import { expect, test } from '@playwright/test'
 import type { Page } from '@playwright/test'
+import { INFO_ONLY, SOURCE_FINDINGS } from './source_findings_fixture'
 
 const UI = process.env.UI_BASE ?? 'http://localhost:8001'
 const API = process.env.API_BASE ?? 'http://localhost:5005'
@@ -1168,6 +1169,8 @@ test.describe('the findings note on the result page', () => {
     doc_findings_group_source: '关于源资源',
     doc_findings_technical: '技术细节',
     doc_findings_severity_warning: '警告',
+    doc_findings_source_origin: '这来自源资源，而不是来自 DOC。DOC 按资源原样打印了文本。',
+    doc_finding_src_glued_title: '源文本中的节号与第一个词连在一起',
     doc_finding_no_verse_text_title: '此语言没有圣经文本',
     doc_finding_repo_unavailable_title: '源资源库不可用'
   }
@@ -1187,7 +1190,7 @@ test.describe('the findings note on the result page', () => {
   }
 
   /** Through the wizard to the review page with everything stubbed, generate, and wait until the page says it is complete. `findings` answers the findings file. */
-  async function generate(page: Page, findings: Parameters<Page['route']>[1], chinese = false) {
+  async function generate(page: Page, findings: Parameters<Page['route']>[1], chinese = false, docType: 'docx' | 'pdf' = 'docx') {
     await page.route('**/l10n/web/languages', (route) =>
       route.fulfill({ json: { approval: 'draft', languages: [{ code: 'en', name: 'English', english_name: 'English' }, { code: 'zh', name: '简体中文', english_name: 'Chinese (Simplified)' }] } })
     )
@@ -1208,6 +1211,11 @@ test.describe('the findings note on the result page', () => {
     await page.locator('button.next-button:visible').click()
     await page.waitForURL('**/settings', { timeout: 90_000 })
     if (chinese) await pick(page, 'chinese', /简体中文/)
+    if (docType === 'pdf') {
+      // a stack that has the PDF choice turned off (PUBLIC_TURN_OFF_PDF) has no PDF radio: there is nothing to test there
+      test.skip((await page.locator('input[name=docType][value=pdf]').count()) === 0, 'the PDF choice is turned off on this stack')
+      await page.locator('input[name=docType][value=pdf]').check()
+    }
     await page.getByRole('button', { name: 'Generate File' }).click()
     await expect(page.getByText('Complete!')).toBeVisible({ timeout: 60_000 }) // the page polls every five seconds
   }
@@ -1289,6 +1297,81 @@ test.describe('the findings note on the result page', () => {
     await technical.locator('summary').click()
     await expect(technical.locator('p')).toHaveAttribute('lang', 'en')
     await expect(technical.locator('p')).toContainText('No Bible text is available for gu in the source catalog')
+  })
+
+  test('a document with only info findings has no note: the details are behind a quiet link, and open the same way', async ({ page }) => {
+    test.setTimeout(240_000)
+    const seen = errors(page)
+    await generate(page, (route) => route.fulfill({ json: INFO_ONLY }))
+    await expect(note(page)).toHaveAttribute('data-note', 'false')
+    await expect(note(page).locator('summary').first()).toHaveText('Details about this document')
+    await expect(page.getByText('notes about this document')).toHaveCount(0)
+    await expect(page.getByText('note about this document')).toHaveCount(0)
+    await note(page).locator('summary').first().click()
+    await expect(note(page).locator('li')).toHaveCount(2)
+    await expect(note(page).locator('li').first()).toContainText('Note') // the severity word of an info finding
+    await expect(note(page).locator('li[data-code=cross_chapter_middle_included]')).toContainText('The chapters between the two ends are shown in full')
+    expect(seen).toEqual([])
+  })
+
+  test('source findings: the note shows for the warnings, source problems are never a red Problem, the places are compact, and the neutral sentences say it is the source\'s, not DOC\'s', async ({ page }) => {
+    test.setTimeout(240_000)
+    const seen = errors(page)
+    await generate(page, (route) => route.fulfill({ json: SOURCE_FINDINGS }))
+    await expect(note(page).locator('summary').first()).toHaveText('3 notes about this document')
+    // the checker called one of them an error (`source_severity`); the page shows the capped severity: a warning, not red
+    await expect(note(page)).toHaveAttribute('data-worst', 'warning')
+    await expect(note(page)).toHaveAttribute('data-note', 'true')
+    await note(page).locator('summary').first().click()
+    // no finding is about the requester's document: the one group there is, the source group, is visible and open, not behind a switch
+    await expect(note(page).locator('section[data-group=document]')).toHaveCount(0)
+    const source = note(page).locator('details[data-group=source]')
+    await expect(source).toHaveAttribute('open', '')
+    await expect(source.locator(':scope > summary')).toHaveText('About the source resources (3)')
+    await expect(source.locator('li')).toHaveCount(3)
+    for (const li of await source.locator('li').all()) {
+      await expect(li).toHaveAttribute('data-severity', 'warning')
+      await expect(li).not.toContainText('Problem')
+    }
+    // the located items: book, places (up to three), and how many in the book
+    const glued = source.locator('li[data-code=verse-number-glued]')
+    await expect(glued).toContainText('A verse number is joined to the first word in the source')
+    await expect(glued.getByTestId('finding-places')).toContainText('JUD 1:5 · 1:9 · 2:3-4')
+    await expect(glued.getByTestId('finding-places')).toContainText('In this book: 12')
+    await expect(source.locator('li[data-code=unclosed-note]').getByTestId('finding-places')).toHaveText('JUD 1:7')
+    await expect(source.locator('li[data-code=unclosed-note]').getByTestId('finding-places')).not.toContainText('In this book')
+    await expect(source.locator('li[data-code=chapter-gap]').getByTestId('finding-places')).toHaveText('JUD 3')
+    // neutral wording, no tool named, and the pointer (the deployment setting's default is `neutral`)
+    await expect(page.getByTestId('doc-findings-source-origin')).toHaveText('This comes from the source resource, not from DOC. DOC printed the text as the resource has it.')
+    await expect(page.getByTestId('doc-findings-source-fix-hint')).toContainText('Source text problems like this are normally corrected in the source resource itself, by the team that maintains it.')
+    await expect(note(page)).not.toContainText(/kitchen|onion|sefer/i)
+    // the technical detail stays English and left to right, with the code and the place
+    const technical = source.locator('li[data-code=unclosed-note] details')
+    await technical.locator('summary').click()
+    await expect(technical.locator('p')).toHaveAttribute('lang', 'en')
+    await expect(technical.locator('p')).toHaveAttribute('dir', 'ltr')
+    await expect(technical.locator('p')).toContainText('unclosed-note · JUD 1:7 · a footnote is opened and never closed')
+    expect(seen).toEqual([])
+  })
+
+  test('source findings in Chinese: the title and the sentence come in the page language, the places and the technical detail stay Latin and English', async ({ page }) => {
+    test.setTimeout(240_000)
+    await generate(page, (route) => route.fulfill({ json: SOURCE_FINDINGS }), true)
+    await note(page).locator('summary').first().click()
+    const glued = note(page).locator('li[data-code=verse-number-glued]')
+    await expect(glued).toContainText('源文本中的节号与第一个词连在一起')
+    await expect(glued).toContainText('警告')
+    await expect(page.getByTestId('doc-findings-source-origin')).toContainText('这来自源资源')
+    await expect(glued.getByTestId('finding-places').locator('bdi')).toHaveAttribute('dir', 'ltr')
+    await expect(glued.getByTestId('finding-places')).toContainText('JUD 1:5 · 1:9 · 2:3-4')
+  })
+
+  test('with PDF chosen the note sits under the PDF link and the HTML view is offered on the same result: one note, never two', async ({ page }) => {
+    test.setTimeout(240_000)
+    await generate(page, (route) => route.fulfill({ json: SOURCE_FINDINGS }), false, 'pdf')
+    await expect(note(page)).toHaveCount(1)
+    await expect(note(page).locator('xpath=preceding-sibling::a[1]')).toContainText('Download')
+    await expect(page.getByText('View HTML Online')).toBeVisible()
   })
 
   test('a document with no findings shows nothing at all', async ({ page }) => {

@@ -59,6 +59,30 @@
     "en": "a5860580",
     "state": "draft"
   },
+  "doc_finding_chapter_not_found_explain": {
+    "en": "c594e977",
+    "state": "draft"
+  },
+  "doc_finding_chapter_not_found_title": {
+    "en": "fb4b2743",
+    "state": "draft"
+  },
+  "doc_finding_chapters_between_explain": {
+    "en": "8f46acc4",
+    "state": "draft"
+  },
+  "doc_finding_chapters_between_skipped_explain": {
+    "en": "e278f271",
+    "state": "draft"
+  },
+  "doc_finding_chapters_between_skipped_title": {
+    "en": "2caf0a5d",
+    "state": "draft"
+  },
+  "doc_finding_chapters_between_title": {
+    "en": "59c2ac2c",
+    "state": "draft"
+  },
   "doc_finding_email_doubt_explain": {
     "en": "45da7a5f",
     "state": "draft"
@@ -187,6 +211,14 @@
     "en": "ec7c7518",
     "state": "draft"
   },
+  "doc_finding_range_verses_explain": {
+    "en": "32a688fb",
+    "state": "draft"
+  },
+  "doc_finding_range_verses_title": {
+    "en": "da1ba399",
+    "state": "draft"
+  },
   "doc_finding_repo_stale_explain": {
     "en": "ee218083",
     "state": "draft"
@@ -235,6 +267,86 @@
     "en": "1e9c32db",
     "state": "draft"
   },
+  "doc_finding_src_bare_explain": {
+    "en": "d9ea4009",
+    "state": "draft"
+  },
+  "doc_finding_src_bare_title": {
+    "en": "9d0fba71",
+    "state": "draft"
+  },
+  "doc_finding_src_chapters_explain": {
+    "en": "a7aebc54",
+    "state": "draft"
+  },
+  "doc_finding_src_chapters_title": {
+    "en": "55f7609a",
+    "state": "draft"
+  },
+  "doc_finding_src_glued_explain": {
+    "en": "24173a65",
+    "state": "draft"
+  },
+  "doc_finding_src_glued_title": {
+    "en": "2d455247",
+    "state": "draft"
+  },
+  "doc_finding_src_html_explain": {
+    "en": "460bba61",
+    "state": "draft"
+  },
+  "doc_finding_src_html_title": {
+    "en": "77eb6636",
+    "state": "draft"
+  },
+  "doc_finding_src_marker_explain": {
+    "en": "2ab25fc0",
+    "state": "draft"
+  },
+  "doc_finding_src_marker_title": {
+    "en": "45cb0214",
+    "state": "draft"
+  },
+  "doc_finding_src_merge_explain": {
+    "en": "0449ff96",
+    "state": "draft"
+  },
+  "doc_finding_src_merge_title": {
+    "en": "c5b2630c",
+    "state": "draft"
+  },
+  "doc_finding_src_no_verses_explain": {
+    "en": "b0c9048e",
+    "state": "draft"
+  },
+  "doc_finding_src_no_verses_title": {
+    "en": "f6cb5e0a",
+    "state": "draft"
+  },
+  "doc_finding_src_note_explain": {
+    "en": "8f64a33b",
+    "state": "draft"
+  },
+  "doc_finding_src_note_title": {
+    "en": "c10a1872",
+    "state": "draft"
+  },
+  "doc_finding_src_number_explain": {
+    "en": "b8ee8a98",
+    "state": "draft"
+  },
+  "doc_finding_src_number_title": {
+    "en": "7178bcc6",
+    "state": "draft"
+  },
+  "doc_finding_src_verses_explain": {
+    "en": "163afa5f",
+    "state": "draft"
+  },
+  "doc_finding_src_verses_title": {
+    "en": "a4229dba",
+    "state": "draft"
+  },
   "doc_finding_tw_all_words_explain": {
     "en": "d7945f17",
     "state": "draft"
@@ -267,6 +379,14 @@
     "en": "113d82de",
     "state": "draft"
   },
+  "doc_finding_verse_ref_explain": {
+    "en": "43d14efb",
+    "state": "draft"
+  },
+  "doc_finding_verse_ref_title": {
+    "en": "5a4981ef",
+    "state": "draft"
+  },
   "doc_finding_verses_not_found_explain": {
     "en": "7235afef",
     "state": "draft"
@@ -275,12 +395,20 @@
     "en": "e4351084",
     "state": "draft"
   },
+  "doc_findings_details_link": {
+    "en": "d6469b58",
+    "state": "draft"
+  },
   "doc_findings_group_document": {
     "en": "d8f83953",
     "state": "draft"
   },
   "doc_findings_group_source": {
     "en": "d45dd85f",
+    "state": "draft"
+  },
+  "doc_findings_in_book": {
+    "en": "f9c2b33f",
     "state": "draft"
   },
   "doc_findings_note": {
@@ -299,8 +427,16 @@
     "en": "e981ddae",
     "state": "draft"
   },
+  "doc_findings_source_fix_hint": {
+    "en": "ded3e45a",
+    "state": "draft"
+  },
   "doc_findings_source_hint": {
     "en": "1a701663",
+    "state": "draft"
+  },
+  "doc_findings_source_origin": {
+    "en": "252dad5d",
     "state": "draft"
   },
   "doc_findings_technical": {

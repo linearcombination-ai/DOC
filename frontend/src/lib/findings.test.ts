@@ -6,11 +6,17 @@ import {
   FINDING_MESSAGES,
   OTHER_MESSAGE,
   bySeverity,
+  displayedSeverity,
   fetchFindings,
+  fixHintSetting,
   groupFindings,
   groupOf,
+  hasNote,
+  isSourceText,
   messageIds,
   parseFindings,
+  placeText,
+  placesLine,
   subjectOf,
   worstSeverity,
   type DocFinding
@@ -327,5 +333,196 @@ describe('the plain-language messages of the codes', () => {
     for (const [code, m] of Object.entries(FINDING_MESSAGES)) {
       for (const id of [m.title, m.explain]) expect(english[id], `${code} ${id}`).not.toMatch(/\{/)
     }
+  })
+})
+
+/** The records of the source text checker as the backend writes them (`doc-usfm/src/source_findings.rs`): the capped `severity`, kitchen's `source_severity`, `origin`, `count`, up to three `samples`. */
+const SOURCE_FILE = [
+  {
+    code: 'verse-number-glued',
+    producer: 'doc/usfm',
+    severity: 'warning',
+    source_severity: 'warning',
+    origin: 'source',
+    lang: 'ceb',
+    resource: 'ulb',
+    repo: 'https://git.door43.org/x/ceb_ulb',
+    book: 'jud',
+    chapter: 1,
+    line: 12,
+    count: 12,
+    chapters: [1],
+    samples: [
+      { chapter: 1, verse: 5, line: 12, message: 'm', text: '\\v 5Vaho' },
+      { chapter: 1, verse: 9, line: 20, message: 'm', text: '\\v 9Ug' },
+      { chapter: 2, verse: 3, verse_last: 4, line: 30, message: 'm', text: '\\v 3-4Ug' }
+    ],
+    message: 'verse-number-glued · JUD 1:5 · glued · 12 in this book',
+    detail: 'verse-number-glued · JUD 1:5 · glued · 12 in this book',
+    tool: { name: 'doc-usfm', version: '0.1.0' }
+  },
+  {
+    code: 'unclosed-note',
+    producer: 'kitchen/onion',
+    severity: 'warning',
+    source_severity: 'error',
+    origin: 'source',
+    lang: 'ceb',
+    resource: 'ulb',
+    book: 'jud',
+    chapter: 3,
+    verse: 7,
+    count: 1,
+    chapters: [3],
+    samples: [{ chapter: 3, verse: 7, line: 4, message: 'm', text: '\\f + text' }],
+    message: 'unclosed-note · JUD 3:7',
+    tool: { name: 'scripture-kitchen', version: 'v0.1.24' }
+  }
+]
+
+describe('the source text findings (origin: source)', () => {
+  const list = parseFindings(SOURCE_FILE)
+
+  it('reads the places, the count and the origin', () => {
+    expect(list[0]).toMatchObject({ origin: 'source', count: 12, book: 'jud' })
+    expect(list[0].samples).toEqual([
+      { chapter: 1, verse: 5, verseLast: undefined },
+      { chapter: 1, verse: 9, verseLast: undefined },
+      { chapter: 2, verse: 3, verseLast: 4 }
+    ])
+    expect(isSourceText(list[0])).toBe(true)
+    expect(isSourceText(parseFindings(FILE)[0])).toBe(false)
+  })
+
+  it("shows the capped severity, never the checker's own: an error of the source checker is a warning, not a red Problem", () => {
+    expect(list[1].severity).toBe('warning') // `severity` is capped by the backend, `source_severity` is the checker's error
+    // a record that arrives uncapped is capped here too
+    const [raw] = parseFindings([{ code: 'unclosed-note', origin: 'source', severity: 'error' }])
+    expect(raw.severity).toBe('warning')
+    expect(displayedSeverity('error', 'source')).toBe('warning')
+    expect(displayedSeverity('info', 'source')).toBe('info')
+    // an error that is not about the source text (a repository that timed out) stays a problem
+    expect(displayedSeverity('error', undefined)).toBe('error')
+    expect(parseFindings(FILE)[3].severity).toBe('error')
+  })
+
+  it('puts a record with origin source in the source group, even for a code the table does not know', () => {
+    const [f] = parseFindings([
+      { code: 'a-new-checker-code', origin: 'source', severity: 'warning' }
+    ])
+    expect(groupOf(f)).toBe('source')
+    expect(messageIds(f).known).toBe(false)
+    expect(groupFindings(list).source).toHaveLength(2)
+    expect(groupFindings(list).document).toHaveLength(0)
+  })
+
+  it('has a message and the source group for each of the 15 codes, and DOC-condition codes for the five of the Passages and STET pages', () => {
+    const source = [
+      'unknown-marker',
+      'designator-malformed',
+      'verse-without-designator',
+      'chapter-without-designator',
+      'chapter-duplicate',
+      'chapter-out-of-order',
+      'chapter-gap',
+      'verse-duplicate',
+      'verse-out-of-order',
+      'unclosed-note',
+      'verse-number-glued',
+      'verse-number-bare',
+      'chapter-without-verse-markers',
+      'html-in-text',
+      'merge-conflict-marker'
+    ]
+    for (const code of source) expect(FINDING_MESSAGES[code]?.group, code).toBe('source')
+    const docConditions = [
+      'cross_chapter_middle_included',
+      'cross_chapter_middle_skipped',
+      'chapter_not_found',
+      'range_verses_not_found',
+      'verse_reference_not_understood'
+    ]
+    for (const code of docConditions) expect(FINDING_MESSAGES[code]?.group, code).toBe('document')
+  })
+
+  it('writes the located items compactly: book, places, up to three', () => {
+    expect(placesLine(list[0])).toBe('JUD 1:5 · 1:9 · 2:3-4')
+    expect(placesLine(list[1])).toBe('JUD 3:7')
+    expect(placeText({ chapter: 4 })).toBe('4')
+    expect(placeText({ chapter: 4, verse: 2, verseLast: 2 })).toBe('4:2')
+    expect(placesLine(parseFindings(FILE)[1])).toBe('') // no places in a record of the pipeline
+    // more than three samples: three are kept
+    const [many] = parseFindings([
+      {
+        code: 'verse-duplicate',
+        origin: 'source',
+        severity: 'warning',
+        samples: [1, 2, 3, 4, 5].map((v) => ({ chapter: 1, verse: v }))
+      }
+    ])
+    expect(many.samples).toHaveLength(3)
+  })
+
+  it("names a record's own chapter and verse when it has no samples, and ignores samples without a chapter", () => {
+    const [a] = parseFindings([
+      {
+        code: 'unclosed-note',
+        origin: 'source',
+        severity: 'warning',
+        book: 'mrk',
+        chapter: 15,
+        verse: 3
+      }
+    ])
+    expect(placesLine(a)).toBe('MRK 15:3')
+    const [b] = parseFindings([
+      {
+        code: 'unclosed-note',
+        origin: 'source',
+        severity: 'warning',
+        samples: [{ verse: 3 }, 'x', null]
+      }
+    ])
+    expect(placesLine(b)).toBe('')
+  })
+
+  it('leaves book and chapter to the places line: the subject line keeps language, resource and repository', () => {
+    expect(subjectOf(list[0])).toEqual(['ceb', 'ulb', 'https://git.door43.org/x/ceb_ulb'])
+  })
+})
+
+describe('the note: only for a warning or a problem', () => {
+  it('is shown for a warning or a problem and not for an info-only document', () => {
+    const list = parseFindings(FILE)
+    expect(hasNote(list)).toBe(true)
+    expect(hasNote(list.filter((f) => f.severity === 'warning'))).toBe(true)
+    expect(hasNote(list.filter((f) => f.severity === 'error'))).toBe(true)
+    expect(hasNote(list.filter((f) => f.severity === 'info'))).toBe(false)
+    expect(hasNote([])).toBe(false)
+    expect(hasNote(parseFindings(SOURCE_FILE))).toBe(true) // a source problem is a warning
+  })
+})
+
+describe('the pointer sentence setting (DOC_SOURCE_FIX_HINT)', () => {
+  it('is neutral unless the deployment says none', () => {
+    expect(fixHintSetting(undefined)).toBe('neutral')
+    expect(fixHintSetting('')).toBe('neutral')
+    expect(fixHintSetting('neutral')).toBe('neutral')
+    expect(fixHintSetting('NONE')).toBe('none')
+    expect(fixHintSetting(' none ')).toBe('none')
+    expect(fixHintSetting('something else')).toBe('neutral')
+  })
+
+  it('the neutral wording names no tool', () => {
+    for (const id of ['doc_findings_source_origin', 'doc_findings_source_fix_hint'])
+      expect(english[id], id).not.toMatch(
+        /kitchen|onion|sefer|usfm|scripture-kitchen|doc-usfm|github|git\b/i
+      )
+    expect(english['doc_findings_source_origin']).toBe(
+      'This comes from the source resource, not from DOC. DOC printed the text as the resource has it.'
+    )
+    expect(english['doc_findings_source_fix_hint']).toBe(
+      'Source text problems like this are normally corrected in the source resource itself, by the team that maintains it. The details below say where to look.'
+    )
   })
 })

@@ -200,6 +200,9 @@ services:
       # this stack's API has the web catalog route (/l10n/web/*), so the page asks it for its languages and shows the picker when there are two or more (docs/L10N.md,
       # Stage 4b). The same image on DOC's own stack gets no such variable: no request, English, no picker.
       PUBLIC_L10N_WEB: "true"
+      # the pointer sentence under a source text problem in the findings panel: `neutral` (default) or `none` (docs/L10N.md, "Source text problems in the panel"); the deployment's
+      # DOC_SOURCE_FIX_HINT reaches the page as this public variable, read at run time like the others
+      PUBLIC_SOURCE_FIX_HINT: ${DOC_SOURCE_FIX_HINT:-neutral}
     # no published port: the gateway's UI edge (:8001) is the address of the web pages
     depends_on:
       gateway:

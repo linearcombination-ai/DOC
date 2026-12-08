@@ -568,7 +568,8 @@ fn findings_table() -> BTreeMap<String, (String, String, String)> {
     let mut table = BTreeMap::new();
     let mut rest = flat.as_str();
     while let Some(at) = [rest.find(": M( '"), rest.find(": M('")].into_iter().flatten().min() {
-        let code: String = rest[..at].chars().rev().take_while(|c| c.is_ascii_lowercase() || c.is_ascii_digit() || *c == '_').collect::<Vec<_>>().into_iter().rev().collect();
+        // a code with a hyphen (the source text checker's) is a quoted key: `'verse-duplicate': M(`
+        let code: String = rest[..at].trim_end_matches('\'').chars().rev().take_while(|c| c.is_ascii_lowercase() || c.is_ascii_digit() || *c == '_' || *c == '-').collect::<Vec<_>>().into_iter().rev().collect();
         let after = &rest[at + 3..];
         let end = after.find(')').expect("a closed M(...)");
         let args: Vec<&str> = after[..end].split('\'').enumerate().filter(|(i, _)| i % 2 == 1).map(|(_, a)| a).collect();
@@ -605,6 +606,29 @@ fn every_finding_code_of_the_platform_has_a_group_and_a_message_in_the_page_tabl
         assert!(fs::read_to_string(root().join("crates/doc-jobs/src/pipeline.rs")).unwrap().contains(&format!("\"{code}\"")), "{code} is still written by the pipeline");
         codes.insert(code.to_string());
     }
+    // the source text findings (`origin: source`): the shipped codes of the checker (`SHIPPED` in doc-usfm) and DOC's own detectors; and the conditions of the Passages and STET
+    // handlers that the page's table also knows (their codes are written in the handlers' crates)
+    let usfm = fs::read_to_string(root().join("crates/doc-usfm/src/source_findings.rs")).unwrap();
+    let shipped = &usfm[usfm.find("pub const SHIPPED").unwrap()..];
+    let shipped = &shipped[..shipped.find("];").unwrap()];
+    let shipped: Vec<String> = shipped.split('"').enumerate().filter(|(i, _)| i % 2 == 1).map(|(_, c)| c.to_string()).collect();
+    assert_eq!(shipped.len(), 10, "the checker's shipped codes: {shipped:?}");
+    codes.extend(shipped);
+    let detect = fs::read_to_string(root().join("crates/doc-usfm/src/source_detect.rs")).unwrap();
+    for code in ["verse-number-glued", "verse-number-bare", "chapter-without-verse-markers", "html-in-text", "merge-conflict-marker"] {
+        assert!(detect.contains(&format!("\"{code}\"")), "{code} is still written by DOC's detectors");
+        codes.insert(code.to_string());
+    }
+    for (file, handler_codes) in [
+        ("crates/doc-passages/src/build.rs", ["cross_chapter_middle_included", "cross_chapter_middle_skipped", "chapter_not_found"].as_slice()),
+        ("crates/doc-stet/src/build.rs", ["range_verses_not_found", "verse_reference_not_understood"].as_slice()),
+    ] {
+        let src = fs::read_to_string(root().join(file)).unwrap();
+        for code in handler_codes {
+            assert!(src.contains(&format!("\"{code}\"")), "{file} still writes {code}");
+            codes.insert((*code).to_string());
+        }
+    }
     assert!(codes.len() >= 40, "the inventory found the codes: {}", codes.len());
 
     let table = findings_table();
@@ -635,7 +659,7 @@ fn every_finding_code_of_the_platform_has_a_group_and_a_message_in_the_page_tabl
 fn the_findings_messages_are_in_english_and_in_every_drafted_language() {
     let en = english();
     let ids: Vec<&String> = en.keys().filter(|i| i.starts_with("doc_finding_") || i.starts_with("doc_findings_")).collect();
-    assert_eq!(ids.len(), 68, "the findings messages: 8 for the note and 30 codes' worth of title and explanation: {ids:?}");
+    assert_eq!(ids.len(), 102, "the findings messages: 12 for the note and 45 codes' worth (pairs) of title and explanation: {ids:?}");
     // the table names a title and an explanation that exist, and every `doc_finding_*_title` has its `_explain`
     for id in &ids {
         if let Some(stem) = id.strip_suffix("_title").filter(|_| id.starts_with("doc_finding_")) {

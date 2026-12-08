@@ -20,8 +20,22 @@ export interface DocFinding {
   chapter?: number
   resource?: string
   repo?: string
+  verse?: number
+  verseLast?: number
+  /** `source` when the record is about the text of a source resource (a defect in what the team that maintains the resource wrote), not about DOC or the request. */
+  origin?: string
+  /** How many times the defect occurs in this book (source records), and up to three places where. */
+  count?: number
+  samples: Place[]
   /** The backend's own English text for this finding: book, chapter, verse, counts and samples; shown as written, in the technical detail. */
   text: string
+}
+
+/** One place in a book: a chapter, with a verse (or a verse range) when the record has one. */
+export interface Place {
+  chapter: number
+  verse?: number
+  verseLast?: number
 }
 
 /** What the page shows for one finding: its group and the catalog messages of its title and its one-line explanation. */
@@ -103,6 +117,36 @@ type FindingId =
   | 'doc_finding_chapter_beyond_explain'
   | 'doc_finding_source_defects_title'
   | 'doc_finding_source_defects_explain'
+  | 'doc_finding_src_marker_title'
+  | 'doc_finding_src_marker_explain'
+  | 'doc_finding_src_number_title'
+  | 'doc_finding_src_number_explain'
+  | 'doc_finding_src_chapters_title'
+  | 'doc_finding_src_chapters_explain'
+  | 'doc_finding_src_verses_title'
+  | 'doc_finding_src_verses_explain'
+  | 'doc_finding_src_note_title'
+  | 'doc_finding_src_note_explain'
+  | 'doc_finding_src_glued_title'
+  | 'doc_finding_src_glued_explain'
+  | 'doc_finding_src_bare_title'
+  | 'doc_finding_src_bare_explain'
+  | 'doc_finding_src_no_verses_title'
+  | 'doc_finding_src_no_verses_explain'
+  | 'doc_finding_src_html_title'
+  | 'doc_finding_src_html_explain'
+  | 'doc_finding_src_merge_title'
+  | 'doc_finding_src_merge_explain'
+  | 'doc_finding_chapters_between_title'
+  | 'doc_finding_chapters_between_explain'
+  | 'doc_finding_chapters_between_skipped_title'
+  | 'doc_finding_chapters_between_skipped_explain'
+  | 'doc_finding_chapter_not_found_title'
+  | 'doc_finding_chapter_not_found_explain'
+  | 'doc_finding_range_verses_title'
+  | 'doc_finding_range_verses_explain'
+  | 'doc_finding_verse_ref_title'
+  | 'doc_finding_verse_ref_explain'
   | 'doc_finding_other_title'
   | 'doc_finding_other_explain'
 
@@ -278,6 +322,80 @@ export const FINDING_MESSAGES: Record<string, FindingMessage> = {
     'doc_finding_source_defects_title',
     'doc_finding_source_defects_explain'
   ),
+  // ── The defects of the source text (`origin: source`): the 10 codes of the source text checker and the 5 of DOC's own detectors; DOC prints the text as the source has it ──
+  'unknown-marker': M('source', 'doc_finding_src_marker_title', 'doc_finding_src_marker_explain'),
+  'designator-malformed': M(
+    'source',
+    'doc_finding_src_number_title',
+    'doc_finding_src_number_explain'
+  ),
+  'verse-without-designator': M(
+    'source',
+    'doc_finding_src_number_title',
+    'doc_finding_src_number_explain'
+  ),
+  'chapter-without-designator': M(
+    'source',
+    'doc_finding_src_number_title',
+    'doc_finding_src_number_explain'
+  ),
+  'chapter-duplicate': M(
+    'source',
+    'doc_finding_src_chapters_title',
+    'doc_finding_src_chapters_explain'
+  ),
+  'chapter-out-of-order': M(
+    'source',
+    'doc_finding_src_chapters_title',
+    'doc_finding_src_chapters_explain'
+  ),
+  'chapter-gap': M('source', 'doc_finding_src_chapters_title', 'doc_finding_src_chapters_explain'),
+  'verse-duplicate': M('source', 'doc_finding_src_verses_title', 'doc_finding_src_verses_explain'),
+  'verse-out-of-order': M(
+    'source',
+    'doc_finding_src_verses_title',
+    'doc_finding_src_verses_explain'
+  ),
+  'unclosed-note': M('source', 'doc_finding_src_note_title', 'doc_finding_src_note_explain'),
+  'verse-number-glued': M('source', 'doc_finding_src_glued_title', 'doc_finding_src_glued_explain'),
+  'verse-number-bare': M('source', 'doc_finding_src_bare_title', 'doc_finding_src_bare_explain'),
+  'chapter-without-verse-markers': M(
+    'source',
+    'doc_finding_src_no_verses_title',
+    'doc_finding_src_no_verses_explain'
+  ),
+  'html-in-text': M('source', 'doc_finding_src_html_title', 'doc_finding_src_html_explain'),
+  'merge-conflict-marker': M(
+    'source',
+    'doc_finding_src_merge_title',
+    'doc_finding_src_merge_explain'
+  ),
+  // ── Conditions of DOC's own (the Passages and STET pages write them) ──
+  cross_chapter_middle_included: M(
+    'document',
+    'doc_finding_chapters_between_title',
+    'doc_finding_chapters_between_explain'
+  ),
+  cross_chapter_middle_skipped: M(
+    'document',
+    'doc_finding_chapters_between_skipped_title',
+    'doc_finding_chapters_between_skipped_explain'
+  ),
+  chapter_not_found: M(
+    'document',
+    'doc_finding_chapter_not_found_title',
+    'doc_finding_chapter_not_found_explain'
+  ),
+  range_verses_not_found: M(
+    'document',
+    'doc_finding_range_verses_title',
+    'doc_finding_range_verses_explain'
+  ),
+  verse_reference_not_understood: M(
+    'document',
+    'doc_finding_verse_ref_title',
+    'doc_finding_verse_ref_explain'
+  ),
   // codes for the maintainers that have no message of their own (rare, and the English detail says all there is): the source group with the generic message
   owner_prefix_stripped: M('source', 'doc_finding_other_title', 'doc_finding_other_explain'),
   title_file_multiline: M('source', 'doc_finding_other_title', 'doc_finding_other_explain'),
@@ -304,6 +422,40 @@ function severityOf(value: unknown): Severity {
   return value === 'error' || value === 'warning' || value === 'info' ? value : 'info'
 }
 
+/**
+ * The severity the page shows. A defect of the source text is never DOC's failure, so a record about the source (`origin: source`) is shown at most as a warning, whatever
+ * its own severity says: the backend already writes the capped word in `severity` (and the checker's own in `source_severity`), and this keeps the rule if a record ever
+ * arrives with the uncapped one. Nothing about the source text is ever a red "Problem".
+ */
+export const SOURCE_SEVERITY_CEILING: Severity = 'warning'
+export function displayedSeverity(severity: Severity, origin: string | undefined): Severity {
+  return origin === 'source' && RANK[severity] < RANK[SOURCE_SEVERITY_CEILING]
+    ? SOURCE_SEVERITY_CEILING
+    : severity
+}
+
+function positiveInt(v: unknown): number | undefined {
+  return typeof v === 'number' && Number.isInteger(v) && v > 0 ? v : undefined
+}
+
+/** The up to three places a record names (`samples`: chapter, verse, verse_last); an entry without a chapter is skipped. */
+function placesOfRaw(v: unknown): Place[] {
+  if (!Array.isArray(v)) return []
+  const out: Place[] = []
+  for (const e of v) {
+    if (out.length >= MAX_PLACES) break
+    if (e === null || typeof e !== 'object' || Array.isArray(e)) continue
+    const r = e as Record<string, unknown>
+    const chapter = positiveInt(r.chapter)
+    if (chapter === undefined) continue
+    out.push({ chapter, verse: positiveInt(r.verse), verseLast: positiveInt(r.verse_last) })
+  }
+  return out
+}
+
+/** How many places the page names for one finding. */
+export const MAX_PLACES = 3
+
 function textOf(raw: Record<string, unknown>): string {
   for (const key of ['detail', 'message']) {
     const v = raw[key]
@@ -328,13 +480,26 @@ export function parseFindings(data: unknown): DocFinding[] {
     const raw = entry as Record<string, unknown>
     const code = optionalString(raw.code)
     if (code === undefined) continue
+    const origin = optionalString(raw.origin)
+    const verse = positiveInt(raw.verse)
+    const chapter =
+      typeof raw.chapter === 'number' && Number.isFinite(raw.chapter) ? raw.chapter : undefined
+    let samples = placesOfRaw(raw.samples)
+    // a record with no samples but a place of its own (chapter, verse) names that one place
+    if (samples.length === 0 && origin === 'source' && positiveInt(chapter) !== undefined) {
+      samples = [{ chapter: chapter as number, verse, verseLast: positiveInt(raw.verse_last) }]
+    }
     out.push({
       code,
-      severity: severityOf(raw.severity),
+      severity: displayedSeverity(severityOf(raw.severity), origin),
+      origin,
+      verse,
+      verseLast: positiveInt(raw.verse_last),
+      count: positiveInt(raw.count),
+      samples,
       lang: optionalString(raw.lang),
       book: optionalString(raw.book),
-      chapter:
-        typeof raw.chapter === 'number' && Number.isFinite(raw.chapter) ? raw.chapter : undefined,
+      chapter,
       resource: optionalString(raw.resource),
       repo: optionalString(raw.repo),
       text: textOf(raw)
@@ -360,9 +525,47 @@ export async function fetchFindings(
   }
 }
 
-/** The group of a finding: the table's, and for a code the table does not know, the requester's own document (it is the group that is open, so nothing unknown is hidden). */
+/**
+ * The group of a finding. A record whose `origin` is `source` is about the source resource, whatever its code (a code a later checker adds is still a source problem); then the
+ * table's group; and for a code the table does not know, the requester's own document (it is the group that is open, so nothing unknown is hidden).
+ */
 export function groupOf(f: DocFinding): Group {
+  if (f.origin === 'source') return 'source'
   return FINDING_MESSAGES[f.code]?.group ?? 'document'
+}
+
+/** True when the finding is a defect of the source text (the general sentence "this comes from the source resource, not from DOC" is about these). */
+export function isSourceText(f: DocFinding): boolean {
+  return f.origin === 'source'
+}
+
+/**
+ * Whether the page shows the note ("N notes about this document") under the download link: only when some finding is a warning or a problem. A document with info findings
+ * only has no note; its findings are still in the details, behind a quiet "Details about this document".
+ */
+export function hasNote(list: DocFinding[]): boolean {
+  return list.some((f) => f.severity === 'error' || f.severity === 'warning')
+}
+
+/** The pointer sentence under a source problem, by the deployment setting `DOC_SOURCE_FIX_HINT` (`none` or `neutral`); anything else, or no value, is `neutral`. */
+export type FixHint = 'none' | 'neutral'
+export function fixHintSetting(value: string | undefined): FixHint {
+  return value?.trim().toLowerCase() === 'none' ? 'none' : 'neutral'
+}
+
+/** A place as text: `1:5`, `1:5-7`, `3`. */
+export function placeText(p: Place): string {
+  if (p.verse === undefined) return String(p.chapter)
+  return p.verseLast !== undefined && p.verseLast > p.verse
+    ? `${p.chapter}:${p.verse}-${p.verseLast}`
+    : `${p.chapter}:${p.verse}`
+}
+
+/** The compact places line of a finding, `JUD 1:5 · 1:9 · 2:3`, or `''` when the record names no place. The count is the record's own (`count`), shown by the page next to it. */
+export function placesLine(f: DocFinding): string {
+  if ((f.samples ?? []).length === 0) return ''
+  const places = f.samples.map(placeText).join(' · ')
+  return f.book ? `${f.book.toUpperCase()} ${places}` : places
 }
 
 /** The message ids for a finding: its own, or the generic ones for a code the table does not know. */
@@ -420,10 +623,12 @@ export function severityMessageId(
 
 /** The small facts a technical reader scans for, as the machine fields give them (language code, book code, chapter, resource, repository), in that order. */
 export function subjectOf(f: DocFinding): string[] {
+  // the places line names book, chapter and verse of a located finding: the subject line then keeps language, resource and repository
+  const located = (f.samples ?? []).length > 0
   return [
     f.lang,
-    f.book,
-    f.chapter === undefined ? undefined : String(f.chapter),
+    located ? undefined : f.book,
+    located || f.chapter === undefined ? undefined : String(f.chapter),
     f.resource,
     f.repo
   ].filter((x): x is string => x !== undefined)
