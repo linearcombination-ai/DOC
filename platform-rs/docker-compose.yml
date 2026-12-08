@@ -20,9 +20,10 @@ x-core-env: &core-env
   DATA_API_URL: ${DATA_API_URL:-https://api.bibleineverylanguage.org/v1/graphql}
   DOC_JOBD_REDIS_URL: redis://valkey:6379/0
   DOC_JOBD_STORE: redis
+  # `fixed` is the only mode of a product image; DOC's Python behaviour (`as_built`) is compiled only into the CI comparison image (docker-compose.python-parity.yml) and a product image refuses it at start
   DOC_SHELL_MODE: ${DOC_SHELL_MODE:-fixed}
   ASSET_CACHING_PERIOD: ${ASSET_CACHING_PERIOD:-30}
-  # `written` keeps the book names translators wrote (the standing rule); `doc` applies DOC's normalisation (what DOC's own UI test reads for Amharic)
+  # `written` keeps the book names translators wrote (the standing rule); DOC's normalisation (`doc`) exists only in the CI comparison image
   DOC_BOOK_NAME_RULE: ${DOC_BOOK_NAME_RULE:-written}
   BACKEND_CORS_ORIGINS: '${BACKEND_CORS_ORIGINS:-["http://localhost:8001","http://127.0.0.1:8001"]}'
   RUST_LOG: ${RUST_LOG:-info}
@@ -32,11 +33,11 @@ x-core-env: &core-env
   # DOCX: always made in-process by the Rust writer in the worker. There is no Python service and no engine switch.
   # ROLLBACK = start the previous image tag (DOC_RS_TAG=<previous> docker compose up -d); nothing else to change.
   # Passages (the api and the worker must agree: the api derives the document key from the flags): unset or `fixed` is the product's set (the captain's call: no source text is
-  # dropped, reordered, glued together or inserted: all five text flags on); `as_built` is DOC's Python, for the comparison with it in CI. Single flags by a comma list (`-name` turns one off)
+  # dropped, reordered, glued together or inserted: all five text flags on); DOC's Python (`as_built`) exists only in the CI comparison image and is refused here. Single flags by a comma list (`-name` turns one off)
   DOC_PASSAGES_MODE: ${DOC_PASSAGES_MODE:-fixed}
   DOC_PASSAGES_COMPAT: ${DOC_PASSAGES_COMPAT:-}
   # STET: the worker reads the flags once. Unset is the product's set (the captain's call): the six text flags (`accumulate_verses`, `spaced_flat_text`, `headings_apart`, `tight_word_markup`,
-  # `tight_notes`, `lenient_verse_grammar`) plus `bridge_aware_lookup` and `bullet_styles` (rounds 8 and 9); the four layout flags stay as built. `as_built` is Python exactly (CI comparison only); `fixed` is every flag
+  # `tight_notes`, `lenient_verse_grammar`) plus `bridge_aware_lookup` and `bullet_styles` (rounds 8 and 9); the four layout flags stay as built. `fixed` is every flag
   DOC_STET_MODE: ${DOC_STET_MODE:-}
   DOC_STET_COMPAT: ${DOC_STET_COMPAT:-}
   # TRANSLATION TEST ROUND (captain, 2026-12-04): `draft` lets the documents' words be the machine-drafted translations (catalog/draft/: nl, ne, es-419, fr, hi, id) so several

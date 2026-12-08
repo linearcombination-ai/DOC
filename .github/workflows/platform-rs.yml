@@ -126,10 +126,11 @@ jobs:
         working-directory: platform-rs
         run: |
           curl -fsSL https://raw.githubusercontent.com/compose-spec/compose-spec/main/schema/compose-spec.json -o "$RUNNER_TEMP/compose-spec.json"
-          python ci/check_compose.py "$RUNNER_TEMP/compose-spec.json" docker-compose.yml docker-compose.e2e.yml docker-compose.ui-tests.yml ci/baseline-e2e.yml ci/docker-compose.doc-baseline.yml ci/docker-compose.doc-ui-baseline.yml
+          python ci/check_compose.py "$RUNNER_TEMP/compose-spec.json" docker-compose.yml docker-compose.e2e.yml docker-compose.ui-tests.yml docker-compose.python-parity.yml ci/baseline-e2e.yml ci/docker-compose.doc-baseline.yml ci/docker-compose.doc-ui-baseline.yml
           python ci/check_build_paths.py docker-compose.yml
           docker compose -f docker-compose.yml config --quiet
           docker compose -f docker-compose.yml -f docker-compose.e2e.yml config --quiet
+          docker compose -f docker-compose.yml -f docker-compose.python-parity.yml config --quiet
           docker compose -f docker-compose.yml -f docker-compose.ui-tests.yml --profile ui config --quiet
       - name: shell scripts
         working-directory: platform-rs
@@ -282,6 +283,12 @@ jobs:
       - name: Clippy
         shell: bash
         run: cargo clippy --workspace --all-targets --locked 2>&1 | tee ../clippy.log | tail -30
+      # The PRODUCT configuration: no dev-dependency, so no Cargo feature of the Python-parity code (a binary and a library of the workspace, as the product images build them).
+      # `cargo test --workspace` above turns the feature on for every crate (the crates' own tests compare with DOC's Python), so this is what proves the product code compiles,
+      # and is clean, without it; the guard test (doc-jobs no_python_parity) proves no manifest of a product enables it.
+      - name: Clippy, the product configuration (no Python-parity code)
+        shell: bash
+        run: cargo clippy --workspace --lib --bins --locked 2>&1 | tee -a ../clippy.log | tail -30
       - name: Tests
         shell: bash
         run: |
@@ -502,6 +509,48 @@ jobs:
           retention-days: 14
 
   # ---------------------------------------------------------------------------------------------------------------------------------------------
+  # The PARITY images: the same core.Dockerfile, built with the Cargo feature that compiles DOC's Python behaviour (`as_built`, DOC's book-name rule, the X-Doc-Mode header), tagged
+  # `:parity`. Only the comparison with DOC's Python uses them (passages-lc, stet-lc, and the step of e2e-ui-passages that pins DOC's book-name rule, through
+  # docker-compose.python-parity.yml). Every other job, and every product image, uses the images of the `build` job, which have no such code (captain, 2026-12-08; the guard
+  # test crates/doc-jobs/tests/no_python_parity.rs names the jobs that may use these). The artifacts are `parityimage-*`, so the product jobs' `image-*` download never loads them.
+  # ---------------------------------------------------------------------------------------------------------------------------------------------
+  build-parity:
+    name: Build ${{ matrix.name }} parity image (the comparison with DOC's Python only)
+    needs: [plan]
+    if: ${{ needs.plan.outputs.e2e_native == 'true' || needs.plan.outputs.e2e_ui == 'true' }}
+    runs-on: ubuntu-24.04
+    timeout-minutes: 60
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - name: core
+            tag: doc-rs/core:parity
+          - name: worker
+            tag: doc-rs/worker:parity
+            target: worker
+    steps:
+      - uses: actions/checkout@v4
+      - uses: docker/setup-buildx-action@v3
+      - name: Build ${{ matrix.name }} with the Python-parity feature
+        uses: docker/build-push-action@v6
+        with:
+          context: .
+          file: platform-rs/containers/core.Dockerfile
+          tags: ${{ matrix.tag }}
+          target: ${{ matrix.target }}
+          build-args: CARGO_FEATURES=python-parity
+          outputs: type=docker,dest=${{ runner.temp }}/${{ matrix.name }}.tar
+          cache-from: type=gha,scope=rs-parity-${{ matrix.name }}
+          cache-to: type=gha,scope=rs-parity-${{ matrix.name }},mode=max
+      - uses: actions/upload-artifact@v4
+        with:
+          name: parityimage-${{ matrix.name }}
+          path: ${{ runner.temp }}/${{ matrix.name }}.tar
+          retention-days: 1
+          compression-level: 1
+
+  # ---------------------------------------------------------------------------------------------------------------------------------------------
   # Smoke: the stack comes up, every health check passes, documents are made (docx, html, pdf through Prince), the UI loads, memory is sampled.
   # ---------------------------------------------------------------------------------------------------------------------------------------------
   smoke:
@@ -551,6 +600,19 @@ jobs:
           set -o pipefail
           OUT=../ci-out bash ci/default-engine-proof.sh 2>&1 | tee ../ci-out/default-engine-proof.txt
           { echo '### Default engine proof'; echo '```'; cat ../ci-out/default-engine-proof.txt; echo '```'; } >> "$GITHUB_STEP_SUMMARY"
+      # The product image has no Python behaviour in it (captain, 2026-12-08): the request header that used to choose it is ignored, and the settings that ask for it are refused at start.
+      - name: The product image runs no Python behaviour (X-Doc-Mode ignored, as_built and DOC's book-name rule refused)
+        run: |
+          set -u
+          mode=$(curl -sS -D - -o /dev/null -H 'X-Doc-Mode: as_built' http://localhost:5005/language_codes_and_names | tr -d '\r' | awk 'tolower($1)=="x-doc-mode:" {print $2}')
+          echo "answered in mode: $mode (the request asked for as_built)"
+          [ "$mode" = fixed ] || { echo "a product image must answer in fixed mode whatever the header says"; exit 1; }
+          for setting in DOC_SHELL_MODE=as_built DOC_PASSAGES_MODE=as_built DOC_STET_MODE=as_built DOC_BOOK_NAME_RULE=doc; do
+            code=0; out=$(docker run --rm -e "$setting" doc-rs/core:local check-config 2>&1) || code=$?
+            echo "$setting -> exit $code"; echo "$out" | head -5
+            [ "$code" -ne 0 ] || { echo "the product image accepted $setting"; exit 1; }
+            echo "$out" | grep -q "${setting%%=*}" || { echo "the refusal does not name ${setting%%=*}"; exit 1; }
+          done
       - name: Memory and CPU at rest and after the smoke test
         if: always()
         run: |
@@ -878,15 +940,15 @@ jobs:
   # pass on a stack with DOC_BOOK_NAME_RULE=doc, which proves the rule is their only cause. The skipped tests of DOC's files stay skipped (see docs/PASSAGES-SVC-AND-UI.md).
   e2e-ui-passages:
     name: DOC's Passages Playwright tests on the Rust stack (the new UI and service)
-    needs: [plan, build, build-ui-tests]
-    if: ${{ always() && needs.build.result == 'success' && needs.build-ui-tests.result == 'success' && needs.plan.outputs.e2e_ui == 'true' }}
+    needs: [plan, build, build-parity, build-ui-tests]
+    if: ${{ always() && needs.build.result == 'success' && needs.build-parity.result == 'success' && needs.build-ui-tests.result == 'success' && needs.plan.outputs.e2e_ui == 'true' }}
     runs-on: ubuntu-24.04
     timeout-minutes: 40
     steps:
       - uses: actions/checkout@v4
       - uses: actions/download-artifact@v4
         with:
-          pattern: "{image-*,uiimage-tests}"
+          pattern: "{image-*,parityimage-*,uiimage-tests}"
           path: ${{ runner.temp }}/images
           merge-multiple: true
       - name: Load images
@@ -905,10 +967,11 @@ jobs:
           code=${PIPESTATUS[0]}
           echo "passages tests (names as written) exit=$code" | tee -a "$GITHUB_STEP_SUMMARY"
           exit "$code"
-      - name: The same stack with DOC's book-name rule (DOC_BOOK_NAME_RULE=doc), the two tests that read DOC's normalised names
+      # DOC's book-name rule exists only in the parity image (a product image refuses DOC_BOOK_NAME_RULE=doc): this step runs the parity api and workers
+      - name: The same stack on the parity image with DOC's book-name rule (DOC_BOOK_NAME_RULE=doc), the two tests that read DOC's normalised names
         run: |
           set +e
-          ( cd platform-rs && docker compose down && DOC_BOOK_NAME_RULE=doc docker compose up -d --no-build && bash ci/wait-healthy.sh 300 valkey api worker worker-apps gateway frontend frontend-passages frontend-stet )
+          ( cd platform-rs && docker compose down && DOC_BOOK_NAME_RULE=doc docker compose -f docker-compose.yml -f docker-compose.python-parity.yml up -d --no-build && bash ci/wait-healthy.sh 300 valkey api worker worker-apps gateway frontend frontend-passages frontend-stet )
           docker run --rm --network host --ipc host -e CI=true -e PLAYWRIGHT_JUNIT_OUTPUT_NAME=/results/junit-doc-names.xml -v "$PWD/e2e-results:/results" wycliffeassociates/doc-ui-tests:local \
             sh -c 'exec npx playwright test --reporter=list,junit --grep "OT rg1, rg3, and rg4|checkboxes are only shown" passages_test' 2>&1 | tee ci-out/playwright-doc-names.txt
           code=${PIPESTATUS[0]}
@@ -1298,8 +1361,8 @@ jobs:
   # ---------------------------------------------------------------------------------------------------------------------------------------------
   passages-lc:
     name: Passages routes and documents, Rust stack against DOC's FastAPI stack (18 requests)
-    needs: [plan, build, build-baseline]
-    if: ${{ always() && needs.build.result == 'success' && needs.build-baseline.result == 'success' && needs.plan.outputs.e2e_native == 'true' }}
+    needs: [plan, build, build-parity, build-baseline]
+    if: ${{ always() && needs.build.result == 'success' && needs.build-parity.result == 'success' && needs.build-baseline.result == 'success' && needs.plan.outputs.e2e_native == 'true' }}
     runs-on: ubuntu-24.04
     timeout-minutes: 45
     env:
@@ -1313,7 +1376,7 @@ jobs:
       - uses: actions/checkout@v4
       - uses: actions/download-artifact@v4
         with:
-          pattern: "{image-*,docimage-*}"
+          pattern: "{image-*,parityimage-*,docimage-*}"
           path: ${{ runner.temp }}/images
           merge-multiple: true
       - name: Load images
@@ -1325,7 +1388,8 @@ jobs:
           # The product's default is the corrected set (the captain's call: no source text dropped, glued or inserted); this comparison needs Python's text, so it pins the
           # as_built set explicitly (DOC_PASSAGES_MODE=as_built). Python has no bridge feature (a verse inside a bridge is an empty cell) and the bridge text is on in both
           # modes (P4), so that one flag is switched off as well: what then differs is only what the registers say (P1, the pairing)
-          DOC_PASSAGES_MODE=as_built DOC_PASSAGES_COMPAT=-bridge_text_under_each_member API_HOST_PORT=5005 FILESERVER_HOST_PORT=8089 FRONTEND_HOST_PORT=8001 docker compose up -d --no-build valkey api worker worker-apps gateway
+          # as_built exists only in the parity image (build-parity, docker-compose.python-parity.yml); a product image refuses it.
+          DOC_PASSAGES_MODE=as_built DOC_PASSAGES_COMPAT=-bridge_text_under_each_member API_HOST_PORT=5005 FILESERVER_HOST_PORT=8089 FRONTEND_HOST_PORT=8001 docker compose -f docker-compose.yml -f docker-compose.python-parity.yml up -d --no-build valkey api worker worker-apps gateway
           API_HOST_PORT=5005 FILESERVER_HOST_PORT=8089 bash ci/wait-healthy.sh 300 valkey api worker worker-apps gateway
       - name: Start DOC's own stack (ports 15005 and 18089)
         run: |
@@ -1344,7 +1408,7 @@ jobs:
         run: |
           set +e
           docker compose down
-          DOC_PASSAGES_MODE=as_built DOC_PASSAGES_COMPAT=-bridge_text_under_each_member DOC_BOOK_NAME_RULE=doc API_HOST_PORT=5005 FILESERVER_HOST_PORT=8089 FRONTEND_HOST_PORT=8001 docker compose up -d --no-build valkey api worker worker-apps gateway
+          DOC_PASSAGES_MODE=as_built DOC_PASSAGES_COMPAT=-bridge_text_under_each_member DOC_BOOK_NAME_RULE=doc API_HOST_PORT=5005 FILESERVER_HOST_PORT=8089 FRONTEND_HOST_PORT=8001 docker compose -f docker-compose.yml -f docker-compose.python-parity.yml up -d --no-build valkey api worker worker-apps gateway
           API_HOST_PORT=5005 FILESERVER_HOST_PORT=8089 bash ci/wait-healthy.sh 300 valkey api worker worker-apps gateway
           python3 ci/passages_lc.py --reads-only --names doc --rs-api http://localhost:5005 --rs-files http://localhost:8089 --py-api http://localhost:15005 --py-files http://localhost:18089 --out ../ci-out/lc-doc-names 2>&1 | tee ../ci-out/lc-doc-names.txt
           code=${PIPESTATUS[0]}
@@ -1386,8 +1450,8 @@ jobs:
   # ---------------------------------------------------------------------------------------------------------------------------------------------
   stet-lc:
     name: STET routes and documents, Rust stack against DOC's FastAPI stack (7 real pairs, 4 crafted sources)
-    needs: [plan, build, build-baseline]
-    if: ${{ always() && needs.build.result == 'success' && needs.build-baseline.result == 'success' && needs.plan.outputs.e2e_native == 'true' }}
+    needs: [plan, build, build-parity, build-baseline]
+    if: ${{ always() && needs.build.result == 'success' && needs.build-parity.result == 'success' && needs.build-baseline.result == 'success' && needs.plan.outputs.e2e_native == 'true' }}
     runs-on: ubuntu-24.04
     timeout-minutes: 45
     env:
@@ -1401,7 +1465,7 @@ jobs:
       - uses: actions/checkout@v4
       - uses: actions/download-artifact@v4
         with:
-          pattern: "{image-*,docimage-*}"
+          pattern: "{image-*,parityimage-*,docimage-*}"
           path: ${{ runner.temp }}/images
           merge-multiple: true
       - name: Load images
@@ -1409,11 +1473,12 @@ jobs:
       # The Rust stack runs as Python (DOC_STET_MODE=as_built): its default set differs from Python on purpose in two things, a verse inside a
       # bridge (the default shows the bridge's text, Python leaves the cell empty) and a source paragraph styled List Bullet (a list item, Python a plain paragraph);
       # with those two off what remains must be identical.
+      # as_built exists only in the parity image (build-parity, docker-compose.python-parity.yml); the product-default run below uses the product image.
       - name: Start the Rust stack (ports 5005 and 8089), the bundled source files
         working-directory: platform-rs
         run: |
           mkdir -p ../ci-out
-          DOC_STET_MODE=as_built API_HOST_PORT=5005 FILESERVER_HOST_PORT=8089 FRONTEND_HOST_PORT=8001 docker compose up -d --no-build valkey api worker worker-apps gateway
+          DOC_STET_MODE=as_built API_HOST_PORT=5005 FILESERVER_HOST_PORT=8089 FRONTEND_HOST_PORT=8001 docker compose -f docker-compose.yml -f docker-compose.python-parity.yml up -d --no-build valkey api worker worker-apps gateway
           API_HOST_PORT=5005 FILESERVER_HOST_PORT=8089 bash ci/wait-healthy.sh 300 valkey api worker worker-apps gateway
       - name: Start DOC's own stack (ports 15005 and 18089)
         run: |
@@ -1469,7 +1534,7 @@ jobs:
         run: |
           # (down -v: both stacks cache a finished document by its key, and a crafted request has the key of the real one; the output volume is emptied)
           docker compose down -v
-          DOC_STET_MODE=as_built API_HOST_PORT=5005 FILESERVER_HOST_PORT=8089 FRONTEND_HOST_PORT=8001 docker compose -f docker-compose.yml -f ci/docker-compose.stet-crafted-rs.yml up -d --no-build valkey api worker worker-apps gateway
+          DOC_STET_MODE=as_built API_HOST_PORT=5005 FILESERVER_HOST_PORT=8089 FRONTEND_HOST_PORT=8001 docker compose -f docker-compose.yml -f docker-compose.python-parity.yml -f ci/docker-compose.stet-crafted-rs.yml up -d --no-build valkey api worker worker-apps gateway
           API_HOST_PORT=5005 FILESERVER_HOST_PORT=8089 bash ci/wait-healthy.sh 300 valkey api worker worker-apps gateway
           cd ..
           docker compose -f docker-compose.yml -f docker-compose.api-test.yml down -v
