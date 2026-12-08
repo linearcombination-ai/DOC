@@ -102,6 +102,7 @@ class Body(HTMLParser):
         self.dead: set[str] = set()  # the ids of the internal links left as text (reported by `dead_link_warnings`, never one line per link)
         # one entry per body paragraph written: ("title", the resource title), ("space", "") for a line space, ("content", "") for the rest
         self.kinds: list[tuple[str, str]] = []
+        self.has_chapter = False  # a paragraph in the chapter style was written: the running header's STYLEREF field has something to read
         self.cur_book = ""  # the book name of the part being fed (the running header's left text); set by the caller before each part
         self.books: list[str] = []  # the book name of each entry of `kinds`
 
@@ -278,6 +279,7 @@ class Body(HTMLParser):
             style = "Normal"
         ppr = f'<w:pStyle w:val="{style}"/>'
         if style == "UlbChapterNumber":
+            self.has_chapter = True
             ppr += f'<w:keepNext/>{FRAME}'
         if tag == "li":
             num = self.list_num_id if self.list_kind == "ol" else (3 if cls == "bullet-3" else 3)
@@ -417,7 +419,7 @@ def build(parts: list[dict[str, object]], book: str, title1: str, title2: str, y
         xml[last] = with_section_break(xml[last], base_docx.sect(LOOK, False, header_rid(label_books[i], labels[i], headers), "rIdF2", continuous=i > 0))
     final_sect = base_docx.sect(LOOK, False, header_rid(label_books[-1], labels[-1], headers), "rIdF2", continuous=len(labels) > 1)
 
-    base = base_docx.build_base(LOOK, title1, title2, "", book, [t for _, t in headers], year, [b for b, _ in headers], generated_on)
+    base = base_docx.build_base(LOOK, title1, title2, "", book, [t for _, t in headers], year, [b for b, _ in headers], generated_on, p.has_chapter)
     zin = zipfile.ZipFile(io.BytesIO(base))
     out = io.BytesIO()
     with zipfile.ZipFile(out, "w", zipfile.ZIP_DEFLATED) as z:

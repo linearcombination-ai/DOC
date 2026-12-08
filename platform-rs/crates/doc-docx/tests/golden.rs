@@ -313,3 +313,21 @@ fn the_footer_has_the_words_and_order_of_the_documents_labels_and_the_pdf_matche
     assert_eq!(doc_look::css::page_css("Jude"), doc_look::css::page_css_with("Jude", &doc_look::css::english_footer()));
     assert!(doc_look::css::page_css("Jude").contains("\"Page \" counter(page) \" of \" counter(pages)"));
 }
+
+/// The running header's chapter slot is a `STYLEREF "ULB Chapter Number"` field only when the document has a paragraph in that style: without one (no Bible text) Word prints
+/// "Error! No text of specified style in document." on every page. The goldens of the fixtures without a Bible (checked byte for byte above against the Python twin) carry no
+/// field; this one states it, and that a document with a chapter keeps it in every running header (those goldens are unchanged).
+#[test]
+fn the_chapter_field_is_written_only_when_the_document_has_a_chapter_paragraph() {
+    let headers = |parts: &[&str]| -> Vec<String> {
+        let (zip, _) = build_docx(&Job { book: "Mateo", title1: "t1", title2: "t2", year: 2026, parts, books: &[], page_footer: None, generated_on: None, label_lang: None, rtl: &[] }).expect("build");
+        let found: Vec<String> = parts_of(&zip).into_iter().filter(|(n, _)| n.starts_with("word/header") && n.ends_with(".xml")).map(|(_, d)| String::from_utf8(d).expect("utf-8")).collect();
+        found.into_iter().filter(|h| h.contains("<w:tab/>")).collect()
+    };
+    let field = r#"STYLEREF  "ULB Chapter Number""#;
+    let words = headers(&[r#"<h1 class="resource-title">Palabras de traducción</h1><p>Texto.</p>"#]);
+    assert!(words.len() >= 2, "the default header and the resource's: {}", words.len());
+    assert!(words.iter().all(|h| !h.contains("STYLEREF") && h.contains("Mateo")), "a document with no Bible has no chapter field, and keeps the book name");
+    let bible = headers(&[r#"<h1 class="resource-title">Biblia</h1><p class="ulb-chapter-num">1</p><p>Texto.</p>"#]);
+    assert!(bible.len() >= 2 && bible.iter().all(|h| h.contains(field)), "a document with a chapter paragraph has the field in every running header");
+}

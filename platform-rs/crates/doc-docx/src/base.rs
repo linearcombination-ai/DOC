@@ -162,7 +162,7 @@ fn hdr(tag: &str, content: &str) -> String {
 
 /// The running header paragraph "Book [tab] resource [tab] chapter". The resource is static text, one header part per resource title (a section per resource run).
 pub fn running_header(book: &str, resource: &str) -> String {
-    running_header_in(book, resource, None)
+    running_header_in(book, resource, None, true)
 }
 
 /// [`running_header`] for a document with a label language: Arabic-script text carries the language's face and `w:lang`, and the book name goes to the right-hand tab stop and
@@ -170,10 +170,15 @@ pub fn running_header(book: &str, resource: &str) -> String {
 /// 4513, right 9026 twips) are measured from the left margin and mean what they say, whereas in a `w:bidi` paragraph Word reads tab positions and `left`/`right` alignment from
 /// the right margin and as start/end, which this writer cannot check without Word. A left-to-right paragraph with the fields in the other order puts the same text in the same
 /// places whichever way Word would have read the tabs.
-pub fn running_header_in(book: &str, resource: &str, label: Option<&'static LabelLang>) -> String {
+///
+/// `chapter_slot`: whether the document has a paragraph in the chapter style ("ULB Chapter Number", the Bible's chapter numbers). Only then does the chapter slot hold the
+/// `STYLEREF` field; a document with no Bible text (Translation Words, Notes, Questions or the Bible Commentary alone) has no such paragraph, and Word shows "Error! No text of
+/// specified style in document." in a `STYLEREF` field with no paragraph in the style to read. Without the field the slot is empty (the two tabs stay, so the book and the
+/// resource name keep their places).
+pub fn running_header_in(book: &str, resource: &str, label: Option<&'static LabelLang>, chapter_slot: bool) -> String {
     let tab = "<w:r><w:tab/></w:r>";
     let name = if resource.is_empty() { String::new() } else { plain_runs_in(resource, label) };
-    let chapter = field(r#"STYLEREF  "ULB Chapter Number"  \* MERGEFORMAT"#, "1", "");
+    let chapter = if chapter_slot { field(r#"STYLEREF  "ULB Chapter Number"  \* MERGEFORMAT"#, "1", "") } else { String::new() };
     // a right-to-left document (the label set has a label language) has the book at the right, the start edge, and the chapter at the left: the same two tabs, the fields in the
     // other order
     let runs = if label.is_some() { format!("{chapter}{tab}{name}{tab}{}", plain_runs_in(book, label)) } else { format!("{}{tab}{name}{tab}{chapter}", plain_runs_in(book, label)) };
@@ -196,7 +201,7 @@ pub fn build_base(look: &Look, title1: &str, title2: &str, title3: &str, book: &
 /// [`build_base`], byte for byte.
 #[allow(clippy::too_many_arguments)]
 pub fn build_base_in(look: &Look, title1: &str, title2: &str, title3: &str, book: &str, resource_titles: &[String], resource_books: &[String], year: i32, page_footer: Option<&str>, label: Option<&'static LabelLang>) -> Vec<(String, Vec<u8>)> {
-    build_base_full(look, title1, title2, title3, book, resource_titles, resource_books, year, page_footer, None, label)
+    build_base_full(look, title1, title2, title3, book, resource_titles, resource_books, year, page_footer, None, label, true)
 }
 
 /// The size of the "Generated on" run of the footer: 10 pt, as in the STET and Passages footers (the page number keeps the style's 12 pt).
@@ -216,8 +221,9 @@ fn sized_runs_in(text: &str, label: Option<&'static LabelLang>, half_points: u32
 /// place them: "Page n of N" stays on the centre line where the proposed format has it (the paragraph is no longer `jc=center`: a centred line would shift the tab stops) and the line ends at the
 /// right margin. In a right-to-left document the paragraph is `w:bidi`, the stops are read from the right, so the logo (at the right) and the line (at the left) swap sides.
 /// The first section's footer (the title page: the logo only) is not changed. With `None` it is [`build_base_in`], byte for byte.
+/// `chapter_slot` is [`running_header_in`]'s: `true` writes the chapter field in every running header (what the other builders do), `false` leaves the slot empty.
 #[allow(clippy::too_many_arguments)]
-pub fn build_base_full(look: &Look, title1: &str, title2: &str, title3: &str, book: &str, resource_titles: &[String], resource_books: &[String], year: i32, page_footer: Option<&str>, generated_on: Option<&str>, label: Option<&'static LabelLang>) -> Vec<(String, Vec<u8>)> {
+pub fn build_base_full(look: &Look, title1: &str, title2: &str, title3: &str, book: &str, resource_titles: &[String], resource_books: &[String], year: i32, page_footer: Option<&str>, generated_on: Option<&str>, label: Option<&'static LabelLang>, chapter_slot: bool) -> Vec<(String, Vec<u8>)> {
     // "Page n of N" from the footer text (the catalog message, its counters marked): the words as script-aware runs, the counters as fields. The English text gives the
     // runs this writer has always written ("Page ", the field, " of ", the field).
     let footer_text = page_footer.map_or_else(doc_look::css::english_footer, str::to_string);
@@ -254,14 +260,14 @@ pub fn build_base_full(look: &Look, title1: &str, title2: &str, title3: &str, bo
         ("word/numbering.xml".into(), x(numbering_xml())),
         ("word/settings.xml".into(), x(format!(r#"{decl}<w:settings {W}><w:defaultTabStop w:val="720"/></w:settings>"#))),
         ("word/header1.xml".into(), x(hdr("hdr", &para("Header", "", "", None)))),
-        ("word/header2.xml".into(), x(hdr("hdr", &running_header_in(book, "", label)))),
+        ("word/header2.xml".into(), x(hdr("hdr", &running_header_in(book, "", label, chapter_slot)))),
         ("word/footer1.xml".into(), x(hdr("ftr", &para("Footer", "", r#"<w:jc w:val="center"/>"#, Some(&anchored_logo_at("rIdI3", 3, column(11907))))))),
         ("word/_rels/footer1.xml.rels".into(), x(format!(r#"{rels_head}<Relationship Id="rIdI3" Type="{REL}/image" Target="media/image2.png"/></Relationships>"#))),
         ("word/footer2.xml".into(), x(hdr("ftr", &page_x_of_y))),
         ("word/_rels/footer2.xml.rels".into(), x(format!(r#"{rels_head}<Relationship Id="rIdI2" Type="{REL}/image" Target="media/image2.png"/></Relationships>"#))),
     ];
     for (i, title) in resource_titles.iter().enumerate() {
-        parts.push((format!("word/{}", header_part(i)), x(hdr("hdr", &running_header_in(resource_books.get(i).map_or(book, String::as_str), title, label)))));
+        parts.push((format!("word/{}", header_part(i)), x(hdr("hdr", &running_header_in(resource_books.get(i).map_or(book, String::as_str), title, label, chapter_slot)))));
     }
     parts.push(("word/media/image1.png".into(), IMAGE1_PNG.to_vec()));
     parts.push(("word/media/image2.png".into(), IMAGE2_PNG.to_vec()));

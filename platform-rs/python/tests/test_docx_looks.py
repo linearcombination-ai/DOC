@@ -69,3 +69,39 @@ def test_a_link_to_another_address_is_not_the_link_to_the_languages_words(tmp_pa
     other = URL.replace("/en?", "/ceb?")
     problems = docx_check.tw_link_page(doc_of(tw_page(other), tmp_path), URL)
     assert any("no hyperlink to" in p for p in problems), problems
+
+
+CHAPTER = '<p class="ulb-chapter-num">1</p>'
+STYLEREF = 'STYLEREF  "ULB Chapter Number"'
+
+
+def header_parts(doc: docx_check.Docx) -> list[str]:
+    return [data.decode("utf-8") for name, data in sorted(doc.parts.items()) if name.startswith("word/header") and name.endswith(".xml")]
+
+
+def test_a_document_with_no_bible_has_no_chapter_field_in_its_header(tmp_path: Path) -> None:
+    """The running header's STYLEREF "ULB Chapter Number" needs a paragraph in that style; Word shows "Error! No text of specified style in document." without one."""
+    for parts in (tw_page(URL), [docx_fixture.part(TN_LOOKED)]):
+        doc = doc_of(parts, tmp_path)
+        assert not any(STYLEREF in h for h in header_parts(doc))
+        assert docx_check.chapter_field(doc) == []
+        assert docx_check.headers(doc) == []  # the book on the left, the resource in the middle, the empty chapter slot (still three fields)
+        assert docx_check.header_books(doc) == ["Jude"]
+
+
+def test_a_document_with_a_bible_chapter_keeps_the_field_in_every_running_header(tmp_path: Path) -> None:
+    doc = doc_of([docx_fixture.part('<h1 class="resource-title">Unlocked Literal Bible</h1>' + CHAPTER + '<p>Text.</p>'), docx_fixture.part(TN_LOOKED)], tmp_path)
+    running = [h for h in header_parts(doc) if "<w:tab/>" in h]
+    assert running and all(STYLEREF in h for h in running)
+    assert docx_check.chapter_field(doc) == []
+
+
+def test_the_check_fails_on_a_chapter_field_with_nothing_to_read_and_on_a_missing_field(tmp_path: Path) -> None:
+    doc = doc_of([docx_fixture.part(TN_LOOKED)], tmp_path)
+    # a header with the field (what the writer made before) in a document with no chapter paragraph
+    doc.parts["word/header3.xml"] = doc.parts["word/header3.xml"].replace(b"</w:p>", f'<w:r><w:instrText>{STYLEREF}</w:instrText></w:r></w:p>'.encode(), 1)
+    assert any("no paragraph in that style" in p for p in docx_check.chapter_field(doc))
+    bible = doc_of([docx_fixture.part('<h1 class="resource-title">Unlocked Literal Bible</h1>' + CHAPTER + '<p>Text.</p>')], tmp_path)
+    for name in [n for n in bible.parts if n.startswith("word/header") and n.endswith(".xml")]:
+        bible.parts[name] = bible.parts[name].replace(STYLEREF.encode(), b"X")
+    assert any("no chapter field" in p for p in docx_check.chapter_field(bible))

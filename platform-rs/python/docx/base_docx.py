@@ -151,18 +151,20 @@ def header_part(index: int) -> str:
     return f"header{index + 3}.xml"
 
 
-def running_header(book: str, resource: str) -> str:
+def running_header(book: str, resource: str, chapter_slot: bool = True) -> str:
     """The running header of the sample, "Book [tab] resource [tab] chapter". The resource is STATIC text, one header per resource title
     (a section per resource run, see gen_docx): a STYLEREF "heading 1" field reports the first Heading 1 on the page and, on a page without one,
     searches FORWARD when no Heading 1 precedes it, so pages before a language's first resource title reported the next resource title
-    (item 9). The chapter is the last drop-cap chapter number paragraph (style "ULB Chapter Number") at or before the page."""
+    (item 9). The chapter is the last drop-cap chapter number paragraph (style "ULB Chapter Number") at or before the page.
+    `chapter_slot`: whether the document has such a paragraph. Without one (no Bible text: Translation Words, Notes, Questions or the Bible Commentary alone) Word shows
+    "Error! No text of specified style in document." for the STYLEREF field, so the slot is left empty: no field, the two tabs stay."""
     tab = "<w:r><w:tab/></w:r>"
     name = f'<w:r><w:t xml:space="preserve">{escape(resource)}</w:t></w:r>' if resource else ""
     return para(
         "Header",
         extra_ppr="",
         runs=f'<w:r><w:t xml:space="preserve">{escape(book)}</w:t></w:r>{tab}' + name + tab
-        + field('STYLEREF  "ULB Chapter Number"  \\* MERGEFORMAT', "1"),
+        + (field('STYLEREF  "ULB Chapter Number"  \\* MERGEFORMAT', "1") if chapter_slot else ""),
     )
 
 
@@ -171,14 +173,16 @@ GENERATED_HALF_POINTS = 20  # the "Generated on" run of the footer: 10 pt, as in
 
 def build_base(
     profile: Profile, title1: str, title2: str, title3: str, book: str, resource_titles: Sequence[str], year: int, resource_books: Sequence[str] | None = None,
-    generated_on: str | None = None,
+    generated_on: str | None = None, chapter_slot: bool = True,
 ) -> bytes:
-    """`resource_books`: the book of the running header written for each resource title (None: `book` for all).
+    """`chapter_slot`: whether the running headers carry the chapter field (see `running_header`); the caller passes False for a document with no chapter paragraph.
+
+    `resource_books`: the book of the running header written for each resource title (None: `book` for all).
 
     `generated_on`: the footer's "Generated on ..." line, the whole text as printed (the caller formats the time). With it the page footer paragraph is **a tab, "Page n of N",
     a tab, the line at 10 pt**: the `Footer` style's centre stop keeps "Page n of N" on the centre line, its right stop puts the line at the right margin (the paragraph is
     then not `jc=center`, which would shift the stops). None: the footer is centred "Page n of N" as before."""
-    running = running_header(book, "")
+    running = running_header(book, "", chapter_slot)
     page_runs = (
         '<w:r><w:t xml:space="preserve">Page </w:t></w:r>' + field("PAGE  \\* Arabic  \\* MERGEFORMAT", "1", "<w:b/><w:bCs/>")
         + '<w:r><w:t xml:space="preserve"> of </w:t></w:r>' + field("NUMPAGES  \\* Arabic  \\* MERGEFORMAT", "1", "<w:b/><w:bCs/>")
@@ -251,7 +255,7 @@ def build_base(
         for name, xml in parts.items():
             z.writestr(name, xml)
         for i, title in enumerate(resource_titles):
-            z.writestr(f"word/{header_part(i)}", hdr("hdr", running_header(resource_books[i] if resource_books else book, title)))
+            z.writestr(f"word/{header_part(i)}", hdr("hdr", running_header(resource_books[i] if resource_books else book, title, chapter_slot)))
         z.write(MEDIA / "image1.png", "word/media/image1.png")
         z.write(MEDIA / "image2.png", "word/media/image2.png")
     return buf.getvalue()

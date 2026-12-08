@@ -131,6 +131,11 @@ class Docx:
         root = ET.fromstring(self.parts["word/" + target])
         return text_of(root)
 
+    def is_running_header(self, rid: str) -> bool:
+        """Whether the header part is a running header (book, tab, resource, tab, chapter slot) and not the title page's empty one. The chapter slot holds a STYLEREF field only
+        when the document has a Bible chapter paragraph, so the field cannot tell the two apart: the two tabs do."""
+        return "<w:tab/>" in self.parts["word/" + self.rels[rid][1]].decode("utf-8")
+
     def header_fields(self, rid: str) -> list[str]:
         """The running header's text split at its tabs: [left, center, right] (the chapter field's cached text is the right one)."""
         root = ET.fromstring(self.parts["word/" + self.rels[rid][1]])
@@ -210,7 +215,7 @@ def headers(doc: Docx) -> list[str]:
     secs = doc.sections()
     # the cover section(s) come first (title page, licence): those are the sections before the first one that has a
     # chapter-number field in its header; only body sections are checked
-    body_secs = [s for s in secs if "STYLEREF" in doc.parts["word/" + doc.rels[s.header_rid][1]].decode("utf-8")]
+    body_secs = [s for s in secs if doc.is_running_header(s.header_rid)]
     if not body_secs:
         return ["no body section with a running header"]
     later = {h for t in body_secs for h in t.h1s}
@@ -236,12 +241,43 @@ def headers(doc: Docx) -> list[str]:
     return problems
 
 
+CHAPTER_STYLE = "ULB Chapter Number"
+
+
+def chapter_field(doc: Docx) -> list[str]:
+    """The running header's chapter slot is a `STYLEREF "ULB Chapter Number"` field if and only if the document has a paragraph in that style (the Bible's chapter numbers).
+    Without one Word prints "Error! No text of specified style in document." in the header on every page (a document of Translation Words, Notes, Questions or the Bible
+    Commentary alone); with one the field must be there (the chapter shown in the header). Also: the style the field names exists in styles.xml, whichever case."""
+    problems: list[str] = []
+    ids = {el.get(f"{W}styleId", "") for el in ET.fromstring(doc.parts["word/styles.xml"]).iter(f"{W}style") if (n := el.find(f"{W}name")) is not None and n.get(f"{W}val") == CHAPTER_STYLE}
+    has_paragraph = any(doc.style_of(p) in ids for p in doc.paragraphs()) if ids else False
+    refs = 0
+    running = 0
+    for name, data in sorted(doc.parts.items()):
+        if not (name.startswith("word/header") and name.endswith(".xml")):
+            continue
+        raw = data.decode("utf-8")
+        if f'STYLEREF  "{CHAPTER_STYLE}"' in raw:
+            refs += 1
+        if "<w:tab/>" in raw:
+            running += 1
+            if f'STYLEREF  "{CHAPTER_STYLE}"' not in raw and has_paragraph:
+                problems.append(f"{name}: the document has chapter paragraphs but the header has no chapter field")
+    if refs and not ids:
+        problems.append(f'a header has STYLEREF "{CHAPTER_STYLE}" and styles.xml has no such style')
+    if refs and not has_paragraph:
+        problems.append(f'{refs} header parts have STYLEREF "{CHAPTER_STYLE}" and the document has no paragraph in that style: Word shows "Error! No text of specified style in document."')
+    if not running:
+        problems.append("no running header part found")
+    return problems
+
+
 def header_books(doc: Docx) -> list[str]:
     """The book names the body sections' headers show on the left, in the order of the sections, without repeats (one per language and book: each language's
     section names the book as that language writes it)."""
     names: list[str] = []
     for s in doc.sections():
-        if "STYLEREF" not in doc.parts["word/" + doc.rels[s.header_rid][1]].decode("utf-8"):
+        if not doc.is_running_header(s.header_rid):
             continue
         fields = doc.header_fields(s.header_rid)
         if fields and fields[0] not in names:
@@ -335,7 +371,7 @@ def tw_link_page(doc: Docx, url: str) -> list[str]:
     return problems
 
 
-CHECKS = {"title_page": title_page, "no_blank_page": no_blank_page, "headers": headers, "links": links}
+CHECKS = {"title_page": title_page, "no_blank_page": no_blank_page, "headers": headers, "chapter_field": chapter_field, "links": links}
 
 
 def run_all(path: Path) -> dict[str, list[str]]:

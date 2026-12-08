@@ -4,7 +4,9 @@
 
 For each language and the types the catalogue offers for the book, with the product's own settings (`xref_links` on, the default; link mode for Translation Words):
   * Translation Notes alone, and the Bible with them: `docx_check.tn_look` (the verse reference is a Heading 2, the note title a Heading 4, the note text Indented definition text,
-    no Heading 5), with the notes' two introduction switches on and with both off. The look was missing in every such document once (the verse heading carried an `id` the look did
+    no Heading 5), with the notes' two introduction switches on and with both off; and `docx_check.chapter_field` on every document below (the running header has the chapter
+    field, a STYLEREF to "ULB Chapter Number", if and only if the document has a Bible chapter paragraph: a document with no Bible has none, or Word prints "Error! No text of
+    specified style in document." on every page; the Bible with notes is the control that has it); The look was missing in every such document once (the verse heading carried an `id` the look did
     not read), and the other checks of the docx job do not look at heading levels of the notes;
   * Translation Words alone: `docx_check.tw_link_page` (not empty: a Heading 1 and the link to the language's Translation Words, its address printed), and the same in the HTML the job
     makes for the web (`/documents`): a heading and the link.
@@ -61,12 +63,17 @@ def main() -> int:
                     stem = f"{lang}-{'+'.join(types)}-intro{int(book_intro)}{int(chapter_intro)}"
                     request = body(lang, a.book, types, show_tn_book_intro=book_intro, show_tn_chapter_intro=chapter_intro)
                     docx_real.request_docx(a.api, a.files, request, ("docx",), out, stem)
-                    record(lang, f"{'+'.join(types)}, book intro {'on' if book_intro else 'off'}, chapter intro {'on' if chapter_intro else 'off'}", "tn_look", docx_check.tn_look(docx_check.Docx.open(out / f"{stem}.docx")))
+                    doc = docx_check.Docx.open(out / f"{stem}.docx")
+                    what = f"{'+'.join(types)}, book intro {'on' if book_intro else 'off'}, chapter intro {'on' if chapter_intro else 'off'}"
+                    record(lang, what, "tn_look", docx_check.tn_look(doc))
+                    record(lang, what, "chapter_field", docx_check.chapter_field(doc))
         if "tw" in offered:
             url = BIEL.format(lang=lang)
             stem = f"{lang}-tw"
             docx_real.request_docx(a.api, a.files, body(lang, a.book, ["tw"]), ("docx",), out, stem)
-            record(lang, "tw only, link mode", "tw_link_page", docx_check.tw_link_page(docx_check.Docx.open(out / f"{stem}.docx"), url))
+            doc = docx_check.Docx.open(out / f"{stem}.docx")
+            record(lang, "tw only, link mode", "tw_link_page", docx_check.tw_link_page(doc, url))
+            record(lang, "tw only, link mode", "chapter_field", docx_check.chapter_field(doc))
             docx_real.request_docx(a.api, a.files, {**body(lang, a.book, ["tw"]), "generate_docx": False}, ("html",), out, f"{stem}-web", path="/documents")
             html = (out / f"{stem}-web.html").read_text(encoding="utf-8", errors="replace")
             record(lang, "tw only, link mode, the HTML", "heading and link", [] if f"href='{url}'" in html or f'href="{url}"' in html else [f"no link to {url} in the HTML"])
