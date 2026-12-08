@@ -35,7 +35,7 @@ RUN cargo chef prepare --recipe-path recipe.json
 FROM chef AS builder
 ENV CARGO_TERM_COLOR=never CARGO_INCREMENTAL=0
 # The Cargo features of the build. EMPTY for every product image (the default, and the only value any product compose file or product job uses). The comparison jobs of CI
-# (workflow job `build-parity`) pass the Python-parity feature here to build the image they compare with DOC's Python, tagged `:parity`; see docker-compose.python-parity.yml.
+# (workflow job `build-parity`) pass the Python-parity feature here to build the image they compare with DOC's Python, tagged `:parity`; see the parity compose overlay of platform-rs.
 ARG CARGO_FEATURES=""
 COPY --from=planner /build/platform-rs/recipe.json recipe.json
 COPY --from=kitchen /build/platform-rs/_exp ./_exp

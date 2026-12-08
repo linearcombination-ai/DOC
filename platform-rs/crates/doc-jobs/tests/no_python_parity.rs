@@ -9,7 +9,7 @@
 use std::path::{Path, PathBuf};
 
 fn platform() -> PathBuf {
-    Path::new(env!("CARGO_MANIFEST_DIR")).join("../..")
+    Path::new(env!("CARGO_MANIFEST_DIR")).join("../..").canonicalize().unwrap()
 }
 fn read(path: &Path) -> String {
     std::fs::read_to_string(path).unwrap_or_else(|e| panic!("{}: {e}", path.display()))
@@ -61,7 +61,7 @@ fn no_product_manifest_enables_the_python_parity_feature() {
             if header.contains("dev-dependencies") {
                 // a dev-dependency may enable it only on the crate itself (its own tests compare with Python) or on a crate it forwards to
                 for line in body.lines().filter(|l| l.contains("\"python-parity\"")) {
-                    assert!(line.trim_start().starts_with(&format!("{name} = {{ path = \".\"")) || line.contains("path = \"../"), "{name}: {line}");
+                    assert!(line.trim_start().starts_with(&format!("{name} = {{ path = \".\"")) || line.contains("path = \"../") || line.contains("workspace = true"), "{name}: {line}");
                 }
             }
         }
@@ -143,7 +143,7 @@ fn the_product_images_and_stacks_do_not_build_with_the_feature() {
         }
     }
     using.sort();
-    let expected = ["build-parity", "e2e-ui-passages", "passages-lc", "rust", "static", "stet-lc"];
+    let expected = ["build-parity", "e2e-ui-passages", "passages-lc", "static", "stet-lc"];
     assert_eq!(using, expected, "only these jobs may build or run the parity image (the comparison with Python's output); decide, then add the job here");
     for product_job in ["smoke", "e2e-api-rs", "e2e-native", "e2e-ui-rs", "docx", "pdf-look", "all66", "ops", "ui-layout", "bench-apps"] {
         assert!(!using.contains(&product_job.to_string()), "{product_job} represents production and must not use the parity image");

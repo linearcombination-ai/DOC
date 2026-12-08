@@ -20,7 +20,7 @@ x-core-env: &core-env
   DATA_API_URL: ${DATA_API_URL:-https://api.bibleineverylanguage.org/v1/graphql}
   DOC_JOBD_REDIS_URL: redis://valkey:6379/0
   DOC_JOBD_STORE: redis
-  # `fixed` is the only mode of a product image; DOC's Python behaviour (`as_built`) is compiled only into the CI comparison image (docker-compose.python-parity.yml) and a product image refuses it at start
+  # `fixed` is the only mode of a product image; DOC's Python behaviour (`as_built`) is compiled only into the CI comparison image (see docs/COMPARISON.md) and a product image refuses it at start
   DOC_SHELL_MODE: ${DOC_SHELL_MODE:-fixed}
   ASSET_CACHING_PERIOD: ${ASSET_CACHING_PERIOD:-30}
   # `written` keeps the book names translators wrote (the standing rule); DOC's normalisation (`doc`) exists only in the CI comparison image

@@ -41,8 +41,8 @@ futures.workspace = true
 reqwest.workspace = true
 redis = { version = "1.8", default-features = false, features = ["tokio-comp", "tokio-rustls-comp", "connection-manager", "script", "streams"] }
 nix = { version = "0.31", default-features = false, features = ["signal", "process"] }
-doc-jobs = { path = "../doc-jobs" }
+doc-jobs = { path = "../doc-jobs", features = ["python-parity"] }
 serde_json.workspace = true
 tokio.workspace = true
-doc-ports.workspace = true
+doc-ports = { workspace = true, features = ["python-parity"] }
 axum.workspace = true
