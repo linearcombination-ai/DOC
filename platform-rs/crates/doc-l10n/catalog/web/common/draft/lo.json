@@ -31,6 +31,7 @@
   "common_patience": "ຂອບໃຈທີ່ອົດທົນລໍຖ້າ ເພາະການດຶງ ແລະ ປະມວນຜົນໜັງສືທັງໝົດທີ່ມີການອ້າງອີງຂໍ້ພຣະຄຳພີອາດໃຊ້ເວລາຫຼາຍນາທີ.",
   "common_released_on": "ເຜີຍແຜ່ເມື່ອ: {timestamp}",
   "common_review": "ກວດສອບ",
+  "common_search_by_name_or_code": "ຄົ້ນຫາຕາມຊື່ ຫຼື ລະຫັດ",
   "common_search_gateway_languages": "ຄົ້ນຫາພາສາປະຕູ",
   "common_search_heart_languages": "ຄົ້ນຫາພາສາຫົວໃຈ",
   "common_sending_request": "ກຳລັງສົ່ງຄຳຮ້ອງຂໍ",

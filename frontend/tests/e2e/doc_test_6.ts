@@ -3,8 +3,8 @@ import { expect, test } from '@playwright/test'
 test('rmp galatians', async ({ page }) => {
   await page.goto('http://localhost:8001/')
   await page.getByRole('button', { name: 'Heart' }).click()
-  await page.getByPlaceholder('Search Heart Languages').click()
-  await page.getByPlaceholder('Search Heart Languages').fill('rmp')
+  await page.getByLabel('Search Heart Languages').click()
+  await page.getByLabel('Search Heart Languages').fill('rmp')
   await page.getByText('Rempi').click()
   await page.getByRole('button', { name: 'Next' }).click()
   await expect(page.getByRole('main')).toContainText('Galasians', { timeout: 10000 })

@@ -24,8 +24,8 @@
           class="target py-2 ps-4"
           style={filteredGatewayCodeAndNames.includes(langCodeAndName) ? '' : 'display: none'}
         >
-          <div class="target2 flex items-center justify-between">
-            <div class="target3 flex items-center">
+          <div class="target2 flex min-w-0 items-center justify-between">
+            <div class="target3 flex min-w-0 items-center">
               <input
                 id="lang-code-{index}"
                 type="checkbox"
@@ -36,10 +36,10 @@
                 disabled={$langCountStore == maxLanguages &&
                   !$langCodesStore.includes(getCode(langCodeAndName))}
               />
-              <span class="ps-1 text-xl text-[#33445C]" dir="auto">{getName(langCodeAndName)}</span>
+              <span class="ps-1 min-w-0 truncate text-xl text-[#33445C]" dir="auto">{getName(langCodeAndName)}</span>
+              <bdi dir="ltr" class="ms-1 shrink-0 whitespace-nowrap text-xl text-[#33445C]">({getCode(langCodeAndName)})</bdi>
             </div>
           </div>
-          <div class="ms-6 text-xl text-[#33445C]">{getCode(langCodeAndName)}</div>
         </div>
       </label>
     {/each}
@@ -50,8 +50,8 @@
           class="target py-2 ps-4"
           style={filteredHeartCodeAndNames.includes(langCodeAndName) ? '' : 'display: none'}
         >
-          <div class="target2 flex items-center justify-between">
-            <div class="target3 flex items-center">
+          <div class="target2 flex min-w-0 items-center justify-between">
+            <div class="target3 flex min-w-0 items-center">
               <input
                 id="lang-code-{index}"
                 type="checkbox"
@@ -62,10 +62,10 @@
                 disabled={$langCountStore == maxLanguages &&
                   !$langCodesStore.includes(getCode(langCodeAndName))}
               />
-              <span class="ps-1 text-xl text-[#33445C]" dir="auto">{getName(langCodeAndName)}</span>
+              <span class="ps-1 min-w-0 truncate text-xl text-[#33445C]" dir="auto">{getName(langCodeAndName)}</span>
+              <bdi dir="ltr" class="ms-1 shrink-0 whitespace-nowrap text-xl text-[#33445C]">({getCode(langCodeAndName)})</bdi>
             </div>
           </div>
-          <div class="ms-6 text-xl text-[#33445C]">{getCode(langCodeAndName)}</div>
         </div>
       </label>
     {/each}

@@ -31,6 +31,7 @@
   "common_patience": "आपके धैर्य के लिए धन्यवाद; जिन पुस्तकों के पदों का उल्लेख है उन सभी को प्राप्त करने और संसाधित करने में कई मिनट लग सकते हैं।",
   "common_released_on": "जारी किया गया: {timestamp}",
   "common_review": "समीक्षा",
+  "common_search_by_name_or_code": "नाम या कोड से खोजें",
   "common_search_gateway_languages": "गेटवे भाषाएँ खोजें",
   "common_search_heart_languages": "हृदय भाषाएँ खोजें",
   "common_sending_request": "अनुरोध भेजा जा रहा है",

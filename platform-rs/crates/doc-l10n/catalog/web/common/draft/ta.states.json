@@ -127,6 +127,10 @@
     "en": "aff0766a",
     "state": "draft"
   },
+  "common_search_by_name_or_code": {
+    "en": "5a67496e",
+    "state": "draft"
+  },
   "common_search_gateway_languages": {
     "en": "f34f36a9",
     "state": "draft"

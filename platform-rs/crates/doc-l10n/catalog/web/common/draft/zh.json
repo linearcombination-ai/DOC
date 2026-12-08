@@ -31,6 +31,7 @@
   "common_patience": "获取并处理所有被引用经文所在的书卷可能需要几分钟，感谢您的耐心等待。",
   "common_released_on": "发布时间：{timestamp}",
   "common_review": "核对",
+  "common_search_by_name_or_code": "按名称或代码搜索",
   "common_search_gateway_languages": "搜索门户语言",
   "common_search_heart_languages": "搜索心灵语言",
   "common_sending_request": "正在发送请求",

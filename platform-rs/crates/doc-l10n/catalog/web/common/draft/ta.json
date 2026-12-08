@@ -31,6 +31,7 @@
   "common_patience": "உங்கள் பொறுமைக்கு நன்றி; வசனங்கள் குறிப்பிடப்பட்டுள்ள எல்லா புத்தகங்களையும் பெற்றுச் செயலாக்க சில நிமிடங்கள் ஆகலாம்.",
   "common_released_on": "வெளியிடப்பட்ட தேதி: {timestamp}",
   "common_review": "மதிப்பாய்வு",
+  "common_search_by_name_or_code": "பெயர் அல்லது குறியீட்டால் தேடுங்கள்",
   "common_search_gateway_languages": "நுழைவாயில் மொழிகளைத் தேடு",
   "common_search_heart_languages": "இதய மொழிகளைத் தேடு",
   "common_sending_request": "கோரிக்கை அனுப்பப்படுகிறது",

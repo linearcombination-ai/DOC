@@ -51,8 +51,8 @@ test('optional settings control is shown only when a chosen resource offers opti
 
 test('burmese', async ({ page }) => {
   await page.goto('http://localhost:8001/')
-  await page.getByPlaceholder('Search Gateway Languages').click()
-  await page.getByPlaceholder('Search Gateway Languages').fill('my')
+  await page.getByLabel('Search Gateway Languages').click()
+  await page.getByLabel('Search Gateway Languages').fill('my')
   await page.getByText('ျမန္မာစာ (Burmese)').click()
   await page.getByRole('button', { name: 'Next' }).click()
   await expect(page.getByText('ရှင်မဿဲခရစ်ဝင်။')).toBeVisible()

@@ -31,6 +31,7 @@
   "common_patience": "আপনার ধৈর্যের জন্য ধন্যবাদ; যে বইগুলির পদ উল্লেখ করা হয়েছে সেগুলি সংগ্রহ ও প্রক্রিয়া করতে কয়েক মিনিট লাগতে পারে।",
   "common_released_on": "প্রকাশের তারিখ: {timestamp}",
   "common_review": "পর্যালোচনা",
+  "common_search_by_name_or_code": "নাম বা কোড দিয়ে খুঁজুন",
   "common_search_gateway_languages": "গেটওয়ে ভাষা খুঁজুন",
   "common_search_heart_languages": "হৃদয়ের ভাষা খুঁজুন",
   "common_sending_request": "অনুরোধ পাঠানো হচ্ছে",

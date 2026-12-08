@@ -33,12 +33,12 @@ test('languages are sorted in clicked order', async ({ page }) => {
 
 test('use prince with lots of books', async ({ page }) => {
   await page.goto('http://localhost:8001/')
-  await page.getByPlaceholder('Search Gateway Languages').click()
-  await page.getByPlaceholder('Search Gateway Languages').fill('tpi')
+  await page.getByLabel('Search Gateway Languages').click()
+  await page.getByLabel('Search Gateway Languages').fill('tpi')
   await page.getByText('Tok Pisin').click()
   await page.getByRole('button', { name: 'Heart' }).click()
-  await page.getByPlaceholder('Search Heart Languages').click()
-  await page.getByPlaceholder('Search Heart Languages').fill('ont')
+  await page.getByLabel('Search Heart Languages').click()
+  await page.getByLabel('Search Heart Languages').fill('ont')
   await page.getByText('Ontenu').click()
   await expect(page.getByRole('button', { name: 'Next' })).toBeEnabled({ timeout: 15_000 })
   await page.getByRole('button', { name: 'Next' }).click()
@@ -60,8 +60,8 @@ test('use prince with lots of books', async ({ page }) => {
 test('acq', async ({ page }) => {
   await page.goto('http://localhost:8001/')
   await page.getByRole('button', { name: 'Heart' }).click()
-  await page.getByPlaceholder('Search Heart Languages').click()
-  await page.getByPlaceholder('Search Heart Languages').fill('acq')
+  await page.getByLabel('Search Heart Languages').click()
+  await page.getByLabel('Search Heart Languages').fill('acq')
   await page.getByText('لهجة تعزية-عدنية (Arabic, Ta’').click()
   await page.getByRole('button', { name: 'Next' }).click()
   await page.getByText('Select all').click()

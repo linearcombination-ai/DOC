@@ -31,6 +31,7 @@
   "common_patience": "तुमच्या संयमाबद्दल धन्यवाद; ज्या पुस्तकांतील वचनांचा संदर्भ आहे ती सर्व मिळवून त्यावर प्रक्रिया करण्यास काही मिनिटे लागू शकतात.",
   "common_released_on": "प्रकाशन दिनांक: {timestamp}",
   "common_review": "पुनरावलोकन",
+  "common_search_by_name_or_code": "नाव किंवा कोडने शोधा",
   "common_search_gateway_languages": "गेटवे भाषा शोधा",
   "common_search_heart_languages": "हृदयाच्या भाषा शोधा",
   "common_sending_request": "विनंती पाठवली जात आहे",

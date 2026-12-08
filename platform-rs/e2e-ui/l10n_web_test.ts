@@ -91,7 +91,7 @@ test.describe('required: English, as before', () => {
     await expect(picker(page)).toHaveCount(0)
     await expect(page.locator('.language-picker')).toHaveCount(0) // nothing at all, not an empty box
     await expect(page.locator('html')).toHaveAttribute('lang', 'en')
-    await expect(page.getByPlaceholder('Search Gateway Languages')).toBeVisible()
+    await expect(page.getByLabel('Search Gateway Languages')).toBeVisible()
     await page.getByText('Tiếng Việt (Vietnamese)').click()
     await page.getByRole('button', { name: 'Next' }).click()
     await expect(page.getByRole('heading', { name: 'Select books' })).toBeVisible()
@@ -477,7 +477,7 @@ test.describe('draft: the test languages', () => {
     await pick(page, 'fra', 'Français')
     await expect(page.getByRole('heading', { name: "Choisissez jusqu'à 2 langues" })).toBeVisible()
     await expect(page.locator('html')).toHaveAttribute('lang', 'fr')
-    await expect(page.getByPlaceholder('Rechercher des langues passerelles')).toBeVisible()
+    await expect(page.getByLabel('Rechercher des langues passerelles')).toBeVisible()
     await expect(page.getByRole('button', { name: 'Langue passerelle', exact: true })).toBeVisible()
     await expect(page.getByRole('button', { name: 'Retour' })).toBeDisabled()
     await expect(page.getByRole('heading', { name: 'Vos sélections' })).toBeVisible() // the basket

@@ -31,6 +31,7 @@
   "common_patience": "Bedankt voor uw geduld: het ophalen en verwerken van alle boeken waarvan verzen worden aangehaald kan enkele minuten duren.",
   "common_released_on": "Uitgebracht op: {timestamp}",
   "common_review": "Controle",
+  "common_search_by_name_or_code": "Zoeken op naam of code",
   "common_search_gateway_languages": "Toegangstalen zoeken",
   "common_search_heart_languages": "Hartstalen zoeken",
   "common_sending_request": "Aanvraag verzenden",

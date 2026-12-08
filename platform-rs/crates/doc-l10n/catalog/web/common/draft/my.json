@@ -31,6 +31,7 @@
   "common_patience": "ကျမ်းချက်များ ပါဝင်သော စာအုပ်အားလုံးကို ရယူပြီး လုပ်ဆောင်ရာတွင် မိနစ်အနည်းငယ် ကြာနိုင်သဖြင့် သည်းခံပေးသည့်အတွက် ကျေးဇူးတင်ပါသည်။",
   "common_released_on": "ထုတ်ပြန်သည့်ရက်စွဲ - {timestamp}",
   "common_review": "ပြန်လည်စစ်ဆေးရန်",
+  "common_search_by_name_or_code": "အမည် သို့မဟုတ် ကုဒ်ဖြင့် ရှာပါ",
   "common_search_gateway_languages": "တံခါးဝ ဘာသာစကားများ ရှာရန်",
   "common_search_heart_languages": "နှလုံးသား ဘာသာစကားများ ရှာရန်",
   "common_sending_request": "တောင်းဆိုချက် ပို့နေသည်",

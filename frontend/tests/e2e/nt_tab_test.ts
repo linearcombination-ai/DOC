@@ -14,10 +14,10 @@ for (const width of widths) {
     await page.setViewportSize({ width: 1280, height: 900 }) // the wizard is walked at a desktop width; the page is then resized
     // the path DOC's own test `use prince with lots of books` takes to a books page that has both testaments (Tok Pisin and Ontenu)
     await page.goto('http://localhost:8001/')
-    await page.getByPlaceholder('Search Gateway Languages').fill('tpi')
+    await page.getByLabel('Search Gateway Languages').fill('tpi')
     await page.getByText('Tok Pisin').click()
     await page.getByRole('button', { name: 'Heart' }).click()
-    await page.getByPlaceholder('Search Heart Languages').fill('ont')
+    await page.getByLabel('Search Heart Languages').fill('ont')
     await page.getByText('Ontenu').click()
     await expect(page.getByRole('button', { name: 'Next' })).toBeEnabled({ timeout: 15_000 })
     await page.getByRole('button', { name: 'Next' }).click()

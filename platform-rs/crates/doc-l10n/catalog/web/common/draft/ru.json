@@ -31,6 +31,7 @@
   "common_patience": "Благодарим за терпение: получение и обработка всех книг, на стихи которых есть ссылки, может занять несколько минут.",
   "common_released_on": "Дата выпуска: {timestamp}",
   "common_review": "Проверка",
+  "common_search_by_name_or_code": "Поиск по названию или коду",
   "common_search_gateway_languages": "Поиск шлюзовых языков",
   "common_search_heart_languages": "Поиск языков сердца",
   "common_sending_request": "Отправка запроса",

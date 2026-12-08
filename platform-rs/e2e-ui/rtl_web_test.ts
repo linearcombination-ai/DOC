@@ -36,6 +36,7 @@ const ARABIC: Record<string, string> = {
   common_your_selections_heading: 'اختياراتك',
   common_search_gateway_languages: 'ابحث عن اللغات الأساسية',
   common_search_heart_languages: 'ابحث عن لغات القلب',
+  common_search_by_name_or_code: 'ابحث بالاسم أو الرمز',
   common_step_of: `الخطوة ${FSI}{current}${PDI} من ${FSI}{total}${PDI}`,
   stet_select_source_language: 'اختر اللغة المصدر',
   stet_source_language: 'اللغة المصدر',
@@ -332,4 +333,64 @@ test.describe('right to left: a stubbed Arabic language on the real pages', () =
     expect(range.word, 'the sentence starts with its first word at the right').toBeGreaterThan(range.one)
     expect(range.one, '1 comes before 3 when read from the right').toBeGreaterThan(range.three)
   })
+})
+
+// The language lists show `Name (code)`: the code in parentheses at the end of the line (the right in a left-to-right page, the left in a right-to-left one), kept left to right
+// in its own isolate, the name cut with an ellipsis before the code is pushed off the screen; and the empty search box says that the list can be searched by name or by code.
+// The rows are made up by the test (a long name, an Arabic name and a few short ones), whatever the stack.
+const ROWS = [
+  ['fr', 'Français', true],
+  ['arb', 'العربية', true],
+  ['sw', 'Swahili', true],
+  ['pt-br', 'Português Brasileiro com um nome de língua muito longo que não cabe numa linha estreita do telefone', true],
+  ['xyz', 'Xyz heart', false]
+]
+async function stubRows(page: Page) {
+  await page.route(/:5005\/(stet\/(source|target)_languages|language_codes_and_names)/, (route) => route.fulfill({ json: ROWS.map(([c, n, g]) => [c, n, g]) }))
+}
+
+test.describe('the language lists show the code in parentheses, and the search box says it can be searched by code', () => {
+  test.skip(EXPECTED !== 'draft' && !process.env.RTL_STUB_BACKEND, "the stubbed Arabic language is the draft job's")
+  for (const width of [360, 1200]) {
+    for (const p of PAGES) {
+      test(`${p.name}, ${width} px wide: Name (code), the code at the end of the line, in English and in an Arabic page`, async ({ page }) => {
+        await page.setViewportSize({ width, height: 800 })
+        await stubRtl(page)
+        await stubRows(page)
+        await page.goto(p.url)
+        await expect(combobox(page)).toBeVisible()
+        for (const dir of ['ltr', 'rtl'] as const) {
+          if (dir === 'rtl') await choose(page, 'arb', 'العربية', 'rtl')
+          const search = page.getByLabel(dir === 'ltr' ? 'Search Gateway Languages' : 'ابحث عن اللغات الأساسية')
+          // the hint is the placeholder, the accessible name of the box is still its own label
+          await expect(search).toHaveAttribute('placeholder', dir === 'ltr' ? 'Search by name or code' : 'ابحث بالاسم أو الرمز')
+          await expect(page.getByRole('main').locator('label').first()).toBeVisible()
+          const row = page.getByRole('main').locator('label').filter({ hasText: '(sw)' })
+          await expect(row.locator('bdi')).toHaveText('(sw)')
+          await expect(row.locator('bdi')).toHaveAttribute('dir', 'ltr')
+          // the option's accessible name has the name and the code: the input is named by its label
+          await expect(page.getByRole(p.slug === 'passages' || p.slug === 'doc' ? 'checkbox' : 'radio', { name: 'Swahili (sw)' })).toHaveCount(1)
+          const name = row.locator('span[dir=auto]')
+          const code = await box(row.locator('bdi'))
+          const nm = await box(name)
+          if (dir === 'ltr') expect(code!.left, 'English: the code is at the right of the name').toBeGreaterThanOrEqual(nm!.right - 1)
+          else expect(code!.right, 'Arabic page: the code is at the left of the name').toBeLessThanOrEqual(nm!.left + 1)
+          // the long name is cut before the code, the code stays on the screen, nothing scrolls sideways
+          const long = page.getByRole('main').locator('label').filter({ hasText: '(pt-br)' })
+          const lc = await box(long.locator('bdi'))
+          expect(lc!.left).toBeGreaterThanOrEqual(0)
+          expect(lc!.right).toBeLessThanOrEqual(width)
+          const cut = await long.locator('span[dir=auto]').evaluate((e) => e.scrollWidth > e.clientWidth)
+          if (width === 360) expect(cut, 'at 360 px the long name is cut, not the code').toBe(true)
+          expect((await facts(page)).overflow).toBeLessThanOrEqual(0)
+          // the search by code still finds the language, and by name too
+          await search.fill('pt-br')
+          await expect(long).toBeVisible()
+          await expect(row).toBeHidden()
+          await search.fill('')
+          await shot(page, p.slug, `codes-${dir}`, width)
+        }
+      })
+    }
+  }
 })

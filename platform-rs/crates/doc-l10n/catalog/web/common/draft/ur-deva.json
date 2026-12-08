@@ -31,6 +31,7 @@
   "common_patience": "आपके सब्र का शुक्रिया, क्योंकि जिन किताबों की आयतों का हवाला दिया गया है उन सबको हासिल करने और तैयार करने में कई मिनट लग सकते हैं।",
   "common_released_on": "जारी होने की तारीख़: {timestamp}",
   "common_review": "जाँच",
+  "common_search_by_name_or_code": "नाम या कोड से तलाश करें",
   "common_search_gateway_languages": "गेटवे ज़बानें तलाश करें",
   "common_search_heart_languages": "दिल की ज़बानें तलाश करें",
   "common_sending_request": "दरख़ास्त भेजी जा रही है",

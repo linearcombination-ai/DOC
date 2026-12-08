@@ -36,7 +36,8 @@
             id="filter-gl-langs"
             type="search"
             bind:value={gatewaySearchTerm}
-            placeholder={$t('common_search_gateway_languages')}
+            aria-label={$t('common_search_gateway_languages')}
+            placeholder={$t('common_search_by_name_or_code')}
             class="search-style"
           />
         </label>
@@ -125,7 +126,8 @@
             type="search"
             bind:value={heartSearchTerm}
             class="search-style"
-            placeholder={$t('common_search_heart_languages')}
+            aria-label={$t('common_search_heart_languages')}
+            placeholder={$t('common_search_by_name_or_code')}
           />
         </label>
         <div class="ms-2 hidden auto-cols-fr grid-flow-col sm:grid" role="group">

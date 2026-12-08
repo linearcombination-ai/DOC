@@ -31,6 +31,7 @@
   "common_patience": "మీ ఓపికకు ధన్యవాదాలు; వచనాలు ప్రస్తావించబడిన అన్ని పుస్తకాలను పొంది ప్రాసెస్ చేయడానికి కొన్ని నిమిషాలు పట్టవచ్చు.",
   "common_released_on": "విడుదల తేదీ: {timestamp}",
   "common_review": "సమీక్ష",
+  "common_search_by_name_or_code": "పేరు లేదా కోడ్ ద్వారా వెతకండి",
   "common_search_gateway_languages": "గేట్‌వే భాషలను వెతకండి",
   "common_search_heart_languages": "హృదయ భాషలను వెతకండి",
   "common_sending_request": "అభ్యర్థన పంపబడుతోంది",

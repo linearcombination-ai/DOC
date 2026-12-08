@@ -31,6 +31,7 @@
   "common_patience": "ጥቅሶቻቸው የተጠቀሱ ሁሉንም መጻሕፍት ማግኘትና ማዘጋጀት ብዙ ደቂቃዎችን ሊወስድ ስለሚችል ትዕግሥትዎን እናመሰግናለን።",
   "common_released_on": "የተለቀቀበት ቀን፦ {timestamp}",
   "common_review": "ግምገማ",
+  "common_search_by_name_or_code": "በስም ወይም በኮድ ይፈልጉ",
   "common_search_gateway_languages": "የመግቢያ ቋንቋዎችን ፈልግ",
   "common_search_heart_languages": "የልብ ቋንቋዎችን ፈልግ",
   "common_sending_request": "ጥያቄ በመላክ ላይ",

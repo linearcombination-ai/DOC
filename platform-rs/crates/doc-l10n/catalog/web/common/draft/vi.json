@@ -31,6 +31,7 @@
   "common_patience": "Cảm ơn bạn đã kiên nhẫn, vì việc lấy và xử lý tất cả các sách có câu được tham chiếu có thể mất vài phút.",
   "common_released_on": "Phát hành vào: {timestamp}",
   "common_review": "Xem lại",
+  "common_search_by_name_or_code": "Tìm theo tên hoặc mã",
   "common_search_gateway_languages": "Tìm ngôn ngữ cổng",
   "common_search_heart_languages": "Tìm ngôn ngữ trái tim",
   "common_sending_request": "Đang gửi yêu cầu",

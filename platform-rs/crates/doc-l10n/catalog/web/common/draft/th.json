@@ -31,6 +31,7 @@
   "common_patience": "ขอบคุณที่อดทนรอ เพราะการดึงและประมวลผลหนังสือทั้งหมดที่มีการอ้างอิงข้ออาจใช้เวลาหลายนาที",
   "common_released_on": "เผยแพร่เมื่อ: {timestamp}",
   "common_review": "ตรวจสอบ",
+  "common_search_by_name_or_code": "ค้นหาตามชื่อหรือรหัส",
   "common_search_gateway_languages": "ค้นหาภาษาเกตเวย์",
   "common_search_heart_languages": "ค้นหาภาษาหัวใจ",
   "common_sending_request": "กำลังส่งคำขอ",

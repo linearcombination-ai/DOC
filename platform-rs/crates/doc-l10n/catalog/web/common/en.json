@@ -31,6 +31,7 @@
   "common_patience": "We appreciate your patience as this can take several minutes to acquire and process all the books whose verses are referenced.",
   "common_released_on": "Released on: {timestamp}",
   "common_review": "Review",
+  "common_search_by_name_or_code": "Search by name or code",
   "common_search_gateway_languages": "Search Gateway Languages",
   "common_search_heart_languages": "Search Heart Languages",
   "common_sending_request": "Sending request",

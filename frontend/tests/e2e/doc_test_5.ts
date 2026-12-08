@@ -15,8 +15,8 @@ test('merge of data API data and DOC only data', async ({ page }) => {
 test.skip('space between end of chunk and beginning of another', async ({ page }) => {
   await page.goto('http://localhost:8001/')
   await page.getByRole('button', { name: 'Heart' }).click()
-  await page.getByPlaceholder('Search Heart Languages').click()
-  await page.getByPlaceholder('Search Heart Languages').fill('Aushi')
+  await page.getByLabel('Search Heart Languages').click()
+  await page.getByLabel('Search Heart Languages').fill('Aushi')
   await page.getByLabel('Aushi auh').check()
   await page.getByRole('button', { name: 'Next' }).click()
   const checkbox = page.getByLabel('Mateo')

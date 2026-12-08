@@ -31,6 +31,7 @@
   "common_patience": "نشكر لك صبرك، فقد يستغرق جلب جميع الكتب التي يُشار إلى آياتها ومعالجتها عدة دقائق.",
   "common_released_on": "تاريخ الإصدار: ⁨{timestamp}⁩",
   "common_review": "مراجعة",
+  "common_search_by_name_or_code": "ابحث بالاسم أو الرمز",
   "common_search_gateway_languages": "ابحث في لغات البوابة",
   "common_search_heart_languages": "ابحث في لغات القلب",
   "common_sending_request": "جارٍ إرسال الطلب",

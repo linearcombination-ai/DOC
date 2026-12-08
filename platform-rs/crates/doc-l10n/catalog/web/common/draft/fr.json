@@ -31,6 +31,7 @@
   "common_patience": "Merci de votre patience : l'acquisition et le traitement de tous les livres dont les versets sont référencés peuvent prendre plusieurs minutes.",
   "common_released_on": "Publiée le : {timestamp}",
   "common_review": "Vérification",
+  "common_search_by_name_or_code": "Rechercher par nom ou par code",
   "common_search_gateway_languages": "Rechercher des langues passerelles",
   "common_search_heart_languages": "Rechercher des langues du cœur",
   "common_sending_request": "Envoi de la demande",
