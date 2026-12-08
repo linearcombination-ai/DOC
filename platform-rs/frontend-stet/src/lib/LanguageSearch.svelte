@@ -29,9 +29,9 @@
       <ProgressIndicator />
     </div>
   {:else}
-    <div class="flex items-center">
+    <div class="flex flex-wrap items-center gap-y-2">
       {#if showGatewayLanguages}
-        <label id="label-for-filter-gl-langs" for="filter-gl-langs">
+        <label id="label-for-filter-gl-langs" for="filter-gl-langs" class="min-w-[17rem] max-w-full">
           <input
             id="filter-gl-langs"
             type="search"
@@ -120,7 +120,7 @@
           </Modal>
         {/if}
       {:else}
-        <label id="label-for-filter-non-gl-langs" for="filter-non-gl-langs">
+        <label id="label-for-filter-non-gl-langs" for="filter-non-gl-langs" class="min-w-[17rem] max-w-full">
           <input
             id="filter-non-gl-langs"
             type="search"
@@ -215,7 +215,7 @@
 
 <style global lang="postcss">
   .search-style {
-    @apply h-full w-full rounded-[7px] border border-blue-500 bg-transparent px-3 py-2.5 font-sans text-xl  font-normal text-[#33445c] outline outline-0 transition-all focus:ring focus:ring-indigo-200 focus:border-2 focus:border-indigo-600;
+    @apply h-full w-full rounded-[7px] border border-blue-500 bg-transparent px-3 py-2.5 font-sans text-xl  font-normal text-[#33445c] placeholder:text-base text-ellipsis outline outline-0 transition-all focus:ring focus:ring-indigo-200 focus:border-2 focus:border-indigo-600;
   }
 
   /* Tab labels differ in length by language (id: "Bahasa gerbang"): the tab grows to its label up to a limit, then the label wraps balanced onto two lines and the tab gets taller. */

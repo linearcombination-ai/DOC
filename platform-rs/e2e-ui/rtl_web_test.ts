@@ -365,6 +365,17 @@ test.describe('the language lists show the code in parentheses, and the search b
           // the hint is the placeholder, the accessible name of the box is still its own label
           await expect(search).toHaveAttribute('placeholder', dir === 'ltr' ? 'Search by name or code' : 'ابحث بالاسم أو الرمز')
           await expect(page.getByRole('main').locator('label').first()).toBeVisible()
+          // the hint is not cut off: the placeholder's text (its own font) is no wider than the box's inside
+          const room = await search.evaluate((el) => {
+            const input = el as HTMLInputElement
+            const cs = getComputedStyle(input)
+            const ph = getComputedStyle(input, '::placeholder')
+            const ctx = document.createElement('canvas').getContext('2d')!
+            ctx.font = ph.font
+            const inside = input.clientWidth - parseFloat(cs.paddingLeft) - parseFloat(cs.paddingRight)
+            return { text: ctx.measureText(input.placeholder).width, inside }
+          })
+          expect(room.text, `the hint needs ${room.text} px, the box has ${room.inside}`).toBeLessThanOrEqual(room.inside)
           const row = page.getByRole('main').locator('label').filter({ hasText: '(sw)' })
           await expect(row.locator('bdi')).toHaveText('(sw)')
           await expect(row.locator('bdi')).toHaveAttribute('dir', 'ltr')
