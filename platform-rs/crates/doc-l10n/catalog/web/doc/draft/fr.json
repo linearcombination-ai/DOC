@@ -8,6 +8,8 @@
   "doc_books_loading": "Acquisition et analyse des livres disponibles pour les langues choisies, veuillez patienter : cela peut prendre quelques minutes",
   "doc_download_pdf": "Télécharger le PDF",
   "doc_file_type": "Type de fichier",
+  "doc_finding_book_name_toc_explain": "La source écrit le nom de ce livre en majuscules à un endroit, et en majuscules et minuscules à un autre. Le document utilise la seconde graphie, exactement comme la source l’écrit ; aucune lettre n’est modifiée.",
+  "doc_finding_book_name_toc_title": "Un nom de livre en majuscules est affiché avec son autre graphie de la source",
   "doc_finding_catalog_row_explain": "Une entrée du catalogue des ressources n'était pas valide et a été ignorée.",
   "doc_finding_catalog_row_title": "Entrée du catalogue non valide",
   "doc_finding_catalog_stale_explain": "Le service du catalogue est resté injoignable ; la dernière bonne copie a donc été utilisée.",

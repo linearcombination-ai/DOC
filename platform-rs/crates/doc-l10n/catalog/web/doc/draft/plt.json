@@ -8,6 +8,8 @@
   "doc_books_loading": "Maka sy mandinika ireo boky misy ho an'ny fiteny voafidy, mahareta azafady fa mety haharitra minitra vitsy izany",
   "doc_download_pdf": "Hampidina ny PDF",
   "doc_file_type": "Karazana rakitra",
+  "doc_finding_book_name_toc_explain": "Manoratra ny anaran'ity boky ity amin'ny litera lehibe any amin'ny toerana iray ny loharano, ary amin'ny litera lehibe sy kely any amin'ny toerana iray hafa. Ampiasain'ny taratasy ny fanoratana faharoa, araka ny nosoratan'ny loharano azy tsara; tsy misy litera ovaina.",
+  "doc_finding_book_name_toc_title": "Aseho amin'ny fanoratana hafa avy amin'ny loharano ny anaran'ny boky nosoratana amin'ny litera lehibe",
   "doc_finding_catalog_row_explain": "Tsy mety ny iray amin'ireo zavatra ao amin'ny lisitry ny loharano ary nolaozana izany.",
   "doc_finding_catalog_row_title": "Tsy mety ny zavatra ao amin'ny lisitra",
   "doc_finding_catalog_stale_explain": "Tsy azo nifandraisana ny serivisy lisitra, ka ny kopia tsara farany no nampiasaina.",

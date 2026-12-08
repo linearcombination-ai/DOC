@@ -19,5 +19,8 @@ serde_json.workspace = true
 fancy-regex.workspace = true
 yaml-rust2.workspace = true
 url = "2"
+caseless = "0.2"  # Unicode full case folding for the capital-case book name rule (already in the build through comrak; MIT, pure Rust)
+unicode-normalization = "0.1"
+unicode-general-category = "1"
 [dev-dependencies]
 doc-lookup = { path = ".", features = ["python-parity"] }  # the as_built code is compared with DOC's Python in this crate's tests

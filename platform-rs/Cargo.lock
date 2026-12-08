@@ -747,6 +747,7 @@ dependencies = [
 name = "doc-lookup"
 version = "0.0.4"
 dependencies = [
+ "caseless",
  "doc-contract",
  "doc-l10n",
  "doc-lookup",
@@ -754,6 +755,8 @@ dependencies = [
  "fancy-regex 0.20.2",
  "serde",
  "serde_json",
+ "unicode-general-category",
+ "unicode-normalization",
  "url",
  "yaml-rust2",
 ]

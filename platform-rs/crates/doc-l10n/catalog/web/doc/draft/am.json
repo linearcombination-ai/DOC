@@ -8,6 +8,8 @@
   "doc_books_loading": "ለተመረጡት ቋንቋዎች የሚገኙ መጻሕፍትን በማግኘትና በመተንተን ላይ ነው፤ ይህ ጥቂት ደቂቃዎችን ሊወስድ ስለሚችል እባክዎ ይታገሱ",
   "doc_download_pdf": "PDF አውርድ",
   "doc_file_type": "የፋይል ዓይነት",
+  "doc_finding_book_name_toc_explain": "ምንጩ የዚህን መጽሐፍ ስም በአንድ ቦታ በትልልቅ ፊደላት፣ በሌላ ቦታ ደግሞ በትልልቅና በትናንሽ ፊደላት ይጽፋል። ሰነዱ ሁለተኛውን አጻጻፍ ምንጩ እንደጻፈው ይጠቀማል፤ ምንም ፊደል አይለወጥም።",
+  "doc_finding_book_name_toc_title": "የመጽሐፍ ስም በትልልቅ ፊደላት ተጽፎ ከምንጩ በሌላ አጻጻፉ ይታያል",
   "doc_finding_catalog_row_explain": "ከግብዓት ካታሎጉ አንድ ግቤት ልክ ስላልነበረ ተዘሏል።",
   "doc_finding_catalog_row_title": "የካታሎግ ግቤት ልክ አይደለም",
   "doc_finding_catalog_stale_explain": "የካታሎግ አገልግሎቱን ማግኘት አልተቻለም፤ ስለዚህ የመጨረሻው ጥሩ ቅጂ ጥቅም ላይ ውሏል።",

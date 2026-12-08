@@ -8,6 +8,8 @@
   "doc_books_loading": "Maala ken masukimat dagiti libro a magun-od para kadagiti napili a pagsasao, pangngaasi, agtaktakderkayo ta mabalin nga agbayag daytoy iti sumagmamano a minuto",
   "doc_download_pdf": "I-download ti PDF",
   "doc_file_type": "Kita ti file",
+  "doc_finding_book_name_toc_explain": "Isurat ti gubuayan ti nagan daytoy a libro iti dadakkel a letra iti maysa a lugar, ken iti dadakkel ken babassit a letra iti sabali. Usaren ti dokumento ti maikadua a panagsurat, kas met la iti pannakaisurat ti gubuayan; awan ti letra a baliwan.",
+  "doc_finding_book_name_toc_title": "Ti nagan ti libro nga naisurat iti dadakkel a letra ket maipakita iti sabali a panagsurat daytoy manipud iti gubuayan",
   "doc_finding_catalog_row_explain": "Maysa nga entry ti katalogo ti resource ket saan a umno ket nalabsan.",
   "doc_finding_catalog_row_title": "Saan a umno ti entry ti katalogo",
   "doc_finding_catalog_stale_explain": "Saan a nakontak ti serbisio ti katalogo, isu a naus-usar ti naudi a nasayaat a kopia.",

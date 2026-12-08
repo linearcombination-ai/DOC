@@ -8,6 +8,8 @@
   "doc_books_loading": "Inapata na kuchambua vitabu vinavyopatikana kwa lugha zilizochaguliwa, tafadhali subiri kwani hii inaweza kuchukua dakika chache",
   "doc_download_pdf": "Pakua PDF",
   "doc_file_type": "Aina ya faili",
+  "doc_finding_book_name_toc_explain": "Chanzo huandika jina la kitabu hiki kwa herufi kubwa mahali pamoja, na kwa herufi kubwa na ndogo mahali pengine. Hati hutumia tahajia ya pili, kama chanzo kinavyoiandika kabisa; hakuna herufi inayobadilishwa.",
+  "doc_finding_book_name_toc_title": "Jina la kitabu lililoandikwa kwa herufi kubwa linaonyeshwa kwa tahajia yake nyingine kutoka chanzo",
   "doc_finding_catalog_row_explain": "Kipengee kimoja cha orodha ya rasilimali hakikuwa sahihi, kwa hiyo kiliachwa.",
   "doc_finding_catalog_row_title": "Kipengee cha orodha si sahihi",
   "doc_finding_catalog_stale_explain": "Huduma ya orodha haikuweza kufikiwa, kwa hiyo nakala nzuri ya mwisho ilitumika.",

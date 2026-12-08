@@ -8,6 +8,8 @@
   "doc_books_loading": "正在获取并分析所选语言可用的书卷，请耐心等待，这可能需要几分钟",
   "doc_download_pdf": "下载PDF",
   "doc_file_type": "文件类型",
+  "doc_finding_book_name_toc_explain": "来源在一处用大写字母书写这卷书的名称，在另一处用大小写字母书写。文档采用第二种写法，与来源所写完全一致，不改动任何字母。",
+  "doc_finding_book_name_toc_title": "以大写字母书写的书名，改用来源中的另一种写法显示",
   "doc_finding_catalog_row_explain": "资源目录中有一个条目无效，已被跳过。",
   "doc_finding_catalog_row_title": "目录条目无效",
   "doc_finding_catalog_stale_explain": "无法连接目录服务，因此使用了最近一次完好的副本。",

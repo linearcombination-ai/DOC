@@ -76,6 +76,8 @@ pub enum FindingCode {
     ManifestUnreadable,
     /// DOC's name normalisation would have changed the name as written.
     NameNormalisationWouldChange,
+    /// The source's `\h` is entirely upper case and `\toc1` or `\toc2` is the same word in capital case: that spelling is the book's name.
+    BookNameFromToc,
 }
 
 #[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize, ToSchema)]

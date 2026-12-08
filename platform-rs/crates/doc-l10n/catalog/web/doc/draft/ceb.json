@@ -8,6 +8,8 @@
   "doc_books_loading": "Gikuha ug gisusi ang mga libro nga anaa para sa mga napiling pinulongan, palihug paghulat kay mahimong molungtad kini og pipila ka minuto",
   "doc_download_pdf": "I-download ang PDF",
   "doc_file_type": "Klase sa file",
+  "doc_finding_book_name_toc_explain": "Gisulat sa tinubdan ang ngalan niining basahona sa dagkong letra sa usa ka dapit, ug sa dagko ug gagmay nga letra sa laing dapit. Gigamit sa dokumento ang ikaduhang sulat, sama gayod sa gisulat sa tinubdan; walay letra nga usbon.",
+  "doc_finding_book_name_toc_title": "Ang ngalan sa basahon nga sa dagkong letra gipakita sa laing sulat niini gikan sa tinubdan",
   "doc_finding_catalog_row_explain": "Ang usa ka entry sa katalogo sa resource dili balido ug gilaktawan.",
   "doc_finding_catalog_row_title": "Dili balido ang entry sa katalogo",
   "doc_finding_catalog_stale_explain": "Wala maabot ang serbisyo sa katalogo, busa gigamit ang kataposang maayong kopya.",

@@ -314,7 +314,7 @@ export interface components {
             detail: string;
         };
         /** @enum {string} */
-        FindingCode: "catalog_row_invalid" | "catalog_served_stale" | "repo_unavailable" | "repo_served_stale" | "repo_unreadable" | "unknown_book_code" | "owner_prefix_stripped" | "name_from_kitchen" | "name_fell_back_to_english" | "name_looks_english" | "title_file_multiline" | "manifest_unreadable" | "name_normalisation_would_change";
+        FindingCode: "catalog_row_invalid" | "catalog_served_stale" | "repo_unavailable" | "repo_served_stale" | "repo_unreadable" | "unknown_book_code" | "owner_prefix_stripped" | "name_from_kitchen" | "name_fell_back_to_english" | "name_looks_english" | "title_file_multiline" | "manifest_unreadable" | "name_normalisation_would_change" | "book_name_from_toc";
         /** @description `{"status":"ok"}`. */
         HealthDetail: {
             status: string;

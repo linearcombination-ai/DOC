@@ -8,6 +8,8 @@
   "doc_books_loading": "Kinukuha at sinusuri ang mga aklat na magagamit para sa mga napiling wika, mangyaring maghintay dahil maaari itong abutin ng ilang minuto",
   "doc_download_pdf": "I-download ang PDF",
   "doc_file_type": "Uri ng file",
+  "doc_finding_book_name_toc_explain": "Isinusulat ng pinagmulan ang pangalan ng aklat na ito sa malalaking titik sa isang lugar, at sa malalaki at maliliit na titik sa ibang lugar. Ginagamit ng dokumento ang ikalawang baybay, eksakto ayon sa pagkakasulat ng pinagmulan; walang titik na binabago.",
+  "doc_finding_book_name_toc_title": "Ang pangalan ng aklat na nasa malalaking titik ay ipinapakita sa isa pang baybay nito mula sa pinagmulan",
   "doc_finding_catalog_row_explain": "Di-wasto ang isang entry ng katalogo ng mga resource, kaya nilaktawan ito.",
   "doc_finding_catalog_row_title": "Di-wasto ang entry sa katalogo",
   "doc_finding_catalog_stale_explain": "Hindi maabot ang serbisyo ng katalogo, kaya ginamit ang huling maayos na kopya.",

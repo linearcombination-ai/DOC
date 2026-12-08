@@ -8,6 +8,8 @@
   "doc_books_loading": "Beschikbare boeken ophalen en analyseren voor de gekozen talen, even geduld: dit kan enkele minuten duren",
   "doc_download_pdf": "PDF downloaden",
   "doc_file_type": "Bestandstype",
+  "doc_finding_book_name_toc_explain": "De bron schrijft de naam van dit boek op de ene plaats in hoofdletters en op een andere plaats in hoofdletters en kleine letters. Het document gebruikt de tweede schrijfwijze, precies zoals de bron die schrijft; er wordt geen letter veranderd.",
+  "doc_finding_book_name_toc_title": "Een boeknaam in hoofdletters wordt getoond in de andere schrijfwijze uit de bron",
   "doc_finding_catalog_row_explain": "Eén item van de catalogus met hulpmiddelen was ongeldig en is overgeslagen.",
   "doc_finding_catalog_row_title": "Catalogusitem ongeldig",
   "doc_finding_catalog_stale_explain": "De catalogusdienst was niet bereikbaar, dus de laatste goede kopie is gebruikt.",

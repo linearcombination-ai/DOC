@@ -8,6 +8,8 @@
   "doc_books_loading": "Sedang ambil dan periksa kitab-kitab yang ada untuk bahasa yang dipilih, harap sabar karena ini bisa makan waktu beberapa menit",
   "doc_download_pdf": "Unduh PDF",
   "doc_file_type": "Jenis berkas",
+  "doc_finding_book_name_toc_explain": "Sumber menulis nama buku ini dengan huruf besar di satu tempat, dan dengan huruf besar dan kecil di tempat lain. Dokumen memakai tulisan yang kedua, persis seperti yang ditulis sumber; tidak ada huruf yang diubah.",
+  "doc_finding_book_name_toc_title": "Nama buku nang ditulis dengan huruf besar ditunjukkan dengan tulisan lainnya dari sumber",
   "doc_finding_catalog_row_explain": "Satu isian di katalog bahan tidak sah dan dilewati.",
   "doc_finding_catalog_row_title": "Isian katalog tidak sah",
   "doc_finding_catalog_stale_explain": "Layanan katalog tidak bisa dihubungi, jadi salinan terakhir yang baik dipakai.",

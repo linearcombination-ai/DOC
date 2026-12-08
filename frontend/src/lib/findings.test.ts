@@ -525,4 +525,17 @@ describe('the pointer sentence setting (DOC_SOURCE_FIX_HINT)', () => {
       'Source text problems like this are normally corrected in the source resource itself, by the team that maintains it. The details below say where to look.'
     )
   })
+
+  it('the capital-case book name note is an info record about the source with its own plain words, and no user-facing message says "never"', () => {
+    const [f] = parseFindings([
+      { code: 'book_name_from_toc', severity: 'info', origin: 'source', lang: 'id', resource: 'ayt', book: 'gen', h: 'KEJADIAN', shown: 'Kejadian', marker: 'toc1', detail: 'text' }
+    ])
+    expect(f.severity).toBe('info')
+    expect(groupOf(f)).toBe('source')
+    expect(messageIds(f).known).toBe(true)
+    expect(messageIds(f).title).toBe('doc_finding_book_name_toc_title')
+    for (const id of ['doc_finding_book_name_toc_title', 'doc_finding_book_name_toc_explain']) {
+      expect(english[id]).not.toMatch(/\bnever\b/i)
+    }
+  })
 })

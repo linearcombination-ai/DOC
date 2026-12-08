@@ -18,7 +18,8 @@ use doc_model::tree::{path_name, path_stem};
 use crate::locator::RepoRef;
 #[cfg(feature = "python-parity")]
 use crate::pytext::normalize_localized_book_name;
-use crate::pytext::{book_name_from_frontmatter, maybe_correct_book_name, py_strip, remove_xml_incompatible_chars, usfm_frontmatter};
+use crate::pytext::TocChoice;
+use crate::pytext::{book_name_choice, maybe_correct_book_name, py_strip, remove_xml_incompatible_chars, usfm_frontmatter};
 use crate::reader::Workspace;
 use crate::tables_gen::{BOOK_NAMES, USFM_RESOURCE_TYPES};
 use crate::{Abort, Outcome};
@@ -216,9 +217,30 @@ fn title_file_name(ws: &Workspace, dir: &str, mode: Mode, repo: &str, findings: 
 /// repository whose name has more than two parts. Empty when none gives a name; the caller then uses the English name of the book code.
 /// The name is as the source writes it (captain, 2026-12-08, K5): DOC's normalisation, which made `IMAMAT` into `1 Mamat`, is not applied; what could not be read comes back as findings.
 pub fn usfm_book_name(ws: &Workspace, repo: &RepoRef, lang: &str, book: &str, source: &str) -> (String, Vec<Finding>) {
+    let (name, mut findings, choice) = usfm_book_name_choice(ws, repo, lang, book, source);
+    if let Some(c) = choice {
+        findings.push(toc_finding(lang, &repo.url, book, &c, &name));
+    }
+    (name, findings)
+}
+
+/// The info finding of the capital-case rule: the translation team's `\h` is all capitals, and the spelling of `\toc1`/`\toc2` is shown.
+pub fn toc_finding(lang: &str, repo: &str, book: &str, c: &TocChoice, shown: &str) -> Finding {
+    Finding::new(FindingCode::BookNameFromToc, Severity::Info, format!("\\h is {:?}, which is all capitals; the same word as \\{} is shown: {:?}", c.h, c.marker, shown))
+        .lang(lang)
+        .repo(repo)
+        .book(book)
+}
+
+/// [`usfm_book_name`] with the capital-case rule's choice (`\h` all capitals, `\toc1`/`\toc2` the same word in capital case) apart, for a caller that writes its own record of it.
+/// The findings returned here are the ones about reading the name; the capital-case finding is the caller's.
+pub fn usfm_book_name_choice(ws: &Workspace, repo: &RepoRef, lang: &str, book: &str, source: &str) -> (String, Vec<Finding>, Option<TocChoice>) {
     let mut findings = Vec::new();
-    let mut name = book_name_from_frontmatter(&usfm_frontmatter(source), lang, &repo.resource_type, false);
+    let found = book_name_choice(&usfm_frontmatter(source), lang, &repo.resource_type, false, true);
+    let mut name = found.name;
+    let mut from_toc = found.from_toc;
     if name.is_empty() {
+        from_toc = None;
         if let Ok(list) = manifest_names(ws, &repo.segment, Mode::Fixed, &repo.url, &mut findings) {
             if let Some((_, Title::Text(t))) = list.iter().find(|(c, _)| c == book) {
                 name = t.clone();
@@ -230,7 +252,10 @@ pub fn usfm_book_name(ws: &Workspace, repo: &RepoRef, lang: &str, book: &str, so
             }
         }
     }
-    (maybe_correct_book_name(lang, &name), findings)
+    let corrected = maybe_correct_book_name(lang, &name);
+    // a name the correction table replaced is not the source's spelling any more: no note
+    let from_toc = from_toc.filter(|_| corrected == name);
+    (corrected, findings, from_toc)
 }
 
 /// DOC's book names are always normalised in `as_built`; in `fixed` the caller says. A product build has neither, so never.
@@ -282,7 +307,9 @@ fn usfm_metadata_names(ws: &Workspace, repo: &RepoRef, lang: &str, mode: Mode, n
             },
         };
         let front = usfm_frontmatter(&text);
-        let name = book_name_from_frontmatter(&front, lang, &repo.resource_type, normalised(normalize, mode));
+        // the capital-case rule belongs to the corrected behaviour: not in a parity build (as_built, DOC's rule), where the names are DOC's
+        let normalised = normalised(normalize, mode);
+        let name = book_name_choice(&front, lang, &repo.resource_type, normalised, mode == Mode::Fixed && !normalised).name;
         match out.iter_mut().find(|(c, _)| *c == code) {
             Some(slot) => slot.1 = name,
             None => out.push((code, name)),

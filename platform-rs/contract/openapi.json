@@ -947,7 +947,8 @@
           "name_looks_english",
           "title_file_multiline",
           "manifest_unreadable",
-          "name_normalisation_would_change"
+          "name_normalisation_would_change",
+          "book_name_from_toc"
         ]
       },
       "HealthDetail": {

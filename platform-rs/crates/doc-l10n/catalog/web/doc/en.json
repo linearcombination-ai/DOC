@@ -8,6 +8,8 @@
   "doc_books_loading": "Acquiring and analyzing books available for languages chosen, please be patient as this can take a few minutes",
   "doc_download_pdf": "Download PDF",
   "doc_file_type": "File type",
+  "doc_finding_book_name_toc_explain": "The source writes this book's name in capital letters in one place and in capital and small letters in another. The document uses the second spelling, exactly as the source writes it; no letter is changed.",
+  "doc_finding_book_name_toc_title": "A book name in capital letters is shown in its other spelling from the source",
   "doc_finding_catalog_row_explain": "One entry of the resource catalog was invalid and was skipped.",
   "doc_finding_catalog_row_title": "Catalog entry invalid",
   "doc_finding_catalog_stale_explain": "The catalog service could not be reached, so the last good copy was used.",

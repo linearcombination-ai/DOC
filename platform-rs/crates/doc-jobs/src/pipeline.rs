@@ -397,6 +397,7 @@ pub fn parse(p: &Prepared, infos: &[RepoInfo], readers_by_segment: &HashMap<Stri
     }
     // findings about the source text are reported once per (language, resource type, book), however many requests read the same book
     let mut source_seen: HashSet<(String, String, String)> = HashSet::new();
+    let mut name_seen: HashSet<(String, String, String)> = HashSet::new();
     for repo in infos {
         let req = &p.valid.resources[repo.index];
         let book = req.book.as_str();
@@ -457,9 +458,22 @@ pub fn parse(p: &Prepared, infos: &[RepoInfo], readers_by_segment: &HashMap<Stri
                 })
                 .collect();
             // DOC's name for the book in the title: its own markers, the manifest, `front/title.txt`; else the English name of the book code
-            let (localized, name_findings) = booklist::usfm_book_name(&ws, &ref_, &req.lang_code, book, &source);
+            let (localized, name_findings, from_toc) = booklist::usfm_book_name_choice(&ws, &ref_, &req.lang_code, book, &source);
             for f in name_findings {
                 findings.push(serde_json::to_value(f).unwrap_or(Value::Null));
+            }
+            // the capital-case rule fired (`\h` all capitals, `\toc1`/`\toc2` the same word in capital case): one info record per (language, resource, book), about the source
+            if let Some(c) = from_toc {
+                if name_seen.insert((req.lang_code.clone(), req.resource_type.clone(), book.to_lowercase())) {
+                    let mut v = serde_json::to_value(booklist::toc_finding(&req.lang_code, &repo.url, book, &c, &localized)).unwrap_or(Value::Null);
+                    v["origin"] = json!("source");
+                    v["resource"] = json!(req.resource_type);
+                    v["h"] = json!(c.h);
+                    v["shown"] = json!(localized);
+                    v["marker"] = json!(c.marker);
+                    v["message"] = v["detail"].clone();
+                    findings.push(v);
+                }
             }
             let national = if localized.is_empty() { req.book.english_name().to_string() } else { localized };
             usfm_names.push((req.lang_code.clone(), book.to_lowercase(), national.clone()));

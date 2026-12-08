@@ -147,6 +147,8 @@ type FindingId =
   | 'doc_finding_range_verses_explain'
   | 'doc_finding_verse_ref_title'
   | 'doc_finding_verse_ref_explain'
+  | 'doc_finding_book_name_toc_title'
+  | 'doc_finding_book_name_toc_explain'
   | 'doc_finding_other_title'
   | 'doc_finding_other_explain'
 
@@ -404,6 +406,8 @@ export const FINDING_MESSAGES: Record<string, FindingMessage> = {
     'doc_finding_other_title',
     'doc_finding_other_explain'
   ),
+  // the source's `\h` is all capitals and `\toc1`/`\toc2` has the same word in capital case: that spelling is the book's name (info; DOC changes no letter)
+  book_name_from_toc: M('source', 'doc_finding_book_name_toc_title', 'doc_finding_book_name_toc_explain'),
   usfm_chapter_empty: M('source', 'doc_finding_other_title', 'doc_finding_other_explain'),
   secondary_chapter_missing: M('source', 'doc_finding_other_title', 'doc_finding_other_explain')
 }

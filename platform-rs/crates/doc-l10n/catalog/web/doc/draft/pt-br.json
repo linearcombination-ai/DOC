@@ -8,6 +8,8 @@
   "doc_books_loading": "Obtendo e analisando os livros disponíveis para os idiomas escolhidos; tenha paciência, pois isso pode levar alguns minutos",
   "doc_download_pdf": "Baixar PDF",
   "doc_file_type": "Tipo de arquivo",
+  "doc_finding_book_name_toc_explain": "A fonte escreve o nome deste livro em maiúsculas em um lugar e em maiúsculas e minúsculas em outro. O documento usa a segunda grafia, exatamente como a fonte a escreve; nenhuma letra é alterada.",
+  "doc_finding_book_name_toc_title": "Um nome de livro em maiúsculas é mostrado com a outra grafia da fonte",
   "doc_finding_catalog_row_explain": "Uma entrada do catálogo de recursos era inválida e foi ignorada.",
   "doc_finding_catalog_row_title": "Entrada do catálogo inválida",
   "doc_finding_catalog_stale_explain": "Não foi possível acessar o serviço do catálogo, então foi usada a última cópia boa.",

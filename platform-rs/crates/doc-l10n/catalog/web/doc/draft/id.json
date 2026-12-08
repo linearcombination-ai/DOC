@@ -8,6 +8,8 @@
   "doc_books_loading": "Mengambil dan menganalisis kitab yang tersedia untuk bahasa yang dipilih, harap bersabar; ini dapat memakan waktu beberapa menit",
   "doc_download_pdf": "Unduh PDF",
   "doc_file_type": "Jenis berkas",
+  "doc_finding_book_name_toc_explain": "Sumber menulis nama kitab ini dengan huruf kapital di satu tempat, dan dengan huruf kapital dan huruf kecil di tempat lain. Dokumen memakai ejaan yang kedua, persis seperti yang ditulis sumber; tidak ada huruf yang diubah.",
+  "doc_finding_book_name_toc_title": "Nama kitab dalam huruf kapital ditampilkan dengan ejaan lainnya dari sumber",
   "doc_finding_catalog_row_explain": "Satu entri katalog sumber daya tidak valid dan dilewati.",
   "doc_finding_catalog_row_title": "Entri katalog tidak valid",
   "doc_finding_catalog_stale_explain": "Layanan katalog tidak dapat dihubungi, sehingga salinan terakhir yang baik dipakai.",

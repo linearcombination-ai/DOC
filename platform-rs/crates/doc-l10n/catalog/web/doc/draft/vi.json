@@ -8,6 +8,8 @@
   "doc_books_loading": "Đang lấy và phân tích các sách có sẵn cho những ngôn ngữ đã chọn, vui lòng kiên nhẫn vì việc này có thể mất vài phút",
   "doc_download_pdf": "Tải xuống PDF",
   "doc_file_type": "Loại tệp",
+  "doc_finding_book_name_toc_explain": "Nguồn viết tên sách này bằng chữ hoa ở một chỗ, và bằng chữ hoa lẫn chữ thường ở chỗ khác. Tài liệu dùng cách viết thứ hai, đúng như nguồn viết; không chữ nào bị thay đổi.",
+  "doc_finding_book_name_toc_title": "Tên sách viết bằng chữ hoa được hiển thị theo cách viết khác của nguồn",
   "doc_finding_catalog_row_explain": "Một mục trong danh mục tài nguyên không hợp lệ và đã bị bỏ qua.",
   "doc_finding_catalog_row_title": "Mục danh mục không hợp lệ",
   "doc_finding_catalog_stale_explain": "Không kết nối được với dịch vụ danh mục, nên bản sao tốt gần nhất đã được dùng.",
