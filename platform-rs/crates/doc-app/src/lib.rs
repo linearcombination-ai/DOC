@@ -335,13 +335,18 @@ impl<C: Catalog, A: Acquirer> App<C, A> {
     }
 
     pub async fn book_codes_for_lang(&self, lang: &str, usfm_only: bool, mode: Mode) -> Result<Outcome<Vec<BookEntry>>, AppError> {
+        self.book_codes_for_lang_rule(lang, usfm_only, mode, self.cfg.name_rule).await
+    }
+
+    /// [`App::book_codes_for_lang`] with the book-name rule given instead of the deployment's (STET reads the list in DOC's form, whatever the deployment keeps in the lists it serves).
+    pub async fn book_codes_for_lang_rule(&self, lang: &str, usfm_only: bool, mode: Mode, rule: booklist::NameRule) -> Result<Outcome<Vec<BookEntry>>, AppError> {
         let deadline = self.deadline();
         let started = Instant::now();
         let Some((refs, mut findings)) = self.locate(lang, mode, deadline, true, false).await? else {
             return Ok(Outcome::default());
         };
         let (ws, _) = self.workspace(&refs, deadline, &mut findings).await;
-        let (lang_s, names, rule) = (lang.to_string(), self.names.clone(), self.cfg.name_rule);
+        let (lang_s, names) = (lang.to_string(), self.names.clone());
         let joined = tokio::task::spawn_blocking(move || booklist::book_codes_for_lang(&lang_s, &refs, &ws, usfm_only, mode, names.as_ref(), rule)).await;
         let result = joined.map_err(|e| AppError::Internal(format!("book list task: {e}")))?;
         let outcome = match result {
