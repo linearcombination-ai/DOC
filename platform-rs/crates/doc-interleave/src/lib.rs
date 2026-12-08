@@ -24,7 +24,7 @@ struct Input {
     unresolved: Vec<UnresolvedIn>,
     #[serde(default)]
     bug_compat: CompatIn,
-    /// option: the books carry working TN cross-reference links; check them in the output
+    /// option: the books carry TN cross-reference and Translation Words links (`<a class="doc-xref">`): check them in the output, a dead one is its text and a finding
     #[serde(default)]
     xref_links: bool,
     /// option: Translation Words word rule, `"python"`, `"uax29"` or `"kitchen"`. Absent: `as_built`
@@ -114,7 +114,10 @@ pub fn run_json_with(input: &str, rule: Option<&dyn doc_model::text::WordRule>) 
                 }
             }
             if parsed.xref_links {
-                let (_live, dead) = xref::resolve(&mut out.parts);
+                let mut langs: Vec<String> = valid.resources.iter().map(|r| r.lang_code.clone()).collect();
+                langs.sort();
+                langs.dedup();
+                let (_live, dead) = xref::resolve(&mut out.parts, &langs);
                 out.findings.extend(dead);
             }
             for u in &parsed.unresolved {

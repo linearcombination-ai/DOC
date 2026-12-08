@@ -68,6 +68,8 @@ pub struct PipelineConfig {
     pub pdf_look: String,
     /// Write the interleaver's parts next to the findings (`<key>.parts.json`); for comparison and debugging.
     pub dump_parts: bool,
+    /// `DOC_XREF_LINKS` (default on): see [`Prepared::xref_links`].
+    pub xref_links: bool,
     pub core: CoreConfig,
     pub templates: Templates,
     pub limits: Limits,
@@ -90,6 +92,10 @@ pub struct Prepared {
     pub key: String,
     pub raw: Value,
     pub valid: doc_request::request::ValidRequest,
+    /// The links of the notes of Translation Notes (a reference to another note, a Translation Words link in a note) are working links where their target is in the
+    /// document, plain text and a finding where it is not; off: plain text. A deployment setting (`DOC_XREF_LINKS`, [`PipelineConfig::xref_links`]), on unless it says
+    /// otherwise: not part of the request, so not of its key.
+    pub xref_links: bool,
 }
 
 /// Validate a client request and compute its cache key (the same function as DOC's, pinned by the golden
@@ -115,7 +121,7 @@ pub fn prepare_with(labeler: &Labeler, raw: &Value) -> Result<Prepared, Vec<doc_
     let valid = doc_request::request::validate(raw)?;
     let sets = label_sets(labeler, &valid);
     let key = format!("{}{}", doc_request::request::request_key(&valid), label_suffix(&sets, &valid));
-    Ok(Prepared { key, raw: raw.clone(), valid })
+    Ok(Prepared { key, raw: raw.clone(), valid, xref_links: true })
 }
 
 /// The language of the words the notes of a document are written in: the first requested language's label set (the one the title page, the footer and the notice for a
@@ -149,7 +155,7 @@ pub fn prepare_with_findings(labeler: &Labeler, findings: bool, raw: &Value) -> 
     let sets = label_sets(labeler, &valid);
     let words = labeler.source_note_words(&note_language(&sets, &valid));
     let key = format!("{}{}{}", doc_request::request::request_key(&valid), label_suffix(&sets, &valid), findings_suffix(findings, &words));
-    Ok(Prepared { key, raw: raw.clone(), valid })
+    Ok(Prepared { key, raw: raw.clone(), valid, xref_links: true })
 }
 
 pub struct DocPipeline<C: Catalog, A: Acquirer, S: JobStore> {
@@ -505,12 +511,13 @@ pub fn parse(p: &Prepared, infos: &[RepoInfo], readers_by_segment: &HashMap<Stri
         generate_docx,
         show_tn_book_intro: p.valid.options.show_tn_book_intro,
         compat: ReaderCompat::fixed(),
-        xref_links: false,
+        xref_links: p.xref_links,
         heading_names,
         own_names,
     };
     let rb = readers::read_books(&dtos, &reqs, &tree, &settings).map_err(|e| JobError::permanent("resource_unreadable", format!("{e:?}")))?;
     findings.extend(english_book_name_findings(&rb.english_refs));
+    findings.extend(rb.xref_dead.iter().map(|f| serde_json::to_value(f).unwrap_or(Value::Null)));
     let titles: Vec<TitleDto> = infos
         .iter()
         .map(|i| {
@@ -672,7 +679,7 @@ pub fn assemble(p: &Prepared, books: Value, structure: &str, unresolved: &[Value
     if let Some(o) = request.as_object_mut() {
         o.entry("tw_mode").or_insert(json!("link"));
     }
-    let input = json!({"request": request, "books": books, "bug_compat": "fixed", "structure": structure, "unresolved": unresolved, "tag_scope": structure == "proposed_look", "labels": labels}).to_string();
+    let input = json!({"request": request, "books": books, "bug_compat": "fixed", "structure": structure, "unresolved": unresolved, "tag_scope": structure == "proposed_look", "labels": labels, "xref_links": p.xref_links}).to_string();
     let out = doc_canon::run_json(&input);
     let v: Value = serde_json::from_str(&out).map_err(|e| JobError::permanent("core_output", e.to_string()))?;
     if v["ok"] != json!(true) {
@@ -681,6 +688,7 @@ pub fn assemble(p: &Prepared, books: Value, structure: &str, unresolved: &[Value
     let mut findings = v["findings"].clone();
     if let Some(list) = findings.as_array_mut() {
         list.extend(parse_findings);
+        merge_xref_findings(list);
     }
     let mut parts = v["parts"].clone();
     if structure == "proposed_look" {
@@ -697,6 +705,53 @@ pub fn assemble(p: &Prepared, books: Value, structure: &str, unresolved: &[Value
         }
     }
     Ok((parts, findings))
+}
+
+/// The dead cross-reference links of the document as ONE finding per language and resource type of the target, `xref_dead_in_output`, with `count`, `samples` (the first
+/// three) and the sentence in `message` and `detail`. Two stages count them: the readers (a reference to a note that is not in the repository or whose book is not
+/// requested: plain text from the start) and the interleaver (a link whose target the finished document lacks, which it made its text); this adds the two counts of a
+/// (language, resource type) and takes the findings of the two out of the list, the merged one in the place of the first.
+pub fn merge_xref_findings(list: &mut Vec<Value>) {
+    const CODE: &str = "xref_dead_in_output";
+    let mut merged: Vec<(Option<String>, Option<String>, u64, Vec<String>)> = Vec::new();
+    let mut first_at: Option<usize> = None;
+    let mut kept: Vec<Value> = Vec::with_capacity(list.len());
+    for f in list.drain(..) {
+        if f["code"] != json!(CODE) {
+            kept.push(f);
+            continue;
+        }
+        first_at.get_or_insert(kept.len());
+        let (lang, resource) = (f["lang"].as_str().map(str::to_string), f["resource"].as_str().map(str::to_string));
+        let at = match merged.iter().position(|m| m.0 == lang && m.1 == resource) {
+            Some(i) => i,
+            None => {
+                merged.push((lang, resource, 0, Vec::new()));
+                merged.len() - 1
+            }
+        };
+        merged[at].2 += f["count"].as_u64().unwrap_or(1);
+        for sample in f["samples"].as_array().into_iter().flatten().filter_map(Value::as_str) {
+            if merged[at].3.len() < doc_model::xref::MAX_SAMPLES && !merged[at].3.iter().any(|x| x == sample) {
+                merged[at].3.push(sample.to_string());
+            }
+        }
+    }
+    let out: Vec<Value> = merged
+        .into_iter()
+        .map(|(lang, resource, count, samples)| {
+            let (l, r) = (lang.clone().unwrap_or_default(), resource.clone().unwrap_or_default());
+            let message = doc_l10n::fmt("finding_xref_dead_in_output", &[("count", count.to_string().as_str().into()), ("lang", l.as_str().into()), ("resource", r.as_str().into()), ("samples", samples.join("; ").as_str().into())]);
+            let mut f = json!({"code": CODE, "severity": "info", "resource": resource, "count": count, "samples": samples, "message": message, "detail": message});
+            if let (Some(lang), Some(o)) = (lang, f.as_object_mut()) {
+                o.insert("lang".into(), json!(lang));
+            }
+            f
+        })
+        .collect();
+    let at = first_at.unwrap_or(kept.len()).min(kept.len());
+    kept.splice(at..at, out);
+    *list = kept;
 }
 
 /// The notice of each language with no verse text, in the label set of the document's first language (English unless an approved translation exists).
@@ -905,11 +960,11 @@ impl<C: Catalog, A: Acquirer, S: JobStore> DocPipeline<C, A, S> {
                     dir: prov.roots.get(&i.segment).cloned().unwrap_or_default(),
                 })
                 .collect();
-            let input = CoreInput { request: p.raw.clone(), items, unresolved, structure: structure.to_string(), generate_docx, html_shapes: !generate_docx, labels: labels.clone(), source_notes: self.source_note_words(p, labels) };
+            let input = CoreInput { request: p.raw.clone(), items, unresolved, structure: structure.to_string(), generate_docx, html_shapes: !generate_docx, labels: labels.clone(), source_notes: self.source_note_words(p, labels), xref_links: p.xref_links };
             return run_core_child(&self.cfg.core, &input, scratch, Some(ctx)).await;
         }
-        let (request, readers, structure, labels, words) = (p.raw.clone(), prov.readers.clone(), structure.to_string(), labels.clone(), self.source_note_words(p, &labels));
-        tokio::task::spawn_blocking(move || run_core_with_readers(&request, &infos, &unresolved, &readers, &structure, generate_docx, !generate_docx, &labels, words.as_ref()))
+        let (request, readers, structure, labels, words, xref_links) = (p.raw.clone(), prov.readers.clone(), structure.to_string(), labels.clone(), self.source_note_words(p, &labels), p.xref_links);
+        tokio::task::spawn_blocking(move || run_core_with_readers(&request, &infos, &unresolved, &readers, &structure, generate_docx, !generate_docx, &labels, words.as_ref(), xref_links))
             .await
             .map_err(|e| JobError::transient("internal_panic", e.to_string()))?
     }
@@ -1009,6 +1064,8 @@ impl<C: Catalog, A: Acquirer, S: JobStore> DocPipeline<C, A, S> {
                 }
             }
             let header = self.cfg.templates.header(false, &html::escape_html(&title1), &html::escape_html(&title2), "", &timestring, year)?;
+            // DOC's template underlines every link; the cross-reference links of the notes are not underlined and not coloured (the print stays clean)
+            let header = if p.xref_links { html::with_xref_css(&header) } else { header };
             let doc = html::enclose(&content, &header);
             let out_scratch = scratch_path.join("out.html");
             tokio::fs::write(&out_scratch, doc.as_bytes()).await.map_err(|e| JobError::transient("scratch_io", format!("{}: {e}", out_scratch.display())))?;
@@ -1126,7 +1183,8 @@ impl<C: Catalog, A: Acquirer, S: JobStore> Handler for DocPipeline<C, A, S> {
         let kind = ctx.kind.clone();
         ctx.progress(Progress::ReceivingRequest).await;
         let raw: Value = serde_json::from_str(&ctx.payload).map_err(|e| JobError::permanent("invalid_request", e.to_string()))?;
-        let p = prepare_with_findings(&self.cfg.labeler, self.cfg.findings, &raw).map_err(|v| JobError::permanent("invalid_request", v.iter().map(|x| x.message.clone()).collect::<Vec<_>>().join("; ")))?;
+        let mut p = prepare_with_findings(&self.cfg.labeler, self.cfg.findings, &raw).map_err(|v| JobError::permanent("invalid_request", v.iter().map(|x| x.message.clone()).collect::<Vec<_>>().join("; ")))?;
+        p.xref_links = self.cfg.xref_links;
         let key = p.key.clone();
         metrics::observe_request_weight(&*self.store, &kind, p.valid.resources.len() as u64).await;
         let doc_path = self.cfg.dirs.path_for(&kind, &key);

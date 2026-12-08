@@ -57,6 +57,7 @@
   "finding_usfm_arity_unsupported": "{count} USFM resources for one language and book",
   "finding_usfm_not_found_doc": "{repo} has no USFM file for {book}; the book is empty in the document",
   "finding_usfm_not_found_passages": "{repo} has no USFM file for {book}; its passages are empty",
+  "finding_xref_dead_in_output": "{count} link(s) in the {resource} of {lang} could not be made, because the note or word they point at is not in this document; they are printed as plain text (e.g. {samples})",
   "passages_generated_on": "Generated on {timestamp}",
   "passages_header_pair": "Passages: {first}/{second}",
   "passages_header_single": "Passages: {first}",

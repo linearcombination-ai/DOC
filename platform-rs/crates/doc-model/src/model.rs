@@ -364,8 +364,9 @@ pub enum FindingCode {
     /// A TN cross-reference could not become a working link: the note's resource was not
     /// requested, or the note file does not exist. It is printed as plain text.
     XrefTargetMissing,
-    /// A cross-reference link points at an id that the finished document does not define
-    /// (the target was dropped by the interleave strategy); it is printed as plain text.
+    /// A cross-reference link (a Translation Notes reference to another note, a Translation Words link in a note) points at a target the finished
+    /// document does not have (the note or the word is not in the document, or was dropped by the interleave strategy); it is printed as plain text.
+    /// One finding per language and resource type of the target (`tn`, `tw`) with `count` and a few `samples`.
     XrefDeadInOutput,
     /// The USFM parser (onion) reported a defect class in the book (detail: kitchen's lint code and count).
     UsfmLint,
@@ -389,8 +390,8 @@ pub enum FindingCode {
 /// CSS class carried by every working cross-reference link (one selector switches them all).
 pub const XREF_CLASS: &str = "doc-xref";
 /// The print rule for cross-reference links (captain, 2026-11-25: printed links carry no
-/// underline and no color; toner). The shell adds this to the print stylesheet; for docx the
-/// links already pass through DOC's `PlainHyperlinkChar0` override.
+/// underline and no color; toner). It is in DOC's own HTML and in the PDF's look; in the docx the
+/// writer does not give these links the hyperlink character style.
 pub const XREF_PRINT_CSS: &str = "a.doc-xref, a.doc-xref:visited { color: inherit; text-decoration: none; }";
 
 #[derive(Clone, Debug, PartialEq, Eq, Serialize)]
@@ -402,11 +403,22 @@ pub struct Finding {
     pub chapter: Option<u32>,
     pub resource: Option<String>,
     pub detail: Option<String>,
+    /// How many things the finding stands for (written only by a finding that counts: one finding per language and resource type, not one per item).
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub count: Option<u32>,
+    /// A few of them, as they read in the document (written only when there are some).
+    #[serde(skip_serializing_if = "Vec::is_empty")]
+    pub samples: Vec<String>,
 }
 
 impl Finding {
     pub fn new(code: FindingCode, severity: Severity) -> Finding {
-        Finding { code, severity, lang: None, book: None, chapter: None, resource: None, detail: None }
+        Finding { code, severity, lang: None, book: None, chapter: None, resource: None, detail: None, count: None, samples: Vec::new() }
+    }
+    pub fn counted(mut self, count: u32, samples: Vec<String>) -> Finding {
+        self.count = Some(count);
+        self.samples = samples;
+        self
     }
     pub fn lang(mut self, v: &str) -> Finding {
         self.lang = Some(v.to_string());

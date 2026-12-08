@@ -128,6 +128,12 @@ pub fn check_content_for_issues(content: String) -> (String, bool) {
     }
 }
 
+/// The header of DOC's HTML with the print rule of the cross-reference links ([`doc_model::model::XREF_PRINT_CSS`]) before `</head>`; a header with no `</head>` (the
+/// CSS-free one) is returned as it is.
+pub fn with_xref_css(header: &str) -> String {
+    header.replacen("</head>", &format!("<style>{}</style></head>", doc_model::model::XREF_PRINT_CSS), 1)
+}
+
 pub fn enclose(content: &str, header: &str) -> String {
     format!("{header}{content}</body></html>")
 }

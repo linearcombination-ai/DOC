@@ -85,6 +85,8 @@ def look_css() -> str:
             f"p.ulb-chapter-num {{ float: left; margin-right: 0.05in; height: {2 * 15.0}pt; }}",
             # links: black and underlined (PlainHyperlink)
             "a { color: #000; text-decoration: underline; }",
+            # a cross-reference link (a reference to another note, a Translation Words link in a note) carries no underline and no colour: the print stays clean
+            "a.doc-xref, a.doc-xref:visited { color: inherit; text-decoration: none; }",
             "div.front { break-after: page; }",
             "p.license { font-size: 10pt; margin: 0; padding: 0; }",
             "p.license-pad { margin: 0; height: 12pt; }",

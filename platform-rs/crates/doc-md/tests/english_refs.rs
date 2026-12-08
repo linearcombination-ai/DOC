@@ -143,7 +143,9 @@ fn a_non_english_tn_and_tq_are_counted_per_resource_and_book_and_their_text_is_u
     assert_eq!(rb.tn[0].book_intro, plain.tn[0].book_intro);
     assert_eq!(rb.tn[0].chapters.0[0].1.intro_html, plain.tn[0].chapters.0[0].1.intro_html);
     let h = verse(&rb.tn[0], "03");
-    assert!(h.contains("(Jude 1:8)") && h.contains(">Rom 12:18</a>") && h.contains("href=\"../../rom/12/17.md\""), "{h}");
+    // the words of the reference stay as the note wrote them; a link to a note of a book that is not in the document is its text (captain, 2026-12-08: a link is written only when its target
+    // is in the document), so the file path the markdown pointed at is not an `href` of the document
+    assert!(h.contains("(Jude 1:8)") && h.contains("Rom 12:18") && !h.contains("href=\"../../rom/12/17.md\""), "{h}");
 }
 
 #[test]

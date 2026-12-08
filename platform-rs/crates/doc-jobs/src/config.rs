@@ -308,6 +308,9 @@ impl JobdConfig {
             structure: e.choice("DOC_JOBD_STRUCTURE", "proposed_look", &["proposed_look", "as_built"]).to_string(),
             pdf_look: e.choice("DOC_PDF_LOOK", "docx", &["docx", "doc"]).to_string(),
             dump_parts: e.get("DOC_JOBD_DUMP_PARTS").is_some(),
+            // the links of the notes of Translation Notes (a reference to another note, a Translation Words link in a note): working links where the target is in the
+            // document, plain text and a finding where it is not (captain, 2026-12-08); `false`: plain text everywhere. A deployment setting, no switch of the page
+            xref_links: e.flag("DOC_XREF_LINKS", true),
             core,
             templates,
             limits,

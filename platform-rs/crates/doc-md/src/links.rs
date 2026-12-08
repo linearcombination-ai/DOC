@@ -12,7 +12,7 @@ use std::rc::Rc;
 use std::sync::OnceLock;
 
 use crate::pyre::{Match, PyRegex};
-use doc_model::model::{Finding, FindingCode, Severity};
+use doc_model::xref::Dead;
 use doc_model::tables;
 use doc_model::tree::{py_join, Tree};
 
@@ -77,24 +77,23 @@ pub struct LinkEnv<'a> {
     pub dirs: &'a [(Req, String)],
     /// Option (not a defect flag): TN cross-references become working links. The existence
     /// check then uses the real clone layout whatever `compat.nested_clone_layout` says, and
-    /// a reference that cannot become a link is recorded in `findings`.
+    /// a reference that cannot become a link is counted in `dead`.
     pub xref_links: bool,
-    pub findings: Rc<RefCell<Vec<Finding>>>,
+    /// Count the references that cannot become a link in `dead`: true for the notes of Translation Notes (their text is in the document), false for the other resources
+    /// (a Translation Words article is read to find its word even when the document prints none of it, so what it links to is not the document's).
+    pub count_dead: bool,
+    pub dead: Rc<RefCell<Dead>>,
 }
 
 impl<'a> LinkEnv<'a> {
     pub fn new(requests: &'a [Req], tw_words: &'a BTreeMap<String, String>, tree: &'a Tree, compat: ReaderCompat, dirs: &'a [(Req, String)]) -> LinkEnv<'a> {
-        LinkEnv { requests, tw_words, tree, compat, dirs, xref_links: false, findings: Rc::new(RefCell::new(Vec::new())) }
+        LinkEnv { requests, tw_words, tree, compat, dirs, xref_links: false, count_dead: false, dead: Rc::new(RefCell::new(Dead::default())) }
     }
-    fn note_missing(&self, lang: &str, book: &str, chapter: &str, verse: &str, why: &str) {
-        if self.xref_links {
-            let f = Finding::new(FindingCode::XrefTargetMissing, Severity::Info)
-                .lang(lang)
-                .detail(format!("{book} {chapter}:{verse}: {why}"));
-            let mut list = self.findings.borrow_mut();
-            if !list.contains(&f) {
-                list.push(f);
-            }
+    /// A reference to another note that cannot become a link: it is plain text, and (when links are on) counted for the finding `xref_dead_in_output`.
+    fn note_missing(&self, lang: &str, book: &str, chapter: &str, verse: &str, text: &str, why: &str) {
+        if self.xref_links && self.count_dead {
+            let target = note_anchor_id(lang, book, chapter, verse).unwrap_or_else(|_| format!("{book} {chapter}:{verse}"));
+            self.dead.borrow_mut().add(Some(lang), "tn", doc_model::xref::sample(text, &format!("#{target}: {why}")));
         }
     }
 }
@@ -224,6 +223,8 @@ fn tw_localized(env: &LinkEnv<'_>, stem: &str) -> Res<Option<String>> {
     }
 }
 
+/// A link to a Translation Words entry: the link text is the entry's word, the target is the entry's file stem, which is what the entry's heading is the id of
+/// (`<h3 id="en-abomination">`). (The word itself is not a target: it has capitals and spaces, `[Holy Spirit](#en-Holy Spirit)` is not a link.)
 fn anchor(word: &str, lang: &str, target: &str) -> String {
     format!("[{word}](#{lang}-{target})")
 }
@@ -329,7 +330,7 @@ fn transform_tw_rc_link(url: &str, source: &str, lang_code: &str, env: &LinkEnv<
     if let Some(m) = tw_rc_link().search(url)? {
         let stem = m.name("word");
         let replacement = match tw_localized(env, stem)? {
-            Some(word) => anchor(&word, lang_code, &word),
+            Some(word) => anchor(&word, lang_code, stem),
             None => stem.to_string(),
         };
         let new_url = url.replace(m.whole(), &replacement);
@@ -357,7 +358,7 @@ fn transform_tw_wiki_prefixed_rc_links(source: &str, lang_code: &str, env: &Link
     for m in tw_wiki_prefixed_rc_link().finditer(&source.clone())? {
         match tw_localized(env, m.name("word"))? {
             Some(word) => {
-                let new = format!("({}: {})", m.name("prefix_text"), anchor(&word, lang_code, &word));
+                let new = format!("({}: {})", m.name("prefix_text"), anchor(&word, lang_code, m.name("word")));
                 source = replace_all(&source, m.whole(), &new);
             }
             None => source = replace_all(&source, m.whole(), ""),
@@ -371,7 +372,7 @@ fn transform_tw_wiki_rc_links(source: &str, lang_code: &str, env: &LinkEnv<'_>, 
     let mut source = source.to_string();
     for m in re.finditer(&source.clone())? {
         match tw_localized(env, m.name("word"))? {
-            Some(word) => source = replace_all(&source, m.whole(), &anchor(&word, lang_code, &word)),
+            Some(word) => source = replace_all(&source, m.whole(), &anchor(&word, lang_code, m.name("word"))),
             None => source = replace_all(&source, m.whole(), ""),
         }
     }
@@ -411,7 +412,7 @@ pub fn transform_ta_and_tn_links(source: &str, lang_code: &str, env: &LinkEnv<'_
     s = transform_tn_prefixed_markdown_links(&s, env)?;
     s = transform_tn_relative_links(&s, lang_code, env, tn_markdown_relative_scripture_link(), true)?;
     s = transform_tn_relative_links(&s, lang_code, env, tn_relative_to_current_book(), false)?;
-    s = transform_tn_missing_book_code_no_paren(&s)?;
+    s = transform_tn_missing_book_code_no_paren(&s, lang_code, env)?;
     s = transform_tn_obs(&s)?;
     s = delete_matches(&s, rc_question_link())?;
     Ok(remove_see_colon_prefixed_parentheticals(&s))
@@ -480,11 +481,11 @@ fn transform_tn_prefixed_markdown_links(source: &str, env: &LinkEnv<'_>) -> Res<
                 format!("({})", note_anchor(sref, &rr.lang_code, &rr.book_code, ch, verse)?)
             }
             Some(_) => {
-                env.note_missing(lang, book, ch, verse, "note file missing");
+                env.note_missing(lang, book, ch, verse, sref, "note file missing");
                 sref.to_string()
             }
             None => {
-                env.note_missing(lang, book, ch, verse, "tn resource not requested");
+                env.note_missing(lang, book, ch, verse, sref, "tn resource not requested");
                 sref.to_string()
             }
         };
@@ -513,13 +514,19 @@ fn transform_tn_relative_links(source: &str, lang_code: &str, env: &LinkEnv<'_>,
                     let link = note_anchor(sref, lang_code, book, ch, verse)?;
                     s = replace_all(&s, m.whole(), &format!("({link})"));
                 } else {
-                    env.note_missing(lang_code, book, ch, verse, "note file missing");
+                    // `wrapped` is as DOC wrote it (the pattern already holds the outer parentheses, so it is found only when the text has them twice): when
+                    // it is not found the markdown link stays and the readers' last pass (`Ctx::note_html`) makes it text and counts it, so it is counted once
+                    if s.contains(&wrapped) {
+                        env.note_missing(lang_code, book, ch, verse, sref, "note file missing");
+                    }
                     s = replace_all(&s, &wrapped, sref);
                 }
             }
             None => {
                 let book = if with_book { m.name("book_code") } else { "" };
-                env.note_missing(lang_code, book, ch, verse, "tn resource not requested");
+                if s.contains(&wrapped) {
+                    env.note_missing(lang_code, book, ch, verse, sref, "tn resource not requested");
+                }
                 s = replace_all(&s, &wrapped, sref)
             }
         }
@@ -527,10 +534,28 @@ fn transform_tn_relative_links(source: &str, lang_code: &str, env: &LinkEnv<'_>,
     Ok(s)
 }
 
-fn transform_tn_missing_book_code_no_paren(source: &str) -> Res<String> {
+/// `transform_tn_missing_book_code_markdown_links_no_parens`: a reference to a note of the current book written without parentheses, `[Jude 1:4](../01/04.md)`.
+/// DOC made it plain text, always; it is a link when the note is in the repository (and, with links on, the interleaver keeps it when the note is in the
+/// document), and plain text (counted) when it is not.
+fn transform_tn_missing_book_code_no_paren(source: &str, lang_code: &str, env: &LinkEnv<'_>) -> Res<String> {
     let mut s = source.to_string();
     for m in tn_relative_to_current_book_no_parens().finditer(source)? {
-        s = replace_all(&s, m.whole(), m.name("scripture_ref"));
+        let (sref, ch, verse) = (m.name("scripture_ref"), m.name("chapter_num"), m.name("verse_ref"));
+        let found = env.requests.iter().find(|r| r.lang_code == lang_code && r.resource_type.contains("tn"));
+        match found {
+            Some(rr) if env.xref_links && tn_note_exists(env, rr, &rr.book_code, ch, verse) => {
+                let link = note_anchor(sref, lang_code, &rr.book_code, ch, verse)?;
+                s = replace_all(&s, m.whole(), &link);
+            }
+            Some(rr) => {
+                env.note_missing(lang_code, &rr.book_code, ch, verse, sref, "note file missing");
+                s = replace_all(&s, m.whole(), sref);
+            }
+            None => {
+                env.note_missing(lang_code, "", ch, verse, sref, "tn resource not requested");
+                s = replace_all(&s, m.whole(), sref);
+            }
+        }
     }
     Ok(s)
 }

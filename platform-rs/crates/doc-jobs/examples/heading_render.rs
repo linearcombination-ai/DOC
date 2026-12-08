@@ -34,7 +34,7 @@ fn build(lang: &str, direction: &str, usfm_name: Option<&str>, note: &str, quest
     let raw = json!({"assembly_strategy_kind": "lbo", "document_request_source": "ui", "resource_requests": resources});
     let valid = doc_request::request::validate(&raw).unwrap();
     let labels = label_sets(&Labeler::shipped(), &valid);
-    let res = run_core_with_readers(&raw, &infos, &[], &readers, "proposed_look", true, false, &labels, None).expect("the core runs");
+    let res = run_core_with_readers(&raw, &infos, &[], &readers, "proposed_look", true, false, &labels, None, true).expect("the core runs");
     let rtl_doc = res.parts.as_array().unwrap().iter().any(|p| p["is_rtl"] == Value::Bool(true));
     let book = res.parts.as_array().unwrap().iter().find_map(|p| p["book_name"].as_str()).unwrap_or("Jude").to_string();
     let body = look_body(&res.parts, rtl_doc);

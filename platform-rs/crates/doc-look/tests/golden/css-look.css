@@ -5,6 +5,7 @@ ul > li::before { content: '\2022'; position: absolute; left: -0.25in; }
 p.line-space { height: 15.0pt; }
 p.ulb-chapter-num { float: left; margin-right: 0.05in; height: 30.0pt; }
 a { color: #000; text-decoration: underline; }
+a.doc-xref, a.doc-xref:visited { color: inherit; text-decoration: none; }
 div.front { break-after: page; }
 p.license { font-size: 10pt; margin: 0; padding: 0; }
 p.license-pad { margin: 0; height: 12pt; }

@@ -84,6 +84,13 @@ pub struct CoreInput {
     /// in these words (resolved by the parent, which holds the catalogs). Absent: the setting is off, nothing is collected and no note is written.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub source_notes: Option<SourceNoteWords>,
+    /// The links of the notes of Translation Notes are working links where their target is in the document ([`crate::pipeline::Prepared::xref_links`]); the default is on.
+    #[serde(default = "links_on")]
+    pub xref_links: bool,
+}
+
+fn links_on() -> bool {
+    true
 }
 
 #[derive(Clone, Debug, Serialize, Deserialize)]
@@ -148,8 +155,10 @@ pub fn run_core_with_readers(
     html_shapes: bool,
     labels: &BTreeMap<String, LabelSet>,
     source_notes: Option<&SourceNoteWords>,
+    xref_links: bool,
 ) -> Result<CoreResult, JobError> {
-    let p = prepare(request).map_err(|v| JobError::permanent("invalid_request", v.iter().map(|x| x.message.clone()).collect::<Vec<_>>().join("; ")))?;
+    let mut p = prepare(request).map_err(|v| JobError::permanent("invalid_request", v.iter().map(|x| x.message.clone()).collect::<Vec<_>>().join("; ")))?;
+    p.xref_links = xref_links;
     let parsed = parse(&p, infos, readers, generate_docx, html_shapes, labels, source_notes)?;
     let (parts, findings) = assemble(&p, parsed.books, structure, unresolved, parsed.findings, &parsed.book_names, labels)?;
     Ok(CoreResult { parts, findings, title1: parsed.title1, title2: parsed.title2, empty_verse_langs: parsed.empty_verse_langs, source_notes_shown: parsed.source_notes_shown })
@@ -201,7 +210,7 @@ pub fn child_main(input: &Path, output: &Path) -> i32 {
             for i in &inp.items {
                 readers.entry(i.segment.clone()).or_insert_with(|| Arc::new(DiskRepo::new(i.dir.clone())));
             }
-            match run_core_with_readers(&inp.request, &infos, &inp.unresolved, &readers, &inp.structure, inp.generate_docx, inp.html_shapes, &inp.labels, inp.source_notes.as_ref()) {
+            match run_core_with_readers(&inp.request, &infos, &inp.unresolved, &readers, &inp.structure, inp.generate_docx, inp.html_shapes, &inp.labels, inp.source_notes.as_ref(), inp.xref_links) {
                 Ok(r) => CoreOutput { ok: true, parts: r.parts, findings: r.findings, title1: r.title1, title2: r.title2, code: String::new(), message: String::new(), permanent: false, empty_verse_langs: r.empty_verse_langs, source_notes_shown: r.source_notes_shown },
                 Err(e) => CoreOutput::failure(&e),
             }

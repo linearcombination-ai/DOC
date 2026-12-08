@@ -86,6 +86,8 @@ pub fn look_css() -> String {
         format!("p.line-space {{ height: {line_space}pt; }}"),
         format!("p.ulb-chapter-num {{ float: left; margin-right: 0.05in; height: {}pt; }}", 2.0 * 15.0),
         "a { color: #000; text-decoration: underline; }".to_string(),
+        // a cross-reference link (a reference to another note, a Translation Words link in a note) carries no underline and no colour: the print stays clean
+        "a.doc-xref, a.doc-xref:visited { color: inherit; text-decoration: none; }".to_string(),
         "div.front { break-after: page; }".to_string(),
         "p.license { font-size: 10pt; margin: 0; padding: 0; }".to_string(),
         "p.license-pad { margin: 0; height: 12pt; }".to_string(),

@@ -45,7 +45,7 @@ struct ReadInput {
     show_tn_book_intro: bool,
     #[serde(default)]
     bug_compat: ReaderCompatIn,
-    /// option: TN cross-references as working links (default: plain text)
+    /// option: the links of the notes of Translation Notes as working links (default: plain text)
     #[serde(default)]
     xref_links: bool,
     #[serde(default)]
@@ -107,7 +107,7 @@ pub fn read_json(input: &str) -> String {
         "pre": {"tn": pre.tn, "tnc": pre.tnc, "tq": pre.tq, "tw": pre.tw, "bc": pre.bc},
         "post": {"tn": tn, "tnc": tnc, "tq": tq, "tw": pre.tw, "bc": pre.bc},
         "name_findings": name_findings,
-        "xref_findings": pre.findings,
+        "xref_findings": pre.xref_dead,
     })
     .to_string()
 }

@@ -16,6 +16,8 @@ use std::collections::BTreeSet;
 
 const FRAME: &str = r#"<w:framePr w:dropCap="drop" w:lines="2" w:hSpace="72" w:wrap="around" w:vAnchor="text" w:hAnchor="text"/>"#;
 const LINK_RPR: &str = r#"<w:rStyle w:val="PlainHyperlinkChar0"/>"#;
+/// The class of a cross-reference link (`doc_model::model::XREF_CLASS`; the writer depends on no stage, so the value is written once more here and a test pins them equal).
+pub const XREF_CLASS: &str = "doc-xref";
 const BLOCKS: [&str; 8] = ["h1", "h2", "h3", "h4", "h5", "h6", "p", "li"];
 const REL_FONT_TABLE: &str = "http://schemas.openxmlformats.org/officeDocument/2006/relationships/fontTable";
 const DECL: &str = r#"<?xml version="1.0" encoding="UTF-8" standalone="yes"?>"#;
@@ -105,6 +107,9 @@ pub struct Body {
     bookmark_id: i64,
     link_start: Option<usize>,
     link_target: String,
+    /// the link being read is a cross-reference link (`class="doc-xref"`: a Translation Notes reference to another note, a Translation Words link in a note): a real
+    /// internal hyperlink with no character style (captain: no underline and no colour on these in Word, the print stays clean)
+    link_plain: bool,
     /// the id of an internal link that has no bookmark to go to
     link_dead: String,
     /// the ids of the internal links left as text (reported by `dead_link_warnings`, never one line per link)
@@ -182,6 +187,7 @@ impl Body {
         } else if tag == "a" && self.cur.is_some() {
             self.link_start = Some(self.runs.len());
             self.link_dead.clear();
+            self.link_plain = cls.split(doc_look::is_py_space).any(|w| w == XREF_CLASS);
             let href = attrs.iter().find(|(k, _)| k == "href").map(|(_, v)| v.as_str()).unwrap_or("");
             self.link_target = self.link_target_of(href);
         }
@@ -269,7 +275,7 @@ impl Body {
             }
             let style = if self.sup {
                 r#"<w:rStyle w:val="VerseNumber"/>"#
-            } else if self.link_start.is_some() && !self.link_target.is_empty() {
+            } else if self.link_start.is_some() && !self.link_target.is_empty() && !self.link_plain {
                 // an `a` with a target: the text is styled as a link, whether or not the hyperlink is written at the end
                 LINK_RPR
             } else {

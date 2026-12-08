@@ -41,8 +41,10 @@ pub struct ReadBooks {
     pub tq: Vec<NoteBook>,
     pub tw: Vec<TwBook>,
     pub bc: Vec<BcBook>,
-    /// Cross-reference findings (only when `xref_links` is on).
-    pub findings: Vec<Finding>,
+    /// The Translation Notes references to another note that could not become a link (the note is not in the repository, its book is not requested; they are
+    /// plain text), one `xref_dead_in_output` finding per language and resource type with a count and samples (only when `xref_links` is on). The
+    /// interleaver adds the links whose target the finished document lacks, and the pipeline merges the two.
+    pub xref_dead: Vec<Finding>,
     /// References written with an English book name in the source text of a non-English tn, tq or tw, one entry per
     /// (language, resource type, book), in reading order. The text itself is never changed, see [`EnglishRefs`].
     pub english_refs: Vec<EnglishRefs>,
@@ -72,8 +74,9 @@ pub struct ReaderSettings {
     /// `settings.SHOW_TN_BOOK_INTRO`
     pub show_tn_book_intro: bool,
     pub compat: ReaderCompat,
-    /// Option: TN cross-references become working links (`<a class="doc-xref" href="#id">`)
-    /// and the matching notes carry the `id`. Off: plain text, exactly as built.
+    /// Option (a deployment setting, `DOC_XREF_LINKS`, on by default): the links in the notes of Translation Notes (a reference to another note, a Translation
+    /// Words link in an introduction) are working links (`<a class="doc-xref" href="#id">`), the notes carry the `id` they point at, and the interleaver keeps a link
+    /// only when its id is in the document. Off: every one of them is its text.
     pub xref_links: bool,
     /// The heading language's own name for a book, by `(lang_code, lower-case book code)`: what the
     /// verse heading of a TN/TNC/TQ verse (`Jude 1:3`) shows in place of the English name. Prepared
@@ -205,7 +208,7 @@ struct Ctx<'a> {
     settings: &'a ReaderSettings,
     requests: &'a [Req],
     dirs: &'a [(Req, String)],
-    findings: std::rc::Rc<std::cell::RefCell<Vec<Finding>>>,
+    dead: std::rc::Rc<std::cell::RefCell<doc_model::xref::Dead>>,
     /// `settings.own_names` grouped by language, built once.
     own_names: BTreeMap<String, BTreeMap<String, String>>,
     english_refs: std::cell::RefCell<Vec<EnglishRefs>>,
@@ -220,7 +223,17 @@ impl<'a> Ctx<'a> {
     {
         let mut env = LinkEnv::new(self.requests, tw_words, self.tree, self.settings.compat, self.dirs);
         env.xref_links = self.settings.xref_links;
-        env.findings = self.findings.clone();
+        env.dead = self.dead.clone();
+        env
+    }
+
+    /// [`Ctx::env`] for the notes of Translation Notes: the references that cannot become a link are counted.
+    fn note_env<'b>(&'b self, tw_words: &'b BTreeMap<String, String>) -> LinkEnv<'b>
+    where
+        'a: 'b,
+    {
+        let mut env = self.env(tw_words);
+        env.count_dead = true;
         env
     }
 
@@ -320,44 +333,102 @@ impl<'a> Ctx<'a> {
         }
     }
 
-    /// markdown to HTML; with `xref_links` the TN cross-reference anchors get the shared class,
-    /// so one CSS selector (or dropping this one call) switches every link's look or existence.
+    /// markdown to HTML, for a resource that is not Translation Notes (questions, words, commentary): the links to a note of Translation Notes (`#en-065-ch-001-v-005`) are
+    /// marked with the shared class when links are on (the interleaver keeps one whose note is in the document and makes the others their text), and are their text when
+    /// they are off; every other link is as built.
     fn html(&self, md: &str) -> String {
-        let html = markdown::to_html(md);
-        if self.settings.xref_links {
-            mark_xrefs(&html)
-        } else {
-            html
-        }
+        let on = self.settings.xref_links;
+        map_anchors(&markdown::to_html(md), |href, inner| {
+            if href.starts_with('#') && doc_model::xref::is_note_id(&href[1..]) {
+                return Some(if on { format!("<a class=\"{}\" href=\"{href}\">{inner}</a>", doc_model::model::XREF_CLASS) } else { inner.to_string() });
+            }
+            None
+        })
+    }
+
+    /// markdown to HTML for a note, a note introduction or a book introduction of Translation Notes: the links in it are made what they can be.
+    /// With `xref_links` on, an internal link (`#id`: a reference to another note, a Translation Words entry) is marked with the shared class
+    /// (one CSS selector, or dropping this call, switches every link's look or existence; the interleaver keeps it when the id is in the document and makes it its text
+    /// when it is not), and a link to a file of the repository (`../../luk/01/05.md`: a note of a book that is not in the document) is its text and is counted as dead.
+    /// With it off every one of them is its text. External links (`https://...`) are as the note wrote them.
+    fn note_html(&self, md: &str, lang: &str) -> String {
+        let on = self.settings.xref_links;
+        let mut dead = self.dead.borrow_mut();
+        map_anchors(&markdown::to_html(md), |href, inner| {
+            if href.starts_with('#') && href.len() > 1 {
+                return Some(if on { format!("<a class=\"{}\" href=\"{href}\">{inner}</a>", doc_model::model::XREF_CLASS) } else { inner.to_string() });
+            }
+            if href.ends_with(".md") && !href.contains("://") {
+                if on {
+                    dead.add(Some(lang), "tn", doc_model::xref::sample(&plain_text(inner), href));
+                }
+                return Some(inner.to_string());
+            }
+            None
+        })
     }
 
     /// The intro pipeline shared by chapter and book intros (TN, TNC): sections, TW links,
     /// TA/TN links, markdown.
     fn intro_markdown(&self, raw: &str, lang: &str, tw_words: &BTreeMap<String, String>) -> Res<String> {
-        let env = self.env(tw_words);
+        let env = self.note_env(tw_words);
         let s = links::remove_sections(raw);
         let s = transform_tw_links(&s, lang, &env)?;
         transform_ta_and_tn_links(&s, lang, &env)
     }
 }
 
-/// Insert keeping Python dict semantics: an existing key keeps its position.
-/// `<a href="#en-065-ch-001-v-005">` becomes `<a class="doc-xref" href="#en-065-ch-001-v-005">`.
-fn mark_xrefs(html: &str) -> String {
-    use std::sync::OnceLock;
-    static RE: OnceLock<crate::pyre::PyRegex> = OnceLock::new();
-    let re = RE.get_or_init(|| crate::pyre::PyRegex::new(r#"<a href="(#[^"]*-ch-\d{3}-v-\d{3})">"#, false).expect("xref anchor pattern"));
-    let mut out = String::with_capacity(html.len() + 32);
-    let mut last = 0;
-    for m in re.finditer(html).unwrap_or_default() {
-        out.push_str(&html[last..m.start]);
-        out.push_str(&format!("<a class=\"{}\" href=\"{}\">", doc_model::model::XREF_CLASS, m.group(1).unwrap_or("")));
-        last = m.end;
+/// The links of a piece of HTML, one by one: `<a href="H">inner</a>` as the markdown engine writes them (the `href` first, a `title` after it when the markdown had
+/// one). `f(href, inner)` gives the HTML to put in place of the link, or `None` to leave it.
+fn map_anchors(html: &str, mut f: impl FnMut(&str, &str) -> Option<String>) -> String {
+    const OPEN: &str = "<a href=\"";
+    let mut out = String::with_capacity(html.len());
+    let mut rest = html;
+    while let Some(i) = rest.find(OPEN) {
+        out.push_str(&rest[..i]);
+        let after = &rest[i + OPEN.len()..];
+        let (Some(q), Some(close)) = (after.find('"'), after.find("</a>")) else {
+            out.push_str(&rest[i..i + OPEN.len()]);
+            rest = after;
+            continue;
+        };
+        let Some(gt) = after[q..].find('>').map(|g| g + q) else {
+            out.push_str(&rest[i..i + OPEN.len()]);
+            rest = after;
+            continue;
+        };
+        if gt > close || q > gt {
+            out.push_str(&rest[i..i + OPEN.len()]);
+            rest = after;
+            continue;
+        }
+        let (href, inner) = (&after[..q], &after[gt + 1..close]);
+        match f(href, inner) {
+            Some(r) => out.push_str(&r),
+            None => out.push_str(&rest[i..i + OPEN.len() + close + 4]),
+        }
+        rest = &after[close + 4..];
     }
-    out.push_str(&html[last..]);
+    out.push_str(rest);
     out
 }
 
+/// The text of a piece of HTML: its tags taken out (a link's inner HTML is a word or two with perhaps an `em`).
+fn plain_text(html: &str) -> String {
+    let mut out = String::new();
+    let mut in_tag = false;
+    for c in html.chars() {
+        match c {
+            '<' => in_tag = true,
+            '>' if in_tag => in_tag = false,
+            _ if !in_tag => out.push(c),
+            _ => {}
+        }
+    }
+    out.replace("&amp;", "&").replace("&lt;", "<").replace("&gt;", ">").replace("&quot;", "\"")
+}
+
+/// Insert keeping Python dict semantics: an existing key keeps its position.
 fn dict_set<T>(chapters: &mut Vec<(u32, T)>, key: u32, value: T) {
     if let Some(slot) = chapters.iter_mut().find(|(k, _)| *k == key) {
         slot.1 = value;
@@ -385,13 +456,13 @@ fn tn_verses_html(cx: &Ctx<'_>, chapter_dir: &str, resource: &str, lang: &str, b
     if paths.is_empty() {
         paths = cx.tree.glob(&format!("{chapter_dir}/*[0-9]*.txt"));
     }
-    let env = cx.env(tw);
+    let env = cx.note_env(tw);
     let mut verses: Vec<Verse> = Vec::new();
     for path in paths {
         let verse_ref = path_stem(&path).to_string();
         let md = cx.read(&path)?;
         let md = transform_ta_and_tn_links(&md, lang, &env)?;
-        let html = cx.html(&md);
+        let html = cx.note_html(&md, lang);
         cx.note_refs(&html, lang, resource, Some(book));
         let html = sub_heading(&html, "h1", "h5", cx.settings.compat);
         let chapter_num = py_int(path_stem(chapter_dir))?;
@@ -417,7 +488,7 @@ fn tn_chapters(cx: &Ctx<'_>, dir: &str, resource: &str, lang: &str, book: &str, 
         let mut intro_html = String::new();
         if let Some(raw) = intro.filter(|s| !s.is_empty()) {
             let md = cx.intro_markdown(&raw, lang, &tw)?;
-            intro_html = links::remove_pagination_symbols(&cx.html(&md));
+            intro_html = links::remove_pagination_symbols(&cx.note_html(&md, lang));
             cx.note_refs(&intro_html, lang, resource, Some(book));
         }
         let verses = tn_verses_html(cx, &chapter_dir, resource, lang, book, target, &tw)?;
@@ -436,7 +507,7 @@ fn book_intro(cx: &Ctx<'_>, dir: &str, resource: &str, lang: &str, book: &str) -
             let tw_dir = cx.tw_resource_dir(lang);
             let tw = cx.translation_words_dict(tw_dir.as_deref());
             let md = cx.intro_markdown(&raw, lang, &tw)?;
-            let html = cx.html(&md);
+            let html = cx.note_html(&md, lang);
             cx.note_refs(&html, lang, resource, Some(book));
             Ok(html)
         }
@@ -630,7 +701,7 @@ pub fn read_books(dtos: &[Dto], requests: &[Req], tree: &Tree, settings: &Reader
     for ((lang, book), name) in &settings.own_names {
         own_names.entry(lang.clone()).or_default().insert(book.clone(), name.clone());
     }
-    let cx = Ctx { tree, settings, requests, dirs: &dirs, findings: Default::default(), own_names, english_refs: Default::default(), tw_scanned: Default::default() };
+    let cx = Ctx { tree, settings, requests, dirs: &dirs, dead: Default::default(), own_names, english_refs: Default::default(), tw_scanned: Default::default() };
     let mut out = ReadBooks::default();
     for dto in dtos {
         match dto.resource_type.as_str() {
@@ -655,7 +726,7 @@ pub fn read_books(dtos: &[Dto], requests: &[Req], tree: &Tree, settings: &Reader
             _ => {}
         }
     }
-    out.findings = cx.findings.borrow().clone();
+    out.xref_dead = cx.dead.take().findings();
     out.english_refs = cx.english_refs.take();
     Ok(out)
 }

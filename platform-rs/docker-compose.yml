@@ -49,6 +49,10 @@ x-core-env: &core-env
   # source text has a problem a reader can see (verses run together, no verse numbers, verses missing, repeated or out of order). `off` (or `false`, `0`): no findings file, no note, the documents are
   # byte for byte what they were before the setting existed. A document made with it off has its own cache key (`_nf`); on, an English document keeps DOC's own key. Docs: docs/RUNBOOK.md, "Findings".
   DOC_FINDINGS: ${DOC_FINDINGS:-on}
+  # LINKS IN THE NOTES (captain, 2026-12-08): a Translation Notes reference to another note and a Translation Words link in a note are working links (Word hyperlinks, PDF and HTML anchors, no
+  # underline, no colour) where the note or word is in the same document, plain text and one `xref_dead_in_output` finding per language and resource type where it is not. Stakeholders are
+  # not sure yet whether users print or use the links: `DOC_XREF_LINKS=false docker compose up -d` makes every one of them plain text (documents already made keep their links until they age out).
+  DOC_XREF_LINKS: ${DOC_XREF_LINKS:-true}
   DOC_JOBD_DUMP_PARTS: ${DOC_JOBD_DUMP_PARTS:-}  # CI only: keep each docx job's inputs (<key>.docx-job.json), the parts and the PDF's HTML beside the documents
   DOC_JOBD_FIXED_CLOCK_UNIX: ${DOC_JOBD_FIXED_CLOCK_UNIX:-}  # TEST HOOK, never in production: seconds since the epoch used instead of the system clock for "generated on" and the copyright year
 

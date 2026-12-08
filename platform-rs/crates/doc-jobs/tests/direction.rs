@@ -26,7 +26,7 @@ fn parts_for(lang: &str, direction: &str) -> Vec<Value> {
     let infos = vec![RepoInfo { index: 0, url: format!("https://example.invalid/{lang}_ulb"), segment: format!("{lang}_ulb"), resource_type: "ulb".into(), lang_name: "Test".into(), localized_lang_name: "Test".into(), direction: direction.into() }];
     let mut readers: HashMap<String, Arc<dyn RepoReader>> = HashMap::new();
     readers.insert(format!("{lang}_ulb"), Arc::new(MemRepo::new().with("51-JUD.usfm", USFM)));
-    let out = run_core_with_readers(&raw, &infos, &[], &readers, "proposed_look", true, false, &labels, None).expect("the core runs");
+    let out = run_core_with_readers(&raw, &infos, &[], &readers, "proposed_look", true, false, &labels, None, true).expect("the core runs");
     out.parts.as_array().cloned().unwrap_or_default()
 }
 

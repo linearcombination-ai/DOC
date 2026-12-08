@@ -51,6 +51,9 @@ FRAME = '<w:framePr w:dropCap="drop" w:lines="2" w:hSpace="72" w:wrap="around" w
 
 
 LINK_RPR = '<w:rStyle w:val="PlainHyperlinkChar0"/>'
+# a cross-reference link (a Translation Notes reference to another note, a Translation Words link in a note) is a real internal hyperlink with no character style
+# (captain: no underline and no colour on these in Word)
+XREF_CLASS = "doc-xref"
 
 
 def bookmark_name(anchor: str) -> str:
@@ -85,6 +88,7 @@ class Body(HTMLParser):
         self.bookmark_id = 100
         self.link_start = -1
         self.link_target = ""
+        self.link_plain = False
         self.link_dead = ""  # the id of an internal link that has no bookmark to go to
         self.dead: set[str] = set()  # the ids of the internal links left as text (reported by `dead_link_warnings`, never one line per link)
         # one entry per body paragraph written: ("title", the resource title), ("space", "") for a line space, ("content", "") for the rest
@@ -116,6 +120,7 @@ class Body(HTMLParser):
         elif tag == "a" and self.cur is not None:
             self.link_start = len(self.runs)
             self.link_dead = ""
+            self.link_plain = XREF_CLASS in cls.split()
             self.link_target = self._link_target(next((v or "" for k, v in attrs if k == "href"), ""))
         for key, value in attrs:
             if key == "id" and value:
@@ -179,7 +184,7 @@ class Body(HTMLParser):
                 rpr = ""
                 if self.sup:
                     rpr += '<w:rStyle w:val="VerseNumber"/>'
-                elif self.link_start >= 0 and self.link_target:
+                elif self.link_start >= 0 and self.link_target and not self.link_plain:
                     rpr += LINK_RPR
                 if self.cur == ("p", "verse-notice"):
                     # the notice for a language with no verse text: Normal, with the quiet look on its runs (no style of its own, so no other document changes)

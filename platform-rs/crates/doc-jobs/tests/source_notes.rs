@@ -129,7 +129,7 @@ fn a_clean_bible_gets_no_note_and_no_source_finding() {
     assert!(parsed.findings.iter().all(|f| f["origin"] != "source"), "{:?}", parsed.findings);
     assert!(!parsed.books.to_string().contains("\"note\""));
     // and no part of the assembled document carries a notice
-    let out = run_core_with_readers(&s.raw, &s.infos, &[], &s.readers, "proposed_look", true, false, &labels_of(&s, &en()), Some(&w)).unwrap();
+    let out = run_core_with_readers(&s.raw, &s.infos, &[], &s.readers, "proposed_look", true, false, &labels_of(&s, &en()), Some(&w), true).unwrap();
     assert!(!out.parts.to_string().contains("verse-notice"));
 }
 
@@ -137,13 +137,13 @@ fn a_clean_bible_gets_no_note_and_no_source_finding() {
 fn with_the_findings_setting_off_there_is_no_note_no_source_finding_and_the_same_documents() {
     let s = setup("xx", "ltr", DEFECTIVE, "lbo");
     let labels = labels_of(&s, &en());
-    let off = run_core_with_readers(&s.raw, &s.infos, &[], &s.readers, "proposed_look", true, false, &labels, None).unwrap();
+    let off = run_core_with_readers(&s.raw, &s.infos, &[], &s.readers, "proposed_look", true, false, &labels, None, true).unwrap();
     assert!(!off.parts.to_string().contains("verse-notice"));
     assert_eq!(off.source_notes_shown, 0);
     assert!(off.findings.as_array().unwrap().iter().all(|f| f["origin"] != "source"), "nothing about the source text is collected with the setting off");
     // the parts with the setting on are the parts with it off, plus the note parts and nothing else
     let w = words(&en(), &s);
-    let on = run_core_with_readers(&s.raw, &s.infos, &[], &s.readers, "proposed_look", true, false, &labels, Some(&w)).unwrap();
+    let on = run_core_with_readers(&s.raw, &s.infos, &[], &s.readers, "proposed_look", true, false, &labels, Some(&w), true).unwrap();
     let without_notes: Vec<&Value> = on.parts.as_array().unwrap().iter().filter(|p| !p["content"].as_str().unwrap().contains("verse-notice")).collect();
     assert_eq!(on.parts.as_array().unwrap().len() - without_notes.len(), 7);
     assert_eq!(Value::Array(without_notes.into_iter().cloned().collect()), off.parts, "the setting adds the notes to the document and changes nothing else");
@@ -173,7 +173,7 @@ fn note_parts(out: &CoreResult) -> Vec<(usize, Value)> {
 fn the_note_is_a_part_of_its_own_after_the_sections_heading_and_before_the_chapters_text() {
     let s = setup("xx", "ltr", DEFECTIVE, "lbo");
     let w = words(&en(), &s);
-    let out = run_core_with_readers(&s.raw, &s.infos, &[], &s.readers, "proposed_look", true, false, &labels_of(&s, &en()), Some(&w)).unwrap();
+    let out = run_core_with_readers(&s.raw, &s.infos, &[], &s.readers, "proposed_look", true, false, &labels_of(&s, &en()), Some(&w), true).unwrap();
     let parts = out.parts.as_array().unwrap();
     let notes = note_parts(&out);
     assert_eq!(notes.len(), 7);
@@ -197,7 +197,7 @@ fn the_verse_layouts_put_the_note_before_the_first_verse_of_the_chapter() {
     for strategy in ["lvo", "bvo"] {
         let s = setup("xx", "ltr", DEFECTIVE, strategy);
         let w = words(&en(), &s);
-        let out = run_core_with_readers(&s.raw, &s.infos, &[], &s.readers, "proposed_look", true, false, &labels_of(&s, &en()), Some(&w)).unwrap();
+        let out = run_core_with_readers(&s.raw, &s.infos, &[], &s.readers, "proposed_look", true, false, &labels_of(&s, &en()), Some(&w), true).unwrap();
         let parts = out.parts.as_array().unwrap();
         let notes = note_parts(&out);
         // chapters 4 and 5 have verses of their own in the model (bare numbers are not verses); chapter 4 has none, so no part exists for it to start
@@ -218,7 +218,7 @@ fn the_verse_layouts_put_the_note_before_the_first_verse_of_the_chapter() {
 fn the_by_chapter_layout_puts_one_note_before_each_affected_chapter_of_the_language() {
     let s = setup("xx", "ltr", DEFECTIVE, "blo");
     let w = words(&en(), &s);
-    let out = run_core_with_readers(&s.raw, &s.infos, &[], &s.readers, "proposed_look", true, false, &labels_of(&s, &en()), Some(&w)).unwrap();
+    let out = run_core_with_readers(&s.raw, &s.infos, &[], &s.readers, "proposed_look", true, false, &labels_of(&s, &en()), Some(&w), true).unwrap();
     // by chapter the book is walked from chapter 1 to its last number: a repeated chapter number is one chapter there (its first), so the repeat has no part of its own
     let notes = note_parts(&out);
     assert!(notes.len() >= 5 && notes.len() <= 7, "{}", notes.len());
@@ -243,7 +243,7 @@ fn dochs_own_html_carries_the_same_note_with_its_look_written_on_the_paragraph()
     let docx_note = notes_by_chapter(&parse_book(&s, Some(&w)))[2].1.clone().unwrap();
     assert_eq!(note3.replace(" style=\"font-size:9pt;font-style:italic;color:#767676\"", ""), docx_note);
     // through the interleaver and the HTML structure the note is a part of the document, before the chapter's div
-    let out = run_core_with_readers(&s.raw, &s.infos, &[], &s.readers, "as_built", false, true, &labels, Some(&w)).unwrap();
+    let out = run_core_with_readers(&s.raw, &s.infos, &[], &s.readers, "as_built", false, true, &labels, Some(&w), true).unwrap();
     let hit = note_parts(&out);
     assert_eq!(hit.len(), 7);
     let parts = out.parts.as_array().unwrap();
@@ -255,7 +255,7 @@ fn the_pdfs_html_carries_the_notes_the_word_document_is_made_from() {
     // the PDF in the docx's look is made from the very parts the Word document is made from (the Word writer's own tests are in `doc-docx/tests/chapter_note.rs`)
     let s = setup("xx", "ltr", DEFECTIVE, "lbo");
     let w = words(&en(), &s);
-    let out = run_core_with_readers(&s.raw, &s.infos, &[], &s.readers, "proposed_look", true, false, &labels_of(&s, &en()), Some(&w)).unwrap();
+    let out = run_core_with_readers(&s.raw, &s.infos, &[], &s.readers, "proposed_look", true, false, &labels_of(&s, &en()), Some(&w), true).unwrap();
     let body = look_body(&out.parts, false);
     assert_eq!(body.matches("class=\"verse-notice\"").count(), 7, "{body}");
     assert_eq!(body.matches(GENERAL).count(), 7);
@@ -274,7 +274,7 @@ fn a_right_to_left_book_has_its_note_in_a_right_to_left_part_and_an_arabic_label
     let english = Labeler::with_store(shipped_store(Approval::Required));
     let w = words(&english, &s);
     assert_eq!(w.language, "en");
-    let out = run_core_with_readers(&s.raw, &s.infos, &[], &s.readers, "proposed_look", true, false, &labels_of(&s, &english), Some(&w)).unwrap();
+    let out = run_core_with_readers(&s.raw, &s.infos, &[], &s.readers, "proposed_look", true, false, &labels_of(&s, &english), Some(&w), true).unwrap();
     let notes = note_parts(&out);
     assert_eq!(notes.len(), 7);
     assert!(notes.iter().all(|(_, p)| p["is_rtl"] == true), "the note is a part of the chapter's own direction");
@@ -289,7 +289,7 @@ fn a_right_to_left_book_has_its_note_in_a_right_to_left_part_and_an_arabic_label
     assert!(w.draft);
     let labels = labels_of(&s, &labeler);
     assert_eq!(labels["arb"].language, "arb");
-    let out = run_core_with_readers(&s.raw, &s.infos, &[], &s.readers, "proposed_look", true, false, &labels, Some(&w)).unwrap();
+    let out = run_core_with_readers(&s.raw, &s.infos, &[], &s.readers, "proposed_look", true, false, &labels, Some(&w), true).unwrap();
     let notes = note_parts(&out);
     assert_eq!(notes.len(), 7);
     assert!(notes.iter().all(|(_, p)| p["is_rtl"] == true && p["content"].as_str().unwrap().contains(&w.general)));
@@ -305,7 +305,7 @@ fn an_arabic_label_set_over_a_left_to_right_book_puts_its_note_in_a_left_to_righ
     let s = setup("arb", "ltr", DEFECTIVE, "lbo");
     let labeler = rtl_labeler();
     let w = words(&labeler, &s);
-    let out = run_core_with_readers(&s.raw, &s.infos, &[], &s.readers, "proposed_look", true, false, &labels_of(&s, &labeler), Some(&w)).unwrap();
+    let out = run_core_with_readers(&s.raw, &s.infos, &[], &s.readers, "proposed_look", true, false, &labels_of(&s, &labeler), Some(&w), true).unwrap();
     let notes = note_parts(&out);
     assert_eq!(notes.len(), 7);
     assert!(notes.iter().all(|(_, p)| p["is_rtl"] == false && p["content"].as_str().unwrap().contains(&w.general)));
