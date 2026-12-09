@@ -3,7 +3,7 @@
 // id of a catalog message; a code with no message of its own gets the plain generic one. Pure functions: no Svelte, no browser, no network.
 //
 // The ids are written out as quoted strings so the catalog test that finds the ids the pages use sees every one of them.
-import type { Translate } from './l10n/messages'
+import type { Values } from './l10n/messages'
 
 /** A failure, as the page learned it. */
 export type Failure = {
@@ -28,6 +28,7 @@ export type FailureContext = {
 export type FailureText = { id: string; values: Record<string, string> }
 
 const GENERIC = 'common_error_generic'
+const REFERENCE = 'common_error_reference'
 
 /** The failure codes a job can end with that have a message of their own, and the id of that message. */
 export const JOB_FAILURE_IDS: Record<string, string> = {
@@ -133,7 +134,7 @@ export function failureText(failure: Failure, context: FailureContext = {}): Fai
 }
 
 /** The words for a failure, and the small reference line (empty when the request has no id). */
-export function failureWords(failure: Failure, t: Translate<string>, context: FailureContext = {}): { text: string; reference: string } {
+export function failureWords(failure: Failure, t: (id: never, values?: Values) => string, context: FailureContext = {}): { text: string; reference: string } {
   const { id, values } = failureText(failure, context)
-  return { text: t(id, values), reference: failure.reference ? t('common_error_reference', { reference: failure.reference }) : '' }
+  return { text: t(id as never, values), reference: failure.reference ? t(REFERENCE as never, { reference: failure.reference }) : '' }
 }
