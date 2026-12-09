@@ -167,6 +167,38 @@ fn level_map(kind: Kind, doc_level: u32, chapter_intro: bool) -> u32 {
     }
 }
 
+/// The value of the attribute `name` in the text of a tag's attributes (`id="a b" class='x'`): a quoted value runs to its closing quote, spaces and all (an id may be made of a
+/// file name with a space in it), an unquoted one to the next white space. `None` when the tag has no such attribute.
+fn attr_value(attrs: &str, name: &str) -> Option<String> {
+    let mut rest = attrs.trim_start();
+    while !rest.is_empty() {
+        let end = rest.find(|c: char| c == '=' || c.is_whitespace()).unwrap_or(rest.len());
+        let (key, after) = rest.split_at(end);
+        let after = after.trim_start();
+        let (value, tail) = match after.strip_prefix('=') {
+            Some(v) => {
+                let v = v.trim_start();
+                match v.chars().next() {
+                    Some(q @ ('"' | '\'')) => match v[1..].find(q) {
+                        Some(close) => (v[1..1 + close].to_string(), &v[close + 2..]),
+                        None => (v[1..].to_string(), ""),
+                    },
+                    _ => {
+                        let stop = v.find(char::is_whitespace).unwrap_or(v.len());
+                        (v[..stop].to_string(), &v[stop..])
+                    }
+                }
+            }
+            None => (String::new(), after),
+        };
+        if key.eq_ignore_ascii_case(name) {
+            return Some(value);
+        }
+        rest = tail.trim_start();
+    }
+    None
+}
+
 fn is_ref_line(text: &str) -> bool {
     text.starts_with('[') && text.ends_with(']') && text.len() < 40
 }
@@ -203,7 +235,7 @@ fn render(kind: Kind, content: &str, chapter_intro: bool) -> String {
                     }
                 }
                 // keep the id attribute DOC puts on headings (cross-reference targets)
-                let id = e.attrs.split_whitespace().find(|a| a.starts_with("id=")).map(|a| format!(" {a}")).unwrap_or_default();
+                let id = attr_value(e.attrs, "id").map(|v| format!(" id=\"{}\"", v.replace('"', "&quot;"))).unwrap_or_default();
                 out.push_str(&format!("<h{nl}{cls}{id}>{inner}</h{nl}>\n"));
                 *after_h4 = nl == 4;
             } else if e.tag == "p" {

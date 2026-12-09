@@ -51,9 +51,39 @@ pub fn path_stem(path: &str) -> &str {
     }
 }
 
+/// The id of an entry's heading and the target of the links to it, `{lang}-{stem}`, for the Proposed look. An id is one token of an HTML attribute and a Word bookmark is made of
+/// it: a file stem with a space or a bracket in it (`groan (3).md` is an article of es-419's Translation Words) must not put those in it, so every character that is not a letter, a digit,
+/// `-`, `_` or `.` is a hyphen. A stem made of those characters (all of English's and Cebuano's) is what it was. The Python-parity compat writes the stem as it is (what the Python
+/// writes), which is why this is not used there.
+pub fn entry_id(lang: &str, stem: &str) -> String {
+    let safe: String = stem.chars().map(|c| if c.is_alphanumeric() || matches!(c, '-' | '_' | '.') { c } else { '-' }).collect();
+    format!("{lang}-{safe}")
+}
+
+/// A text as the markdown renderer writes it into HTML (`&`, `<`, `>` and `"` are escapes; the apostrophe is not): an entry's heading is found in the article's HTML by it.
+fn html_text(s: &str) -> String {
+    s.replace('&', "&amp;").replace('<', "&lt;").replace('>', "&gt;").replace('"', "&quot;")
+}
+
+/// The start of an entry's heading in the article's HTML (`sub_heading` makes the title's `<h1>` an `<h3>`): the id is put on it, so it is where the entry's id is.
+fn heading_start(entry: &doc_model::model::TwEntry) -> String {
+    format!("<h3>{}", html_text(&entry.localized_word))
+}
+
+/// Whether the entry's heading can carry its id (the article starts with its title as the word says it): an entry that cannot has no id in the document, so a link to it would go
+/// nowhere.
+fn has_heading(entry: &doc_model::model::TwEntry) -> bool {
+    entry.content.contains(&heading_start(entry))
+}
+
 /// `(localized word, file stem)` for every TW entry found in `content`, de-duplicated
 /// by word, in the TW book's own order (DOC sorts it by display word).
 pub fn words_in(tw: &TwBook, content: &str, rule: &dyn WordRule) -> Vec<(String, String)> {
+    entries_in(tw, content, rule).into_iter().map(|e| (e.localized_word.clone(), path_stem(&e.path).to_string())).collect()
+}
+
+/// The entries [`words_in`] finds, in the same order.
+fn entries_in<'a>(tw: &'a TwBook, content: &str, rule: &dyn WordRule) -> Vec<&'a doc_model::model::TwEntry> {
     let hay: Vec<char> = content.chars().collect();
     let prepared = prepare(rule, &hay);
     let mut seen: Vec<&str> = Vec::new();
@@ -62,7 +92,7 @@ pub fn words_in(tw: &TwBook, content: &str, rule: &dyn WordRule) -> Vec<(String,
         let needle: Vec<char> = entry.localized_word.chars().collect();
         if prepared.contains(rule, &needle) && !seen.contains(&entry.localized_word.as_str()) {
             seen.push(&entry.localized_word);
-            out.push((entry.localized_word.clone(), path_stem(&entry.path).to_string()));
+            out.push(entry);
         }
     }
     out
@@ -166,28 +196,29 @@ pub fn content_parts(tw: &TwBook, content: &str, mode: TwMode, rule: &dyn WordRu
 /// [`content_parts`], and in an include mode with a `scope` each word link's `<span>` carries its own id ([`use_id`]) and the uses are returned as `(stem, use)` for the
 /// "Used in" paragraphs of the definitions. Link mode, and no `scope`, are what [`content_parts`] always wrote.
 pub fn content_parts_with_uses(tw: &TwBook, content: &str, mode: TwMode, rule: &dyn WordRule, scope: Option<&UseScope<'_>>) -> (Vec<Part>, Vec<(String, UseRef)>) {
-    let words = words_in(tw, content, rule);
-    if words.is_empty() {
+    let found = entries_in(tw, content, rule);
+    if found.is_empty() {
         return (Vec::new(), Vec::new());
     }
     let rtl = tw.lang_direction.is_rtl();
     let mut uses = Vec::new();
-    let spans: Vec<String> = words
+    let spans: Vec<String> = found
         .iter()
-        .map(|(word, stem)| match mode {
-            TwMode::Link => format!(
-                "<span><a href='{}'>{}</a></span>",
-                biel_tw_url(&tw.lang_code),
-                word
-            ),
-            TwMode::Include | TwMode::IncludeUsed => match scope {
-                Some(scope) => {
-                    let id = use_id(scope, stem);
-                    uses.push((stem.clone(), UseRef { book: scope.book, book_name: scope.book_name.to_string(), chapter: scope.chapter, verse: scope.verse.map(str::to_string), id: id.clone() }));
-                    format!("<span id='{id}'><a href='#{}-{}'>{}</a></span>", tw.lang_code, stem, word)
-                }
-                None => format!("<span><a href='#{}-{}'>{}</a></span>", tw.lang_code, stem, word),
-            },
+        .map(|entry| {
+            let (word, stem) = (entry.localized_word.as_str(), path_stem(&entry.path));
+            match mode {
+                TwMode::Link => format!("<span><a href='{}'>{}</a></span>", biel_tw_url(&tw.lang_code), word),
+                TwMode::Include | TwMode::IncludeUsed => match scope {
+                    // the Proposed look: the link goes to the entry's id, and only an entry that can carry it is linked (a word without an entry in the document is plain text)
+                    Some(scope) if has_heading(entry) => {
+                        let id = use_id(scope, stem);
+                        uses.push((stem.to_string(), UseRef { book: scope.book, book_name: scope.book_name.to_string(), chapter: scope.chapter, verse: scope.verse.map(str::to_string), id: id.clone() }));
+                        format!("<span id='{id}'><a href='#{}'>{}</a></span>", entry_id(&tw.lang_code, stem), word)
+                    }
+                    Some(_) => format!("<span>{word}</span>"),
+                    None => format!("<span><a href='#{}-{}'>{}</a></span>", tw.lang_code, stem, word),
+                },
+            }
         })
         .collect();
     let parts = vec![
@@ -310,8 +341,12 @@ pub fn definitions_section(tw: &TwBook, requests: &[ResourceRequest], _usfm: &[U
         }
     }
     for entry in &tw.name_content_pairs {
-        let from = format!("<h3>{}", entry.localized_word);
-        let to = format!("<h3 id=\"{}-{}\">{}", tw.lang_code, path_stem(&entry.path), entry.localized_word);
+        // the Proposed look finds the heading as the HTML writes the title and makes the id of it ([`entry_id`]); the compat finds it as the Python does and uses the stem as it is
+        let (from, to) = if look {
+            (heading_start(entry), format!("<h3 id=\"{}\">{}", entry_id(&tw.lang_code, path_stem(&entry.path)), html_text(&entry.localized_word)))
+        } else {
+            (format!("<h3>{}", entry.localized_word), format!("<h3 id=\"{}-{}\">{}", tw.lang_code, path_stem(&entry.path), entry.localized_word))
+        };
         let content = entry.content.replace(&from, &to);
         // the links to another entry are drawn plain (the paragraph of uses is put in after this, its links are the ones a reader looks for and keep the links' look)
         let mut content = if look { content.replace("<a href=\"#", &format!("<a class=\"{DEFINITION_LINK_CLASS}\" href=\"#")) } else { content };
