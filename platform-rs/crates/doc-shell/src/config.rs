@@ -49,6 +49,20 @@ impl Env<'_> {
     fn secs(&mut self, name: &str, default: u64) -> Duration {
         Duration::from_secs(self.parse(name, default))
     }
+    /// `true`/`false` (also 1/0, yes/no, on/off, any case); anything else is a problem that names the variable.
+    fn flag(&mut self, name: &str, default: bool) -> bool {
+        match self.get(name).map(|v| v.trim().to_ascii_lowercase()) {
+            None => default,
+            Some(v) => match v.as_str() {
+                "1" | "true" | "yes" | "on" => true,
+                "0" | "false" | "no" | "off" => false,
+                _ => {
+                    self.problems.push(format!("{name}={v:?} must be true or false"));
+                    default
+                }
+            },
+        }
+    }
 }
 
 impl Config {
@@ -112,7 +126,9 @@ impl Config {
         if let Some(bin) = e.get("DOC_SHELL_GIT_BIN") {
             git.git_bin = PathBuf::from(bin);
         }
-        git.stale_after = Duration::from_secs(e.parse::<u64>("ASSET_CACHING_PERIOD", 30) * 60);
+        // ASSET_CACHING_ENABLED=false is DOC's "no reuse": a repository copy is never younger than a period of 0 (the document cache in doc-jobs reads the same two names)
+        let period_min = e.parse::<u64>("ASSET_CACHING_PERIOD", 30);
+        git.stale_after = Duration::from_secs(if e.flag("ASSET_CACHING_ENABLED", true) { period_min * 60 } else { 0 });
         git.clone_timeout = e.secs("DOC_SHELL_CLONE_TIMEOUT_SECS", git.clone_timeout.as_secs());
         git.max_attempts = e.parse("DOC_SHELL_CLONE_ATTEMPTS", git.max_attempts);
         git.max_parallel_clones = e.parse("DOC_SHELL_CLONE_PARALLEL", git.max_parallel_clones);
@@ -138,5 +154,30 @@ impl Config {
 
     pub fn from_env() -> Result<Config, ConfigError> {
         Config::from_vars(&std::env::vars().collect())
+    }
+}
+
+#[cfg(test)]
+mod asset_caching_tests {
+    use super::Config;
+    use std::collections::HashMap;
+    use std::time::Duration;
+
+    fn stale_after(extra: &[(&str, &str)]) -> Result<Duration, Vec<String>> {
+        let mut vars: HashMap<String, String> = HashMap::new();
+        vars.insert("DATA_API_URL".into(), "http://127.0.0.1:1/v1/graphql".into());
+        for (k, v) in extra {
+            vars.insert((*k).to_string(), (*v).to_string());
+        }
+        Config::from_vars(&vars).map(|c| c.git.stale_after).map_err(|e| e.0)
+    }
+
+    #[test]
+    fn asset_caching_enabled_false_means_a_repository_copy_is_never_reused() {
+        assert_eq!(stale_after(&[]), Ok(Duration::from_secs(30 * 60)));
+        assert_eq!(stale_after(&[("ASSET_CACHING_PERIOD", "10"), ("ASSET_CACHING_ENABLED", "true")]), Ok(Duration::from_secs(600)));
+        assert_eq!(stale_after(&[("ASSET_CACHING_PERIOD", "10"), ("ASSET_CACHING_ENABLED", "")]), Ok(Duration::from_secs(600)), "blank is unset");
+        assert_eq!(stale_after(&[("ASSET_CACHING_PERIOD", "10"), ("ASSET_CACHING_ENABLED", "False")]), Ok(Duration::ZERO));
+        assert!(stale_after(&[("ASSET_CACHING_ENABLED", "maybe")]).is_err_and(|p| p.iter().any(|m| m.starts_with("ASSET_CACHING_ENABLED="))));
     }
 }

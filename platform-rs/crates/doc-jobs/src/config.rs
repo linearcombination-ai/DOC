@@ -229,8 +229,10 @@ impl JobdConfig {
         } else if let Err(err) = std::fs::create_dir_all(&output) {
             e.bad("DOC_JOBD_OUTPUT_DIR", &output.display().to_string(), &format!("cannot be created: {err}"));
         }
-        // ASSET_CACHING_PERIOD is in minutes in DOC's .env
+        // ASSET_CACHING_PERIOD is in minutes in DOC's .env. ASSET_CACHING_ENABLED is DOC's switch (`config.py`: "prod will set via env var"): `false` is a period of 0, which
+        // reuses nothing (a document is never "younger than" zero); `true` or unset keeps the period. A blank value is unset, like every other variable.
         let period_min: u64 = e.num("ASSET_CACHING_PERIOD", 30, 0, 100_000);
+        let period_min = if e.flag("ASSET_CACHING_ENABLED", true) { period_min } else { 0 };
         let mut stages = StageDeadlines::production();
         stages.locate = e.ms("DOC_JOBD_STAGE_LOCATE_MS", stages.locate, 100, 86_400_000);
         stages.provision = e.ms("DOC_JOBD_STAGE_PROVISION_MS", stages.provision, 100, 86_400_000);
@@ -260,14 +262,16 @@ impl JobdConfig {
             _ => SmtpTls::StartTls,
         };
         let enabled = e.flag("SEND_EMAIL", false);
+        let from = e.get("FROM_EMAIL_ADDRESS").unwrap_or("foo@example.com").to_string();
+        let password = e.secret("SMTP_PASSWORD");
         let email = EmailConfig {
             enabled,
             host: e.get("SMTP_HOST").unwrap_or("localhost").to_string(),
             port: e.num("SMTP_PORT", 587u16, 1, 65_535),
             tls: smtp_tls,
-            username: e.get("SMTP_USER").map(str::to_string),
-            password: e.secret("SMTP_PASSWORD"),
-            from: e.get("FROM_EMAIL_ADDRESS").unwrap_or("foo@example.com").to_string(),
+            username: smtp_login(e.get("SMTP_USER"), password.is_some(), &from),
+            password,
+            from,
             subject: e.get("EMAIL_SEND_SUBJECT").unwrap_or("Your document").to_string(),
             ca_file: e.existing_file("SMTP_CA_FILE"),
             timeout: e.ms("DOC_JOBD_SMTP_TIMEOUT_MS", Duration::from_secs(30), 100, 600_000),
@@ -341,6 +345,17 @@ impl JobdConfig {
         } else {
             Err(JobdConfigError(e.problems))
         }
+    }
+}
+
+/// The SMTP login name. DOC's Python logs in with `FROM_EMAIL_ADDRESS` as the user name and `SMTP_PASSWORD` as the password (`email_utils.py`: `login(sender, password)`;
+/// it has no `SMTP_USER`), so a deployment that sets those two keeps working: with a password and no `SMTP_USER` the sender is the login. `SMTP_USER` stays the override
+/// (a server whose login is not the sender's address). No password: no login at all, as before.
+fn smtp_login(user: Option<&str>, has_password: bool, from: &str) -> Option<String> {
+    match user {
+        Some(u) => Some(u.to_string()),
+        None if has_password => Some(from.to_string()),
+        None => None,
     }
 }
 
@@ -424,5 +439,80 @@ mod findings_setting_tests {
         assert!(on, "a wrong value does not turn the findings off silently: the process refuses to start");
         assert_eq!(problems.len(), 1);
         assert!(problems[0].starts_with("DOC_FINDINGS=\"of\""), "{problems:?}");
+    }
+}
+
+/// The settings DOC's Python deployment already supplies as environment variables, read the way the Python read them (task `doc-rs-env-vars-fixes`).
+#[cfg(test)]
+mod python_deployment_names_tests {
+    use super::{smtp_login, JobdConfig};
+    use std::collections::HashMap;
+    use std::time::Duration;
+
+    /// The API role needs no templates and no PDF engine, so the whole configuration can be read in a unit test; the output directory is made under the temp directory.
+    fn read(extra: &[(&str, &str)]) -> Result<JobdConfig, Vec<String>> {
+        let out = std::env::temp_dir().join(format!("doc-jobs-config-test-{}", std::process::id()));
+        let mut vars: HashMap<String, String> = HashMap::new();
+        vars.insert("DOC_JOBD_ROLE".into(), "api".into());
+        vars.insert("DOC_JOBD_OUTPUT_DIR".into(), out.display().to_string());
+        for (k, v) in extra {
+            vars.insert((*k).to_string(), (*v).to_string());
+        }
+        JobdConfig::from_vars(&vars).map_err(|e| e.0)
+    }
+
+    fn email_of(extra: &[(&str, &str)]) -> (Option<String>, Option<String>) {
+        let cfg = read(extra).unwrap_or_else(|p| panic!("{p:?}"));
+        let e = cfg.pipeline.email.expect("the email section is always built");
+        (e.username, e.password)
+    }
+
+    #[test]
+    fn a_password_and_no_smtp_user_logs_in_as_the_sender_like_the_python() {
+        // the old deployment's three names: the worker must start and log in as FROM_EMAIL_ADDRESS
+        let old = [("SEND_EMAIL", "true"), ("FROM_EMAIL_ADDRESS", "docs@example.org"), ("SMTP_PASSWORD", "not-a-real-password"), ("SMTP_HOST", "smtp.example.org")];
+        assert_eq!(email_of(&old), (Some("docs@example.org".to_string()), Some("not-a-real-password".to_string())));
+        // a blank SMTP_USER is unset, as every blank variable is (compose passes SMTP_USER as an empty string when the host has none)
+        let blank_user: Vec<(&str, &str)> = old.iter().copied().chain([("SMTP_USER", "  ")]).collect();
+        assert_eq!(email_of(&blank_user).0.as_deref(), Some("docs@example.org"));
+        // the default sender is the login too, exactly as the Python's default address is
+        assert_eq!(email_of(&[("SEND_EMAIL", "true"), ("SMTP_PASSWORD", "x")]).0.as_deref(), Some("foo@example.com"));
+    }
+
+    #[test]
+    fn smtp_user_stays_the_override_and_no_password_means_no_login() {
+        let both = [("SEND_EMAIL", "true"), ("FROM_EMAIL_ADDRESS", "docs@example.org"), ("SMTP_USER", "apikey"), ("SMTP_PASSWORD", "x")];
+        assert_eq!(email_of(&both).0.as_deref(), Some("apikey"));
+        assert_eq!(email_of(&[("SEND_EMAIL", "true"), ("FROM_EMAIL_ADDRESS", "docs@example.org")]), (None, None), "no password: no login");
+        // an SMTP_USER without any password is still a start-up error, as before
+        let err = read(&[("SEND_EMAIL", "true"), ("SMTP_USER", "apikey")]).expect_err("user without password");
+        assert!(err.iter().any(|p| p.contains("SMTP_USER and SMTP_PASSWORD must be set together")), "{err:?}");
+        // credentials over an unencrypted connection are refused for the derived login too (Python always used STARTTLS)
+        let err = read(&[("SEND_EMAIL", "true"), ("SMTP_PASSWORD", "x"), ("SMTP_TLS", "none")]).expect_err("clear text");
+        assert!(err.iter().any(|p| p.contains("SMTP_TLS=none")), "{err:?}");
+    }
+
+    #[test]
+    fn the_login_rule_in_one_place() {
+        assert_eq!(smtp_login(Some("u"), true, "a@b"), Some("u".into()));
+        assert_eq!(smtp_login(Some("u"), false, "a@b"), Some("u".into()));
+        assert_eq!(smtp_login(None, true, "a@b"), Some("a@b".into()));
+        assert_eq!(smtp_login(None, false, "a@b"), None);
+    }
+
+    #[test]
+    fn asset_caching_enabled_false_is_a_period_of_zero_true_or_unset_keeps_the_period() {
+        let fresh = |extra: &[(&str, &str)]| read(extra).unwrap_or_else(|p| panic!("{p:?}")).pipeline.fresh_for;
+        assert_eq!(fresh(&[]), Duration::from_secs(30 * 60), "unset: the default period");
+        assert_eq!(fresh(&[("ASSET_CACHING_PERIOD", "45")]), Duration::from_secs(45 * 60));
+        for on in ["true", "True", "1", "yes", "on", ""] {
+            assert_eq!(fresh(&[("ASSET_CACHING_ENABLED", on), ("ASSET_CACHING_PERIOD", "45")]), Duration::from_secs(45 * 60), "{on:?}");
+        }
+        for off in ["false", "False", "FALSE", "0", "no", "off"] {
+            assert_eq!(fresh(&[("ASSET_CACHING_ENABLED", off), ("ASSET_CACHING_PERIOD", "45")]), Duration::ZERO, "{off:?}");
+        }
+        // a value that is neither is a start-up error that names the variable, not a silent default
+        let err = read(&[("ASSET_CACHING_ENABLED", "maybe")]).expect_err("typo");
+        assert!(err.iter().any(|p| p.starts_with("ASSET_CACHING_ENABLED=\"maybe\"")), "{err:?}");
     }
 }
