@@ -416,6 +416,57 @@ def tw_definitions(doc: Docx, page_break: bool) -> list[str]:
     return problems
 
 
+MAX_USE_LINKS = 24  # `doc_interleave::tw::MAX_USE_LINKS`: the most links a definition's "Used in" paragraph carries
+USE_BOOKMARK = "b_use_"  # what the writer's bookmark name of an id `use-...` starts with (`doc_docx::body::bookmark_name`)
+WORD_BOOKMARK_MAX = 40  # Word's limit on a bookmark's name
+
+
+def tw_backlinks(doc: Docx, expect_uses: bool = True) -> list[str]:
+    """The backlinks of a document with the Translation Words definitions in it: every link to a word's place in a chapter's list (a `w:hyperlink` whose anchor starts
+    `b_use_`) has its bookmark (a dead link would be plain text and a warning, and the reader would have no way back), no bookmark name is over Word's 40 characters or is written twice,
+    each paragraph of such links is the indented text under a Heading 4 that follows an entry's Heading 2 (the "Used in" of that entry: asked by the structure, so it is the same in
+    every language), holds at most `MAX_USE_LINKS` of them, and no paragraph of the block is Heading 3. With `expect_uses` the document has at least one such paragraph; without (a
+    request with no Bible text) it has no link of the kind at all."""
+    problems: list[str] = []
+    paragraphs = doc.paragraphs()
+    names = [b.get(f"{W}name", "") for b in doc.body().iter(f"{W}bookmarkStart")]
+    if len(set(names)) != len(names):
+        problems.append(f"{len(names) - len(set(names))} bookmark names are written twice")
+    for n in names:
+        if len(n) > WORD_BOOKMARK_MAX:
+            problems.append(f"bookmark {n} is {len(n)} characters, over Word's {WORD_BOOKMARK_MAX}")
+    anchors = [h.get(f"{W}anchor", "") for h in doc.body().iter(f"{W}hyperlink") if h.get(f"{W}anchor", "").startswith(USE_BOOKMARK)]
+    dead = sorted({a for a in anchors if a not in set(names)})
+    if dead:
+        problems.append(f"{len(dead)} use links have no bookmark (first: {dead[0]})")
+    if not expect_uses:
+        if anchors or any(n.startswith(USE_BOOKMARK) for n in names):
+            problems.append("the document has no Bible text and still has use links or bookmarks")
+        return problems
+    if not anchors:
+        return problems + ["no use link: no definition says where its word is used"]
+    titles = [i for i, p in enumerate(paragraphs) if doc.style_of(p) == "Heading1"]
+    block = range((titles[-1] + 1) if titles else 0, len(paragraphs))
+    used = 0
+    for i in block:
+        p = paragraphs[i]
+        links = [h for h in p.iter(f"{W}hyperlink") if h.get(f"{W}anchor", "").startswith(USE_BOOKMARK)]
+        if doc.style_of(p) == "Heading3":
+            problems.append("a Heading 3 in the definitions block")
+        if not links:
+            continue
+        used += 1
+        if doc.style_of(p) != "IndentedDefinitionText":
+            problems.append(f"the use links are in a {doc.style_of(p) or 'Normal'} paragraph, not the indented text of a 'Used in' ({text_of(p)[:40]!r})")
+        if len(links) > MAX_USE_LINKS:
+            problems.append(f"{len(links)} use links in one paragraph, the cap is {MAX_USE_LINKS} ({text_of(p)[:40]!r})")
+        if i < 2 or doc.style_of(paragraphs[i - 1]) != "Heading4" or doc.style_of(paragraphs[i - 2]) != "Heading2":
+            problems.append(f"the paragraph of use links is not under a Heading 4 under an entry's Heading 2 ({text_of(p)[:40]!r})")
+    if used == 0:
+        problems.append("the use links are not in the definitions block")
+    return problems
+
+
 CHECKS = {"title_page": title_page, "no_blank_page": no_blank_page, "headers": headers, "chapter_field": chapter_field, "links": links}
 
 

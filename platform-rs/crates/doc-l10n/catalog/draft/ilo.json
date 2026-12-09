@@ -26,6 +26,8 @@
   "doc_testament_new": "Baro a Tulag",
   "doc_testament_old": "Daan a Tulag",
   "doc_title_page_line": "{language} ({own_name}): {resources} para iti {books}",
+  "doc_tw_used_in": "Maus-usar iti",
+  "doc_tw_used_in_more": "ken {count} pay",
   "passages_generated_on": "Naaramid idi {timestamp}",
   "passages_header_pair": "Dagiti Paset: {first}/{second}",
   "passages_header_single": "Dagiti Paset: {first}",

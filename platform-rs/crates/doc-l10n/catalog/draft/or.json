@@ -26,6 +26,8 @@
   "doc_testament_new": "ନୂତନ ନିୟମ",
   "doc_testament_old": "ପୁରାତନ ନିୟମ",
   "doc_title_page_line": "{language} ({own_name}): {books} ପାଇଁ {resources}",
+  "doc_tw_used_in": "ବ୍ୟବହୃତ ସ୍ଥାନ",
+  "doc_tw_used_in_more": "ଏବଂ ଆହୁରି {count}ଟି",
   "passages_generated_on": "{timestamp} ରେ ପ୍ରସ୍ତୁତ",
   "passages_header_pair": "ଅଂଶ: {first}/{second}",
   "passages_header_single": "ଅଂଶ: {first}",

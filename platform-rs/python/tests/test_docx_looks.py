@@ -163,3 +163,74 @@ def test_a_word_file_with_every_entry_for_the_words_used_is_a_problem() -> None:
     pages = {("include", "prince"): 624, ("include_used", "prince"): 57}
     problems = docx_looks.used_words_in_every_format([], entries, pages)
     assert len(problems) == 1 and problems[0].startswith("Word:")
+
+
+# ---------------------------------------------------------------- the backlinks
+
+def word_list(chapter: int, stems: list[str]) -> str:
+    spans = ", ".join(f"<span id='use-en-jud-{chapter}-{w}'><a href='#en-{w}'>{w}</a></span>" for w in stems)
+    return f'<h1 class="resource-title">Translation Words</h1>\n<p class="tw-list">{spans}</p>\n'
+
+
+def used_in(chapters: list[int], stem: str = "adam", tail: str = "") -> str:
+    links = ", ".join(f'<a href="#use-en-jud-{c}-{stem}">{c}</a>' for c in chapters)
+    return f'<h2 id="en-{stem}">{stem}</h2>\n<h4>Used in</h4>\n<p class="indented">Jude {links}{tail}</p>\n<h4>Definition:</h4>\n<p class="indented">A man.</p>\n<ul>\n<li class="bullet-3">one</li>\n</ul>\n'
+
+
+def backlink_doc(tmp_path: Path, chapters: list[int], defs: str | None = None) -> docx_check.Docx:
+    lists = [docx_fixture.part(word_list(c, ["adam", "eve"])) for c in range(1, 3)]
+    head = '<h1 class="resource-title page-break-before">Translation Words</h1>\n'
+    return doc_of(lists + [docx_fixture.part(head + (defs if defs is not None else used_in(chapters)))], tmp_path)
+
+
+def test_backlinks_every_use_link_has_a_bookmark_under_the_entry_and_the_block_is_clean(tmp_path: Path) -> None:
+    doc = backlink_doc(tmp_path, [1, 2])
+    assert docx_check.tw_backlinks(doc) == []
+    assert docx_check.tw_definitions(doc, page_break=True) == []
+
+
+def test_backlinks_a_use_link_without_a_bookmark_is_found(tmp_path: Path) -> None:
+    # the writer makes a link to an id with no bookmark plain text, so no such hyperlink is written: the check is what would see one if it were (a bookmark lost from the file)
+    doc = backlink_doc(tmp_path, [1, 2])
+    body = doc.body()
+    for parent in body.iter():
+        for child in list(parent):
+            if child.tag == f"{docx_check.W}bookmarkStart" and child.get(f"{docx_check.W}name", "").startswith("b_use_en_jud_2"):
+                parent.remove(child)
+    problems = docx_check.tw_backlinks(doc)
+    assert any("use links have no bookmark" in p for p in problems), problems
+
+
+def test_backlinks_a_bookmark_name_twice_or_over_the_limit_is_found(tmp_path: Path) -> None:
+    twice = backlink_doc(tmp_path, [1, 2])
+    marks = list(twice.body().iter(f"{docx_check.W}bookmarkStart"))
+    marks[1].set(f"{docx_check.W}name", marks[0].get(f"{docx_check.W}name", ""))
+    assert any("written twice" in p for p in docx_check.tw_backlinks(twice))
+    long = backlink_doc(tmp_path, [1, 2])
+    next(iter(long.body().iter(f"{docx_check.W}bookmarkStart"))).set(f"{docx_check.W}name", "b_" + "x" * 45)
+    assert any("over Word's 40" in p for p in docx_check.tw_backlinks(long))
+
+
+def test_backlinks_more_than_the_cap_in_one_paragraph_is_found(tmp_path: Path) -> None:
+    lists = [docx_fixture.part(word_list(c, ["adam"])) for c in range(1, 26)]
+    head = '<h1 class="resource-title page-break-before">Translation Words</h1>\n'
+    doc = doc_of(lists + [docx_fixture.part(head + used_in(list(range(1, 26))))], tmp_path)
+    assert any("the cap is 24" in p for p in docx_check.tw_backlinks(doc)), docx_check.tw_backlinks(doc)
+    capped = doc_of(lists + [docx_fixture.part(head + used_in(list(range(1, 25)), tail=", and 1 more"))], tmp_path)
+    assert docx_check.tw_backlinks(capped) == []
+
+
+def test_backlinks_the_paragraph_must_be_under_a_heading_4_under_the_entry_and_indented(tmp_path: Path) -> None:
+    not_indented = used_in([1]).replace('<p class="indented">Jude', "<p>Jude")
+    assert any("not the indented text" in p for p in docx_check.tw_backlinks(backlink_doc(tmp_path, [], not_indented))), "an unstyled paragraph"
+    no_heading = used_in([1]).replace('<h4>Used in</h4>\n', "")
+    assert any("not under a Heading 4" in p for p in docx_check.tw_backlinks(backlink_doc(tmp_path, [], no_heading)))
+    heading_3 = used_in([1]) + '<h3 id="en-x">x</h3>\n<p class="indented">x</p>\n'
+    assert any("Heading 3" in p for p in docx_check.tw_backlinks(backlink_doc(tmp_path, [], heading_3)))
+
+
+def test_backlinks_a_document_with_no_bible_has_none_and_a_document_with_uses_must_have_some(tmp_path: Path) -> None:
+    only = doc_of([docx_fixture.part(DEFS_LOOKED.replace(" page-break-before", ""))], tmp_path)
+    assert docx_check.tw_backlinks(only, expect_uses=False) == []
+    assert any("no use link" in p for p in docx_check.tw_backlinks(only)), "a document with a Bible must have uses"
+    assert any("no Bible text" in p for p in docx_check.tw_backlinks(backlink_doc(tmp_path, [1]), expect_uses=False))

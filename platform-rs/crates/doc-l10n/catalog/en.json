@@ -33,6 +33,8 @@
   "doc_testament_new": "New Testament",
   "doc_testament_old": "Old Testament",
   "doc_title_page_line": "{language} ({own_name}): {resources} for {books}",
+  "doc_tw_used_in": "Used in",
+  "doc_tw_used_in_more": "and {count} more",
   "email_default_body": "Your document is attached. Reference: {data}",
   "finding_book_list_empty": "{lang} has no USFM book list; its book names are not known and references in {lang} cannot be matched by name",
   "finding_catalog_served_stale": "the data API could not be reached; the catalog from {age} s ago was served",

@@ -104,6 +104,9 @@ struct Ctx<'a> {
     rule: &'a dyn doc_model::text::WordRule,
     /// The label set of each language of the request (by its tag as requested): the words of that language's sections. A language with no set here has English labels.
     labels: &'a Labels,
+    /// Where each Translation Words entry is used in the document, by language and the word's file stem (an include mode with the Proposed look: the ids of the word links
+    /// and the "Used in" paragraphs of the definitions).
+    uses: tw::Uses,
 }
 
 /// The label sets of a request's languages, by the language tag as the request gives it.
@@ -236,6 +239,32 @@ impl<'a> Ctx<'a> {
     /// The Translation Words mode the request chose.
     fn tw_mode(&self) -> TwMode {
         self.req.tw_mode
+    }
+
+    /// Whether the word links of the lists get ids and the definitions say where the word is used: an include mode with the Proposed look (the Python-parity compat has no
+    /// ids, so its documents are what they were, and link mode has no definitions to go back from).
+    fn backlinks(&self) -> bool {
+        self.req.tw_mode.includes_definitions() && !self.compat.tw_without_bible_prints_nothing
+    }
+
+    /// The resource type to put in the ids of `book`'s word links: given only when the document has two Bibles of the language (so the ids of the second differ from the first's).
+    fn id_resource_type<'b>(&self, book: &'b UsfmBook) -> Option<&'b str> {
+        let two = self.books.usfm.iter().any(|u| u.lang_code == book.lang_code && u.resource_type != book.resource_type);
+        two.then_some(book.resource_type.as_str()).filter(|t| !t.is_empty())
+    }
+
+    /// The word list of a chapter or verse of `book`, and (with backlinks) the uses it records.
+    fn tw_list(&mut self, tw: &TwBook, book: &UsfmBook, chapter: u32, verse: Option<&str>, content: &str) -> Vec<Part> {
+        if !self.backlinks() {
+            return tw::content_parts(tw, content, self.tw_mode(), self.rule);
+        }
+        let scope = tw::UseScope { lang: &tw.lang_code, resource_type: self.id_resource_type(book), book: book.book_code, book_name: &book.national_book_name, chapter, verse };
+        let (parts, uses) = tw::content_parts_with_uses(tw, content, self.tw_mode(), self.rule, Some(&scope));
+        let by_stem = self.uses.entry(tw.lang_code.clone()).or_default();
+        for (stem, u) in uses {
+            by_stem.entry(stem).or_default().push(u);
+        }
+        parts
     }
 
     // -------------------------------------------------- utils (assembly_strategy_utils)
@@ -440,20 +469,20 @@ impl<'a> Ctx<'a> {
 
     /// The section's heading, the chapter's source note when it has one (a part of its own, so the text and the words found in it are untouched), the chapter's text, and the
     /// Translation Words found in the text.
-    fn usfm_and_tw(&self, book: &UsfmBook, chapter: &UsfmChapter, tw: Option<&TwBook>, rtl: bool) -> Vec<Part> {
+    fn usfm_and_tw(&mut self, book: &UsfmBook, chapter: &UsfmChapter, n: u32, tw: Option<&TwBook>, rtl: bool) -> Vec<Part> {
         let content = chapter.content.as_str();
         let mut parts = vec![Part::resource_heading(h1(&book.resource_type_name), &book.resource_type, &book.resource_type_name, rtl)];
         parts.extend(chapter.note.as_deref().filter(|n| !n.is_empty()).map(|n| Part::new(n, rtl)));
         parts.push(Part::new(content, rtl));
         if let Some(tw) = tw {
-            parts.extend(tw::content_parts(tw, content, self.tw_mode(), self.rule));
+            parts.extend(self.tw_list(tw, book, n, None, content));
         }
         parts
     }
 
     /// `note` is the chapter's source note, given for the first verse of the chapter only: it follows the section's heading and comes before the verse.
     #[allow(clippy::too_many_arguments)]
-    fn usfm_and_tw_verse(&self, book_name: &str, n: u32, verse_ref: &str, book: &UsfmBook, verse: &Verse, note: Option<&str>, tw: Option<&TwBook>, rtl: bool) -> Vec<Part> {
+    fn usfm_and_tw_verse(&mut self, book_name: &str, n: u32, verse_ref: &str, book: &UsfmBook, verse: &Verse, note: Option<&str>, tw: Option<&TwBook>, rtl: bool) -> Vec<Part> {
         let mut parts = vec![Part::new(h1(&format!("{book_name} {n}:{verse_ref}")), rtl), Part::resource_heading(h1(&book.resource_type_name), &book.resource_type, &book.resource_type_name, rtl)];
         parts.extend(note.filter(|n| !n.is_empty()).map(|n| Part::new(n, rtl)));
         parts.push(Part::new(verse_span(&verse.html), rtl));
@@ -463,7 +492,7 @@ impl<'a> Ctx<'a> {
         }
         let verse = verse.html.as_str();
         if let Some(tw) = tw {
-            parts.extend(tw::content_parts(tw, verse, self.tw_mode(), self.rule));
+            parts.extend(self.tw_list(tw, book, n, Some(verse_ref), verse));
         }
         parts
     }
@@ -618,11 +647,11 @@ fn usfm_by_book(ctx: &mut Ctx, lb: &LangBook, usfm: &UsfmBook) -> Res<Vec<Part>>
     for (n, chapter) in usfm.chapters.iter() {
         let n = *n;
         parts.extend(ctx.chapter_intros(lb.tn, lb.tnc, n, rtl, o.show_tn_chapter_intro));
-        parts.extend(ctx.usfm_and_tw(usfm, chapter, lb.tw, rtl));
+        parts.extend(ctx.usfm_and_tw(usfm, chapter, n, lb.tw, rtl));
         parts.extend(ctx.non_usfm_chapter(lb.tn, lb.tnc, lb.tq, lb.bc, n, rtl));
         if let Some(s) = lb.usfm2 {
             if let Some(c2) = s.chapters.get(n) {
-                parts.extend(ctx.usfm_and_tw(s, c2, lb.tw, rtl));
+                parts.extend(ctx.usfm_and_tw(s, c2, n, lb.tw, rtl));
             } else {
                 ctx.findings.push(
                     Finding::new(FindingCode::SecondaryChapterMissing, Severity::Warning)
@@ -833,7 +862,7 @@ fn usfm_by_chapter<'a>(ctx: &mut Ctx<'a>, book: BookCode, sel: &BookSel<'a>) -> 
             if let Some(usfm) = usfm {
                 parts.push(Part::new(h2_book(&usfm.national_book_name), rtl));
                 if let Some(c) = usfm.chapters.get(n) {
-                    parts.extend(ctx.usfm_and_tw(usfm, c, *tw, rtl));
+                    parts.extend(ctx.usfm_and_tw(usfm, c, n, *tw, rtl));
                 }
             }
             parts.extend(ctx.chapter_intros_for_groups(&sel.tn, &sel.tnc, &sel.bc, n, lang, rtl));
@@ -853,7 +882,7 @@ fn usfm_by_chapter<'a>(ctx: &mut Ctx<'a>, book: BookCode, sel: &BookSel<'a>) -> 
             }
             if let Some(s) = usfm2 {
                 match s.chapters.get(n) {
-                    Some(c) => parts.extend(ctx.usfm_and_tw(s, c, *tw, rtl)),
+                    Some(c) => parts.extend(ctx.usfm_and_tw(s, c, n, *tw, rtl)),
                     None if ctx.compat.secondary_missing_chapter_error => return Err(CoreError::KeyError { chapter: n }),
                     None => ctx.findings.push(
                         Finding::new(FindingCode::SecondaryChapterMissing, Severity::Warning)
@@ -1088,7 +1117,7 @@ pub fn build_with(req: &ValidRequest, books: &Books, compat: BugCompat, rule: &d
 
 /// [`build_with`] and [`build_labeled`] together.
 pub fn build_with_labels(req: &ValidRequest, books: &Books, compat: BugCompat, rule: &dyn doc_model::text::WordRule, labels: &Labels) -> Result<Output, CoreError> {
-    let mut ctx = Ctx { req, books, compat, findings: Vec::new(), rule, labels };
+    let mut ctx = Ctx { req, books, compat, findings: Vec::new(), rule, labels, uses: tw::Uses::new() };
     let mut parts = match req.strategy {
         Strategy::Lbo => by_book(&mut ctx, false)?,
         Strategy::Lvo => by_book(&mut ctx, true)?,
@@ -1127,7 +1156,18 @@ pub fn build_with_labels(req: &ValidRequest, books: &Books, compat: BugCompat, r
             if look {
                 parts.extend(tw::definitions_heading(&section_book, &req.resources));
             }
-            parts.push(Part::new(tw::definitions_section(&section_book, &req.resources, &books.usfm, look), tw_book.lang_direction.is_rtl()));
+            let labels = ctx.labels.get(&tw_book.lang_code);
+            // the words of the paragraph of uses: the language's own labels (English when it has none)
+            let (heading, separator) = match labels {
+                Some(set) => (set.fmt("doc_tw_used_in", &[]), set.fmt("common_list_separator", &[])),
+                None => (doc_l10n::fmt("doc_tw_used_in", &[]), doc_l10n::fmt("common_list_separator", &[])),
+            };
+            let more = |count: usize| match labels {
+                Some(set) => set.fmt("doc_tw_used_in_more", &[("count", count.to_string().as_str().into())]),
+                None => doc_l10n::fmt("doc_tw_used_in_more", &[("count", count.to_string().as_str().into())]),
+            };
+            let used_in = ctx.uses.get(&tw_book.lang_code).filter(|_| look && ctx.backlinks()).map(|uses| tw::UsedIn { uses, heading, more: &more, separator, rtl: tw_book.lang_direction.is_rtl() });
+            parts.push(Part::new(tw::definitions_section(&section_book, &req.resources, &books.usfm, look, used_in.as_ref()), tw_book.lang_direction.is_rtl()));
             parts.push(ctx.hr_trick());
             for p in parts.iter_mut().skip(start) {
                 p.lang = Some(tw_book.lang_code.clone());

@@ -26,6 +26,8 @@
   "doc_testament_new": "Bagong Tipan",
   "doc_testament_old": "Lumang Tipan",
   "doc_title_page_line": "{language} ({own_name}): {resources} para sa {books}",
+  "doc_tw_used_in": "Ginamit sa",
+  "doc_tw_used_in_more": "at {count} pa",
   "passages_generated_on": "Nabuo noong {timestamp}",
   "passages_header_pair": "Mga Bahagi: {first}/{second}",
   "passages_header_single": "Mga Bahagi: {first}",

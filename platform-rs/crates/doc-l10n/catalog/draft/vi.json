@@ -26,6 +26,8 @@
   "doc_testament_new": "Tân Ước",
   "doc_testament_old": "Cựu Ước",
   "doc_title_page_line": "{language} ({own_name}): {resources} cho {books}",
+  "doc_tw_used_in": "Được dùng trong",
+  "doc_tw_used_in_more": "và {count} nữa",
   "passages_generated_on": "Được tạo vào {timestamp}",
   "passages_header_pair": "Các đoạn: {first}/{second}",
   "passages_header_single": "Các đoạn: {first}",

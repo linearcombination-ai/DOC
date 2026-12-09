@@ -26,6 +26,8 @@
   "doc_testament_new": "ဓမ္မသစ်ကျမ်း",
   "doc_testament_old": "ဓမ္မဟောင်းကျမ်း",
   "doc_title_page_line": "{language} ({own_name}) - {books} အတွက် {resources}",
+  "doc_tw_used_in": "အသုံးပြုထားသည့်နေရာများ",
+  "doc_tw_used_in_more": "နှင့် နောက်ထပ် {count} ခု",
   "passages_generated_on": "{timestamp} တွင် ဖန်တီးထားသည်",
   "passages_header_pair": "ကျမ်းပိုဒ်များ - {first}/{second}",
   "passages_header_single": "ကျမ်းပိုဒ်များ - {first}",

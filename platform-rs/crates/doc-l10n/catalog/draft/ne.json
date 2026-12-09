@@ -26,6 +26,8 @@
   "doc_testament_new": "नयाँ नियम",
   "doc_testament_old": "पुरानो नियम",
   "doc_title_page_line": "{language} ({own_name}): {books} का लागि {resources}",
+  "doc_tw_used_in": "प्रयोग भएको ठाउँ",
+  "doc_tw_used_in_more": "र थप {count}",
   "passages_generated_on": "{timestamp} मा तयार पारिएको",
   "passages_header_pair": "खण्डहरू: {first}/{second}",
   "passages_header_single": "खण्डहरू: {first}",

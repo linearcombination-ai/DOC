@@ -26,6 +26,8 @@
   "doc_testament_new": "ਨਵਾਂ ਨੇਮ",
   "doc_testament_old": "ਪੁਰਾਣਾ ਨੇਮ",
   "doc_title_page_line": "{language} ({own_name}): {books} ਲਈ {resources}",
+  "doc_tw_used_in": "ਵਰਤਿਆ ਗਿਆ",
+  "doc_tw_used_in_more": "ਅਤੇ {count} ਹੋਰ",
   "passages_generated_on": "{timestamp} ਨੂੰ ਤਿਆਰ ਕੀਤਾ ਗਿਆ",
   "passages_header_pair": "ਅੰਸ਼: {first}/{second}",
   "passages_header_single": "ਅੰਸ਼: {first}",

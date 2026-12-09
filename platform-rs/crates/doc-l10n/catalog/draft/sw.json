@@ -26,6 +26,8 @@
   "doc_testament_new": "Agano Jipya",
   "doc_testament_old": "Agano la Kale",
   "doc_title_page_line": "{language} ({own_name}): {resources} kwa ajili ya {books}",
+  "doc_tw_used_in": "Imetumika katika",
+  "doc_tw_used_in_more": "na {count} zaidi",
   "passages_generated_on": "Imetolewa tarehe {timestamp}",
   "passages_header_pair": "Vifungu: {first}/{second}",
   "passages_header_single": "Vifungu: {first}",

@@ -26,6 +26,8 @@
   "doc_testament_new": "新约",
   "doc_testament_old": "旧约",
   "doc_title_page_line": "{language}（{own_name}）：{books}的{resources}",
+  "doc_tw_used_in": "用于",
+  "doc_tw_used_in_more": "另有 {count} 处",
   "passages_generated_on": "生成时间：{timestamp}",
   "passages_header_pair": "经文段落：{first}/{second}",
   "passages_header_single": "经文段落：{first}",

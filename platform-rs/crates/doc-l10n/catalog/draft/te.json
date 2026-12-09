@@ -26,6 +26,8 @@
   "doc_testament_new": "కొత్త నిబంధన",
   "doc_testament_old": "పాత నిబంధన",
   "doc_title_page_line": "{language} ({own_name}): {books} కోసం {resources}",
+  "doc_tw_used_in": "ఉపయోగించిన చోట్ల",
+  "doc_tw_used_in_more": "మరియు మరో {count}",
   "passages_generated_on": "{timestamp} న రూపొందించబడింది",
   "passages_header_pair": "భాగాలు: {first}/{second}",
   "passages_header_single": "భాగాలు: {first}",

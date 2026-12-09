@@ -124,7 +124,8 @@ fn a_request_with_a_bible_gets_the_heading_1_with_a_page_break_and_the_entries_i
     let c = r.contents();
     let at = c.iter().position(|p| p.starts_with("<h1 class=\"resource-title page-break-before\">Translation Words</h1>")).unwrap_or_else(|| panic!("{c:?}"));
     assert_ne!(c[at - 1], "<p class=\"line-space\"></p>", "the page break is the space before it");
-    let defs = entries(&r);
+    // the entry's first lines are where the word is used (the backlinks: tests/tw_backlinks.rs); the rest of it is what it was
+    let defs = entries(&r).replace("<h4>Used in</h4>\n<p class=\"indented\">Jude <a href=\"#use-en-jud-1-abraham\">1</a></p>\n", "");
     assert!(defs.starts_with("<h2 id=\"en-abraham\">Abraham</h2>\n<h4>Definition:</h4>\n<p class=\"indented\">A man.</p>\n<h4>Facts:</h4>\n<ul>\n<li class=\"bullet-3\">one</li>\n<li class=\"bullet-3\">nested</li>\n<li class=\"bullet-3\">two</li>\n</ul>\n<p>See also: <a class=\"doc-xref doc-tw-link\" href=\"#en-isaac\">Isaac</a></p>\n"), "{defs}");
     assert!(defs.contains("<blockquote><p>quote</p></blockquote>"), "an element the look has no rule for is kept: {defs}");
     assert!(defs.contains("<h2 id=\"en-isaac\">Isaac</h2>\n<p>A son.</p>"), "{defs}");
@@ -136,7 +137,10 @@ fn a_request_of_translation_words_alone_has_the_same_look_without_a_page_break()
     let r = words_only("include", "fixed", "proposed_look");
     let c = r.contents();
     assert_eq!(c[0], "<h1 class=\"resource-title\">Translation Words</h1>", "the first title of the document: nothing to break from");
-    assert_eq!(entries(&r), entries(&with_bible("include", "lbo", "fixed", "proposed_look")), "the entries are the same as with a Bible");
+    // with a Bible each entry says where it is used (the backlinks, tests/tw_backlinks.rs); with Translation Words alone there is no text to go back to, so nothing is added
+    let with = entries(&with_bible("include", "lbo", "fixed", "proposed_look")).replace("<h4>Used in</h4>\n<p class=\"indented\">Jude <a href=\"#use-en-jud-1-abraham\">1</a></p>\n", "");
+    assert_eq!(entries(&r), with, "the entries are the same as with a Bible");
+    assert!(!entries(&r).contains("Used in"));
     assert!(!c.iter().any(|p| p.contains("line-space")), "{c:?}");
 }
 
@@ -154,11 +158,12 @@ fn the_definitions_are_classified_in_every_strategy_and_for_include_used() {
 #[test]
 fn the_word_lists_of_the_chapters_are_as_they_were() {
     let with = with_bible("include", "lbo", "fixed", "proposed_look");
-    let list = with.contents().into_iter().find(|c| c.contains("<span><a href='#en-abraham'>Abraham</a></span>")).expect("the chapter's word list");
+    // each word link's span has its own id (the target of the "Used in" link, tests/tw_backlinks.rs); the link and the text are as they were
+    let list = with.contents().into_iter().find(|c| c.contains("<span id='use-en-jud-1-abraham'><a href='#en-abraham'>Abraham</a></span>")).expect("the chapter's word list");
     assert!(list.starts_with("<p class=\"tw-list\">"), "{list}");
     let parity = with_bible("include", "lbo", "as_built", "proposed_look");
     let old = parity.contents().into_iter().find(|c| c.contains("<span><a href='#en-abraham'>Abraham</a></span>")).unwrap();
-    assert_eq!(list, old, "the same list for the parity compat");
+    assert_eq!(list.replace(" id='use-en-jud-1-abraham'", ""), old, "the same list for the parity compat, but for the id");
 }
 
 #[test]

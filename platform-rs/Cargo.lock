@@ -622,6 +622,7 @@ name = "doc-interleave"
 version = "0.0.4"
 dependencies = [
  "doc-l10n",
+ "doc-look",
  "doc-model",
  "doc-request",
  "serde",

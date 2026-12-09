@@ -4,7 +4,9 @@
 //! Matching reproduces DOC's `re.search(r"\b" + re.escape(word) + r"\b", html, IGNORECASE)`
 //! over the chapter's *HTML* (tags included), with Python's notion of a word character.
 
-use doc_model::model::{Part, TwBook, UsfmBook};
+use std::collections::BTreeMap;
+
+use doc_model::model::{BookCode, Part, TwBook, UsfmBook};
 use doc_request::request::{ResourceRequest, TwMode};
 use doc_model::text::{h1, prepare, PythonBoundary, WordRule};
 
@@ -104,13 +106,72 @@ fn escape_text(s: &str) -> String {
     s.replace('&', "&amp;").replace('<', "&lt;").replace('>', "&gt;")
 }
 
+/// The most links a definition's "Used in" paragraph carries; the uses after them are counted in the "and N more" that ends the paragraph. A word such as God is used in
+/// most chapters of the Bible: a list of all of them would be longer than the definition.
+pub const MAX_USE_LINKS: usize = 24;
+
+/// Where a word list is in the document: the scope the id of each of its word links is made of (`use-{lang}-{book}-{chapter}-{stem}`, in the verse layouts
+/// `use-{lang}-{book}-{chapter}-v-{verse}-{stem}`).
+#[derive(Clone, Copy, Debug)]
+pub struct UseScope<'a> {
+    pub lang: &'a str,
+    /// The resource type of the Bible the list follows, given only when the document has two Bibles of the language (the second repeats the book, chapter and verse of the
+    /// first: without the type the two would have the same ids).
+    pub resource_type: Option<&'a str>,
+    pub book: BookCode,
+    /// The book's name as the Bible of the document writes it (what the "Used in" paragraph prints).
+    pub book_name: &'a str,
+    pub chapter: u32,
+    /// The verse label as the Bible writes it (`3`, `3-4`), in the verse layouts.
+    pub verse: Option<&'a str>,
+}
+
+/// One place a word is used in the document: the id of the word link in the list (the target of the "Used in" link) and where it is.
+#[derive(Clone, Debug, PartialEq, Eq)]
+pub struct UseRef {
+    pub book: BookCode,
+    pub book_name: String,
+    pub chapter: u32,
+    pub verse: Option<String>,
+    pub id: String,
+}
+
+/// The uses of the words of a document, by language and then by the word's file stem, in the order of the document.
+pub type Uses = BTreeMap<String, BTreeMap<String, Vec<UseRef>>>;
+
+/// A part of an id: lower case, every character that is not a letter or a digit (and not a hyphen) a hyphen. The ids are made of codes and file stems, so this only
+/// matters for a verse label with a letter or a bridge (`3-4`, `3a`).
+fn id_part(s: &str) -> String {
+    s.chars().flat_map(char::to_lowercase).map(|c| if c.is_alphanumeric() || c == '-' { c } else { '-' }).collect()
+}
+
+/// The id of the link to the word `stem` in the list at `scope`: lower case, unique across languages, resource types, books, chapters and verses.
+pub fn use_id(scope: &UseScope<'_>, stem: &str) -> String {
+    let mut id = format!("use-{}", id_part(scope.lang));
+    if let Some(t) = scope.resource_type {
+        id += &format!("-{}", id_part(t));
+    }
+    id += &format!("-{}-{}", scope.book.as_str().to_lowercase(), scope.chapter);
+    if let Some(v) = scope.verse {
+        id += &format!("-v-{}", id_part(v));
+    }
+    format!("{id}-{}", id_part(stem))
+}
+
 /// `translation_words_content`: heading part and list part, or nothing.
 pub fn content_parts(tw: &TwBook, content: &str, mode: TwMode, rule: &dyn WordRule) -> Vec<Part> {
+    content_parts_with_uses(tw, content, mode, rule, None).0
+}
+
+/// [`content_parts`], and in an include mode with a `scope` each word link's `<span>` carries its own id ([`use_id`]) and the uses are returned as `(stem, use)` for the
+/// "Used in" paragraphs of the definitions. Link mode, and no `scope`, are what [`content_parts`] always wrote.
+pub fn content_parts_with_uses(tw: &TwBook, content: &str, mode: TwMode, rule: &dyn WordRule, scope: Option<&UseScope<'_>>) -> (Vec<Part>, Vec<(String, UseRef)>) {
     let words = words_in(tw, content, rule);
     if words.is_empty() {
-        return Vec::new();
+        return (Vec::new(), Vec::new());
     }
     let rtl = tw.lang_direction.is_rtl();
+    let mut uses = Vec::new();
     let spans: Vec<String> = words
         .iter()
         .map(|(word, stem)| match mode {
@@ -119,13 +180,93 @@ pub fn content_parts(tw: &TwBook, content: &str, mode: TwMode, rule: &dyn WordRu
                 biel_tw_url(&tw.lang_code),
                 word
             ),
-            TwMode::Include | TwMode::IncludeUsed => format!("<span><a href='#{}-{}'>{}</a></span>", tw.lang_code, stem, word),
+            TwMode::Include | TwMode::IncludeUsed => match scope {
+                Some(scope) => {
+                    let id = use_id(scope, stem);
+                    uses.push((stem.clone(), UseRef { book: scope.book, book_name: scope.book_name.to_string(), chapter: scope.chapter, verse: scope.verse.map(str::to_string), id: id.clone() }));
+                    format!("<span id='{id}'><a href='#{}-{}'>{}</a></span>", tw.lang_code, stem, word)
+                }
+                None => format!("<span><a href='#{}-{}'>{}</a></span>", tw.lang_code, stem, word),
+            },
         })
         .collect();
-    vec![
+    let parts = vec![
         Part::resource_heading(h1(&tw.resource_type_name), &tw.resource_type, &tw.resource_type_name, rtl),
         Part::new(format!("<div>{}</div>", spans.join(", ")), rtl),
-    ]
+    ];
+    (parts, uses)
+}
+
+/// The words of a definition's "Used in" paragraph and how it is written.
+pub struct UsedIn<'a> {
+    /// The uses of each word of the language, by the word's file stem.
+    pub uses: &'a BTreeMap<String, Vec<UseRef>>,
+    /// The heading (`doc_tw_used_in`) and the words after the last link when the list is cut (`doc_tw_used_in_more`, given the number left out).
+    pub heading: String,
+    pub more: &'a dyn Fn(usize) -> String,
+    /// Between the chapters of a book (the language's list separator).
+    pub separator: String,
+    /// The part is right to left: the numbers and the book names are fenced like the verse references are.
+    pub rtl: bool,
+}
+
+/// The place of a use in a book: a chapter number, or `chapter:verse` in the verse layouts.
+fn place(u: &UseRef) -> String {
+    match &u.verse {
+        Some(v) => format!("{}:{v}", u.chapter),
+        None => u.chapter.to_string(),
+    }
+}
+
+/// The verse label's number for ordering: the digits it starts with.
+fn verse_order(v: &Option<String>) -> (u32, &str) {
+    match v {
+        Some(v) => (v.chars().take_while(char::is_ascii_digit).collect::<String>().parse().unwrap_or(0), v.as_str()),
+        None => (0, ""),
+    }
+}
+
+/// The "Used in" heading and paragraph of one word (`<h4>` and `<p>`), or an empty string when the word has no use in the document. Books are in the order the document
+/// has them, chapters (verses) ascending, each a link to the word's link in that chapter's list; at most [`MAX_USE_LINKS`] links, then the words "and N more".
+pub fn used_in_html(stem: &str, used: &UsedIn<'_>) -> String {
+    let Some(uses) = used.uses.get(stem).filter(|u| !u.is_empty()) else { return String::new() };
+    let mut books: Vec<(BookCode, &str, Vec<&UseRef>)> = Vec::new();
+    for u in uses {
+        match books.iter_mut().find(|(b, _, _)| *b == u.book) {
+            Some((_, _, list)) => {
+                if !list.iter().any(|x| x.chapter == u.chapter && x.verse == u.verse) {
+                    list.push(u);
+                }
+            }
+            None => books.push((u.book, u.book_name.as_str(), vec![u])),
+        }
+    }
+    let total: usize = books.iter().map(|(_, _, l)| l.len()).sum();
+    let mut left = MAX_USE_LINKS;
+    let mut groups: Vec<String> = Vec::new();
+    for (_, name, list) in &mut books {
+        if left == 0 {
+            break;
+        }
+        list.sort_by_key(|u| (u.chapter, verse_order(&u.verse)));
+        let links: Vec<String> = list
+            .iter()
+            .take(left)
+            .map(|u| {
+                let text = place(u);
+                format!("<a href=\"#{}\">{}</a>", u.id, if used.rtl { doc_look::html::fence_verse_number(&text) } else { text })
+            })
+            .collect();
+        left -= links.len();
+        let name = escape_text(name);
+        let name = if used.rtl { doc_look::html::fence_ltr_parenthesized(&name) } else { name };
+        groups.push(format!("{name} {}", links.join(&used.separator)));
+    }
+    let mut text = groups.join("; ");
+    if total > MAX_USE_LINKS {
+        text = format!("{text}{}{}", used.separator, (used.more)(total - MAX_USE_LINKS));
+    }
+    format!("<h4>{}</h4><p>{text}</p>", escape_text(&used.heading))
 }
 
 /// The class that marks a link inside a definition as an internal reference drawn plain (the shared cross-reference look: no colour, no underline in the PDF, no character
@@ -161,7 +302,7 @@ pub fn definitions_heading(tw: &TwBook, requests: &[ResourceRequest]) -> Option<
 ///
 /// With `look` (the Proposed look's section, [`definitions_heading`] is the heading) the `<h2>` is not written and the links to another entry carry
 /// [`DEFINITION_LINK_CLASS`]; without it (the Python-parity compat) the section is what it always was.
-pub fn definitions_section(tw: &TwBook, requests: &[ResourceRequest], _usfm: &[UsfmBook], look: bool) -> String {
+pub fn definitions_section(tw: &TwBook, requests: &[ResourceRequest], _usfm: &[UsfmBook], look: bool, used_in: Option<&UsedIn<'_>>) -> String {
     let mut out = String::new();
     if !look {
         if let Some(title) = definitions_title(tw, requests) {
@@ -172,11 +313,16 @@ pub fn definitions_section(tw: &TwBook, requests: &[ResourceRequest], _usfm: &[U
         let from = format!("<h3>{}", entry.localized_word);
         let to = format!("<h3 id=\"{}-{}\">{}", tw.lang_code, path_stem(&entry.path), entry.localized_word);
         let content = entry.content.replace(&from, &to);
-        if look {
-            out.push_str(&content.replace("<a href=\"#", &format!("<a class=\"{DEFINITION_LINK_CLASS}\" href=\"#")));
-        } else {
-            out.push_str(&content);
+        // the links to another entry are drawn plain (the paragraph of uses is put in after this, its links are the ones a reader looks for and keep the links' look)
+        let mut content = if look { content.replace("<a href=\"#", &format!("<a class=\"{DEFINITION_LINK_CLASS}\" href=\"#")) } else { content };
+        // under the entry's title: where the word is used in the document (an entry with no use has none)
+        if let Some(used) = used_in {
+            let paragraph = used_in_html(path_stem(&entry.path), used);
+            if let (false, Some(at)) = (paragraph.is_empty(), content.find(&to).and_then(|i| content[i..].find("</h3>").map(|j| i + j + 5))) {
+                content.insert_str(at, &paragraph);
+            }
         }
+        out.push_str(&content);
     }
     out
 }

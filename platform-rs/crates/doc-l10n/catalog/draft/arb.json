@@ -26,6 +26,8 @@
   "doc_testament_new": "العهد الجديد",
   "doc_testament_old": "العهد القديم",
   "doc_title_page_line": "{language} ({own_name}): {resources} للأسفار: {books}",
+  "doc_tw_used_in": "يُستخدم في",
+  "doc_tw_used_in_more": "و{count} أخرى",
   "passages_generated_on": "تاريخ الإنشاء: {timestamp}",
   "passages_header_pair": "المقاطع: {first}/{second}",
   "passages_header_single": "المقاطع: {first}",

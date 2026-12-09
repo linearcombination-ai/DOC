@@ -26,6 +26,8 @@
   "doc_testament_new": "Новый Завет",
   "doc_testament_old": "Ветхий Завет",
   "doc_title_page_line": "{language} ({own_name}): {resources} для {books}",
+  "doc_tw_used_in": "Используется в",
+  "doc_tw_used_in_more": "и ещё {count}",
   "passages_generated_on": "Создано {timestamp}",
   "passages_header_pair": "Отрывки: {first}/{second}",
   "passages_header_single": "Отрывки: {first}",

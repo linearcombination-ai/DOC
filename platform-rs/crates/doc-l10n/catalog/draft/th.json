@@ -26,6 +26,8 @@
   "doc_testament_new": "พันธสัญญาใหม่",
   "doc_testament_old": "พันธสัญญาเดิม",
   "doc_title_page_line": "{language} ({own_name}): {resources} สำหรับ {books}",
+  "doc_tw_used_in": "ใช้ใน",
+  "doc_tw_used_in_more": "และอีก {count}",
   "passages_generated_on": "สร้างเมื่อ {timestamp}",
   "passages_header_pair": "ตอน: {first}/{second}",
   "passages_header_single": "ตอน: {first}",

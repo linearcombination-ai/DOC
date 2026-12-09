@@ -26,6 +26,8 @@
   "doc_testament_new": "Testamenta Vaovao",
   "doc_testament_old": "Testamenta Taloha",
   "doc_title_page_line": "{language} ({own_name}): {resources} ho an'ny {books}",
+  "doc_tw_used_in": "Ampiasaina ao amin'ny",
+  "doc_tw_used_in_more": "sy {count} hafa",
   "passages_generated_on": "Namoronina tamin'ny {timestamp}",
   "passages_header_pair": "Ampahany: {first}/{second}",
   "passages_header_single": "Ampahany: {first}",

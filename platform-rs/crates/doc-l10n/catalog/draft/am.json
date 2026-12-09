@@ -26,6 +26,8 @@
   "doc_testament_new": "አዲስ ኪዳን",
   "doc_testament_old": "ብሉይ ኪዳን",
   "doc_title_page_line": "{language} ({own_name})፦ {resources} ለ{books}",
+  "doc_tw_used_in": "የተጠቀሰበት",
+  "doc_tw_used_in_more": "እና ሌሎች {count}",
   "passages_generated_on": "የተፈጠረው {timestamp}",
   "passages_header_pair": "ምንባቦች፦ {first}/{second}",
   "passages_header_single": "ምንባቦች፦ {first}",

@@ -26,6 +26,8 @@
   "doc_testament_new": "نیا عہدنامہ",
   "doc_testament_old": "پرانا عہدنامہ",
   "doc_title_page_line": "{language} ({own_name}): {books} کے لیے {resources}",
+  "doc_tw_used_in": "استعمال ہوا ہے",
+  "doc_tw_used_in_more": "اور {count} مزید",
   "passages_generated_on": "{timestamp} کو تیار کیا گیا",
   "passages_header_pair": "حصے: {first}/{second}",
   "passages_header_single": "حصے: {first}",

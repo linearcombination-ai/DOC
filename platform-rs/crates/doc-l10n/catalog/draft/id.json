@@ -26,6 +26,8 @@
   "doc_testament_new": "Perjanjian Baru",
   "doc_testament_old": "Perjanjian Lama",
   "doc_title_page_line": "{language} ({own_name}): {resources} untuk {books}",
+  "doc_tw_used_in": "Digunakan di",
+  "doc_tw_used_in_more": "dan {count} lagi",
   "passages_generated_on": "Dibuat pada {timestamp}",
   "passages_header_pair": "Bagian Alkitab: {first}/{second}",
   "passages_header_single": "Bagian Alkitab: {first}",

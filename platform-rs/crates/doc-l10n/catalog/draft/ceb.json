@@ -26,6 +26,8 @@
   "doc_testament_new": "Bag-ong Tugon",
   "doc_testament_old": "Karaang Tugon",
   "doc_title_page_line": "{language} ({own_name}): {resources} para sa {books}",
+  "doc_tw_used_in": "Gigamit sa",
+  "doc_tw_used_in_more": "ug {count} pa",
   "passages_generated_on": "Gihimo kaniadtong {timestamp}",
   "passages_header_pair": "Mga Tudling: {first}/{second}",
   "passages_header_single": "Mga Tudling: {first}",

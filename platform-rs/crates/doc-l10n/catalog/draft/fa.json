@@ -26,6 +26,8 @@
   "doc_testament_new": "عهد جدید",
   "doc_testament_old": "عهد عتیق",
   "doc_title_page_line": "{language} ({own_name}): {resources} برای کتاب‌های {books}",
+  "doc_tw_used_in": "استفاده شده در",
+  "doc_tw_used_in_more": "و {count} مورد دیگر",
   "passages_generated_on": "تاریخ تولید: {timestamp}",
   "passages_header_pair": "قطعات: {first}/{second}",
   "passages_header_single": "قطعات: {first}",

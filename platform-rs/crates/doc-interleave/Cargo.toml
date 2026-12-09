@@ -9,6 +9,7 @@ publish.workspace = true
 unsafe_code = "forbid"
 [dependencies]
 doc-l10n.workspace = true
+doc-look = { path = "../doc-look" }
 doc-model = { path = "../doc-model" }
 doc-request = { path = "../doc-request" }
 serde = { version = "1", features = ["derive"] }

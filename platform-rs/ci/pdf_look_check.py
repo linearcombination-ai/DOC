@@ -23,6 +23,7 @@ from pathlib import Path
 sys.path.insert(0, str(Path(__file__).resolve().parent.parent / "python"))
 import pdf_header  # noqa: E402
 import pdf_look  # noqa: E402
+import pdf_use_links  # noqa: E402
 import pdfcheck  # noqa: E402
 
 API = os.environ.get("API", "http://localhost:5005")
@@ -47,12 +48,12 @@ def resource_types(lang: str) -> list[str]:
     return [str(item[0]) for item in raw if isinstance(item, list) and item]
 
 
-def request_body(types: dict[str, list[str]], pdf: bool, prince: bool) -> dict[str, object]:
+def request_body(types: dict[str, list[str]], pdf: bool, prince: bool, tw_mode: str = "link") -> dict[str, object]:
     return {
         "email_address": None,
         "assembly_strategy_kind": "lbo",
         "generate_epub": False,
-        "tw_mode": "link",
+        "tw_mode": tw_mode,
         "document_request_source": "ui",
         "generate_pdf": pdf,
         "generate_docx": not pdf,
@@ -190,6 +191,21 @@ def main() -> int:
         summary += ["", *(f"* PROBLEM: {p}" for p in report.problems), "", "result: " + ("matches the docx" if report.ok() else "DIFFERS from the docx"), ""]
         failed = failed or not report.ok()
         page_images(OUT / f"luke-{engine}.pdf", engine)
+    # the definitions of the Translation Words in the document with the backlinks: the "Used in" links of each entry go to the chapter's word list, in both engines
+    use_types: dict[str, list[str]] = {"en": [t for t in ("ulb", "tw") if t in types.get("en", [])]}
+    if len(use_types["en"]) == 2:
+        use_keys = {
+            engine: wait(submit("/documents", request_body(use_types, pdf=True, prince=engine == "prince", tw_mode="include_used"))) for engine in ("weasyprint", "prince")
+        }
+        summary += ["## the Translation Words definitions with the backlinks (en Luke, ulb + tw, include_used): where the links of \"Used in\" go", ""]
+        for engine, key in use_keys.items():
+            fetch(key, "pdf", OUT / f"luke-use-{engine}.pdf")
+            fetch(key, "look.html", OUT / f"luke-use-{engine}.html")
+            used = pdf_use_links.check(OUT / f"luke-use-{engine}.pdf", (OUT / f"luke-use-{engine}.html").read_text(encoding="utf-8"))
+            summary += [f"* {engine}: {used.expected} use links in the HTML, {used.found} link annotations in the PDF, {used.checked} destinations read, the farthest {used.max_gap_pt:.0f} pt from its word: " + ("each goes to the chapter's word list" if used.ok() else "PROBLEM")]
+            summary += [f"  * PROBLEM: {p}" for p in used.problems[:10]]
+            failed = failed or not used.ok()
+        summary.append("")
     (OUT / "pdf-look-summary.md").write_text("\n".join(summary), encoding="utf-8")
     print("\n".join(summary))
     return 1 if failed else 0

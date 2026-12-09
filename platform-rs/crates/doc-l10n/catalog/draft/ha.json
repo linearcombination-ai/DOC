@@ -26,6 +26,8 @@
   "doc_testament_new": "Sabon Alkawari",
   "doc_testament_old": "Tsohon Alkawari",
   "doc_title_page_line": "{language} ({own_name}): {resources} don {books}",
+  "doc_tw_used_in": "An yi amfani da shi a",
+  "doc_tw_used_in_more": "da {count} ƙari",
   "passages_generated_on": "An ƙirƙira a ranar {timestamp}",
   "passages_header_pair": "Ɓangarori: {first}/{second}",
   "passages_header_single": "Ɓangarori: {first}",

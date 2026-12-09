@@ -26,6 +26,8 @@
   "doc_testament_new": "Novo Testamento",
   "doc_testament_old": "Antigo Testamento",
   "doc_title_page_line": "{language} ({own_name}): {resources} para {books}",
+  "doc_tw_used_in": "Usado em",
+  "doc_tw_used_in_more": "e mais {count}",
   "passages_generated_on": "Gerado em {timestamp}",
   "passages_header_pair": "Passagens: {first}/{second}",
   "passages_header_single": "Passagens: {first}",

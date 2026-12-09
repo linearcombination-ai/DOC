@@ -26,6 +26,8 @@
   "doc_testament_new": "નવો કરાર",
   "doc_testament_old": "જૂનો કરાર",
   "doc_title_page_line": "{language} ({own_name}): {books} માટે {resources}",
+  "doc_tw_used_in": "ઉપયોગ થયેલ છે",
+  "doc_tw_used_in_more": "અને {count} વધુ",
   "passages_generated_on": "{timestamp} ના રોજ બનાવ્યું",
   "passages_header_pair": "ખંડ: {first}/{second}",
   "passages_header_single": "ખંડ: {first}",

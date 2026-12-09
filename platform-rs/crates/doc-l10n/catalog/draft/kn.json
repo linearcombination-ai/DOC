@@ -26,6 +26,8 @@
   "doc_testament_new": "ಹೊಸ ಒಡಂಬಡಿಕೆ",
   "doc_testament_old": "ಹಳೆಯ ಒಡಂಬಡಿಕೆ",
   "doc_title_page_line": "{language} ({own_name}): {books} ಗಾಗಿ {resources}",
+  "doc_tw_used_in": "ಬಳಸಲಾದ ಸ್ಥಳಗಳು",
+  "doc_tw_used_in_more": "ಮತ್ತು ಇನ್ನೂ {count}",
   "passages_generated_on": "{timestamp} ರಂದು ರಚಿಸಲಾಗಿದೆ",
   "passages_header_pair": "ಭಾಗಗಳು: {first}/{second}",
   "passages_header_single": "ಭಾಗಗಳು: {first}",

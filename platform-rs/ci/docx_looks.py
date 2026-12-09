@@ -10,7 +10,9 @@ For each language and the types the catalogue offers for the book, with the prod
     not read), and the other checks of the docx job do not look at heading levels of the notes;
   * Translation Words with the definitions included (`tw_mode` include_used with the Bible, include for the words alone): `docx_check.tw_definitions` (the block is a Heading 1 that
     starts a page when something comes before it, each entry a Heading 2, the sections Heading 4, bullets in the list style, no Heading 3: the look a Words-only request used to lack),
-    and the same look for the two requests (the number of entries differs: the words used, and all of them);
+    and the same look for the two requests (the number of entries differs: the words used, and all of them); and `docx_check.tw_backlinks` (every use link, the "Used in" of an
+    entry, has its bookmark; no bookmark name over Word's 40 characters; each such paragraph is under a Heading 4 under the entry's Heading 2 and has at most 24 links; no Heading 3; a
+    request with no Bible has none);
   * Translation Words alone with the definitions of the words used in the book (`include_used`) against all of them (`include`), in the Word file and in the PDF of each engine
     (WeasyPrint and Prince; `--pdf-langs`, English by default): the Word file has fewer entries (Heading 2) and each PDF fewer pages for the words used, the same book and the same
     words in every format (the PDF was once as long for the words used as for all of them: the job read no Bible text to choose the words from when none was printed);
@@ -125,12 +127,14 @@ def main() -> int:
                         pages[(mode, engine)] = pdf_pages(out / f"{pdf_stem}.pdf")
                 print(f"  entries and pages ({lang}, tw only, {a.book}): Word {entries}, PDF {pages}", flush=True)
                 record(lang, f"tw only, {a.book}: include_used against include, Word and both PDF engines", "same words in every format", used_words_in_every_format([], entries, pages))
+            record(lang, "tw only, include", "tw_backlinks", docx_check.tw_backlinks(doc, expect_uses=False))
             if "ulb" in offered:
                 stem = f"{lang}-ulb+tw-include_used"
                 docx_real.request_docx(a.api, a.files, body(lang, a.book, ["ulb", "tw"], tw_mode="include_used"), ("docx",), out, stem)
                 doc = docx_check.Docx.open(out / f"{stem}.docx")
                 record(lang, "ulb + tw, include_used", "tw_definitions", docx_check.tw_definitions(doc, page_break=True))
                 print(f"  styles of the block ({lang}, ulb + tw, include_used): {docx_check.tw_block_styles(doc)}", flush=True)
+                record(lang, "ulb + tw, include_used", "tw_backlinks", docx_check.tw_backlinks(doc))
                 record(lang, "ulb + tw, include_used", "chapter_field", docx_check.chapter_field(doc))
     (out / "summary.md").write_text("\n".join(lines) + "\n", encoding="utf-8")
     print(f"{checked} checks, {failures} failed")

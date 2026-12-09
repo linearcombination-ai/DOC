@@ -26,6 +26,8 @@
   "doc_testament_new": "ພັນທະສັນຍາໃໝ່",
   "doc_testament_old": "ພັນທະສັນຍາເດີມ",
   "doc_title_page_line": "{language} ({own_name}): {resources} ສຳລັບ {books}",
+  "doc_tw_used_in": "ໃຊ້ໃນ",
+  "doc_tw_used_in_more": "ແລະ ອີກ {count}",
   "passages_generated_on": "ສ້າງເມື່ອ {timestamp}",
   "passages_header_pair": "ຕອນ: {first}/{second}",
   "passages_header_single": "ຕອນ: {first}",

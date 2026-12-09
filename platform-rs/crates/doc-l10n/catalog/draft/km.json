@@ -26,6 +26,8 @@
   "doc_testament_new": "សញ្ញាថ្មី",
   "doc_testament_old": "សញ្ញាចាស់",
   "doc_title_page_line": "{language} ({own_name})៖ {resources} សម្រាប់ {books}",
+  "doc_tw_used_in": "ប្រើនៅក្នុង",
+  "doc_tw_used_in_more": "និង {count} ទៀត",
   "passages_generated_on": "បង្កើតនៅ {timestamp}",
   "passages_header_pair": "វគ្គ៖ {first}/{second}",
   "passages_header_single": "វគ្គ៖ {first}",

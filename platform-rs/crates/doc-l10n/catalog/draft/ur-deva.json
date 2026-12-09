@@ -26,6 +26,8 @@
   "doc_testament_new": "नया अहदनामा",
   "doc_testament_old": "पुराना अहदनामा",
   "doc_title_page_line": "{language} ({own_name}): {books} के लिए {resources}",
+  "doc_tw_used_in": "इस्तेमाल हुआ है",
+  "doc_tw_used_in_more": "और {count} मज़ीद",
   "passages_generated_on": "{timestamp} को बनाया गया",
   "passages_header_pair": "हिस्से: {first}/{second}",
   "passages_header_single": "हिस्से: {first}",

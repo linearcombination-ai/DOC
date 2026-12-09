@@ -144,7 +144,10 @@ fn a_request_of_translation_words_alone_has_the_look_of_one_with_a_bible_and_no_
     assert_eq!(entries(&d.parts), entries(&with.parts));
     // the same count of bullets in the block of both documents (the Bible's word lists have none)
     assert_eq!(styled(&d.xml, "ListBullet3"), styled(&with.xml, "ListBullet3"));
-    assert_eq!(styled(&d.xml, "Heading4"), styled(&with.xml, "Heading4"));
+    // with a Bible each entry that is used also has a Heading 4 "Used in" (the backlinks), which the words alone cannot have
+    let used_in = texts(&with.xml, "Heading4").iter().filter(|t| t.as_str() == "Used in").count();
+    assert!(used_in > 0, "the entries used say where");
+    assert_eq!(styled(&d.xml, "Heading4") + used_in, styled(&with.xml, "Heading4"));
 }
 
 #[test]

@@ -26,6 +26,8 @@
   "doc_testament_new": "പുതിയ നിയമം",
   "doc_testament_old": "പഴയ നിയമം",
   "doc_title_page_line": "{language} ({own_name}): {books}-നുള്ള {resources}",
+  "doc_tw_used_in": "ഉപയോഗിച്ച ഇടങ്ങൾ",
+  "doc_tw_used_in_more": "കൂടാതെ {count} എണ്ണം കൂടി",
   "passages_generated_on": "{timestamp}-ന് സൃഷ്ടിച്ചത്",
   "passages_header_pair": "ഭാഗങ്ങൾ: {first}/{second}",
   "passages_header_single": "ഭാഗങ്ങൾ: {first}",

@@ -26,6 +26,8 @@
   "doc_testament_new": "নতুন নিয়ম",
   "doc_testament_old": "পুৰণি নিয়ম",
   "doc_title_page_line": "{language} ({own_name}): {books}ৰ বাবে {resources}",
+  "doc_tw_used_in": "ব্যৱহৃত হৈছে",
+  "doc_tw_used_in_more": "আৰু {count}টা অধিক",
   "passages_generated_on": "{timestamp}ত সৃষ্টি কৰা হৈছে",
   "passages_header_pair": "অংশ: {first}/{second}",
   "passages_header_single": "অংশ: {first}",

@@ -26,6 +26,8 @@
   "doc_testament_new": "Nupela Testamen",
   "doc_testament_old": "Olpela Testamen",
   "doc_title_page_line": "{language} ({own_name}): {resources} bilong {books}",
+  "doc_tw_used_in": "Ol i yusim long",
+  "doc_tw_used_in_more": "na {count} moa",
   "passages_generated_on": "Wokim long {timestamp}",
   "passages_header_pair": "Ol Hap: {first}/{second}",
   "passages_header_single": "Ol Hap: {first}",

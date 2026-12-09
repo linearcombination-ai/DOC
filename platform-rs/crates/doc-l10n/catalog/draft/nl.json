@@ -26,6 +26,8 @@
   "doc_testament_new": "Nieuwe Testament",
   "doc_testament_old": "Oude Testament",
   "doc_title_page_line": "{language} ({own_name}): {resources} voor {books}",
+  "doc_tw_used_in": "Gebruikt in",
+  "doc_tw_used_in_more": "en nog {count}",
   "passages_generated_on": "Gegenereerd op {timestamp}",
   "passages_header_pair": "Bijbelpassages: {first}/{second}",
   "passages_header_single": "Bijbelpassages: {first}",

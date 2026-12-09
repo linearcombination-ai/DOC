@@ -26,6 +26,8 @@
   "doc_testament_new": "नवा करार",
   "doc_testament_old": "जुना करार",
   "doc_title_page_line": "{language} ({own_name}): {books} साठी {resources}",
+  "doc_tw_used_in": "यामध्ये वापरलेले",
+  "doc_tw_used_in_more": "आणि आणखी {count}",
   "passages_generated_on": "{timestamp} रोजी तयार केले",
   "passages_header_pair": "उतारे: {first}/{second}",
   "passages_header_single": "उतारे: {first}",

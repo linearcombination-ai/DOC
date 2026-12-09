@@ -26,6 +26,8 @@
   "doc_testament_new": "புதிய ஏற்பாடு",
   "doc_testament_old": "பழைய ஏற்பாடு",
   "doc_title_page_line": "{language} ({own_name}): {books}-க்கான {resources}",
+  "doc_tw_used_in": "பயன்படுத்தப்பட்ட இடங்கள்",
+  "doc_tw_used_in_more": "மேலும் {count}",
   "passages_generated_on": "{timestamp} அன்று உருவாக்கப்பட்டது",
   "passages_header_pair": "பகுதிகள்: {first}/{second}",
   "passages_header_single": "பகுதிகள்: {first}",
