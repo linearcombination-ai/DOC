@@ -610,6 +610,7 @@ async fn the_request_shapes_the_ui_can_post_end_to_end_as_docx_and_html() {
         ("ulb + tw, links (default)", json!({"resource_requests": [rr("en", "ulb", "jud"), rr("en", "tw", "jud")]}), true),
         ("ulb + tw, definitions included", json!({"tw_mode": "include", "resource_requests": [rr("en", "ulb", "jud"), rr("en", "tw", "jud")]}), true),
         ("ulb + tw, only the words used", json!({"tw_mode": "include_used", "resource_requests": [rr("en", "ulb", "jud"), rr("en", "tw", "jud")]}), true),
+        ("tw only, only the words used (the book's text is read for them, not printed)", json!({"tw_mode": "include_used", "resource_requests": [rr("en", "tw", "jud")]}), true),
         ("es-419 ulb + tq", json!({"resource_requests": [rr("es-419", "ulb", "jud"), rr("es-419", "tq", "jud")]}), true),
         ("two languages, lbo", json!({"resource_requests": [rr("en", "ulb", "jud"), rr("en", "tn", "jud"), rr("es-419", "ulb", "jud"), rr("es-419", "tn", "jud")]}), true),
         ("two languages, blo, 2 columns scripture left/right", json!({"assembly_strategy_kind": "blo", "assembly_layout_kind": "2c_sl_sr", "resource_requests": [rr("en", "ulb", "jud"), rr("es-419", "ulb", "jud")]}), true),

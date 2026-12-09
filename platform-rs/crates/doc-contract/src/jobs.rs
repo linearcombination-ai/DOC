@@ -47,7 +47,7 @@ pub enum TwMode {
     Link,
     /// Every definition of the language, in one block at the end (several hundred pages).
     Include,
-    /// The definitions of the words that occur in the Bible text of the chosen books (all of them when the request has no Bible text).
+    /// The definitions of the words that occur in the Bible text of the chosen books (the book's text is read for the choice even when the request prints no Bible; all of them only when that text cannot be found).
     IncludeUsed,
 }
 

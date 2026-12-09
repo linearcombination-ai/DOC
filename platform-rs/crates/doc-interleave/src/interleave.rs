@@ -1104,9 +1104,11 @@ pub fn build_with_labels(req: &ValidRequest, books: &Books, compat: BugCompat, r
             }
             seen.push(&tw_book.lang_code);
             let section_book = if req.tw_mode == TwMode::IncludeUsed {
+                // the text printed in the document, and the text of the chosen books read only for this choice (nothing printed when the request has no scripture)
                 let html: Vec<&str> = books
                     .usfm
                     .iter()
+                    .chain(books.usfm_for_filter.iter())
                     .filter(|u| u.lang_code == tw_book.lang_code)
                     .flat_map(|u| u.chapters.iter().map(|(_, c)| c.content.as_str()))
                     .collect();

@@ -296,6 +296,10 @@ pub struct BcBook {
 pub struct Books {
     #[serde(default)]
     pub usfm: Vec<UsfmBook>,
+    /// Scripture read only to choose the Translation Words definitions of `include_used` when the request asks for the words and for no scripture of their language (the chosen
+    /// books' text, not printed): kept out of every interleaver, the title and the notices that read `usfm`.
+    #[serde(default)]
+    pub usfm_for_filter: Vec<UsfmBook>,
     #[serde(default)]
     pub tn: Vec<NoteBook>,
     #[serde(default)]
@@ -376,7 +380,7 @@ pub enum FindingCode {
     ChapterBeyondTable,
     /// `national_book_name` equals the English name for a non-English language.
     BookNameLooksEnglish,
-    /// `include_used` was chosen but no scripture is part of the request: all definitions kept.
+    /// `include_used` was chosen but no text of the chosen books could be read (none is part of the request and no repository or file of one was found): all definitions kept.
     TwUsedWordsWithoutScripture,
     /// A TN cross-reference could not become a working link: the note's resource was not
     /// requested, or the note file does not exist. It is printed as plain text.

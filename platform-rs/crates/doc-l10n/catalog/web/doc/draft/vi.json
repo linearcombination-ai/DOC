@@ -161,7 +161,7 @@
   "doc_tw_mode_link_help": "Tài liệu vẫn ngắn gọn. Các từ có trong mỗi chương được liên kết đến các định nghĩa trực tuyến.",
   "doc_tw_mode_title": "Định nghĩa các Từ ngữ dịch thuật",
   "doc_tw_mode_used": "Bao gồm định nghĩa của các từ được dùng trong các sách đã chọn",
-  "doc_tw_mode_used_help": "Chỉ những từ xuất hiện trong văn bản Kinh Thánh của các sách đã chọn. Nếu không chọn văn bản Kinh Thánh nào, tất cả các định nghĩa sẽ được bao gồm.",
+  "doc_tw_mode_used_help": "Chỉ những từ xuất hiện trong văn bản Kinh Thánh của các sách đã chọn.",
   "doc_view": "Xem",
   "doc_view_html": "Xem HTML trực tuyến",
   "doc_view_pdf": "Xem PDF"

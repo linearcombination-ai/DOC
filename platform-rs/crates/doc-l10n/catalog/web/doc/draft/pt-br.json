@@ -161,7 +161,7 @@
   "doc_tw_mode_link_help": "O documento continua curto. As palavras encontradas em cada capítulo têm links para as definições on-line.",
   "doc_tw_mode_title": "Definições das Palavras de tradução",
   "doc_tw_mode_used": "Incluir as definições das palavras usadas nos livros escolhidos",
-  "doc_tw_mode_used_help": "Somente as palavras que aparecem no texto bíblico dos livros escolhidos. Se nenhum texto bíblico for escolhido, todas as definições serão incluídas.",
+  "doc_tw_mode_used_help": "Somente as palavras que aparecem no texto bíblico dos livros escolhidos.",
   "doc_view": "Ver",
   "doc_view_html": "Ver HTML on-line",
   "doc_view_pdf": "Ver PDF"

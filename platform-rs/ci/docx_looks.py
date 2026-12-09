@@ -11,6 +11,9 @@ For each language and the types the catalogue offers for the book, with the prod
   * Translation Words with the definitions included (`tw_mode` include_used with the Bible, include for the words alone): `docx_check.tw_definitions` (the block is a Heading 1 that
     starts a page when something comes before it, each entry a Heading 2, the sections Heading 4, bullets in the list style, no Heading 3: the look a Words-only request used to lack),
     and the same look for the two requests (the number of entries differs: the words used, and all of them);
+  * Translation Words alone with the definitions of the words used in the book (`include_used`) against all of them (`include`), in the Word file and in the PDF of each engine
+    (WeasyPrint and Prince; `--pdf-langs`, English by default): the Word file has fewer entries (Heading 2) and each PDF fewer pages for the words used, the same book and the same
+    words in every format (the PDF was once as long for the words used as for all of them: the job read no Bible text to choose the words from when none was printed);
   * Translation Words alone: `docx_check.tw_link_page` (not empty: a Heading 1 and the link to the language's Translation Words, its address printed), and the same in the HTML the job
     makes for the web (`/documents`): a heading and the link.
 Exit 1 when a check fails or when nothing was checked. mypy --strict clean, no typing.Any.
@@ -19,6 +22,7 @@ Exit 1 when a check fails or when nothing was checked. mypy --strict clean, no t
 from __future__ import annotations
 
 import argparse
+import subprocess
 import sys
 from pathlib import Path
 
@@ -28,6 +32,26 @@ import docx_check  # noqa: E402
 import docx_real  # noqa: E402
 
 BIEL = "https://bibleineverylanguage.org/resources/languages/{lang}?resource-type=tw"
+
+
+def pdf_pages(path: Path) -> int:
+    """The number of pages of a PDF, as poppler's `pdfinfo` says (the docx job installs poppler-utils for the page report)."""
+    answer = subprocess.run(["pdfinfo", str(path)], check=True, capture_output=True, text=True).stdout
+    for line in answer.splitlines():
+        if line.startswith("Pages:"):
+            return int(line.split()[1])
+    raise SystemExit(f"pdfinfo gave no page count for {path}")
+
+
+def used_words_in_every_format(problems: list[str], entries: dict[str, int], pages: dict[tuple[str, str], int]) -> list[str]:
+    """`entries`: the Word file's Heading 2 count by `tw_mode`; `pages`: the PDF's page count by (`tw_mode`, engine). The words of the book are fewer than all the words in each."""
+    if not 0 < entries["include_used"] < entries["include"]:
+        problems.append(f"Word: {entries['include_used']} entries for the words used, {entries['include']} for all of them (want fewer, and some)")
+    for engine in sorted({e for _, e in pages}):
+        used, every = pages[("include_used", engine)], pages[("include", engine)]
+        if not 0 < used < every:
+            problems.append(f"PDF ({engine}): {used} pages for the words used, {every} for all of them (want fewer)")
+    return problems
 
 
 def body(lang: str, book: str, types: list[str], **options: docx_real.JsonValue) -> dict[str, docx_real.JsonValue]:
@@ -43,6 +67,7 @@ def main() -> int:
     ap.add_argument("--out", type=Path, required=True)
     ap.add_argument("--langs", default="en,ceb")
     ap.add_argument("--book", default="luk")
+    ap.add_argument("--pdf-langs", default="en", help="the languages whose Translation Words requests are also made as PDFs, by both engines (empty: none)")
     a = ap.parse_args()
     out: Path = a.out
     out.mkdir(parents=True, exist_ok=True)
@@ -86,6 +111,20 @@ def main() -> int:
             doc = docx_check.Docx.open(out / f"{stem}.docx")
             record(lang, "tw only, include", "tw_definitions", docx_check.tw_definitions(doc, page_break=False))
             print(f"  styles of the block ({lang}, tw only, include): {docx_check.tw_block_styles(doc)}", flush=True)
+            if lang in [x for x in a.pdf_langs.split(",") if x]:
+                entries: dict[str, int] = {}
+                pages: dict[tuple[str, str], int] = {}
+                for mode in ("include", "include_used"):
+                    stem = f"{lang}-tw-{mode}"
+                    docx_real.request_docx(a.api, a.files, body(lang, a.book, ["tw"], tw_mode=mode), ("docx",), out, stem)
+                    entries[mode] = docx_check.tw_block_styles(docx_check.Docx.open(out / f"{stem}.docx")).get("Heading2", 0)
+                    for engine, prince in (("weasyprint", False), ("prince", True)):
+                        pdf_stem = f"{lang}-tw-{mode}-{engine}"
+                        request = {**body(lang, a.book, ["tw"], tw_mode=mode), "generate_docx": False, "generate_pdf": True, "use_prince": prince}
+                        docx_real.request_docx(a.api, a.files, request, ("pdf",), out, pdf_stem, path="/documents")
+                        pages[(mode, engine)] = pdf_pages(out / f"{pdf_stem}.pdf")
+                print(f"  entries and pages ({lang}, tw only, {a.book}): Word {entries}, PDF {pages}", flush=True)
+                record(lang, f"tw only, {a.book}: include_used against include, Word and both PDF engines", "same words in every format", used_words_in_every_format([], entries, pages))
             if "ulb" in offered:
                 stem = f"{lang}-ulb+tw-include_used"
                 docx_real.request_docx(a.api, a.files, body(lang, a.book, ["ulb", "tw"], tw_mode="include_used"), ("docx",), out, stem)

@@ -161,7 +161,7 @@
   "doc_tw_mode_link_help": "The document stays short. The words found in each chapter link to the definitions online.",
   "doc_tw_mode_title": "Translation Words definitions",
   "doc_tw_mode_used": "Include the definitions of the words used in the chosen books",
-  "doc_tw_mode_used_help": "Only the words that occur in the Bible text of the chosen books. If no Bible text is chosen, all the definitions are included.",
+  "doc_tw_mode_used_help": "Only the words that occur in the Bible text of the chosen books.",
   "doc_view": "View",
   "doc_view_html": "View HTML Online",
   "doc_view_pdf": "View PDF"

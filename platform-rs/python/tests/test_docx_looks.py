@@ -13,6 +13,7 @@ sys.path.insert(0, str(HERE.parent / "docx"))
 sys.path.insert(0, str(HERE.parent.parent / "ci"))
 import docx_check  # noqa: E402
 import docx_fixture  # noqa: E402
+import docx_looks  # noqa: E402
 import gen_docx  # noqa: E402
 
 URL = "https://bibleineverylanguage.org/resources/languages/en?resource-type=tw"
@@ -142,3 +143,23 @@ def test_the_definitions_in_the_old_levels_with_list_items_without_a_style_fail(
 def test_articles_without_section_headings_are_not_required_to_have_heading_4(tmp_path: Path) -> None:
     short = '<h1 class="resource-title">Translation Words</h1>\n<h2 id="en-x">x</h2>\n<p>A short article.</p>\n<ul>\n<li class="bullet-3">one</li>\n</ul>\n'
     assert docx_check.tw_definitions(doc_of([docx_fixture.part(short)], tmp_path), page_break=False) == []
+
+
+def test_the_words_used_are_fewer_than_all_the_words_in_the_word_file_and_in_each_pdf() -> None:
+    entries = {"include": 1011, "include_used": 62}
+    pages = {("include", "prince"): 624, ("include_used", "prince"): 57, ("include", "weasyprint"): 700, ("include_used", "weasyprint"): 60}
+    assert docx_looks.used_words_in_every_format([], entries, pages) == []
+
+
+def test_a_pdf_as_long_for_the_words_used_as_for_all_of_them_is_named_with_its_engine() -> None:
+    entries = {"include": 1011, "include_used": 62}
+    pages = {("include", "prince"): 624, ("include_used", "prince"): 624, ("include", "weasyprint"): 700, ("include_used", "weasyprint"): 60}
+    problems = docx_looks.used_words_in_every_format([], entries, pages)
+    assert len(problems) == 1 and "PDF (prince)" in problems[0] and "624 pages for the words used" in problems[0]
+
+
+def test_a_word_file_with_every_entry_for_the_words_used_is_a_problem() -> None:
+    entries = {"include": 1011, "include_used": 1011}
+    pages = {("include", "prince"): 624, ("include_used", "prince"): 57}
+    problems = docx_looks.used_words_in_every_format([], entries, pages)
+    assert len(problems) == 1 and problems[0].startswith("Word:")

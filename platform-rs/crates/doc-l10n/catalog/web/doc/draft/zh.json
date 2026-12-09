@@ -161,7 +161,7 @@
   "doc_tw_mode_link_help": "文档保持简短。每章中出现的词汇链接到在线释义。",
   "doc_tw_mode_title": "翻译词汇释义",
   "doc_tw_mode_used": "包含所选书卷中所用词汇的释义",
-  "doc_tw_mode_used_help": "仅包含出现在所选书卷经文中的词汇。如果未选择经文，则包含全部释义。",
+  "doc_tw_mode_used_help": "仅包含出现在所选书卷经文中的词汇。",
   "doc_view": "查看",
   "doc_view_html": "在线查看HTML",
   "doc_view_pdf": "查看PDF"

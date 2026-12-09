@@ -28,10 +28,10 @@ describe('tw_mode', () => {
     }
   })
 
-  it('says in the help of the used words what happens without a Bible text', () => {
+  it('does not say that the definitions are all included when no Bible text is chosen (they are the words of the chosen books whatever else is chosen)', () => {
     const messages = doc as Record<string, string>
-    expect(messages['doc_tw_mode_used_help']).toMatch(/no Bible text/i)
-    expect(messages['doc_tw_mode_used_help']).toMatch(/all the definitions/i)
+    expect(messages['doc_tw_mode_used_help']).toMatch(/Bible text of the chosen books/i)
+    expect(messages['doc_tw_mode_used_help']).not.toMatch(/no Bible text|all the definitions/i)
   })
 
   it('sends the choice when Translation Words is chosen and the link when it is not', () => {

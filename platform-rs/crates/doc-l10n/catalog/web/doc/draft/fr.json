@@ -161,7 +161,7 @@
   "doc_tw_mode_link_help": "Le document reste court. Les mots trouvés dans chaque chapitre renvoient aux définitions en ligne.",
   "doc_tw_mode_title": "Définitions des Mots de traduction",
   "doc_tw_mode_used": "Inclure les définitions des mots utilisés dans les livres choisis",
-  "doc_tw_mode_used_help": "Seulement les mots qui apparaissent dans le texte biblique des livres choisis. Si aucun texte biblique n’est choisi, toutes les définitions sont incluses.",
+  "doc_tw_mode_used_help": "Seulement les mots qui apparaissent dans le texte biblique des livres choisis.",
   "doc_view": "Afficher",
   "doc_view_html": "Afficher le HTML en ligne",
   "doc_view_pdf": "Afficher le PDF"

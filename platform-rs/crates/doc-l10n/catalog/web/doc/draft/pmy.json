@@ -161,7 +161,7 @@
   "doc_tw_mode_link_help": "Dokumen tetap pendek. Kata-kata yang ada di setiap pasal terhubung ke definisi di internet.",
   "doc_tw_mode_title": "Definisi Kata-kata Terjemahan",
   "doc_tw_mode_used": "Masukkan definisi kata-kata yang dipakai di kitab yang dipilih",
-  "doc_tw_mode_used_help": "Hanya kata-kata yang ada di teks Alkitab dari kitab yang dipilih. Kalau tidak ada teks Alkitab yang dipilih, semua definisi dimasukkan.",
+  "doc_tw_mode_used_help": "Hanya kata-kata yang ada di teks Alkitab dari kitab yang dipilih.",
   "doc_view": "Lihat",
   "doc_view_html": "Lihat HTML secara daring",
   "doc_view_pdf": "Lihat PDF"

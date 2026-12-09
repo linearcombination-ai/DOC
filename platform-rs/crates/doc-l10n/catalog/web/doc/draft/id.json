@@ -161,7 +161,7 @@
   "doc_tw_mode_link_help": "Dokumen tetap singkat. Kata-kata yang ditemukan di setiap pasal ditautkan ke definisi secara daring.",
   "doc_tw_mode_title": "Definisi Kata-kata Terjemahan",
   "doc_tw_mode_used": "Sertakan definisi kata-kata yang digunakan dalam kitab yang dipilih",
-  "doc_tw_mode_used_help": "Hanya kata-kata yang muncul dalam teks Alkitab dari kitab yang dipilih. Jika tidak ada teks Alkitab yang dipilih, semua definisi disertakan.",
+  "doc_tw_mode_used_help": "Hanya kata-kata yang muncul dalam teks Alkitab dari kitab yang dipilih.",
   "doc_view": "Lihat",
   "doc_view_html": "Lihat HTML secara daring",
   "doc_view_pdf": "Lihat PDF"

@@ -67,10 +67,10 @@ test.describe('the choice on the settings page', () => {
     await expect(group.getByRole('radio', { name: LINK })).toBeChecked()
     await expect(group.getByRole('radio', { name: USED })).not.toBeChecked()
     await expect(group.getByRole('radio', { name: ALL })).not.toBeChecked()
-    // each radio is described by its help text (what a screen reader reads after the name); the help of the used words says what happens without a Bible text
+    // each radio is described by its help text (what a screen reader reads after the name); the help of the used words names the chosen books, with or without a Bible text
     for (const [name, mode, text] of [
       [LINK, 'link', /stays short/],
-      [USED, 'include_used', /If no Bible text is chosen, all the definitions are included/],
+      [USED, 'include_used', /Only the words that occur in the Bible text of the chosen books\.$/],
       [ALL, 'include', /several hundred pages/]
     ] as const) {
       await expect(group.getByRole('radio', { name })).toHaveAttribute('aria-describedby', `tw-mode-${mode}-help`)

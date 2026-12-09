@@ -161,7 +161,7 @@
   "doc_tw_mode_link_help": "Het document blijft kort. De woorden die in elk hoofdstuk voorkomen, verwijzen naar de definities online.",
   "doc_tw_mode_title": "Definities van de Vertaalwoorden",
   "doc_tw_mode_used": "De definities opnemen van de woorden die in de gekozen boeken worden gebruikt",
-  "doc_tw_mode_used_help": "Alleen de woorden die voorkomen in de bijbeltekst van de gekozen boeken. Als er geen bijbeltekst is gekozen, worden alle definities opgenomen.",
+  "doc_tw_mode_used_help": "Alleen de woorden die voorkomen in de bijbeltekst van de gekozen boeken.",
   "doc_view": "Bekijken",
   "doc_view_html": "HTML online bekijken",
   "doc_view_pdf": "PDF bekijken"

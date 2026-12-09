@@ -300,6 +300,36 @@ pub fn find_usfm(ws: &Workspace, reader: &dyn RepoReader, segment: &str, book: &
     }
 }
 
+/// The scripture the Translation Words definitions of `include_used` are chosen from when the request prints none of it: for each language that has Translation Words in the
+/// request and no scripture, the books its Translation Words were asked for, as `(language, book)` in request order. Empty for every other request (another `tw_mode`, no
+/// Translation Words, a language with scripture in the request: the words of the printed text are the words used, as before). A function of the request alone, so the parent
+/// that locates the repositories and the core that parses them agree on the list and its order; a [`RepoInfo`] whose `index` is `resources.len() + n` is the n-th of them.
+pub fn filter_scripture(valid: &doc_request::request::ValidRequest) -> Vec<(String, doc_model::model::BookCode)> {
+    use doc_request::request::{ResourceKind, TwMode};
+    let mut out: Vec<(String, doc_model::model::BookCode)> = Vec::new();
+    if valid.tw_mode != TwMode::IncludeUsed {
+        return out;
+    }
+    for r in valid.resources.iter().filter(|r| r.kind == ResourceKind::Tw) {
+        let has_scripture = valid.resources.iter().any(|u| u.kind == ResourceKind::Usfm && u.lang_code == r.lang_code);
+        if !has_scripture && !out.iter().any(|(l, b)| *l == r.lang_code && *b == r.book) {
+            out.push((r.lang_code.clone(), r.book));
+        }
+    }
+    out
+}
+
+/// The scripture types tried, in this order, for the text a filter-only book is read from: the unfoldingWord Literal Bible first, then the others.
+fn filter_scripture_types() -> impl Iterator<Item = &'static str> {
+    std::iter::once("ulb").chain(doc_model::tables::USFM_TYPES.iter().copied().filter(|t| *t != "ulb"))
+}
+
+/// The repository each `(language, book)` of [`filter_scripture`] is read from, by the first scripture type the catalog has for it, as `(n, repository)` for the n-th.
+/// A book none of the types is found for is left out: its language's words are then all printed, with the warning `tw_used_words_without_scripture`, as before.
+pub fn locate_filter_scripture(filter: &[(String, doc_model::model::BookCode)], rows: &[doc_lookup::catalog::RepoEntry]) -> Vec<(usize, RepoRef)> {
+    filter.iter().enumerate().filter_map(|(n, (lang, book))| filter_scripture_types().find_map(|t| locator::resource_lookup(lang, t, book.as_str(), rows)).map(|found| (n, found))).collect()
+}
+
 struct Located {
     /// The requests that resolved to a repository, as `(index into the request list, repository)`, in request order.
     resolved: Vec<(usize, RepoRef)>,
@@ -387,6 +417,10 @@ struct Provisioned {
 /// each chapter of a book in which a reader sees a problem (verses run together, no verse numbers, verses missing, repeated or out of order) gets a `note` in these words
 /// ([`crate::source_notes`]); `None`: nothing is collected and no chapter has a note, the books are what they were before the setting existed.
 pub fn parse(p: &Prepared, infos: &[RepoInfo], readers_by_segment: &HashMap<String, Arc<dyn RepoReader>>, generate_docx: bool, html_shapes: bool, labels: &BTreeMap<String, LabelSet>, source_notes: Option<&SourceNoteWords>) -> Result<Parsed, JobError> {
+    // the repositories past the request's own resources are the scripture read for the words of `include_used` ([`filter_scripture`]): parsed below, never printed
+    let printed = p.valid.resources.len();
+    let (infos, filter_infos): (Vec<RepoInfo>, Vec<RepoInfo>) = infos.iter().cloned().partition(|i| i.index < printed);
+    let infos = infos.as_slice();
     let mut usfm_books: Vec<Value> = Vec::new();
     let mut dtos: Vec<Dto> = Vec::new();
     let mut tree = Tree::default();
@@ -529,6 +563,7 @@ pub fn parse(p: &Prepared, infos: &[RepoInfo], readers_by_segment: &HashMap<Stri
             });
         }
     }
+    let usfm_for_filter = parse_filter_scripture(p, &filter_infos, readers_by_segment, html_shapes, labels)?;
     // Nothing to build a document from: every resource that resolved is a USFM book its repository does not have. Not transient.
     if dtos.is_empty() && !usfm_books.is_empty() && empty_usfm == usfm_books.len() {
         return Err(JobError::permanent("resource_unavailable", "none of the requested resources has content for the requested books".to_string()));
@@ -565,7 +600,53 @@ pub fn parse(p: &Prepared, infos: &[RepoInfo], readers_by_segment: &HashMap<Stri
     // language (a Translation Notes, Questions or Words document alone) named the book in English there.
     let (title1, title2) = title_page_strings_with(&titles, &book_names, labels);
     let empty_verse_langs = empty_verse_languages(&p.valid.resources, infos, &usfm_books);
-    Ok(Parsed { books: json!({"tn": rb.tn, "tnc": rb.tnc, "tq": rb.tq, "tw": rb.tw, "bc": rb.bc, "usfm": usfm_books}), findings, title1, title2, book_names, empty_verse_langs, source_notes_shown })
+    Ok(Parsed { books: json!({"tn": rb.tn, "tnc": rb.tnc, "tq": rb.tq, "tw": rb.tw, "bc": rb.bc, "usfm": usfm_books, "usfm_for_filter": usfm_for_filter}), findings, title1, title2, book_names, empty_verse_langs, source_notes_shown })
+}
+
+/// The books of [`filter_scripture`] as the interleaver's `usfm_for_filter`: each one's chapters as the printed chapters of the same request would be (the same HTML, so the
+/// words found are the words a printed Bible gives), and nothing else (no verses, notes, names or findings: nothing of it is printed). A book its repository has no file for
+/// gives nothing: the words are then all printed with the warning, as when no repository was found. A repository that was not provisioned is the failure it is for a printed one.
+fn parse_filter_scripture(p: &Prepared, filter_infos: &[RepoInfo], readers_by_segment: &HashMap<String, Arc<dyn RepoReader>>, html_shapes: bool, labels: &BTreeMap<String, LabelSet>) -> Result<Vec<Value>, JobError> {
+    if filter_infos.is_empty() {
+        return Ok(Vec::new());
+    }
+    let wanted = filter_scripture(&p.valid);
+    let ws = Workspace::new(readers_by_segment.iter().map(|(k, v)| (k.clone(), v.clone())).collect());
+    let mut out: Vec<Value> = Vec::new();
+    for repo in filter_infos {
+        let Some((lang, book)) = wanted.get(repo.index - p.valid.resources.len()) else { continue };
+        let book = book.as_str();
+        let Some(reader) = readers_by_segment.get(&repo.segment) else {
+            return Err(JobError::transient("repo_unavailable", format!("{} was not provisioned", repo.url)));
+        };
+        let source = match find_usfm(&ws, reader.as_ref(), &repo.segment, book)? {
+            UsfmFound::None => continue,
+            UsfmFound::Single(path) => match ws.read(&path) {
+                Ok(Some(s)) => s,
+                Ok(None) => return Err(JobError::transient("repo_unavailable", format!("{path} vanished from {}", repo.url))),
+                Err(e) => return Err(JobError::permanent("usfm_unreadable", format!("{path}: {e}"))),
+            },
+            UsfmFound::Writer(files) => doc_canon::stitch::stitch_writer_book(&files, book, ""),
+        };
+        let source = remove_xml_incompatible_chars(&source);
+        let source = if p.valid.options.use_chapter_labels { source } else { doc_canon::chapter_labels::remove_chapter_labels(&source) };
+        let model = doc_canon::usfm::parse_book(&source);
+        let opts = doc_canon::look::UlbOptions::default();
+        let note_ids = doc_canon::notes::NoteIds::new(&[lang.as_str(), repo.resource_type.as_str(), book]);
+        let chapters: Vec<Value> = model
+            .chapters
+            .iter()
+            .map(|c| {
+                let content = if html_shapes { doc_canon::notes::chapter_html_doc(c, &note_ids) } else { doc_canon::look::ulb_chapter_html_with(c, &opts, &note_ids) };
+                json!([c.number, {"content": content, "verses": []}])
+            })
+            .collect();
+        out.push(json!({
+            "lang_code": lang, "lang_name": repo.lang_name, "book_code": book, "national_book_name": book,
+            "resource_type_name": resource_name(labels, lang, &repo.resource_type), "resource_type": repo.resource_type, "chapters": chapters
+        }));
+    }
+    Ok(out)
 }
 
 /// The verse-heading names of the notes and questions books to read: for each non-English `(language, book)` among them the name of `book_names`
@@ -909,6 +990,14 @@ impl<C: Catalog, A: Acquirer, S: JobStore> DocPipeline<C, A, S> {
                     findings.push(json!({"code": "resource_not_in_catalog", "severity": "warning", "lang": r.lang_code, "book": r.book.as_str(), "message": doc_l10n::fmt("finding_resource_not_in_catalog_doc", &[("resource_type", r.resource_type.to_string().as_str().into()), ("lang", r.lang_code.to_string().as_str().into())])}));
                 }
             }
+        }
+        // the chosen books' text for the words of `include_used` when the request prints no scripture of the language (read, never printed)
+        let filter = filter_scripture(&p.valid);
+        for (n, found) in locate_filter_scripture(&filter, &rows) {
+            if !unique.iter().any(|u| u.url == found.url) {
+                unique.push(found.clone());
+            }
+            resolved.push((p.valid.resources.len() + n, found));
         }
         Ok(Located { resolved, unresolved, unique, findings })
     }
