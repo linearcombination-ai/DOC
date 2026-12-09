@@ -24,7 +24,6 @@ import json
 import re
 import subprocess
 import sys
-import time
 import urllib.request
 from pathlib import Path
 
@@ -47,19 +46,8 @@ KNOWN_DIFFERENT: dict[str, tuple[str, tuple[str, ...]]] = {
 
 
 def poll(api: str, task_id: str, timeout: float) -> tuple[str, str | None]:
-    end = time.time() + timeout
-    while time.time() < end:
-        status, raw = plc.call("GET", f"{api}/stet/task_status/{task_id}")
-        body = plc.parse(raw)
-        if status == 200 and isinstance(body, dict):
-            state = body.get("state")
-            if state == "SUCCESS":
-                result = body.get("result")
-                return "SUCCESS", result if isinstance(result, str) else json.dumps(result)
-            if state in ("FAILURE", "REVOKED"):
-                return str(state), None
-        time.sleep(1.0)
-    return "TIMEOUT", None
+    """As `passages_lc.poll` (a SUCCESS that carries no result is asked again: DOC's route reads the state twice), on STET's route."""
+    return plc.poll(api, task_id, timeout, "/stet/task_status")
 
 
 def run_request(name: str, request: dict[str, JsonValue], side: dict[str, str], out: Path, timeout: float) -> dict[str, JsonValue]:

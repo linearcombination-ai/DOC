@@ -101,21 +101,35 @@ def parse(raw: bytes) -> JsonValue:
         return raw.decode("utf-8", "replace")
 
 
-def poll(api: str, task_id: str, timeout: float) -> tuple[str, str | None]:
-    """The final state of the task and, on SUCCESS, the result string."""
+def poll(api: str, task_id: str, timeout: float, route: str = "/passages/task_status") -> tuple[str, str | None]:
+    """The final state of the task and, on SUCCESS, the result string.
+
+    DOC's own `task_status` route (backend/passages/entrypoints/routes.py, and the same in backend/stet/entrypoints/routes.py) reads the task's state from the result backend
+    twice: `if res.state == SUCCESS: return {state, result}`, `else: return {"state": res.state}`. A task that finishes between the two reads (the first read says PENDING, the
+    second SUCCESS) is answered `{"state": "SUCCESS"}` with no `result`. The second pass of a run asks for documents that DOC already made (a cache hit takes about a
+    millisecond), so the first poll, sent about two milliseconds after the POST, can fall in that window; the old code took the missing result for the text `null` and asked the
+    file server for `passages_null.docx` (404), which showed up as "no Python document". A SUCCESS that carries no result is not a terminal answer: ask again, with the same bound
+    as everything else. Nothing that is compared changes.
+    """
     end = time.time() + timeout
+    without_result = 0
     while time.time() < end:
-        status, raw = call("GET", f"{api}/passages/task_status/{task_id}")
+        status, raw = call("GET", f"{api}{route}/{task_id}")
         body = parse(raw)
         if status == 200 and isinstance(body, dict):
             state = body.get("state")
             if state == "SUCCESS":
                 result = body.get("result")
+                if result is None:
+                    without_result += 1
+                    print(f"  poll {task_id}: SUCCESS without a result (answered while the task was finishing, the route reads the state twice); asking again ({without_result})", flush=True)
+                    time.sleep(0.25)
+                    continue
                 return "SUCCESS", result if isinstance(result, str) else json.dumps(result)
             if state in ("FAILURE", "REVOKED"):
                 return str(state), None
         time.sleep(1.0)
-    return "TIMEOUT", None
+    return ("SUCCESS-WITHOUT-RESULT" if without_result else "TIMEOUT"), None
 
 
 def fix_clock(docx: bytes) -> bytes:
