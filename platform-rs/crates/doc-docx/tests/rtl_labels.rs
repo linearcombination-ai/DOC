@@ -216,3 +216,26 @@ fn a_right_to_left_document_has_the_book_at_the_right_of_the_header_and_the_logo
         assert_eq!(part(&ltr, name), part(&rtl, name), "{name}");
     }
 }
+
+/// The title page line of an Arabic-script language that starts in Latin (`Urdu (اردو): …`): the writer fences the Arabic name with U+200E (`doc_look::html::fence_title_line`: Word's
+/// bidi has no paired brackets, so the `)` between two right-to-left letters would be mirrored and drawn on the far side of the tail). The paragraph stays left to right (no
+/// `w:bidi`) and the name is a right-to-left run of its own, the closing bracket, the mark, the colon and the space a plain run, the tail a right-to-left run. With a label language
+/// or without one: the line decides. A line with no Arabic-script tail, or one that starts in Arabic script, is written as before.
+#[test]
+fn a_latin_first_title_line_with_an_arabic_name_before_arabic_text_is_four_runs_in_a_left_to_right_paragraph() {
+    let line = "Urdu (\u{0627}\u{0631}\u{062f}\u{0648}): \u{06cc}\u{06c1}";
+    for label in [Some("ur"), Some("fa"), None] {
+        let f = build(label, &[], BODY, line, None);
+        let doc = part(&f, "word/document.xml");
+        assert!(doc.contains("<w:p><w:pPr><w:pStyle w:val=\"Title\"/></w:pPr><w:r><w:t xml:space=\"preserve\">Urdu \u{200E}(</w:t></w:r><w:r><w:rPr>"), "{label:?} {doc}");
+        assert!(doc.contains("<w:t xml:space=\"preserve\">)\u{200E}: </w:t></w:r><w:r><w:rPr>"), "{label:?} {doc}");
+        let title = &doc[doc.find("<w:p>").unwrap()..doc.find("</w:p>").unwrap()];
+        assert_eq!((title.matches("<w:r>").count(), title.matches("<w:rtl/>").count(), title.matches("<w:bidi/>").count()), (4, 2, 0), "{label:?} {title}");
+    }
+    // no Arabic-script text after the name (a Latin frame: the `)` then takes the left-to-right direction by itself), or a line that starts in Arabic script: the bytes of a line
+    // with no mark, and no `U+200E` anywhere
+    for same in ["Urdu (\u{0627}\u{0631}): Translation Notes for Jude", "\u{0627}\u{0631} (Urdu): \u{06cc}\u{06c1}", "English (English): Notes for \u{06cc}\u{06c1}"] {
+        let f = build(Some("ur"), &[], BODY, same, None);
+        assert!(!part(&f, "word/document.xml").contains('\u{200E}'), "{same}");
+    }
+}

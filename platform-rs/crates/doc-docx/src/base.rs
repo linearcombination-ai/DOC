@@ -132,8 +132,9 @@ pub fn sect(look: &Look, cover: bool, header: &str, footer: &str, continuous: bo
 }
 
 fn document_xml(look: &Look, title1: &str, title2: &str, title3: &str, year: i32, label: Option<&'static LabelLang>) -> String {
-    // the language strings are all Title paragraphs (the second looks like the first); an empty one is an empty Subtitle paragraph
-    let mut body: Vec<String> = [title1, title2, title3].iter().map(|t| if t.is_empty() { para("Subtitle", "", "", None) } else { para_in("Title", t, "", None, label) }).collect();
+    // the language strings are all Title paragraphs (the second looks like the first); an empty one is an empty Subtitle paragraph. A line that starts in Latin and has an Arabic-script
+    // name in parentheses before Arabic-script text (`Urdu (اردو): …`) has the name fenced with left-to-right marks (`doc_look::html::fence_title_line`: Word's bidi has no paired brackets)
+    let mut body: Vec<String> = [title1, title2, title3].iter().map(|t| if t.is_empty() { para("Subtitle", "", "", None) } else { para_in("Title", &doc_look::html::fence_title_line(t), "", None, label) }).collect();
     body.push(para("Subtitle", "", "", None));
     body.push(para("Subtitle", "", "", None));
     for _ in 0..3 {

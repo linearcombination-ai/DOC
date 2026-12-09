@@ -161,6 +161,9 @@ fn is_letter(c: char) -> bool {
     c.is_alphabetic() || (c as u32 >= 0x0300 && c.is_alphanumeric())
 }
 
+/// The left-to-right mark (U+200E), as `doc_look::html::LTR_MARK`: it fences a right-to-left group in a left-to-right line, and the run split keeps it with the left-to-right text.
+const LTR_MARK: char = doc_look::html::LTR_MARK;
+
 /// A piece of text and the script whose font it needs (`None`: the default font).
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub struct Segment<'a> {
@@ -177,17 +180,20 @@ pub fn segments(text: &str) -> Vec<Segment<'_>> {
     let mut cur: Option<&'static ScriptInfo> = None;
     for (i, c) in text.char_indices() {
         let sc = script_of(c);
+        // a closing bracket that a left-to-right mark follows, after right-to-left script, closes a left-to-right line's group (`Urdu (اردو)` + mark, the title page line): it is
+        // left to right, so it starts a plain run, with the mark and what follows up to the next script text, and does not stay in the right-to-left run (`fence_rtl_parenthesized`)
+        let closes_ltr_group = cur.is_some_and(is_rtl) && matches!(c, ')' | ']') && text[i + c.len_utf8()..].starts_with(LTR_MARK);
         let breaks = match (cur, sc) {
             (Some(a), Some(b)) => a.name != b.name,
-            (Some(_), None) => is_letter(c) && !c.is_ascii_digit(),
-            (None, Some(_)) => text[start..i].chars().any(is_letter),
+            (Some(_), None) => closes_ltr_group || (is_letter(c) && !c.is_ascii_digit()),
+            (None, Some(_)) => text[start..i].chars().any(is_letter) || text[start..i].contains(LTR_MARK),
             (None, None) => false,
         };
         if breaks && i > start {
             // an opening bracket right before a Latin letter after right-to-left text opens the Latin word's group (`اردو (Urdu)`): it is the Latin run's, so that both brackets
             // are laid out in one run (Word lays a run out by its own direction: the bracket in the right-to-left run and the closing one in the Latin run stood on one side)
             let mut cut = i;
-            if cur.is_some_and(is_rtl) && sc.is_none() {
+            if cur.is_some_and(is_rtl) && sc.is_none() && !closes_ltr_group {
                 if let Some(b) = text[start..i].chars().next_back().filter(|b| matches!(b, '(' | '[')) {
                     cut = i - b.len_utf8();
                 }
@@ -324,6 +330,19 @@ mod tests {
         assert_eq!(scripts("اردو \u{200F}[x]"), vec![("اردو \u{200F}", Some("Arabic")), ("[x]", None)]);
         // only after right-to-left script: a complex script of a left-to-right language keeps the bracket where it was
         assert_eq!(scripts("ગુ (x)"), vec![("ગુ (", Some("Gujarati")), ("x)", None)]);
+    }
+
+    #[test]
+    fn a_closing_bracket_before_a_left_to_right_mark_after_arabic_script_goes_with_the_text_after_it() {
+        // the title page line of an Urdu document: `Urdu (اردو): tail`, the group fenced with marks (`fence_rtl_parenthesized`)
+        assert_eq!(
+            scripts("Urdu \u{200E}(\u{0627}\u{0631}\u{062f}\u{0648})\u{200E}: \u{06cc}\u{06c1}"),
+            vec![("Urdu \u{200E}(", None), ("\u{0627}\u{0631}\u{062f}\u{0648}", Some("Arabic")), (")\u{200E}: ", None), ("\u{06cc}\u{06c1}", Some("Arabic"))]
+        );
+        // with no mark the bracket stays in the run it follows, as it always did
+        assert_eq!(scripts("Urdu (\u{0627}): \u{06cc}"), vec![("Urdu (", None), ("\u{0627}): \u{06cc}", Some("Arabic"))]);
+        // a mark after a bracket that follows left-to-right script: nothing to split
+        assert_eq!(scripts("x (y)\u{200E}: z"), vec![("x (y)\u{200E}: z", None)]);
     }
 
     #[test]

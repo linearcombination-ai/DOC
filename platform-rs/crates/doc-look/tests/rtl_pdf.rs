@@ -207,3 +207,22 @@ fn a_parenthesised_latin_name_in_right_to_left_text_is_fenced_on_both_sides() {
         assert_eq!(f(same), same, "{same}");
     }
 }
+
+#[test]
+fn an_arabic_script_name_in_parentheses_before_arabic_script_text_in_a_left_to_right_line_is_fenced_on_both_sides_with_left_to_right_marks() {
+    use doc_look::html::{fence_rtl_parenthesized as f, fence_title_line as title};
+    assert_eq!(f("Urdu (\u{0627}\u{0631}\u{062f}\u{0648}): \u{06cc}"), "Urdu \u{200E}(\u{0627}\u{0631}\u{062f}\u{0648})\u{200E}: \u{06cc}");
+    // idempotent; a group with a Latin letter, with no letter, with a nested bracket, an unclosed one, a group at the end of the line or before Latin text (the neutrals then take the
+    // left-to-right direction as they are) and a text with no group are left as they are
+    assert_eq!(f("Urdu \u{200E}(\u{0627})\u{200E}: \u{06cc}"), "Urdu \u{200E}(\u{0627})\u{200E}: \u{06cc}");
+    for same in ["x (a): \u{06cc}", "x (1/3): \u{06cc}", "x (\u{0627}a): \u{06cc}", "no group", "open (\u{0627}: \u{06cc}", "x (\u{0627} (b)): \u{06cc}", "x (\u{0627})", "x (\u{0627}): Notes for \u{06cc}"] {
+        assert_eq!(f(same), same, "{same}");
+    }
+    // the title line: a line that starts in Latin is fenced, a line that starts in Arabic script (a right-to-left paragraph) and an English line are returned as they are
+    let urdu = "Urdu (\u{0627}): \u{06cc}";
+    assert_eq!(title(urdu), "Urdu \u{200E}(\u{0627})\u{200E}: \u{06cc}");
+    assert_eq!(title(&title(urdu)), title(urdu));
+    for same in ["\u{0627} (\u{0627}): \u{06cc}", "\u{0627} (Urdu): Jude", "English (English): Translation Notes for Jude", ""] {
+        assert_eq!(title(same), same, "{same}");
+    }
+}

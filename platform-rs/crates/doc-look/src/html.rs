@@ -156,6 +156,58 @@ pub fn fence_ltr_parenthesized(text: &str) -> String {
     out
 }
 
+/// The left-to-right mark (U+200E): the mirror of [`VERSE_NUMBER_MARK`], a strong left-to-right character with no glyph.
+pub const LTR_MARK: char = '\u{200E}';
+
+/// The first letter of `text`, if it is one of a right-to-left script.
+fn starts_with_rtl_letter(text: &str) -> bool {
+    text.chars().find(|c| c.is_alphabetic()).is_some_and(is_rtl_letter)
+}
+
+/// `text` (a line that starts left to right, as the DOC title page line `Urdu (اردو): {books} کے لیے {resources}` does) with each parenthesised group of right-to-left letters
+/// **that is followed by right-to-left letters** fenced with [`LTR_MARK`] on each side: `Urdu LRM(اردو)LRM: …`.
+///
+/// Why: the closing parenthesis, the colon and the space after it are neutral, and when what follows is Arabic-script text again (the tail of the Urdu, Persian and Arabic frames) they
+/// lie between two right-to-left letters, so rule N1 of the classic bidi algorithm makes them right to left: the `)` is then mirrored and drawn at the far side of the tail and the
+/// group is left without its closing parenthesis (`Urdu (` … `: (اردو`). A left-to-right mark on each side of the group makes the parentheses and the colon take the line's direction
+/// (the opening one is between the Latin name and the mark, the closing one between the Arabic name and the mark), so the group is enclosed. The mark is the one Word 2013 reads (no
+/// isolates: not all Word versions do). **Only the Word writer calls it**: an engine that implements the paired-bracket rule (N0, Unicode 6.3 and later: Prince, WeasyPrint through
+/// fribidi, browsers) already gives both brackets the direction of the Latin name before them, and the mark would cost a right-to-left paragraph the space before the group.
+/// A group with a left-to-right letter, with no letter or with a nested `(`, a group followed by no right-to-left letter (the end of the line, or Latin text: the neutrals then take
+/// the left-to-right direction as they are) and a text with no group are returned as they are, and so is a group already fenced: the function is idempotent.
+pub fn fence_rtl_parenthesized(text: &str) -> String {
+    let mut out = String::with_capacity(text.len() + 8);
+    let mut rest = text;
+    while let Some(open) = rest.find('(') {
+        let Some(len) = rest[open..].find(')') else { break };
+        let inner = &rest[open + 1..open + len];
+        let after = &rest[open + len + 1..];
+        let rtl = inner.chars().any(is_rtl_letter) && !inner.chars().any(|c| (c.is_alphabetic() && !is_rtl_letter(c)) || c == '(') && starts_with_rtl_letter(after);
+        out.push_str(&rest[..open]);
+        if rtl && !out.ends_with(LTR_MARK) {
+            out.push(LTR_MARK);
+        }
+        out.push_str(&rest[open..=open + len]);
+        if rtl && !after.starts_with(LTR_MARK) {
+            out.push(LTR_MARK);
+        }
+        rest = after;
+    }
+    out.push_str(rest);
+    out
+}
+
+/// The DOC title page line as the Word writer writes it: a line that starts in Latin (a left-to-right paragraph) has the Arabic-script group after the language's name fenced
+/// ([`fence_rtl_parenthesized`]); a line that starts in Arabic script (a right-to-left paragraph, where the group is enclosed already) and any line with no such group are returned as
+/// they are, so the line of every language whose frame is not Arabic script is byte for byte what it was.
+pub fn fence_title_line(line: &str) -> String {
+    if starts_with_rtl_letter(line) {
+        line.to_string()
+    } else {
+        fence_rtl_parenthesized(line)
+    }
+}
+
 /// The class of the caller of a footnote or cross reference (`<sup class="doc-note-caller">`, in the text and at the head of its note) and of the reference at the head of a
 /// note (`<b class="doc-note-ref">1:2</b>`). Both are digits and punctuation, so in a right-to-left part they are fenced like a verse number ([`fence_verse_number`]).
 pub const NOTE_CALLER_CLASS: &str = "doc-note-caller";
