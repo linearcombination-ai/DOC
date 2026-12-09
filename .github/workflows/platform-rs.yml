@@ -1910,7 +1910,8 @@ jobs:
           # the running header of pages 1 to 8 of each Prince on this runner: the first page with a header names the resource, as the docx does (python/pdf_header.py)
           rc=0
           for v in 16.1 16.2; do
-            { echo; echo "## Prince $v: the running header of the first pages (book | resource | chapter), against the docx"; echo; python3 platform-rs/python/pdf_header.py ci-out/pdf-look/luke.docx "ci-out/pdf-look/luke-prince-$v.pdf" 1 8 || rc=1; } | tee -a ci-out/pdf-look/pdf-look-summary.md | tee -a "$GITHUB_STEP_SUMMARY"
+            python3 platform-rs/python/pdf_header.py ci-out/pdf-look/luke.docx "ci-out/pdf-look/luke-prince-$v.pdf" 1 8 > "ci-out/pdf-look/header-$v.txt" || rc=1
+            { echo; echo "## Prince $v: the running header of the first pages (book | resource | chapter), against the docx"; echo; cat "ci-out/pdf-look/header-$v.txt"; } | tee -a ci-out/pdf-look/pdf-look-summary.md | tee -a "$GITHUB_STEP_SUMMARY"
           done
           exit "$rc"
       - name: "docx against the Python generator, part by part (CI-only oracle, the one ceb+en docx)"
