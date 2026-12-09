@@ -1,5 +1,7 @@
 {
+  "stet_failure_source_file": "تعذّر استخدام ملف المصدر الخاص بـ STET للغة ⁨{language}⁩، لذلك لا يمكن إنشاء مستند منه. يرجى اختيار لغة مصدر أخرى، أو التواصل معنا.",
   "stet_increase_line_spacing": "زيادة تباعد الأسطر إلى الضعف ليتوفر مكان للكتابة بين الأسطر",
+  "stet_no_bible": "لا يوجد نص للكتاب المقدس بلغة ⁨{language}⁩ في فهرسنا، لذلك لا يمكن إنشاء مستند STET بها. يرجى اختيار لغة أخرى.",
   "stet_optional_settings": "إعدادات اختيارية",
   "stet_select_source_language": "اختر لغة المصدر",
   "stet_select_target_language": "اختر لغة الهدف",

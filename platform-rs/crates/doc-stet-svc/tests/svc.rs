@@ -50,6 +50,22 @@ impl Catalog for FakeCatalog {
     }
 }
 
+/// en and vi with a Bible (`ulb`), pmy (Papuan Malay) with only the translation helps (`tn`, `tq`, `tw`): the catalogue of the captain's STET request that failed.
+struct NoBibleCatalog;
+impl Catalog for NoBibleCatalog {
+    fn snapshot(&self, query: Query, _deadline: Deadline) -> impl Future<Output = Result<Arc<CatalogSnapshot>, CatalogError>> + Send {
+        let row = |lang: &str, name: &str, resource_type: &str| {
+            format!(r#"{{"repo_url":"https://content.example.org/WA-Catalog/{lang}_{resource_type}","content":{{"resource_type":"{resource_type}","language":{{"english_name":"{name}","ietf_code":"{lang}","national_name":"{name}","direction":"ltr"}}}}}}"#)
+        };
+        let all = [row("en", "English", "ulb"), row("vi", "Vietnamese", "ulb"), row("pmy", "Papuan Malay", "tn"), row("pmy", "Papuan Malay", "tq"), row("pmy", "Papuan Malay", "tw")];
+        let body = match query {
+            Query::Primary => format!(r#"{{"data":{{"git_repo":[{}]}}}}"#, all.join(",")),
+            Query::Augmented => rows(&[]),
+        };
+        std::future::ready(Ok(Arc::new(CatalogSnapshot::new(1, query, Arc::new(body.into_bytes()), false, 0))))
+    }
+}
+
 #[derive(Clone)]
 struct FakeGit;
 impl Acquirer for FakeGit {
@@ -70,9 +86,13 @@ struct Server {
 }
 
 async fn serve() -> Server {
+    serve_with(FakeCatalog).await
+}
+
+async fn serve_with<C: Catalog>(catalog: C) -> Server {
     let dir = tempfile::tempdir().unwrap();
     let store = Arc::new(MemStore::new().with_kinds(&["stet.docx".to_string()]));
-    let app = Arc::new(App::new(FakeCatalog, FakeGit, Arc::new(NoNames), AppConfig::default()));
+    let app = Arc::new(App::new(catalog, FakeGit, Arc::new(NoNames), AppConfig::default()));
     let svc = Arc::new(StetSvc::new(
         app,
         store.clone(),
@@ -171,6 +191,23 @@ async fn the_target_languages_leave_out_the_source_and_russian_which_has_no_new_
     let c = codes(&v);
     assert_eq!(c, ["es-419", "sw", "bg"], "{c:?} (bg is DOC's extra language row, sorted after the Latin names)");
     assert_eq!(v[0].as_array().unwrap().len(), 3);
+}
+
+#[tokio::test]
+async fn the_languages_without_a_bible_are_the_ones_the_catalog_lists_with_no_usfm_type() {
+    // pmy has tn, tq and tw but no Bible: a STET document cannot be made with it (the job fails `no_usfm_resource`); en and vi have a Bible
+    let s = serve_with(NoBibleCatalog).await;
+    let r = get(&s, "/stet/languages_without_bible", false).await;
+    assert_eq!(r.status(), 200);
+    let v: Value = r.json().await.unwrap();
+    let list: Vec<&str> = v["lang_codes"].as_array().unwrap().iter().map(|c| c.as_str().unwrap()).collect();
+    assert!(list.contains(&"pmy"), "{list:?}");
+    assert!(!list.contains(&"en") && !list.contains(&"vi"), "a language with a Bible is not listed: {list:?}");
+    // the catalogue with a Bible for every language lists none of them
+    let s = serve().await;
+    let v: Value = get(&s, "/stet/languages_without_bible", false).await.json().await.unwrap();
+    let list: Vec<&str> = v["lang_codes"].as_array().unwrap().iter().map(|c| c.as_str().unwrap()).collect();
+    assert!(!["en", "es-419", "ru", "sw"].iter().any(|c| list.contains(c)), "{list:?}");
 }
 
 #[tokio::test]

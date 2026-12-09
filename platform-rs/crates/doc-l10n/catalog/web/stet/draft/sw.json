@@ -1,5 +1,7 @@
 {
+  "stet_failure_source_file": "Faili chanzi ya STET ya {language} haikuweza kutumika, kwa hiyo waraka hauwezi kutengenezwa kutoka kwake. Tafadhali chagua lugha chanzi nyingine, au wasiliana nasi.",
   "stet_increase_line_spacing": "Ongeza nafasi kati ya mistari iwe mara mbili ili kuwe na nafasi ya kuandika kati ya mistari",
+  "stet_no_bible": "{language} haina maandishi ya Biblia katika orodha yetu, kwa hiyo waraka wa STET hauwezi kutengenezwa kwa lugha hiyo. Tafadhali chagua lugha nyingine.",
   "stet_optional_settings": "Mipangilio ya hiari",
   "stet_select_source_language": "Chagua lugha chanzi",
   "stet_select_target_language": "Chagua lugha lengwa",

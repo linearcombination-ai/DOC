@@ -1,5 +1,7 @@
 {
+  "stet_failure_source_file": "无法使用{language}的STET源文件，因此无法据此生成文档。请选择其他源语言，或联系我们。",
   "stet_increase_line_spacing": "将行距增加到两倍，以便在行与行之间留出书写空间",
+  "stet_no_bible": "我们的目录中没有{language}的圣经文本，因此无法用它生成STET文档。请选择其他语言。",
   "stet_optional_settings": "可选设置",
   "stet_select_source_language": "选择源语言",
   "stet_select_target_language": "选择目标语言",

@@ -1,5 +1,7 @@
 {
+  "stet_failure_source_file": "Hindi magamit ang source file ng STET para sa {language}, kaya hindi makakagawa ng dokumento mula rito. Pumili ng ibang wikang pinagmulan, o makipag-ugnayan sa amin.",
   "stet_increase_line_spacing": "Gawing doble ang espasyo ng linya para may lugar na masulatan sa pagitan ng mga linya",
+  "stet_no_bible": "Walang tekstong Bibliya ang {language} sa aming katalogo, kaya hindi makakagawa ng dokumentong STET gamit ito. Pumili ng ibang wika.",
   "stet_optional_settings": "Mga Opsyonal na Setting",
   "stet_select_source_language": "Piliin ang wikang pinagmulan",
   "stet_select_target_language": "Piliin ang target na wika",

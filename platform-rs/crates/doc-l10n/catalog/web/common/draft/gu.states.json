@@ -44,11 +44,55 @@
     "state": "draft"
   },
   "common_error_generic": {
-    "en": "2a03b982",
+    "en": "d501d682",
+    "state": "draft"
+  },
+  "common_error_reference": {
+    "en": "f39107c9",
     "state": "draft"
   },
   "common_error_title": {
-    "en": "4eae98d7",
+    "en": "c54d2feb",
+    "state": "draft"
+  },
+  "common_failure_busy": {
+    "en": "2ebf99e5",
+    "state": "draft"
+  },
+  "common_failure_email": {
+    "en": "0a8b8172",
+    "state": "draft"
+  },
+  "common_failure_invalid_request": {
+    "en": "0a6c476b",
+    "state": "draft"
+  },
+  "common_failure_network": {
+    "en": "1e700f83",
+    "state": "draft"
+  },
+  "common_failure_no_content": {
+    "en": "95e8db02",
+    "state": "draft"
+  },
+  "common_failure_resource_unreadable": {
+    "en": "1aed71e3",
+    "state": "draft"
+  },
+  "common_failure_server": {
+    "en": "617aa96d",
+    "state": "draft"
+  },
+  "common_failure_timeout": {
+    "en": "fd8fbd3a",
+    "state": "draft"
+  },
+  "common_failure_too_large": {
+    "en": "1f047aba",
+    "state": "draft"
+  },
+  "common_failure_unavailable": {
+    "en": "3afd6b9e",
     "state": "draft"
   },
   "common_filter": {

@@ -14,6 +14,7 @@
   import Modal from '$kit/Modal.svelte'
   import ProgressIndicator from '$kit/ProgressIndicator.svelte'
   import WizardBreadcrumb from '$lib/stet/WizardBreadcrumb.svelte'
+  import NoBibleWarning from '$lib/stet/NoBibleWarning.svelte'
   import LanguageSearch from '$lib/LanguageSearch.svelte'
   import WizardBasket from '$lib/stet/WizardBasket.svelte'
   import {
@@ -127,6 +128,7 @@
     <h3 class="ms-4 text-4xl font-normal leading-[48px] text-[#33445C]">
       {$t('stet_select_source_language')}
     </h3>
+    <NoBibleWarning />
     <LanguageSearch
       {langCodeNameAndTypes}
       bind:showGatewayLanguages

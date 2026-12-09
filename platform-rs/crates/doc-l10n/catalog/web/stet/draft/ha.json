@@ -1,5 +1,7 @@
 {
+  "stet_failure_source_file": "Ba a iya amfani da fayil ɗin tushe na STET na {language} ba, don haka ba za a iya ƙirƙirar takarda daga gare shi ba. Da fatan za ka zaɓi wani harshen tushe, ko ka tuntuɓe mu.",
   "stet_increase_line_spacing": "Ƙara tazarar layi sau biyu don a sami sarari na rubutu tsakanin layukan",
+  "stet_no_bible": "{language} ba shi da rubutun Littafi Mai Tsarki a cikin jerinmu, don haka ba za a iya ƙirƙirar takardar STET da shi ba. Da fatan za ka zaɓi wani harshe.",
   "stet_optional_settings": "Saitunan zaɓi",
   "stet_select_source_language": "Zaɓi harshen tushe",
   "stet_select_target_language": "Zaɓi harshen manufa",

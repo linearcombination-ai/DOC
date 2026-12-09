@@ -1,5 +1,7 @@
 {
+  "stet_failure_source_file": "Não foi possível usar o arquivo de origem STET de {language}, por isso não é possível gerar um documento a partir dele. Selecione outro idioma de origem ou entre em contato conosco.",
   "stet_increase_line_spacing": "Aumentar o espaçamento entre linhas para o dobro, de modo que haja espaço para escrever entre as linhas",
+  "stet_no_bible": "{language} não tem texto da Bíblia no nosso catálogo, por isso não é possível gerar um documento STET com esse idioma. Selecione outro idioma.",
   "stet_optional_settings": "Configurações opcionais",
   "stet_select_source_language": "Selecione o idioma de origem",
   "stet_select_target_language": "Selecione o idioma de destino",

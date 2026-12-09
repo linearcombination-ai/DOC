@@ -1,5 +1,7 @@
 {
+  "stet_failure_source_file": "File sumber STET untuk {language} tidak bisa dipakai, jadi dokumen tidak bisa dibuat dari situ. Tolong pilih bahasa sumber yang lain, atau hubungi kitong.",
   "stet_increase_line_spacing": "Lipat-duakan jarak antarbaris supaya ada tempat untuk menulis di antara baris",
+  "stet_no_bible": "{language} tidak ada teks Alkitab di katalog kitong, jadi dokumen STET tidak bisa dibuat dengan bahasa ini. Tolong pilih bahasa yang lain.",
   "stet_optional_settings": "Pengaturan tambahan",
   "stet_select_source_language": "Pilih bahasa sumber",
   "stet_select_target_language": "Pilih bahasa sasaran",

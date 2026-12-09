@@ -1,5 +1,7 @@
 {
+  "stet_failure_source_file": "የ{language} የSTET ምንጭ ፋይል መጠቀም አልተቻለም፤ ስለዚህ ከእሱ ሰነድ መፍጠር አይቻልም። እባክዎ ሌላ የምንጭ ቋንቋ ይምረጡ፣ ወይም እኛን ያነጋግሩን።",
   "stet_increase_line_spacing": "በመስመሮች መካከል ለመጻፍ ቦታ እንዲኖር የመስመር ክፍተትን ወደ እጥፍ ጨምር",
+  "stet_no_bible": "{language} በካታሎጋችን ውስጥ የመጽሐፍ ቅዱስ ጽሑፍ የለውም፤ ስለዚህ በእሱ የSTET ሰነድ መፍጠር አይቻልም። እባክዎ ሌላ ቋንቋ ይምረጡ።",
   "stet_optional_settings": "አማራጭ ቅንብሮች",
   "stet_select_source_language": "የምንጭ ቋንቋውን ይምረጡ",
   "stet_select_target_language": "የመድረሻ ቋንቋውን ይምረጡ",

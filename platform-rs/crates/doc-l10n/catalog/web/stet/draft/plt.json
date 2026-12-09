@@ -1,5 +1,7 @@
 {
+  "stet_failure_source_file": "Tsy azo nampiasaina ny rakitra loharano STET ho an'ny {language}, ka tsy azo atao aminy ny antontan-taratasy. Mifidiana fiteny loharano hafa azafady, na mifandraisa aminay.",
   "stet_increase_line_spacing": "Ampitomboy roa heny ny elanelan'ny andalana mba hisy toerana hanoratana eo anelanelan'ny andalana",
+  "stet_no_bible": "Tsy misy lahatsoratra ao amin'ny Baiboly amin'ny {language} ao amin'ny lisitray, ka tsy azo atao aminy ny antontan-taratasy STET. Mifidiana fiteny hafa azafady.",
   "stet_optional_settings": "Fanamboarana tsy voatery",
   "stet_select_source_language": "Fidio ny fiteny loharano",
   "stet_select_target_language": "Fidio ny fiteny kendrena",

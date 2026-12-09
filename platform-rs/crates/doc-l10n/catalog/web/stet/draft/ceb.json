@@ -1,5 +1,7 @@
 {
+  "stet_failure_source_file": "Wala magamit ang STET nga source file alang sa {language}, busa dili makahimo og dokumento gikan niini. Palihug pili og laing gigikanan nga pinulongan, o kontaka mi.",
   "stet_increase_line_spacing": "Himoa nga doble ang gilay-on sa linya aron adunay luna nga masulatan tali sa mga linya",
+  "stet_no_bible": "Ang {language} walay teksto sa Bibliya sa among katalogo, busa dili makahimo og STET nga dokumento gamit kini. Palihug pili og lain nga pinulongan.",
   "stet_optional_settings": "Mga Opsyonal nga Setting",
   "stet_select_source_language": "Pilia ang gigikanan nga pinulongan",
   "stet_select_target_language": "Pilia ang target nga pinulongan",

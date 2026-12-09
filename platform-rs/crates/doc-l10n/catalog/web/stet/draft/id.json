@@ -1,5 +1,7 @@
 {
+  "stet_failure_source_file": "Berkas sumber STET untuk {language} tidak dapat digunakan, sehingga dokumen tidak dapat dibuat darinya. Silakan pilih bahasa sumber lain, atau hubungi kami.",
   "stet_increase_line_spacing": "Gandakan spasi baris agar ada ruang untuk menulis di antara baris",
+  "stet_no_bible": "{language} tidak memiliki teks Alkitab di daftar kami, sehingga dokumen STET tidak dapat dibuat dengannya. Silakan pilih bahasa lain.",
   "stet_optional_settings": "Pengaturan opsional",
   "stet_select_source_language": "Pilih bahasa sumber",
   "stet_select_target_language": "Pilih bahasa sasaran",

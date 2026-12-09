@@ -320,6 +320,22 @@ impl<C: Catalog, A: Acquirer> App<C, A> {
         }
     }
 
+    /// The codes of the languages the catalog lists (with DOC's augmentation, fixed mode) that have **no USFM resource type** (no Bible text): a document that needs the
+    /// Bible text of such a language fails (STET: `no_usfm_resource`). Sorted. It reads the catalog only (no clone, no file), so a page can ask once when it opens
+    /// and tell a person at selection time. A language with a Bible type whose books or verses are missing is not in the list; its document fails later, with the same code.
+    pub async fn language_codes_without_usfm(&self) -> Result<Vec<String>, AppError> {
+        let rows = self.catalog_rows(self.deadline()).await?;
+        let mut all: std::collections::BTreeSet<&str> = std::collections::BTreeSet::new();
+        let mut with_usfm: std::collections::BTreeSet<&str> = std::collections::BTreeSet::new();
+        for row in &rows {
+            all.insert(row.language.ietf_code.as_str());
+            if booklist::is_usfm_type(&row.resource_type) {
+                with_usfm.insert(row.language.ietf_code.as_str());
+            }
+        }
+        Ok(all.difference(&with_usfm).map(|c| (*c).to_string()).collect())
+    }
+
     /// P5: the acquirer, so a job can fetch exactly the repositories it needs and see each failure.
     pub fn acquirer(&self) -> &A {
         &self.acquirer

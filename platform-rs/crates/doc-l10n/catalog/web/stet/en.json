@@ -1,5 +1,7 @@
 {
+  "stet_failure_source_file": "The STET source file for {language} could not be used, so a document cannot be made from it. Please choose another source language, or contact us.",
   "stet_increase_line_spacing": "Increase line spacing to double so that there is space to write between lines",
+  "stet_no_bible": "{language} has no Bible text in our catalog, so a STET document cannot be made with it. Please choose another language.",
   "stet_optional_settings": "Optional Settings",
   "stet_select_source_language": "Select the source language",
   "stet_select_target_language": "Select the target language",

@@ -1,5 +1,7 @@
 {
+  "stet_failure_source_file": "Het STET-bronbestand voor {language} kon niet worden gebruikt, dus er kan geen document van worden gemaakt. Kies een andere brontaal, of neem contact met ons op.",
   "stet_increase_line_spacing": "Regelafstand verdubbelen zodat er ruimte is om tussen de regels te schrijven",
+  "stet_no_bible": "{language} heeft geen Bijbeltekst in onze catalogus, dus er kan geen STET-document mee worden gemaakt. Kies een andere taal.",
   "stet_optional_settings": "Optionele instellingen",
   "stet_select_source_language": "Kies de brontaal",
   "stet_select_target_language": "Kies de doeltaal",

@@ -13,12 +13,19 @@ export type SurveyPath =
   | '/ot_survey_rg3_passages'
   | '/ot_survey_rg4_passages'
 
-export type ApiResult<T> = { ok: boolean; status: number; statusText: string; data: T }
+export type ApiResult<T> = { ok: boolean; status: number; statusText: string; data: T; requestId: string | null }
 
 async function send<T>(url: string, init?: RequestInit): Promise<ApiResult<T>> {
   const response = await fetch(url, init)
-  const data = (await response.json()) as T
-  return { ok: response.ok, status: response.status, statusText: response.statusText, data }
+  // a refusal that is not JSON (a proxy's page, Starlette's plain `Internal Server Error`) is still an answer: the status says what happened
+  let data: T
+  try {
+    data = (await response.json()) as T
+  } catch (e) {
+    if (response.ok) throw e
+    data = {} as T
+  }
+  return { ok: response.ok, status: response.status, statusText: response.statusText, data, requestId: response.headers.get('x-request-id') }
 }
 
 /** GET /{nt_survey_rg_passages | ot_survey_rgN_passages}/{lang_code} */

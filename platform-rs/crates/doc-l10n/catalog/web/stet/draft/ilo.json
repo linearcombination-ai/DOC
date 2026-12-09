@@ -1,5 +1,7 @@
 {
+  "stet_failure_source_file": "Saan a nausar ti source file a STET para iti {language}, isu nga saan a mabalin a mangaramid iti dokumento manipud iti dayta. Pangngaasi, mamilika iti sabali a pagsasao a pagtaudan, wenno kontakennakami.",
   "stet_increase_line_spacing": "Pagdoblen ti pagbaetan dagiti linia tapno adda lugar a pagsuratan iti nagbaetan dagiti linia",
+  "stet_no_bible": "Awan ti testo ti Biblia ti {language} iti listaanmi, isu nga saan a mabalin a mangaramid iti dokumento a STET babaen daytoy. Pangngaasi, mamilika iti sabali a pagsasao.",
   "stet_optional_settings": "Dagiti Saan a Mapilit a Setting",
   "stet_select_source_language": "Pilien ti pagsasao a pagtaudan",
   "stet_select_target_language": "Pilien ti target a pagsasao",

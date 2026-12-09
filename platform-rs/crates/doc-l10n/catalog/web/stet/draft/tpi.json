@@ -1,5 +1,7 @@
 {
+  "stet_failure_source_file": "Mipela i no inap yusim STET fail bilong {language}, olsem na i no inap wokim dokumen long en. Plis makim narapela tok we yu kisim long en, o toktok wantaim mipela.",
   "stet_increase_line_spacing": "Mekim spes namel long ol lain i go tupela taim bikpela, bai i gat ples long raitim ol rait namel long ol lain",
+  "stet_no_bible": "Long lis bilong mipela, {language} i no gat Baibel tok, olsem na i no inap wokim STET dokumen long en. Plis makim narapela tok ples.",
   "stet_optional_settings": "Ol Seting i No Mas",
   "stet_select_source_language": "Makim tok we yu kisim long en",
   "stet_select_target_language": "Makim tok we yu tanim i go long en",

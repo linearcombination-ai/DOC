@@ -1,6 +1,14 @@
 {
+  "stet_failure_source_file": {
+    "en": "b087d31a",
+    "state": "draft"
+  },
   "stet_increase_line_spacing": {
     "en": "f2fb5b69",
+    "state": "draft"
+  },
+  "stet_no_bible": {
+    "en": "0d8b94ba",
     "state": "draft"
   },
   "stet_optional_settings": {

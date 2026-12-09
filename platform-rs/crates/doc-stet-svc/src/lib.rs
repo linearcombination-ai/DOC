@@ -5,6 +5,7 @@
 //! |---|---|
 //! | `GET /stet/source_languages` | the languages that have a source Word file (`stet_<code>.docx`); on the production domain (header `x-is-production: true`, which the browser sets when its host is the production domain) only `en`, `es-419` and `pt-br`, and only those whose file has a fourth column |
 //! | `GET /stet/target_languages/{lang0_code}` | every language with USFM except the source language |
+//! | `GET /stet/languages_without_bible` | the codes of the languages the catalog lists with no USFM resource type (no Bible text): a STET document cannot be made with one (`no_usfm_resource`); the page asks once and warns at selection. Not part of DOC's Python API, and not in the OpenAPI document (a plain `{"lang_codes": [...]}`) |
 //! | `POST /stet/documents_docx` | validates the request like DOC's pydantic model, queues the job `stet.docx`, answers `{"task_id"}` |
 //! | `GET /stet/task_status/{task_id}` | the job's state (`PENDING`, the progress strings, `SUCCESS` with the key as `result`, `FAILURE`), as DOC's task status |
 //!
@@ -166,6 +167,21 @@ async fn source_languages<C: Catalog, A: Acquirer, S: JobStore>(State(svc): Stat
     Json(languages).into_response()
 }
 
+// ------------------------------------------------------------------ GET /stet/languages_without_bible
+
+/// The languages with no Bible text in the catalog, for the page's early warning: `{"lang_codes": ["pmy", ...]}` (sorted). The answer is the catalog's (no clone is made), so it costs
+/// no more than the language list. A client may cache it for a few minutes.
+async fn languages_without_bible<C: Catalog, A: Acquirer, S: JobStore>(State(svc): State<Arc<StetSvc<C, A, S>>>) -> Response {
+    match svc.app.language_codes_without_usfm().await {
+        Ok(codes) => {
+            let mut r = Json(json!({ "lang_codes": codes })).into_response();
+            r.headers_mut().insert(header::CACHE_CONTROL, HeaderValue::from_static("public, max-age=300"));
+            r
+        }
+        Err(e) => app_error(e),
+    }
+}
+
 // ------------------------------------------------------------------ GET /stet/target_languages/{lang0_code}
 
 /// The target languages for a source language.
@@ -278,6 +294,7 @@ pub fn routes<C: Catalog, A: Acquirer, S: JobStore>(svc: Arc<StetSvc<C, A, S>>) 
     Router::new()
         .route("/stet/source_languages", get(source_languages::<C, A, S>))
         .route("/stet/target_languages/{lang0_code}", get(target_languages::<C, A, S>))
+        .route("/stet/languages_without_bible", get(languages_without_bible::<C, A, S>))
         .route("/stet/documents_docx", axum::routing::post(documents_docx::<C, A, S>).layer(DefaultBodyLimit::max(MAX_BODY_BYTES)))
         .route("/stet/task_status/{task_id}", get(task_status::<C, A, S>))
         .route("/stet/openapi.json", get(move || {

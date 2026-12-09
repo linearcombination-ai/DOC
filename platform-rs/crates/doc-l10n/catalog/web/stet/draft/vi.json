@@ -1,5 +1,7 @@
 {
+  "stet_failure_source_file": "Không dùng được tệp nguồn STET của {language}, nên không thể tạo tài liệu từ tệp đó. Vui lòng chọn ngôn ngữ nguồn khác, hoặc liên hệ với chúng tôi.",
   "stet_increase_line_spacing": "Tăng khoảng cách dòng lên gấp đôi để có chỗ viết giữa các dòng",
+  "stet_no_bible": "{language} không có văn bản Kinh Thánh trong danh mục của chúng tôi, nên không thể tạo tài liệu STET bằng ngôn ngữ này. Vui lòng chọn ngôn ngữ khác.",
   "stet_optional_settings": "Thiết lập tùy chọn",
   "stet_select_source_language": "Chọn ngôn ngữ nguồn",
   "stet_select_target_language": "Chọn ngôn ngữ đích",
