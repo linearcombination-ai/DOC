@@ -85,11 +85,13 @@ def main() -> int:
             docx_real.request_docx(a.api, a.files, body(lang, a.book, ["tw"], tw_mode="include"), ("docx",), out, stem)
             doc = docx_check.Docx.open(out / f"{stem}.docx")
             record(lang, "tw only, include", "tw_definitions", docx_check.tw_definitions(doc, page_break=False))
+            print(f"  styles of the block ({lang}, tw only, include): {docx_check.tw_block_styles(doc)}", flush=True)
             if "ulb" in offered:
                 stem = f"{lang}-ulb+tw-include_used"
                 docx_real.request_docx(a.api, a.files, body(lang, a.book, ["ulb", "tw"], tw_mode="include_used"), ("docx",), out, stem)
                 doc = docx_check.Docx.open(out / f"{stem}.docx")
                 record(lang, "ulb + tw, include_used", "tw_definitions", docx_check.tw_definitions(doc, page_break=True))
+                print(f"  styles of the block ({lang}, ulb + tw, include_used): {docx_check.tw_block_styles(doc)}", flush=True)
                 record(lang, "ulb + tw, include_used", "chapter_field", docx_check.chapter_field(doc))
     (out / "summary.md").write_text("\n".join(lines) + "\n", encoding="utf-8")
     print(f"{checked} checks, {failures} failed")

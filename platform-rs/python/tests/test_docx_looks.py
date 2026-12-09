@@ -105,3 +105,40 @@ def test_the_check_fails_on_a_chapter_field_with_nothing_to_read_and_on_a_missin
     for name in [n for n in bible.parts if n.startswith("word/header") and n.endswith(".xml")]:
         bible.parts[name] = bible.parts[name].replace(STYLEREF.encode(), b"X")
     assert any("no chapter field" in p for p in docx_check.chapter_field(bible))
+
+
+DEFS_LOOKED = (
+    '<h1 class="resource-title page-break-before">Translation Words</h1>\n'
+    '<h2 id="en-abomination">abomination</h2>\n<h4>Definition:</h4>\n<p class="indented">Something detestable.</p>\n<h4>Facts:</h4>\n<ul>\n<li class="bullet-3">one</li>\n<li class="bullet-3">two</li>\n</ul>\n'
+    '<h2 id="en-abraham">Abraham</h2>\n<h4>Definition:</h4>\n<p class="indented">A man.</p>\n'
+)
+DEFS_UNLOOKED = '<h1 class="resource-title">Translation Words</h1>\n<h3 id="en-abraham">Abraham</h3>\n<h4>Definition:</h4>\n<p>A man.</p>\n<ul>\n<li>one</li>\n</ul>\n'
+CHAPTER_LIST = '<h1 class="resource-title">Translation Words</h1>\n<p>words of the chapter</p>\n'
+
+
+def test_the_definitions_in_the_look_pass_with_the_page_break_when_something_comes_before(tmp_path: Path) -> None:
+    doc = doc_of([docx_fixture.part(CHAPTER_LIST), docx_fixture.part(DEFS_LOOKED)], tmp_path)
+    assert docx_check.tw_definitions(doc, page_break=True) == []
+    # the writer put the break on the title of the block and on no other paragraph
+    assert sum(1 for p in doc.paragraphs() if p.find(f"{docx_check.W}pPr/{docx_check.W}pageBreakBefore") is not None) == 1
+
+
+def test_a_block_that_is_the_first_title_has_no_page_break_to_make(tmp_path: Path) -> None:
+    alone = DEFS_LOOKED.replace(" page-break-before", "")
+    doc = doc_of([docx_fixture.part(alone)], tmp_path)
+    assert docx_check.tw_definitions(doc, page_break=False) == []
+    assert any("does not start a page" in p for p in docx_check.tw_definitions(doc, page_break=True))
+    with_break = doc_of([docx_fixture.part(DEFS_LOOKED)], tmp_path)
+    assert any("starts a page although nothing comes before it" in p for p in docx_check.tw_definitions(with_break, page_break=False))
+
+
+def test_the_definitions_in_the_old_levels_with_list_items_without_a_style_fail(tmp_path: Path) -> None:
+    problems = docx_check.tw_definitions(doc_of([docx_fixture.part(DEFS_UNLOOKED)], tmp_path), page_break=False)
+    assert any("no entry is a Heading 2" in p for p in problems), problems
+    assert any("Heading 3" in p for p in problems), problems
+    assert any("no bullet" in p for p in problems), problems
+
+
+def test_articles_without_section_headings_are_not_required_to_have_heading_4(tmp_path: Path) -> None:
+    short = '<h1 class="resource-title">Translation Words</h1>\n<h2 id="en-x">x</h2>\n<p>A short article.</p>\n<ul>\n<li class="bullet-3">one</li>\n</ul>\n'
+    assert docx_check.tw_definitions(doc_of([docx_fixture.part(short)], tmp_path), page_break=False) == []

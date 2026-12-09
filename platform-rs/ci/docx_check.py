@@ -371,11 +371,22 @@ def tw_link_page(doc: Docx, url: str) -> list[str]:
     return problems
 
 
+def tw_block_styles(doc: Docx) -> dict[str, int]:
+    """Paragraphs by style id in the definitions block (after the last Heading 1): printed by `ci/docx_looks.py` so a language whose articles have another shape is visible."""
+    paragraphs = doc.paragraphs()
+    titles = [i for i, p in enumerate(paragraphs) if doc.style_of(p) == "Heading1"]
+    counts: dict[str, int] = {}
+    for p in paragraphs[(titles[-1] + 1) if titles else 0 :]:
+        style = doc.style_of(p) or "Normal"
+        counts[style] = counts.get(style, 0) + 1
+    return dict(sorted(counts.items()))
+
+
 def tw_definitions(doc: Docx, page_break: bool) -> list[str]:
     """A document with the Translation Words definitions in it (`tw_mode` include or include_used): the block is the part of the body that starts at the LAST Heading 1 (the
     resource title the block has, after the chapters' word lists when the document has a Bible) and holds every entry: a Heading 2 each (the word), Heading 4 for the entry's
     sections, the bullets in the list style (a list item with no style is a plain paragraph with no bullet: the look Words-only requests used to have, where every entry was a
-    Heading 3 and no bullet was drawn), no Heading 3, and, with other content before it (`page_break`), the page break before the title (`w:pageBreakBefore`): a block that
+    Heading 3 and no bullet was drawn), Heading 4 sections with their text indented when the articles have sections, no Heading 3, and, with other content before it (`page_break`), the page break before the title (`w:pageBreakBefore`): a block that
     is the first title of the document has none to make."""
     problems: list[str] = []
     paragraphs = doc.paragraphs()
@@ -384,7 +395,6 @@ def tw_definitions(doc: Docx, page_break: bool) -> list[str]:
         return ["no Heading 1: the definitions have no resource title"]
     start = titles[-1]
     title = paragraphs[start]
-    block = paragraphs[start + 1 :]
     if not text_of(title).strip():
         problems.append("the Heading 1 of the definitions has no text")
     has_break = title.find(f"{W}pPr/{W}pageBreakBefore") is not None
@@ -392,20 +402,17 @@ def tw_definitions(doc: Docx, page_break: bool) -> list[str]:
         problems.append("the definitions' Heading 1 does not start a page (no w:pageBreakBefore)")
     if not page_break and has_break:
         problems.append("the definitions' Heading 1 starts a page although nothing comes before it")
-    counts: dict[str, int] = {}
-    for p in block:
-        style = doc.style_of(p) or "Normal"
-        counts[style] = counts.get(style, 0) + 1
+    counts = tw_block_styles(doc)
     if counts.get("Heading2", 0) == 0:
         problems.append("no entry is a Heading 2")
     if counts.get("Heading3", 0):
         problems.append(f"{counts['Heading3']} paragraphs of the block are Heading 3 (the old level of an entry): the definitions' look was not applied")
-    if counts.get("Heading4", 0) < counts.get("Heading2", 0):
-        problems.append(f"{counts.get('Heading4', 0)} Heading 4 for {counts.get('Heading2', 0)} entries: the sections of the entries are not Heading 4")
+    # the sections of an article are Heading 4 and the text under one is Indented definition text: a language's articles may have no section headings at all (a short article is a
+    # paragraph), so this is asked only when there are Heading 4; the entry's own heading and the bullets are asked always
+    if counts.get("Heading4", 0) and counts.get("IndentedDefinitionText", 0) == 0:
+        problems.append(f"{counts['Heading4']} Heading 4 and no text of an entry is Indented definition text")
     if counts.get("ListBullet3", 0) == 0:
         problems.append("no bullet in the block: the list items have no style")
-    if counts.get("IndentedDefinitionText", 0) == 0:
-        problems.append("no text of an entry is Indented definition text")
     return problems
 
 

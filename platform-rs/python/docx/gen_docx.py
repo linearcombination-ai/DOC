@@ -48,6 +48,7 @@ STYLE_FOR: dict[tuple[str, str], str] = {
     ("li", "num-2"): "ListNumber2", ("li", "num-3"): "ListNumber3", ("li", "bullet-3"): "ListBullet3",
 }
 BLOCKS = {"h1", "h2", "h3", "h4", "h5", "h6", "p", "li"}
+PAGE_BREAK_CLASS = "page-break-before"  # a title that starts a page (doc_model::model::PAGE_BREAK_CLASS)
 FRAME = '<w:framePr w:dropCap="drop" w:lines="2" w:hSpace="72" w:wrap="around" w:vAnchor="text" w:hAnchor="text"/>'
 
 
@@ -75,6 +76,7 @@ class Body(HTMLParser):
         super().__init__(convert_charrefs=True)
         self.xml: list[str] = []
         self.cur: tuple[str, str] | None = None
+        self.page_break = False  # the open block's class has the page break word (a title that starts a page: the Translation Words definitions block)
         self.implicit = False  # the open paragraph is the one that text outside any block opened (`_open_implicit`), not one a block tag opened
         self.runs: list[str] = []
         self.sup = False
@@ -121,6 +123,7 @@ class Body(HTMLParser):
         elif tag in BLOCKS:
             self.end_implicit()
             self.cur = (tag, cls.split()[0] if cls else "")
+            self.page_break = PAGE_BREAK_CLASS in cls.split()
             self.runs = []
             self.cur_text = []
             self.cur_ids, self.pending_ids = self.pending_ids, []
@@ -278,6 +281,8 @@ class Body(HTMLParser):
             self.warnings.append(f"no style for <{tag} class={cls!r}>")
             style = "Normal"
         ppr = f'<w:pStyle w:val="{style}"/>'
+        if self.page_break and style == "Heading1":
+            ppr += "<w:pageBreakBefore/>"  # after w:pStyle (and w:keepNext), before w:framePr, w:numPr and w:bidi: the schema's order
         if style == "UlbChapterNumber":
             self.has_chapter = True
             ppr += f'<w:keepNext/>{FRAME}'
