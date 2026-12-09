@@ -9,14 +9,15 @@ code's default is used without a word. The table "For devops" in section 2 of th
 * a name in a row marked `container` is not a key of an `environment:` block of some service, nor interpolated (`${NAME`) in the value of one (the page's
   `PUBLIC_SOURCE_FIX_HINT: ${DOC_SOURCE_FIX_HINT:-neutral}` is how DOC_SOURCE_FIX_HINT arrives);
 * a name in a row marked `compose` (the image tag, the published ports, the memory and CPU limits: compose's own settings) is not interpolated anywhere in the file;
+* a name in a row marked `image` (the footer's version and date: baked into the image at build time, no compose setting) is passed on anywhere in the `environment:` blocks;
 * a row is not marked, or the table is missing or empty.
 
 It also keeps four rules of the compose file itself that devops depends on (each one a way the old flow broke without a sound):
 
 * the image tag is `DOC_RS_TAG`, else `IMAGE_TAG` (the old product's name), on every `image:` of this project;
 * `DOC_JOBD_REDIS_URL` falls back to `CELERY_BROKER_URL`;
-* the footer's `PUBLIC_DOC_VERSION` and `PUBLIC_DOC_BUILD_TIMESTAMP` are passed to the three frontends with no value, so that a host that does not set them leaves the image's
-  baked commit and date alone (a `${...:-default}`, even an empty default, would replace them);
+* the footer's `PUBLIC_DOC_VERSION` and `PUBLIC_DOC_BUILD_TIMESTAMP` are in no service's `environment:`, so the commit and date baked into the image are what a container has
+  (a `${...:-default}`, even an empty default, replaces them; a bare name passes "delete this variable" to Docker when the host has none: found by CI run 48419190039);
 * the settings the code reads but compose once did not pass (`EMAIL_SEND_SUBJECT` to both workers, the other four to the api and both workers) are passed on.
 
 Standard library plus PyYAML; mypy --strict clean, no typing.Any.
@@ -112,11 +113,14 @@ def check(runbook_text: str, compose_text: str) -> list[str]:
             if reaches == "container":
                 if name not in keys and name not in in_values:
                     problems.append(f"RUNBOOK line {line}: {name} is in the devops table as a container variable but no `environment:` block of docker-compose.yml passes it")
+            elif reaches == "image":
+                if name in keys:
+                    problems.append(f"RUNBOOK line {line}: {name} is baked into the image (row marked `image`) but an `environment:` block of docker-compose.yml passes it, which replaces or deletes the baked value")
             elif reaches == "compose":
                 if name not in anywhere:
                     problems.append(f"RUNBOOK line {line}: {name} is in the devops table as a compose setting but docker-compose.yml never interpolates ${{{name}}}")
             else:
-                problems.append(f"RUNBOOK line {line}: the second column of the devops table must be `container` or `compose`, not {reaches!r}")
+                problems.append(f"RUNBOOK line {line}: the second column of the devops table must be `container`, `compose` or `image`, not {reaches!r}")
 
     services = as_dict(compose.get("services"))
     for svc, body in services.items():
@@ -133,10 +137,8 @@ def check(runbook_text: str, compose_text: str) -> list[str]:
             problems.append(f"compose: service {svc} not found")
             continue
         for name in VERSION_NAMES:
-            if name not in env:
-                problems.append(f"compose: {svc} does not pass {name} on (a host override would not arrive)")
-            elif env[name] is not None:
-                problems.append(f"compose: {svc} gives {name} a value ({env[name]!r}); a default would replace the version baked into the image: list the name with no value")
+            if name in env:
+                problems.append(f"compose: {svc} lists {name} ({env[name]!r}); a default replaces the version baked into the image and a bare name deletes it: leave the name out")
     for wanted, svcs in PASSED_ON:
         for svc in svcs:
             for name in wanted:
@@ -154,6 +156,7 @@ SELF_RUNBOOK = f"""## 2. Configuration
 | `DATA_API_URL` | container | yes | none | data API |
 | `DOC_SOURCE_FIX_HINT` | container | no | `neutral` | hint |
 | `DOC_RS_TAG` (alias `IMAGE_TAG`) | compose | no | `local` | tag |
+| `PUBLIC_DOC_VERSION` | image | no | the sha | footer |
 | `API_MEM`, `API_CPUS` | compose | no | 768m | sizing |
 
 Text after the table.
@@ -183,16 +186,13 @@ services:
     image: doc-rs/frontend:${DOC_RS_TAG:-${IMAGE_TAG:-local}}
     environment:
       PUBLIC_SOURCE_FIX_HINT: ${DOC_SOURCE_FIX_HINT:-neutral}
-      PUBLIC_DOC_VERSION:
-      PUBLIC_DOC_BUILD_TIMESTAMP:
   frontend-passages:
     image: doc-rs/frontend-passages:${DOC_RS_TAG:-${IMAGE_TAG:-local}}
-    environment: [PUBLIC_DOC_VERSION, PUBLIC_DOC_BUILD_TIMESTAMP]
+    environment: [PUBLIC_BACKEND_API_URL]
   frontend-stet:
     image: doc-rs/frontend-stet:${DOC_RS_TAG:-${IMAGE_TAG:-local}}
     environment:
-      PUBLIC_DOC_VERSION:
-      PUBLIC_DOC_BUILD_TIMESTAMP:
+      PUBLIC_BACKEND_API_URL: ${PUBLIC_BACKEND_API_URL:-x}
 """
 
 
@@ -210,17 +210,18 @@ def self_test() -> int:
     expect("missing container name", SELF_RUNBOOK + "", SELF_COMPOSE.replace("  DATA_API_URL: ${DATA_API_URL:-x}\n", ""), "DATA_API_URL is in the devops table")
     expect("compose-only name never interpolated", SELF_RUNBOOK, SELF_COMPOSE.replace("${API_CPUS:-1.0}", "1.0"), "API_CPUS is in the devops table as a compose setting")
     expect("a name only in a comment does not count", SELF_RUNBOOK, SELF_COMPOSE.replace("${API_CPUS:-1.0}", "1.0") + "# ${API_CPUS}\n", "API_CPUS")
-    expect("unmarked row", SELF_RUNBOOK.replace("| container | yes | none", "| somewhere | yes | none"), SELF_COMPOSE, "must be `container` or `compose`")
+    expect("unmarked row", SELF_RUNBOOK.replace("| container | yes | none", "| somewhere | yes | none"), SELF_COMPOSE, "must be `container`, `compose` or `image`")
     expect("no table", "## nothing\n", SELF_COMPOSE, "no table under")
     expect("tag without the old name", SELF_RUNBOOK, SELF_COMPOSE.replace("doc-rs/core:${DOC_RS_TAG:-${IMAGE_TAG:-local}}", "doc-rs/core:${DOC_RS_TAG:-local}"), "must end in")
     expect("queue address without the old name", SELF_RUNBOOK, SELF_COMPOSE.replace("${DOC_JOBD_REDIS_URL:-${CELERY_BROKER_URL:-redis://valkey:6379/0}}", "redis://valkey:6379/0"), "DOC_JOBD_REDIS_URL must be")
-    expect("version with a default masks the baked one", SELF_RUNBOOK, SELF_COMPOSE.replace("      PUBLIC_DOC_VERSION:\n      PUBLIC_DOC_BUILD_TIMESTAMP:\n  frontend-passages", "      PUBLIC_DOC_VERSION: ${PUBLIC_DOC_VERSION:-rs-build}\n      PUBLIC_DOC_BUILD_TIMESTAMP:\n  frontend-passages"), "default would replace the version baked")
-    expect("version not passed on at all", SELF_RUNBOOK, SELF_COMPOSE.replace("environment: [PUBLIC_DOC_VERSION, PUBLIC_DOC_BUILD_TIMESTAMP]", "environment: [PUBLIC_DOC_BUILD_TIMESTAMP]"), "frontend-passages does not pass PUBLIC_DOC_VERSION")
+    expect("a default replaces the baked version", SELF_RUNBOOK, SELF_COMPOSE.replace("  frontend-stet:\n    image: doc-rs/frontend-stet:${DOC_RS_TAG:-${IMAGE_TAG:-local}}\n    environment:\n", "  frontend-stet:\n    image: doc-rs/frontend-stet:${DOC_RS_TAG:-${IMAGE_TAG:-local}}\n    environment:\n      PUBLIC_DOC_VERSION: ${PUBLIC_DOC_VERSION:-rs-build}\n"), "frontend-stet lists PUBLIC_DOC_VERSION")
+    expect("a bare name deletes the baked version", SELF_RUNBOOK, SELF_COMPOSE.replace("environment: [PUBLIC_BACKEND_API_URL]", "environment: [PUBLIC_BACKEND_API_URL, PUBLIC_DOC_BUILD_TIMESTAMP]"), "frontend-passages lists PUBLIC_DOC_BUILD_TIMESTAMP")
+    expect("an image row that compose passes", SELF_RUNBOOK, SELF_COMPOSE.replace("environment: [PUBLIC_BACKEND_API_URL]", "environment: [PUBLIC_BACKEND_API_URL, PUBLIC_DOC_VERSION]"), "baked into the image")
     expect("a worker without the subject", SELF_RUNBOOK, SELF_COMPOSE.replace('environment: {<<: *core-env, EMAIL_SEND_SUBJECT: "${EMAIL_SEND_SUBJECT:-}"}\n  worker-apps', "environment: {<<: *core-env}\n  worker-apps"), "worker does not pass EMAIL_SEND_SUBJECT")
     for f in failures:
         print("SELF-TEST FAILED:", f)
     if not failures:
-        print("self-test ok (11 cases)")
+        print("self-test ok (12 cases)")
     return 1 if failures else 0
 
 

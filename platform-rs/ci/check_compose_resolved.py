@@ -6,9 +6,10 @@
 Three scenarios, each one a way the old flow broke without a sound:
 
 * old names only: IMAGE_TAG gives every image its tag, CELERY_BROKER_URL is the queue address, the four settings the code reads (and EMAIL_SEND_SUBJECT for the workers)
-  reach the containers, a host PUBLIC_DOC_VERSION reaches the three frontends;
+  reach the containers, and a host PUBLIC_DOC_VERSION does NOT reach the three frontends (it would replace the version baked into the image; see docker-compose.yml);
 * the new names win: DOC_RS_TAG over IMAGE_TAG, DOC_JOBD_REDIS_URL over CELERY_BROKER_URL;
-* nothing set: tag `local`, the bundled Valkey, and no value for PUBLIC_DOC_VERSION (so the container keeps the one baked into the image).
+* nothing set: tag `local`, the bundled Valkey, and (as in every scenario) no PUBLIC_DOC_VERSION / PUBLIC_DOC_BUILD_TIMESTAMP in the frontends' environment, so the container keeps the
+  commit and date baked into the image (a bare name would delete them, a default replace them: CI run 48419190039).
 
 mypy --strict clean, no typing.Any.
 """
@@ -70,8 +71,9 @@ def verify(scenario: str, host: dict[str, str], resolved: object) -> list[str]:
     for svc in ("worker", "worker-apps"):
         expect(svc, "EMAIL_SEND_SUBJECT", host.get("EMAIL_SEND_SUBJECT"))
     for svc in FRONTENDS:
-        expect(svc, "PUBLIC_DOC_VERSION", host.get("PUBLIC_DOC_VERSION"))
-        expect(svc, "PUBLIC_DOC_BUILD_TIMESTAMP", host.get("PUBLIC_DOC_BUILD_TIMESTAMP"))
+        for name in ("PUBLIC_DOC_VERSION", "PUBLIC_DOC_BUILD_TIMESTAMP"):
+            if name in env(svc):
+                problems.append(f"[{scenario}] {svc}: {name} is in the environment ({env(svc)[name]!r}); it replaces or deletes the value baked into the image")
     return problems
 
 
@@ -95,10 +97,8 @@ def fake(host: dict[str, str], tag_ignored: bool = False, mask_version: bool = F
         extra = {"EMAIL_SEND_SUBJECT": host.get("EMAIL_SEND_SUBJECT", "")} if svc != "api" else {}
         services[svc] = {"image": f"doc-rs/{svc}:{tag}", "environment": {**core, **extra}}
     for svc in FRONTENDS:
-        version = {k: host[k] for k in ("PUBLIC_DOC_VERSION", "PUBLIC_DOC_BUILD_TIMESTAMP") if k in host}
-        if mask_version:
-            version["PUBLIC_DOC_VERSION"] = "rs-build"
-        services[svc] = {"image": f"doc-rs/{svc}:{tag}", "environment": version}
+        version = {"PUBLIC_DOC_VERSION": "rs-build"} if mask_version else {}
+        services[svc] = {"image": f"doc-rs/{svc}:{tag}", "environment": {"PUBLIC_BACKEND_API_URL": "http://localhost:5005", **version}}
     return {"services": services}
 
 

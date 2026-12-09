@@ -206,7 +206,7 @@ services:
     build:
       context: ../frontend
       # a local `docker compose build` bakes a placeholder so the footer shows something; the publish workflow bakes the short commit and the build date instead, and a
-      # container started from that image shows them (the runtime variable below is not given a default that would replace them)
+      # container started from that image shows them (compose passes no variable of that name at run time)
       args:
         PUBLIC_DOC_VERSION_ARG: ${PUBLIC_DOC_VERSION:-rs-build}
         PUBLIC_DOC_BUILD_TIMESTAMP_ARG: ${PUBLIC_DOC_BUILD_TIMESTAMP:-}
@@ -214,10 +214,10 @@ services:
       PUBLIC_BACKEND_API_URL: ${PUBLIC_BACKEND_API_URL:-http://localhost:5005}
       PUBLIC_FILE_SERVER_URL: ${PUBLIC_FILE_SERVER_URL:-http://localhost:8089}
       PUBLIC_LOGROCKET_ID: ${PUBLIC_LOGROCKET_ID:-}
-      # The footer's version and date are baked into the image by the publish workflow (short commit, build date). A name with no value is passed on only when the host sets it:
-      # unset, the container keeps the image's value; set, it overrides it. (A value with a `:-` default, even a blank one, would replace the baked value.) Do not set it to an empty string.
-      PUBLIC_DOC_VERSION:
-      PUBLIC_DOC_BUILD_TIMESTAMP:
+      # PUBLIC_DOC_VERSION and PUBLIC_DOC_BUILD_TIMESTAMP (the footer's version and date) are deliberately NOT listed here or in the other two frontends: the publish workflow bakes the short
+      # commit and the build date into the image, and nothing a compose file can say about a name keeps that value: `NAME: ${NAME:-x}` replaces it with x (blank with nothing), and a bare
+      # `NAME:` passes "delete NAME" to Docker when the host has none (CI run 48419190039: the smoke job found the variable gone). ci/check_compose_env.py keeps them out.
+      # To override on one host anyway, add them to the service's `environment:` in a docker-compose.override.yml.
       # this stack's API has the web catalog route (/l10n/web/*), so the page asks it for its languages and shows the picker when there are two or more (docs/L10N.md,
       # Stage 4b). The same image on DOC's own stack gets no such variable: no request, English, no picker.
       PUBLIC_L10N_WEB: "true"
@@ -246,16 +246,14 @@ services:
       context: .
       dockerfile: frontend-passages/Dockerfile
       # a local `docker compose build` bakes a placeholder so the footer shows something; the publish workflow bakes the short commit and the build date instead, and a
-      # container started from that image shows them (the runtime variable below is not given a default that would replace them)
+      # container started from that image shows them (compose passes no variable of that name at run time)
       args:
         PUBLIC_DOC_VERSION_ARG: ${PUBLIC_DOC_VERSION:-rs-build}
         PUBLIC_DOC_BUILD_TIMESTAMP_ARG: ${PUBLIC_DOC_BUILD_TIMESTAMP:-}
     environment:
       PUBLIC_BACKEND_API_URL: ${PUBLIC_BACKEND_API_URL:-http://localhost:5005}
       PUBLIC_FILE_SERVER_URL: ${PUBLIC_FILE_SERVER_URL:-http://localhost:8089}
-      # the version and the date baked into the image stay unless the host sets these (same rule as the `frontend` service above)
-      PUBLIC_DOC_VERSION:
-      PUBLIC_DOC_BUILD_TIMESTAMP:
+      # no PUBLIC_DOC_VERSION / PUBLIC_DOC_BUILD_TIMESTAMP here: the version and date baked into the image are what the footer shows (see the `frontend` service)
     depends_on:
       gateway:
         condition: service_healthy
@@ -277,16 +275,14 @@ services:
       context: .
       dockerfile: frontend-stet/Dockerfile
       # a local `docker compose build` bakes a placeholder so the footer shows something; the publish workflow bakes the short commit and the build date instead, and a
-      # container started from that image shows them (the runtime variable below is not given a default that would replace them)
+      # container started from that image shows them (compose passes no variable of that name at run time)
       args:
         PUBLIC_DOC_VERSION_ARG: ${PUBLIC_DOC_VERSION:-rs-build}
         PUBLIC_DOC_BUILD_TIMESTAMP_ARG: ${PUBLIC_DOC_BUILD_TIMESTAMP:-}
     environment:
       PUBLIC_BACKEND_API_URL: ${PUBLIC_BACKEND_API_URL:-http://localhost:5005}
       PUBLIC_FILE_SERVER_URL: ${PUBLIC_FILE_SERVER_URL:-http://localhost:8089}
-      # the version and the date baked into the image stay unless the host sets these (same rule as the `frontend` service above)
-      PUBLIC_DOC_VERSION:
-      PUBLIC_DOC_BUILD_TIMESTAMP:
+      # no PUBLIC_DOC_VERSION / PUBLIC_DOC_BUILD_TIMESTAMP here: the version and date baked into the image are what the footer shows (see the `frontend` service)
     depends_on:
       gateway:
         condition: service_healthy

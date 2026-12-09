@@ -584,7 +584,8 @@ jobs:
           bash ci/wait-healthy.sh 300 valkey api worker gateway frontend frontend-passages frontend-stet
           echo "up_seconds=$(( $(date +%s) - start ))" | tee -a "$GITHUB_STEP_SUMMARY"
       # The footer reads PUBLIC_DOC_VERSION at run time. The images were built with the build argument rs-build; compose must not replace it (a `${PUBLIC_DOC_VERSION:-...}` default in
-      # a service's environment would). The publish workflow bakes the short commit the same way and checks it on the image before it pushes.
+      # a service's environment would, and a bare `PUBLIC_DOC_VERSION:` would make Docker delete it: the first design of this check failed here for that reason). The publish workflow bakes
+      # the short commit the same way and checks it on the image before it pushes.
       - name: The footer's version is the one baked into each frontend image (compose does not mask it)
         working-directory: platform-rs
         run: |

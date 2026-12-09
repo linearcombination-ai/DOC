@@ -98,7 +98,7 @@ jobs:
 
       # The tags, and for the three frontends the version of the footer: the short commit and today's date in New York (MM-DD-YYYY), exactly as docker-publish.yml's
       # "Set version inside UI" step made them. The Dockerfiles turn the two build args into the runtime variables PUBLIC_DOC_VERSION / PUBLIC_DOC_BUILD_TIMESTAMP that the
-      # footer reads; platform-rs/docker-compose.yml passes them on only when the host sets them, so these values are what a page shows.
+      # footer reads; platform-rs/docker-compose.yml passes no variable of that name to a container (it could only replace or delete the baked value), so these are what a page shows.
       - name: Tags and build arguments
         id: meta
         env:
