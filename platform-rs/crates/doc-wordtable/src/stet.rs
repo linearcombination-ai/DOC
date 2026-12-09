@@ -31,6 +31,9 @@ pub struct RunProps {
     pub size_half_points: Option<u32>,
     /// For the font diagnostic sample only: name this face for the run's script text, marked up in this variant (`diagnostic.rs`). `None` in every real document.
     pub forced_font: Option<ForcedFont>,
+    /// The run is itself right to left (`w:rtl`), as a verse number's run is in a right-to-left column (Word 2013 lays a run out by its own direction): a run of only
+    /// digits, a space and punctuation (the occurrence badge) has no script that would set it.
+    pub rtl: bool,
 }
 
 /// The markup variants the font diagnostic compares: which `w:rFonts` slots and which flag a script run carries.
@@ -222,6 +225,9 @@ fn rpr(p: &RunProps, script: Option<&ScriptInfo>) -> String {
         if complex {
             s += &format!(r#"<w:szCs w:val="{sz}"/>"#);
         }
+    }
+    if p.rtl && !script.is_some_and(script::is_rtl) {
+        s += "<w:rtl/>";
     }
     if let Some(sc) = script {
         s += &match &p.forced_font {

@@ -196,3 +196,14 @@ fn a_note_in_a_right_to_left_part_has_its_callers_and_reference_fenced_and_its_t
     // the italic of the alternate-translation words is upright in a right-to-left document (the look of the notice's rule)
     assert!(rtl_css(&LOOK).contains("div.rtl p.doc-note i { font-style: normal; }"));
 }
+
+#[test]
+fn a_parenthesised_latin_name_in_right_to_left_text_is_fenced_on_both_sides() {
+    use doc_look::html::fence_ltr_parenthesized as f;
+    assert_eq!(f("\u{0627}\u{0631}\u{062f}\u{0648} (Urdu)/English (English)"), "\u{0627}\u{0631}\u{062f}\u{0648} \u{200F}(Urdu)\u{200F}/English \u{200F}(English)\u{200F}");
+    // already fenced, a group with an Arabic letter in it, a group with no letter and a text with no group are left as they are
+    assert_eq!(f("\u{200F}(Urdu)\u{200F}"), "\u{200F}(Urdu)\u{200F}");
+    for same in ["x (\u{0627})", "x (1/3)", "no group", "open (only", "ا (a (b)"] {
+        assert_eq!(f(same), same, "{same}");
+    }
+}

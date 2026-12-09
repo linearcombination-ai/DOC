@@ -197,6 +197,8 @@ def prepare_body(root: El, allow: frozenset[str]) -> El:
         drop_widths(part)
     if pdc.RTL_MARKUP.name in allow:
         pdc.drop_rtl_markup(part)
+    if pdc.RTL_PAREN_FENCE.name in allow:
+        pdc.drop_rtl_paren_fence(part)
     if "no-text-line" in allow:
         drop_no_text_line(part)
     canon_ppr(part)
@@ -225,6 +227,8 @@ def prepare_chrome(root: El, allow: frozenset[str]) -> El:
     drop_script_fonts(part)
     if pdc.RTL_MARKUP.name in allow:
         pdc.drop_rtl_markup(part)
+    if pdc.RTL_PAREN_FENCE.name in allow:
+        pdc.drop_rtl_paren_fence(part)
     canon_ppr(part)
     return part
 
@@ -376,7 +380,7 @@ def main(argv: list[str]) -> int:
     a = ap.parse_args(argv)
     allow = frozenset() if a.strict else ALLOWANCE_NAMES
     if a.rtl_markup:
-        allow = allow | {pdc.RTL_MARKUP.name}
+        allow = allow | {pdc.RTL_MARKUP.name, pdc.RTL_PAREN_FENCE.name}
     if a.text_allowances:
         allow = allow | txt.TEXT_ALLOWANCE_NAMES
     names = sorted(p.stem for p in a.rust.glob("*.docx"))
@@ -424,7 +428,7 @@ def main(argv: list[str]) -> int:
     if allow:
         print(f"look: {len(names) - not_as_allowed} of {len(names)} Rust documents are as the allowances say ({not_as_allowed} are not)")
         print("accepted differences from Python's documents (the allow-list; every other difference is a failure):")
-        for al in (*ALLOWANCES, *((pdc.RTL_MARKUP,) if a.rtl_markup else ())):
+        for al in (*ALLOWANCES, *((pdc.RTL_MARKUP, pdc.RTL_PAREN_FENCE) if a.rtl_markup else ())):
             extra = f" ({white_space_cells} cells in {white_space_docs} documents)" if al.name == "source-white-space" else (f" ({len(names)} of {len(names)} documents)" if al.name != "script-fonts" else "")
             print(f"  - {al.name}{extra}: {al.reason}")
     if a.text_allowances:

@@ -166,3 +166,21 @@ fn right_to_left_sample_documents_are_written_well_formed() {
         std::fs::write(dir.join(format!("{name}.docx")), zip).unwrap();
     }
 }
+
+/// The header names the languages as `اردو (Urdu)/English (English)`: with a right-to-left label language each parenthesised Latin name is fenced (so both parentheses stand
+/// on either side of it) and the Arabic piece does not carry the opening parenthesis; with a left-to-right label language the header is the text as it was.
+#[test]
+fn the_header_fences_the_parenthesised_latin_names_in_a_right_to_left_document_only() {
+    const NAMES: &str = "\u{0627}\u{0631}\u{062f}\u{0648} (Urdu)/English (English)";
+    for (label, set) in [("ur", true), ("ar", true), ("fa", true), ("en", false)] {
+        let j = PassagesDocJob { header_text: NAMES.into(), ..job_with(rtl_layout(label, &[("ur", false), ("en", false)])) };
+        let d = passages_document(&j);
+        let doc_wordtable::Inline::Text(text, _) = &d.header[1].inlines[0] else { panic!("the header text") };
+        assert_eq!(text.contains('\u{200F}'), set, "{label}");
+        if set {
+            assert_eq!(text, "\u{0627}\u{0631}\u{062f}\u{0648} \u{200F}(Urdu)\u{200F}/English \u{200F}(English)\u{200F}");
+        } else {
+            assert_eq!(text, NAMES);
+        }
+    }
+}

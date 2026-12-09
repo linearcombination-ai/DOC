@@ -363,7 +363,13 @@ fn bold_cell(text: &str, width: u32, align: Option<Align>, lay: &Layout) -> w::C
 fn reference_cell(reference: &str, badge: Option<String>, width: u32, lay: &Layout, col: Col) -> w::Cell {
     let mut inlines = vec![run(reference, props(Some(true), false))];
     if let Some(b) = badge {
-        inlines.push(run(&b, props(Some(true), true)));
+        // in a right-to-left cell the badge is fenced like a verse number (a right-to-left mark on each side, the run itself `w:rtl`): its leading space is then a real space
+        // between the reference and the badge on the reading-order side, and `(1/3)` keeps its digits left to right (a bare run is laid out as left-to-right text by Word,
+        // whose space then stands at the far end of the badge, away from the reference: "(1/3)8:15")
+        let mut p = props(Some(true), true);
+        p.rtl = col.rtl;
+        let text = if col.rtl { doc_wordtable::fence_verse_number(&b) } else { b };
+        inlines.push(run(&text, p));
     }
     w::Cell { width, centered: false, paragraphs: vec![lay.content(col, para(inlines))] }
 }
@@ -418,6 +424,8 @@ fn table(job: &StetDocJob, entry: &JobEntry, lay: &Layout) -> w::Table {
 /// right-to-left label language it is upright (Arabic script has no italic: decision of the captain, the plan `doc-rs-rtl-zh-plan`) and right to left.
 fn verse_notice_paragraph(text: &str, lay: &Layout) -> w::Paragraph {
     let italic = !lay.upright(text);
+    let fenced;
+    let text = if !italic { fenced = doc_wordtable::fence_ltr_parenthesized(text); fenced.as_str() } else { text };
     lay.label(para(vec![run(text, w::RunProps { bold: Some(false), italic, color: Some(doc_wordtable::BRIDGE_NOTE_COLOR.to_string()), size_half_points: Some(doc_wordtable::BRIDGE_NOTE_HALF_POINTS), ..w::RunProps::default() })]))
 }
 

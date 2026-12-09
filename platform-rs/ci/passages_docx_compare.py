@@ -37,6 +37,7 @@ import argparse
 import copy
 import gzip
 import json
+import re
 import sys
 import zipfile
 from dataclasses import dataclass, field
@@ -228,6 +229,19 @@ RTL_VERSE_NUMBER = Allowance(
 )
 RLM = "\u200f"
 
+# The names of a language in a right-to-left document's own words (`اردو (Urdu)`) and the occurrence badge of a STET reference cell are written by the Rust side with a right-to-left
+# mark (U+200F) outside each parenthesis of a left-to-right name, so that both parentheses stand on either side of the name and not on one (the header, the no-verse-text notice), and
+# the badge (` (1/3)`) as one run of its own, right to left (`w:rtl`) and fenced by a mark on each side, so that its leading space stands between the reference and the badge in
+# Word 2013. Python writes none of it. Exactly that, in a `w:bidi` paragraph, and only in a run started with `--rtl-markup`: the marks next to a parenthesis (before `(`, after
+# `)`, in a run or across two runs) and the badge run's own marks and `w:rtl` are dropped from the Rust side before comparing; a mark anywhere else stays and is a failure.
+RTL_PAREN_FENCE = Allowance(
+    "rtl-paren-fence",
+    "a right-to-left mark U+200F directly before `(` or after `)` in a `w:bidi` paragraph (the parenthesised Latin name of a language: both parentheses stay on either side of it), and "
+    "the occurrence badge of a reference cell in a right-to-left column as a run with `w:rtl` and a mark on each side of ` (1/3)` (the space then stands between the reference and "
+    "the badge in Word 2013); Python writes neither; only in a run started with `--rtl-markup`, and a mark anywhere else is a failure",
+)
+BADGE_RUN = re.compile("^" + RLM + r"( \(\d+/\d+\))" + RLM + "$")
+
 
 @dataclass
 class Look:
@@ -410,6 +424,36 @@ def drop_rtl_verse_number(part: El) -> None:
             rpr.kids = [k for k in rpr.kids if k.tag != "rtl"]
 
 
+def drop_rtl_paren_fence(part: El) -> None:
+    """The marks next to a parenthesis, and a badge run's marks and `w:rtl`, in a `w:bidi` paragraph (`RTL_PAREN_FENCE`); any other mark stays."""
+    for p in (e for e in walk(part) if e.tag == "p" and is_bidi(e)):
+        runs = [k for k in p.kids if k.tag == "r"]
+        texts = [[k for k in r.kids if k.tag == "t"] for r in runs]
+        for r, ts in zip(runs, texts):
+            if len(ts) == 1 and (m := BADGE_RUN.match(ts[0].text)):
+                rpr = r.find("rPr")
+                if rpr is not None and any(k.tag == "rtl" for k in rpr.kids):
+                    ts[0].text = m.group(1)
+                    rpr.kids = [k for k in rpr.kids if k.tag != "rtl"]
+                continue
+            for t in ts:
+                t.text = re.sub(RLM + r"(?=\()", "", t.text)
+                t.text = re.sub(r"(?<=\))" + RLM, "", t.text)
+        for i in range(len(runs) - 1):
+            if texts[i] and texts[i + 1] and texts[i][-1].text.endswith(RLM) and texts[i + 1][0].text.startswith("("):
+                texts[i][-1].text = texts[i][-1].text.removesuffix(RLM)
+            if texts[i] and texts[i + 1] and texts[i][-1].text.endswith(")") and texts[i + 1][0].text.startswith(RLM):
+                texts[i + 1][0].text = texts[i + 1][0].text.removeprefix(RLM)
+
+
+def unfenced(part: El, allow: frozenset[str]) -> El:
+    """A copy of the part with the `rtl-paren-fence` allowance applied when the run has it (so the verse-number check sees only the marks that are not covered by it)."""
+    out = copy.deepcopy(part)
+    if RTL_PAREN_FENCE.name in allow:
+        drop_rtl_paren_fence(out)
+    return out
+
+
 def rtl_verse_number_problems(part: El) -> list[str]:
     """What the `rtl-verse-number` allowance does not cover: a verse-number run of a `w:bidi` paragraph without `w:rtl` or without its two marks, a verse-number run of any other
     paragraph with the marks (or with `w:rtl` and no script of its own), and a mark in any other run or inside the text of a number run."""
@@ -521,6 +565,9 @@ def prepare(doc: Doc, allow: frozenset[str], rust_side: bool) -> Prepared:
     if RTL_VERSE_NUMBER.name in allow and rust_side:
         for part in (body, header, footer):
             drop_rtl_verse_number(part)
+    if RTL_PAREN_FENCE.name in allow and rust_side:
+        for part in (body, header, footer):
+            drop_rtl_paren_fence(part)
     if "verse-number-style" in allow and rust_side:
         for part in (body, header, footer):
             verse_style_to_superscript(part)
@@ -711,13 +758,13 @@ def main(argv: list[str]) -> int:
         if a.rtl_markup:
             doc_allow = doc_allow | {RTL_MARKUP.name}
         if a.rtl_markup:
-            doc_allow = doc_allow | {RTL_VERSE_NUMBER.name}
+            doc_allow = doc_allow | {RTL_VERSE_NUMBER.name, RTL_PAREN_FENCE.name}
         if a.text_allowances:
             # Passages: no `text-more-verses` (that is STET's: an extra verse here is a middle chapter or a bridge, or it is not allowed)
             doc_allow = doc_allow | (ta.TEXT_ALLOWANCE_NAMES - {ta.MORE_VERSES.name})
         diffs = compare(rust_doc, py_doc, doc_allow)
         if allow:
-            diffs += [f"{part}: {m}" for part, el in (("body", rust_doc.body), ("header", rust_doc.header), ("footer", rust_doc.footer)) for m in rtl_verse_number_problems(el)]
+            diffs += [f"{part}: {m}" for part, el in (("body", rust_doc.body), ("header", rust_doc.header), ("footer", rust_doc.footer)) for m in rtl_verse_number_problems(unfenced(el, doc_allow))]
         if a.rtl_markup and not has_rtl_markup(rust_doc):
             diffs.append("no right-to-left markup (`w:bidiVisual` and `w:bidi`) in a document of an `--rtl-markup` run: it is a left-to-right document")
         problems = rust_look_problems(rust_doc, look) if allow else []
@@ -751,7 +798,7 @@ def main(argv: list[str]) -> int:
     if allow:
         print(f"look: {len(names) - look_failed} of {len(names)} Rust documents have DOC's look and the footer on its two stops ({look_failed} do not)")
         print("expected look differences from Python's documents (the allow-list; every other difference is a failure):")
-        for al in (*ALLOWANCES, KEEP_TOGETHER_PAGE, *((RTL_MARKUP, RTL_VERSE_NUMBER) if a.rtl_markup else ())):
+        for al in (*ALLOWANCES, KEEP_TOGETHER_PAGE, *((RTL_MARKUP, RTL_VERSE_NUMBER, RTL_PAREN_FENCE) if a.rtl_markup else ())):
             print(f"  - {al.name} ({used.get(al.name, 0)} of {len(names)} documents differ here): {al.reason}")
         if a.text_allowances:
             for line in ta.report(cells_total, text_total):

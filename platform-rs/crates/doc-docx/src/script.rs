@@ -184,8 +184,19 @@ pub fn segments(text: &str) -> Vec<Segment<'_>> {
             (None, None) => false,
         };
         if breaks && i > start {
-            out.push(Segment { text: &text[start..i], script: cur });
-            start = i;
+            // an opening bracket right before a Latin letter after right-to-left text opens the Latin word's group (`اردو (Urdu)`): it is the Latin run's, so that both brackets
+            // are laid out in one run (Word lays a run out by its own direction: the bracket in the right-to-left run and the closing one in the Latin run stood on one side)
+            let mut cut = i;
+            if cur.is_some_and(is_rtl) && sc.is_none() {
+                if let Some(b) = text[start..i].chars().next_back().filter(|b| matches!(b, '(' | '[')) {
+                    cut = i - b.len_utf8();
+                }
+                if cut <= start {
+                    cut = i;
+                }
+            }
+            out.push(Segment { text: &text[start..cut], script: cur });
+            start = cut;
             cur = None;
         }
         if sc.is_some() && (cur.is_none() || breaks) {
@@ -305,6 +316,14 @@ mod tests {
         assert_eq!(scripts("ગુજરાતી text (G25)"), vec![("ગુજરાતી ", Some("Gujarati")), ("text (G25)", None)]);
         assert_eq!(scripts("x ગુ"), vec![("x ", None), ("ગુ", Some("Gujarati"))]);
         assert_eq!(scripts("ગુ (1)"), vec![("ગુ (1)", Some("Gujarati"))], "digits and punctuation follow the piece they come after");
+    }
+
+    #[test]
+    fn an_opening_bracket_before_latin_after_arabic_script_goes_with_the_latin_word() {
+        assert_eq!(scripts("اردو (Urdu)"), vec![("اردو ", Some("Arabic")), ("(Urdu)", None)]);
+        assert_eq!(scripts("اردو \u{200F}[x]"), vec![("اردو \u{200F}", Some("Arabic")), ("[x]", None)]);
+        // only after right-to-left script: a complex script of a left-to-right language keeps the bracket where it was
+        assert_eq!(scripts("ગુ (x)"), vec![("ગુ (", Some("Gujarati")), ("x)", None)]);
     }
 
     #[test]

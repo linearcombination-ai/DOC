@@ -205,3 +205,42 @@ fn a_verse_cell_with_no_text_holds_the_line_and_a_job_without_it_is_unchanged() 
     assert_ne!(body_xml(&j), before);
     assert!(!body_xml(&j).contains(LINE));
 }
+
+const UR_REF: &str = "\u{06cc}\u{0648}\u{062d}\u{0646}\u{0627} 8:15";
+
+/// The occurrence badge in a right-to-left reference cell is fenced like a verse number and its run is itself right to left, so Word puts its leading space between the reference
+/// and the badge (a bare run is laid out left to right and its space stands at the far end: "(1/3)8:15"); in a left-to-right cell nothing changes.
+#[test]
+fn the_occurrence_badge_of_a_right_to_left_reference_cell_is_fenced_and_right_to_left_and_a_left_to_right_one_is_unchanged() {
+    for (l0, l1) in [("tpi", "ur"), ("ur", "tpi"), ("ur", "ur"), ("tpi", "tpi")] {
+        let mut j = job(l0, l1, rtl_layout("en", &[(l0, false), (l1, false)]), Vec::new());
+        let p = &mut j.entries[0].entry.passage_entries[0];
+        (p.occurrence_total, p.occurrence_index) = (3, 1);
+        if l0 == "ur" {
+            p.source_reference = UR_REF.into();
+        }
+        if l1 == "ur" {
+            p.target_reference = UR_REF.into();
+        }
+        let doc = stet_document(&j);
+        let row = &table(&doc).rows[1];
+        for (cell, rtl) in [(&row.cells[0], l0 == "ur"), (&row.cells[1], l1 == "ur")] {
+            let w::Inline::Text(text, props) = &cell.paragraphs[0].inlines[1] else { panic!("the badge run") };
+            assert_eq!(props.rtl, rtl, "{l0}/{l1}");
+            assert_eq!(text, if rtl { "\u{200F} (1/3)\u{200F}" } else { " (1/3)" }, "{l0}/{l1}");
+        }
+        let xml = body_xml(&j);
+        assert_eq!(xml.matches(r#"<w:rPr><w:b/><w:i/><w:rtl/></w:rPr><w:t xml:space="preserve">"#).count(), usize::from(l0 == "ur") + usize::from(l1 == "ur"), "{l0}/{l1}");
+        assert_eq!(xml.matches(r#"<w:rPr><w:b/><w:i/></w:rPr><w:t xml:space="preserve"> (1/3)</w:t>"#).count(), usize::from(l0 != "ur") + usize::from(l1 != "ur"), "{l0}/{l1}");
+    }
+}
+
+/// The notice for a language with no verse text names it as `اردو (Urdu)`: in a right-to-left notice the parenthesised Latin name is fenced, in a left-to-right one it is not.
+#[test]
+fn a_right_to_left_notice_fences_the_parenthesised_latin_name() {
+    let rtl = job("ur", "en", rtl_layout("ur", &[("ur", false), ("en", false)]), vec![format!("{NOTICE} {WORD} (Urdu)")]);
+    let xml = body_xml(&rtl);
+    assert!(xml.contains("(Urdu)\u{200F}") && xml.contains("\u{200F}(Urdu)"), "{xml}");
+    let ltr = job("en", "en", RtlLayout::default(), vec!["No text for Urdu (ur)".into()]);
+    assert!(!body_xml(&ltr).contains('\u{200F}'));
+}

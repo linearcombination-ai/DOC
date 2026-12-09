@@ -121,6 +121,41 @@ pub fn fence_verse_number(number: &str) -> String {
     format!("{VERSE_NUMBER_MARK}{number}{VERSE_NUMBER_MARK}")
 }
 
+/// Whether `c` is a letter of a right-to-left script (the blocks of Hebrew, Arabic, Syriac, Thaana, N'Ko and the Arabic presentation forms).
+fn is_rtl_letter(c: char) -> bool {
+    c.is_alphabetic() && matches!(c as u32, 0x0590..=0x08FF | 0xFB1D..=0xFDFF | 0xFE70..=0xFEFF | 0x10800..=0x10FFF | 0x1E800..=0x1EFFF)
+}
+
+/// `text` (the words of a right-to-left paragraph) with each parenthesised group of left-to-right letters, as in a language's own name followed by its English name
+/// (`اردو (Urdu)`), fenced with [`VERSE_NUMBER_MARK`] on each side of the group: `RLM(Urdu)RLM`.
+///
+/// Why: the two parentheses are neutral, and in a right-to-left paragraph the closing one sits between the Latin word and whatever follows. When that is the end of the
+/// paragraph it takes the paragraph's direction but the opening one (between the Arabic word and the Latin one) can end up left to right, or the other way round when more
+/// Latin text follows (`(Urdu)/English`): the pair then stands on one side of the word. A right-to-left mark outside each parenthesis makes both of them take the paragraph's
+/// direction (the same mark the verse numbers use, which Word 2013 and the PDF engines read), so they enclose the word and are mirrored as in Arabic text. A group with a
+/// right-to-left letter in it, or with no letter, and a text with no group are returned as they are, so a left-to-right document (which never calls this) has no marks.
+pub fn fence_ltr_parenthesized(text: &str) -> String {
+    let mut out = String::with_capacity(text.len() + 8);
+    let mut rest = text;
+    while let Some(open) = rest.find('(') {
+        let Some(len) = rest[open..].find(')') else { break };
+        let inner = &rest[open + 1..open + len];
+        let ltr = inner.chars().any(char::is_alphabetic) && !inner.chars().any(|c| is_rtl_letter(c) || c == '(');
+        out.push_str(&rest[..open]);
+        let group = &rest[open..=open + len];
+        if ltr && !out.ends_with(VERSE_NUMBER_MARK) {
+            out.push(VERSE_NUMBER_MARK);
+            out.push_str(group);
+            out.push(VERSE_NUMBER_MARK);
+        } else {
+            out.push_str(group);
+        }
+        rest = &rest[open + len + 1..];
+    }
+    out.push_str(rest);
+    out
+}
+
 /// The class of the caller of a footnote or cross reference (`<sup class="doc-note-caller">`, in the text and at the head of its note) and of the reference at the head of a
 /// note (`<b class="doc-note-ref">1:2</b>`). Both are digits and punctuation, so in a right-to-left part they are fenced like a verse number ([`fence_verse_number`]).
 pub const NOTE_CALLER_CLASS: &str = "doc-note-caller";

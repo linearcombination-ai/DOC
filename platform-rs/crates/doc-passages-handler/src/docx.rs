@@ -201,7 +201,7 @@ fn notice_paragraph(text: &str, code: &str) -> Paragraph {
     Paragraph {
         bidi: rtl,
         lang,
-        inlines: vec![Inline::Text(text.to_string(), run_props(|p| {
+        inlines: vec![Inline::Text(if rtl { doc_wordtable::fence_ltr_parenthesized(text) } else { text.to_string() }, run_props(|p| {
             p.italic = !rtl;
             p.color = Some(doc_wordtable::BRIDGE_NOTE_COLOR.to_string());
             p.size_half_points = Some(doc_wordtable::BRIDGE_NOTE_HALF_POINTS);
@@ -217,7 +217,7 @@ pub fn passages_document(job: &PassagesDocJob) -> Document {
     let widths = column_widths(&job.column_widths, look.usable_width());
     let header = vec![
         lay.running(Paragraph { style: Some("Header".into()), ..Paragraph::default() }),
-        lay.running(Paragraph { style: Some("Header".into()), inlines: vec![Inline::Text(job.header_text.clone(), RunProps::default())], ..Paragraph::default() }),
+        lay.running(Paragraph { style: Some("Header".into()), inlines: vec![Inline::Text(if lay.label.is_some() { doc_wordtable::fence_ltr_parenthesized(&job.header_text) } else { job.header_text.clone() }, RunProps::default())], ..Paragraph::default() }),
     ];
     // the Footer style's centre and right tab stops are half and all of the usable width (`doc-look`); the paragraph adds none, so the page number lands on the
     // centre stop and the time on the right one (stage 3 added a second pair at python-docx's positions, and the time landed on a centre stop next to the number)
