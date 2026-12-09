@@ -95,6 +95,13 @@ const BODY: [&str; 3] = [
     r#"<h4 class="tn-note">Note</h4><p class="indented">Indented</p><ul><li class="bullet-3">b</li></ul>"#,
 ];
 
+/// The body of the run goldens (`ci/look_golden.py` `RUN_BODY`): a book name, then the resource title, at the start.
+const RUN_BODY: [&str; 3] = [
+    r#"<h1 class="resource-title">Lucas</h1><p class="line-space"></p><h1 class="resource-title">Unlocked Literal Bible &amp; more</h1>"#,
+    r#"<p class="ulb-chapter-num">1</p><p class="ulb-text"><sup class="vn">1</sup>In the beginning</p>"#,
+    r#"<p class="line-space"></p><h1 class="resource-title">Translation Notes</h1>"#,
+];
+
 /// The footer's "Generated on ..." line as printed (`ci/look_golden.py` is given the same text: it holds a quote, which the CSS string escapes).
 const GENERATED: &str = "Generated on 2026-12-08 09:05:07 \"x\"";
 
@@ -103,6 +110,7 @@ fn documents_match() {
     let body = BODY.concat();
     same("html-pdf-1c.html", &pdf_document(&body, "luk", "Cebuano: ULB <1>", r#"Lucas & "Juan""#, 2026));
     same("html-pdf-1c-notitle.html", &pdf_document(&body, "", "", "", 2026));
+    same("html-pdf-run.html", &pdf_document(&RUN_BODY.concat(), "luk", "Cebuano: ULB <1>", r#"Lucas & "Juan""#, 2026));
     same("html-pdf-1c-generated.html", &doc_look::html::pdf_document_full(&body, "luk", "Cebuano: ULB <1>", r#"Lucas & "Juan""#, 2026, None, Some(GENERATED), None, false));
 }
 

@@ -1,5 +1,7 @@
 body { string-set: book "luk"; }
 h1.resource-title { string-set: resource content(); }
+h1.title-lead { string-set: booktitle content(); }
+span.resource-preset { display: block; height: 0; overflow: hidden; visibility: hidden; string-set: resource content(); }
 p.ulb-chapter-num { string-set: chapter content(); }
 @page {
   @top-left { content: string(book); vertical-align: top; padding-top: 0.5in; font-family: 'Noto Sans'; font-size: 12pt; color: #000; }

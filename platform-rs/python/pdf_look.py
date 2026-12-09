@@ -13,6 +13,7 @@ from __future__ import annotations
 
 import base64
 import html
+import re
 import sys
 from pathlib import Path
 
@@ -36,7 +37,9 @@ GENERATED_PT = 10  # its size, as in the STET and Passages footers
 def page_css(book: str, generated_on: str | None = None) -> str:
     """The margin boxes of the docx's header and footer. Header (`Header` style: Normal text, 12 pt): book, resource, chapter at the left, centre and right
     of the line 0.5 in from the page edge (`w:header`). The resource is the one in force where the page *starts* (`string(resource, start)`, the same rule
-    as the docx's per-resource header parts), the chapter is the first chapter number on the page, else the last before it (Word's STYLEREF).
+    as the docx's per-resource header parts), the chapter is the first chapter number on the page, else the last before it (Word's STYLEREF). The first body page has no earlier page
+    to take the resource from, so the headings that open the body set nothing (`h1.title-lead`) and an empty span at the end of the front matter sets it (`span.resource-preset`,
+    `lead_titles`): the last title of the run, as the docx's `plan_sections` labels it.
     Footer: the logo at the left and "Page n of N" centred, 0.5 in from the bottom edge (`w:footer`). With `generated_on` (the line as printed) the right box carries it, 10 pt,
     aligned to the right edge: the Word footer's right tab stop; the two side boxes are then both 2.45 in wide so the page number stays on the centre line."""
     pg = LOOK.page
@@ -58,6 +61,9 @@ def page_css(book: str, generated_on: str | None = None) -> str:
         [
             f"body {{ string-set: book {css_string(book)}; }}",
             "h1.resource-title { string-set: resource content(); }",
+            # the headings that open the body set nothing; the first page's resource is set on the last front page by the preset (`lead_titles`)
+            "h1.title-lead { string-set: booktitle content(); }",
+            "span.resource-preset { display: block; height: 0; overflow: hidden; visibility: hidden; string-set: resource content(); }",
             "p.ulb-chapter-num { string-set: chapter content(); }",
             "@page {",
             f"  @top-left {{ content: string(book); {head} }}",
@@ -105,8 +111,47 @@ def look_css() -> str:
     )
 
 
-def front_matter(title1: str, title2: str, year: int) -> str:
-    """The cover and license pages as the docx has them: the two language strings as `Title` paragraphs, the license block in `License Text` (10 pt)."""
+TITLE_OPEN = '<h1 class="resource-title">'
+TITLE_CLOSE = "</h1>"
+
+
+def _gap_has_text(gap: str) -> bool:
+    """True when the HTML between two headings holds text: anything but tags, white space and `&nbsp;` (an empty `p.line-space`, the wrappers of a part)."""
+    return bool(re.sub(r"<[^>]*>", "", gap).replace("&nbsp;", "").strip())
+
+
+def lead_titles(body: str) -> tuple[str, str] | None:
+    """The headings that open the body, as the docx's `plan_sections` takes them: titles that follow each other with nothing but empty paragraphs between (a book
+    name, then the resource title) are one run, and the page's running header names the *last* of them. Returns the body with the class `title-lead` added to each
+    heading of the run (they set no resource themselves) and the last heading's inner HTML (the front matter's preset of the resource); `None` when the body does
+    not start with a heading.
+
+    Why: a string set by a heading on the page is not the page's `string(resource, start)` for Prince (the value the page was entered with; nothing had set it before
+    page 3, so the header's centre was empty on the first body page) and is the *first* heading's for WeasyPrint (the book name was shown twice). The preset is set
+    on the last front page, where both engines carry it over, and the headings of the run no longer replace it."""
+    out: list[str] = []
+    pos = 0
+    last: str | None = None
+    while (start := body.find(TITLE_OPEN, pos)) != -1:
+        if _gap_has_text(body[pos:start]):
+            break
+        inner_at = start + len(TITLE_OPEN)
+        close = body.find(TITLE_CLOSE, inner_at)
+        if close == -1:
+            break
+        out.append(body[pos:start])
+        last = body[inner_at:close]
+        out.append(f'<h1 class="resource-title title-lead">{last}{TITLE_CLOSE}')
+        pos = close + len(TITLE_CLOSE)
+    if last is None:
+        return None
+    out.append(body[pos:])
+    return "".join(out), last
+
+
+def front_matter(title1: str, title2: str, year: int, preset: str | None = None) -> str:
+    """The cover and license pages as the docx has them: the two language strings as `Title` paragraphs, the license block in `License Text` (10 pt). With `preset`
+    (the inner HTML of a heading) an empty, hidden span at the end of the last front page sets the resource the first body page's running header names."""
     out = ['<div class="front">']
     for text in (title1, title2):
         if text:
@@ -121,6 +166,8 @@ def front_matter(title1: str, title2: str, year: int) -> str:
             out.append(f'<p class="license"><b>{html.escape(lead)}</b>{html.escape(rest)}</p>')
         else:
             out.append(f'<p class="license">{html.escape(text)}</p>')
+    if preset is not None:
+        out.append(f'<span class="resource-preset">{preset}</span>')
     out.append("</div>")
     return "\n".join(out)
 
@@ -133,4 +180,7 @@ def pdf_document(body: str, book: str, title1: str, title2: str, year: int, gene
         # the notice for a language with no verse text: the bridge note's quiet look in italic (a document without it has no such rule)
         sheets.append("p.verse-notice { font-style: italic; font-size: 9pt; color: #767676; }")
     style = "\n".join(sheets)
-    return f'<!doctype html>\n<html><head><meta charset="utf-8"><meta name="author" content="DOC"><title>{title}</title><style>{style}</style></head><body>{front_matter(title1, title2, year)}{body}</body></html>\n'
+    lead = lead_titles(body)
+    if lead is not None:
+        body = lead[0]
+    return f'<!doctype html>\n<html><head><meta charset="utf-8"><meta name="author" content="DOC"><title>{title}</title><style>{style}</style></head><body>{front_matter(title1, title2, year, lead[1] if lead is not None else None)}{body}</body></html>\n'

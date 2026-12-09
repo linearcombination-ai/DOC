@@ -1,6 +1,7 @@
 """PDF look proof against a running stack: ceb and en Luke with every resource type either language offers (so the notes and the Bible commentary are in
 it), once as a docx, once as a PDF through WeasyPrint and once through Prince; then `python/pdfcheck.py` compares each PDF with the docx (indents, sizes,
-bold, font read from the glyph positions), and page images of the first pages and of the first translation notes and Bible commentary pages are written
+bold, font read from the glyph positions), `python/pdf_header.py` reads the running header of pages 1 to 8 of each PDF and checks that the first page that has a
+header names the book at the left and the resource (the docx's, Word being the reference) in the middle, in both engines, and page images of the first pages and of the first translation notes and Bible commentary pages are written
 for looking at.
 
     API=http://localhost:5005 FILES=http://localhost:8089 OUT=ci-out/pdf-look python3 ci/pdf_look_check.py
@@ -20,6 +21,7 @@ import urllib.request
 from pathlib import Path
 
 sys.path.insert(0, str(Path(__file__).resolve().parent.parent / "python"))
+import pdf_header  # noqa: E402
 import pdf_look  # noqa: E402
 import pdfcheck  # noqa: E402
 
@@ -28,6 +30,7 @@ FILES = os.environ.get("FILES", "http://localhost:8089")
 OUT = Path(os.environ.get("OUT", "ci-out/pdf-look"))
 BOOK = os.environ.get("PDF_LOOK_BOOK", "luk")
 LANGS = os.environ.get("PDF_LOOK_LANGS", "ceb,en").split(",")
+HEADER_PAGES = 8  # the running header is read from pages 1 to 8 (title page, license, then the first pages of the body)
 TIMEOUT_S = int(os.environ.get("PDF_LOOK_TIMEOUT_S", "1500"))
 
 
@@ -154,6 +157,31 @@ def main() -> int:
     look_lines, look_differs = look_html_lines(keys["prince"])
     summary += look_lines
     failed = failed or look_differs
+    want_header = pdf_header.docx_first_body_header(docx)
+    header_rows: list[str] = []
+    header_problems: list[str] = []
+    if want_header is None:
+        header_problems.append("the docx has no running header with a resource name (nothing to compare the PDFs' headers with)")
+    for engine in ("weasyprint", "prince"):
+        pages = pdf_header.headers(OUT / f"luke-{engine}.pdf", 1, HEADER_PAGES)
+        header_rows += pdf_header.table(engine, pages)
+        if want_header is not None:
+            header_problems += [f"{engine}: {p}" for p in pdf_header.check_first_header_page(pages, *want_header)]
+    summary += [
+        "## the running header of the first pages (book | resource | chapter), read from the PDFs' glyph positions",
+        "",
+        f"The docx's header on its first page that has one: {want_header[0]!r} | {want_header[1]!r} | chapter." if want_header else "The docx has no such header.",
+        "",
+        "| engine | page | left (book) | middle (resource) | right (chapter) |",
+        "|---|---:|---|---|---|",
+        *header_rows,
+        "",
+        *(f"* PROBLEM: {p}" for p in header_problems),
+        "",
+        "result: " + ("the first page with a header names the resource, in both engines, as the docx does" if not header_problems else "DIFFERS from the docx"),
+        "",
+    ]
+    failed = failed or bool(header_problems)
     for engine in ("weasyprint", "prince"):
         report = pdfcheck.check(docx, OUT / f"luke-{engine}.pdf")
         summary += [f"## {engine}", "", "| docx style | expected x (pt from margin) | observed x | size pt | bold | sampled | found |", "|---|---:|---|---:|---|---:|---:|"]

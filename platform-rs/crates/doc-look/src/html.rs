@@ -7,6 +7,67 @@ use crate::{html_escape, py_strip};
 
 /// The cover and license pages as the docx has them: the two language strings as `Title` paragraphs, the license block in `License Text` (10 pt).
 pub fn front_matter(title1: &str, title2: &str, year: i32) -> String {
+    front_matter_preset(title1, title2, year, None)
+}
+
+/// The class of the heading that opens the body when it is followed, with nothing but empty paragraphs between, by another heading (the book name, then the resource title): it
+/// does not set the running header's resource, the last of the run does ([`lead_titles`]).
+pub const LEAD_TITLE_CLASS: &str = "title-lead";
+/// The class of the empty span at the end of the front matter that sets the running header's resource before the first body page ([`lead_titles`]).
+pub const RESOURCE_PRESET_CLASS: &str = "resource-preset";
+
+const TITLE_OPEN: &str = "<h1 class=\"resource-title\">";
+const TITLE_CLOSE: &str = "</h1>";
+
+/// True when `gap` (the HTML between two headings) holds text: anything but tags, white space and `&nbsp;` (an empty `p.line-space`, the wrappers of a part).
+fn gap_has_text(gap: &str) -> bool {
+    let mut in_tag = false;
+    let mut text = String::new();
+    for c in gap.chars() {
+        match c {
+            '<' => in_tag = true,
+            '>' if in_tag => in_tag = false,
+            _ if !in_tag => text.push(c),
+            _ => {}
+        }
+    }
+    !py_strip(&text.replace("&nbsp;", "")).is_empty()
+}
+
+/// The headings that open the body, as the docx's `plan_sections` takes them: titles that follow each other with nothing but empty paragraphs between (a book name, then the
+/// resource title) are one run, and the page's running header names the **last** of them. Returns the body with the title class of each of the run's headings extended by
+/// [`LEAD_TITLE_CLASS`] (they set no resource themselves) and the last heading's inner HTML (the front matter's preset of the resource, [`RESOURCE_PRESET_CLASS`]); `None` when the
+/// body does not start with a heading.
+///
+/// Why: a string set by a heading on the page is not the page's `string(resource, start)` for Prince (it is the value the page was entered with, and nothing has set it before page 3,
+/// so the header's centre was empty on the first body page) and is the *first* heading's for WeasyPrint (the book name was shown twice). The preset is set on the last front page,
+/// where both engines carry it over, and the headings of the run no longer replace it.
+pub fn lead_titles(body: &str) -> Option<(String, &str)> {
+    let mut out = String::new();
+    let mut pos = 0;
+    let mut last: Option<&str> = None;
+    while let Some(rel) = body[pos..].find(TITLE_OPEN) {
+        let start = pos + rel;
+        if gap_has_text(&body[pos..start]) {
+            break;
+        }
+        let inner_at = start + TITLE_OPEN.len();
+        let Some(close_rel) = body[inner_at..].find(TITLE_CLOSE) else { break };
+        out.push_str(&body[pos..start]);
+        out.push_str(&format!("<h1 class=\"resource-title {LEAD_TITLE_CLASS}\">"));
+        let inner = &body[inner_at..inner_at + close_rel];
+        out.push_str(inner);
+        out.push_str(TITLE_CLOSE);
+        last = Some(inner);
+        pos = inner_at + close_rel + TITLE_CLOSE.len();
+    }
+    let last = last?;
+    out.push_str(&body[pos..]);
+    Some((out, last))
+}
+
+/// [`front_matter`] with the resource the first body page's running header names (`preset`, the inner HTML of a heading): an empty, hidden span at the end of the last front page.
+pub fn front_matter_preset(title1: &str, title2: &str, year: i32, preset: Option<&str>) -> String {
     let mut out: Vec<String> = vec!["<div class=\"front\">".to_string()];
     for text in [title1, title2] {
         if !text.is_empty() {
@@ -23,6 +84,9 @@ pub fn front_matter(title1: &str, title2: &str, year: i32) -> String {
             Some((lead, rest)) if !rest.is_empty() => out.push(format!("<p class=\"license\"><b>{}</b>{}</p>", html_escape(lead), html_escape(rest))),
             _ => out.push(format!("<p class=\"license\">{}</p>", html_escape(text))),
         }
+    }
+    if let Some(title) = preset {
+        out.push(format!("<span class=\"{RESOURCE_PRESET_CLASS}\">{title}</span>"));
     }
     out.push("</div>".to_string());
     out.join("\n")
@@ -259,5 +323,9 @@ pub fn pdf_document_full(body: &str, book: &str, title1: &str, title2: &str, yea
         }
     }
     let style = sheets.join("\n");
-    format!("<!doctype html>\n{html_open}<head><meta charset=\"utf-8\"><meta name=\"author\" content=\"DOC\"><title>{title}</title><style>{style}</style></head><body>{}{body}</body></html>\n", front_matter(title1, title2, year))
+    let (body, preset) = match lead_titles(body) {
+        Some((marked, last)) => (std::borrow::Cow::Owned(marked), Some(last.to_string())),
+        None => (std::borrow::Cow::Borrowed(body), None),
+    };
+    format!("<!doctype html>\n{html_open}<head><meta charset=\"utf-8\"><meta name=\"author\" content=\"DOC\"><title>{title}</title><style>{style}</style></head><body>{}{body}</body></html>\n", front_matter_preset(title1, title2, year, preset.as_deref()))
 }

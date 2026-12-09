@@ -219,7 +219,9 @@ pub fn base64(data: &[u8]) -> String {
 
 /// The margin boxes of the docx's header and footer. Header (`Header` style: Normal text, 12 pt): book, resource, chapter at the left, centre and right of
 /// the line 0.5 in from the page edge (`w:header`). The resource is the one in force where the page *starts* (`string(resource, start)`, the same rule as
-/// the docx's per-resource header parts), the chapter is the first chapter number on the page, else the last before it (Word's STYLEREF). Footer: the logo
+/// the docx's per-resource header parts), the chapter is the first chapter number on the page, else the last before it (Word's STYLEREF). The first body page has no earlier page to take the
+/// resource from (Prince: the value the page was entered with; WeasyPrint: the first heading of the page, the book name), so the headings that open the body set nothing (`h1.title-lead`) and an empty
+/// span at the end of the front matter sets it (`span.resource-preset`, `html::lead_titles`): the last title of the run, as the docx's `plan_sections` labels it. Footer: the logo
 /// at the left and "Page n of N" centred, 0.5 in from the bottom edge (`w:footer`).
 pub fn page_css(book: &str) -> String {
     page_css_with(book, &english_footer())
@@ -267,6 +269,9 @@ pub fn page_css_full(book: &str, footer: &str, generated: Option<&str>, rtl: boo
     [
         format!("body {{ string-set: book {}; }}", css_string(book)),
         "h1.resource-title { string-set: resource content(); }".to_string(),
+        // the headings that open the body set nothing; the first page's resource is set on the last front page by the preset (html.rs `lead_titles`)
+        "h1.title-lead { string-set: booktitle content(); }".to_string(),
+        "span.resource-preset { display: block; height: 0; overflow: hidden; visibility: hidden; string-set: resource content(); }".to_string(),
         "p.ulb-chapter-num { string-set: chapter content(); }".to_string(),
         "@page {".to_string(),
         format!("  @top-{} {{ content: string(book); {head} }}", if rtl { "right" } else { "left" }),

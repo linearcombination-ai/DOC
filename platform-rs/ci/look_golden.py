@@ -34,6 +34,13 @@ BODY: list[str] = [
 ]
 
 
+# a body that opens with a book name and then the resource title (the real documents' start): the headings of the run set no resource, the front matter presets the last one
+RUN_BODY: list[str] = [
+    '<h1 class="resource-title">Lucas</h1><p class="line-space"></p><h1 class="resource-title">Unlocked Literal Bible &amp; more</h1>',
+    '<p class="ulb-chapter-num">1</p><p class="ulb-text"><sup class="vn">1</sup>In the beginning</p>',
+    '<p class="line-space"></p><h1 class="resource-title">Translation Notes</h1>',
+]
+
 # the footer's "Generated on ..." line as printed (the Rust side is given the same text)
 GENERATED = 'Generated on 2026-12-08 09:05:07 "x"'
 
@@ -59,6 +66,7 @@ def files() -> dict[str, str]:
         "front-matter-one.html": pdf_look.front_matter("", "Only second", 2026),
         "html-pdf-1c.html": pdf_look.pdf_document(body, "luk", "Cebuano: ULB <1>", 'Lucas & "Juan"', 2026),
         "html-pdf-1c-notitle.html": pdf_look.pdf_document(body, "", "", "", 2026),
+        "html-pdf-run.html": pdf_look.pdf_document("".join(RUN_BODY), "luk", "Cebuano: ULB <1>", 'Lucas & "Juan"', 2026),
         "html-pdf-1c-generated.html": pdf_look.pdf_document(body, "luk", "Cebuano: ULB <1>", 'Lucas & "Juan"', 2026, GENERATED),
     }
 

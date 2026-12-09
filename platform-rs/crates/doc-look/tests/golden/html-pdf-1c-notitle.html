@@ -37,6 +37,8 @@ p.license { font-size: 10pt; margin: 0; padding: 0; }
 p.license-pad { margin: 0; height: 12pt; }
 body { string-set: book ""; }
 h1.resource-title { string-set: resource content(); }
+h1.title-lead { string-set: booktitle content(); }
+span.resource-preset { display: block; height: 0; overflow: hidden; visibility: hidden; string-set: resource content(); }
 p.ulb-chapter-num { string-set: chapter content(); }
 @page {
   @top-left { content: string(book); vertical-align: top; padding-top: 0.5in; font-family: 'Noto Sans'; font-size: 12pt; color: #000; }
@@ -67,4 +69,5 @@ div.front { page: front; }</style></head><body><div class="front">
 <p class="license-pad"></p>
 <p class="license">No warranties are given. The license may not give you all of the permissions necessary for your intended use. For example, other rights such as publicity, privacy, or moral rights may limit how you use the material.</p>
 <p class="license-pad"></p>
-</div><h1 class="resource-title">Unlocked Literal Bible</h1><p class="line-space"></p><p class="ulb-chapter-num">1</p><p class="ulb-text"><sup class="vn">1</sup>In the beginning &amp; so on <a href="#x">link</a></p><h4 class="tn-note">Note</h4><p class="indented">Indented</p><ul><li class="bullet-3">b</li></ul></body></html>
+<span class="resource-preset">Unlocked Literal Bible</span>
+</div><h1 class="resource-title title-lead">Unlocked Literal Bible</h1><p class="line-space"></p><p class="ulb-chapter-num">1</p><p class="ulb-text"><sup class="vn">1</sup>In the beginning &amp; so on <a href="#x">link</a></p><h4 class="tn-note">Note</h4><p class="indented">Indented</p><ul><li class="bullet-3">b</li></ul></body></html>
