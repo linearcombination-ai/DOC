@@ -8,6 +8,9 @@ For each language and the types the catalogue offers for the book, with the prod
     field, a STYLEREF to "ULB Chapter Number", if and only if the document has a Bible chapter paragraph: a document with no Bible has none, or Word prints "Error! No text of
     specified style in document." on every page; the Bible with notes is the control that has it); The look was missing in every such document once (the verse heading carried an `id` the look did
     not read), and the other checks of the docx job do not look at heading levels of the notes;
+  * Translation Words with the definitions included (`tw_mode` include_used with the Bible, include for the words alone): `docx_check.tw_definitions` (the block is a Heading 1 that
+    starts a page when something comes before it, each entry a Heading 2, the sections Heading 4, bullets in the list style, no Heading 3: the look a Words-only request used to lack),
+    and the same look for the two requests (the number of entries differs: the words used, and all of them);
   * Translation Words alone: `docx_check.tw_link_page` (not empty: a Heading 1 and the link to the language's Translation Words, its address printed), and the same in the HTML the job
     makes for the web (`/documents`): a heading and the link.
 Exit 1 when a check fails or when nothing was checked. mypy --strict clean, no typing.Any.
@@ -77,6 +80,17 @@ def main() -> int:
             docx_real.request_docx(a.api, a.files, {**body(lang, a.book, ["tw"]), "generate_docx": False}, ("html",), out, f"{stem}-web", path="/documents")
             html = (out / f"{stem}-web.html").read_text(encoding="utf-8", errors="replace")
             record(lang, "tw only, link mode, the HTML", "heading and link", [] if f"href='{url}'" in html or f'href="{url}"' in html else [f"no link to {url} in the HTML"])
+            # the definitions in the document: the words alone give every entry, with the Bible the words of the chosen book
+            stem = f"{lang}-tw-include"
+            docx_real.request_docx(a.api, a.files, body(lang, a.book, ["tw"], tw_mode="include"), ("docx",), out, stem)
+            doc = docx_check.Docx.open(out / f"{stem}.docx")
+            record(lang, "tw only, include", "tw_definitions", docx_check.tw_definitions(doc, page_break=False))
+            if "ulb" in offered:
+                stem = f"{lang}-ulb+tw-include_used"
+                docx_real.request_docx(a.api, a.files, body(lang, a.book, ["ulb", "tw"], tw_mode="include_used"), ("docx",), out, stem)
+                doc = docx_check.Docx.open(out / f"{stem}.docx")
+                record(lang, "ulb + tw, include_used", "tw_definitions", docx_check.tw_definitions(doc, page_break=True))
+                record(lang, "ulb + tw, include_used", "chapter_field", docx_check.chapter_field(doc))
     (out / "summary.md").write_text("\n".join(lines) + "\n", encoding="utf-8")
     print(f"{checked} checks, {failures} failed")
     return 1 if failures or not checked else 0

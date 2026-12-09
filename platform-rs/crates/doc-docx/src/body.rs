@@ -21,6 +21,8 @@ pub const XREF_CLASS: &str = "doc-xref";
 /// The class of a note's paragraph (a footnote or cross reference under a chapter's text or a verse), of its caller (`sup`) and of the reference at its head (`b`): the table
 /// maps the paragraph to `NoteText` and the caller to the character style `NoteCaller`; inside a note paragraph `b` is bold and `i` italic (nowhere else).
 pub const NOTE_CLASS: &str = "doc-note";
+/// The class of a title that starts a page (`doc_model::model::PAGE_BREAK_CLASS`, written once more here and pinned equal by a test): its paragraph is `w:pageBreakBefore`.
+pub const PAGE_BREAK_CLASS: &str = "page-break-before";
 const NOTE_CALLER_CLASS: &str = "doc-note-caller";
 const NOTE_REF_CLASS: &str = "doc-note-ref";
 const BLOCKS: [&str; 8] = ["h1", "h2", "h3", "h4", "h5", "h6", "p", "li"];
@@ -100,6 +102,8 @@ pub struct Body {
     italic: bool,
     /// the `b` being read is the note's reference (`class="doc-note-ref"`): digits and a colon, fenced in a right-to-left part like a verse number
     note_ref: bool,
+    /// the open block's class has the page break word (a title that starts a page)
+    page_break: bool,
     list_num_id: i64,
     next_num_id: i64,
     /// the `w:numId` of every ordered list, in order
@@ -234,6 +238,7 @@ impl Body {
             self.close_implicit();
             let first = cls.split(doc_look::is_py_space).find(|w| !w.is_empty()).unwrap_or("");
             self.cur = Some((tag.to_string(), first.to_string()));
+            self.page_break = cls.split(doc_look::is_py_space).any(|w| w == PAGE_BREAK_CLASS);
             self.runs.clear();
             self.cur_text.clear();
             self.cur_ids = std::mem::take(&mut self.pending_ids);
@@ -433,6 +438,10 @@ impl Body {
             }
         };
         let mut ppr = format!(r#"<w:pStyle w:val="{style}"/>"#);
+        // a title that starts a page: `w:pageBreakBefore` follows `w:pStyle` (and `w:keepNext`, `w:keepLines`) and comes before `w:framePr`, `w:numPr` and `w:bidi` in the schema's order
+        if self.page_break && style == "Heading1" {
+            ppr += "<w:pageBreakBefore/>";
+        }
         if style == "UlbChapterNumber" {
             self.has_chapter = true;
             ppr += &format!("<w:keepNext/>{FRAME}");

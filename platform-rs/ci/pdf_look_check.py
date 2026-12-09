@@ -52,7 +52,7 @@ def request_body(types: dict[str, list[str]], pdf: bool, prince: bool) -> dict[s
         "email_address": None,
         "assembly_strategy_kind": "lbo",
         "generate_epub": False,
-        "limit_words": True,
+        "tw_mode": "link",
         "document_request_source": "ui",
         "generate_pdf": pdf,
         "generate_docx": not pdf,

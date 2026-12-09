@@ -95,6 +95,14 @@ pub fn look_css() -> String {
     .join("\n")
 }
 
+/// The class of a title that starts a page (`doc_model::model::PAGE_BREAK_CLASS`; this crate depends on no stage, so the value is written once more and a test pins them equal).
+pub const PAGE_BREAK_CLASS: &str = "page-break-before";
+
+/// The rule of a title that starts a page. Written only for a document whose body has the class (`html::pdf_document_full`), so the stylesheet of every other document is what it was.
+pub fn page_break_css() -> String {
+    format!("h1.{PAGE_BREAK_CLASS} {{ break-before: page; }}")
+}
+
 /// The class of the wrapper a right-to-left part of the PDF is put in (`<div class="rtl" dir="rtl">`): every rule of [`rtl_css`] is under it, so a document with no such part is
 /// untouched by it, and a left-to-right part inside a right-to-left document ([`LTR_PART_CLASS`]) keeps the look the table gives it.
 pub const RTL_PART_CLASS: &str = "rtl";

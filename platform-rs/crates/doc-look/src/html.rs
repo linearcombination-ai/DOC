@@ -339,6 +339,9 @@ pub fn pdf_document_full(body: &str, book: &str, title1: &str, title2: &str, yea
     if body.contains(&format!("class=\"{VERSE_NOTICE_CLASS}\"")) {
         sheets.push(notice_css());
     }
+    if body.contains(&format!(" {}\"", crate::css::PAGE_BREAK_CLASS)) {
+        sheets.push(crate::css::page_break_css());
+    }
     let dir = if rtl { " dir=\"rtl\"" } else { "" };
     let html_open = match lang {
         Some(l) => {

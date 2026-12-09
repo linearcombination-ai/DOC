@@ -8,11 +8,13 @@ test('book name correction happened for pt-br, 1co', async ({ page }) => {
   await expect(page.locator('body')).toContainText('1 Coríntios')
 })
 
-// Limit words feature is now disabled because tw is handled better/differently
-// and limiting the words provided means that cross references won't
-// work and we have just done work to ensure cross reference links work
-// nicely.
-test.skip('limit tw words switch', async ({ page }) => {
+// Translation Words definitions: when Translation Words is among the chosen resource types the settings page offers three choices (a group of radio buttons): link to the
+// definitions online (the default, nothing is included), include the definitions of the words used in the chosen books, include all the definitions. The choice travels in the
+// request as `tw_mode`. (The old "Limit TW words" switch is gone: it limited the words and so broke the cross references; `limit_words` is no longer sent.)
+test('translation words choice: three radios with Translation Words chosen, none without it, the link is the default and the request carries the choice', async ({
+  page
+}) => {
+  const group = () => page.getByRole('group', { name: 'Translation Words definitions' })
   await page.goto('http://localhost:8001/')
   await page.getByText('Cebuano').click()
   await page.getByRole('button', { name: 'Next' }).click()
@@ -21,21 +23,50 @@ test.skip('limit tw words switch', async ({ page }) => {
   await page.getByText('Unlocked Literal Bible ulb').click()
   await page.getByText('Translation Words').click()
   await page.getByRole('button', { name: 'Next' }).click()
-  await expect(page.getByRole('main')).toContainText('Limit TW words')
+  // with Translation Words (and the Bible) chosen: the three radios, the link chosen
+  await expect(group()).toBeVisible()
+  await expect(group().getByRole('radio')).toHaveCount(3)
+  await expect(group().getByRole('radio', { name: 'Link to the definitions online' })).toBeChecked()
+  await expect(
+    group().getByRole('radio', {
+      name: 'Include the definitions of the words used in the chosen books'
+    })
+  ).not.toBeChecked()
+  await expect(
+    group().getByRole('radio', { name: 'Include all the definitions' })
+  ).not.toBeChecked()
+  // the choice is kept while the wizard is open
+  await group().getByRole('radio', { name: 'Include all the definitions' }).check()
+  await page.getByRole('link', { name: 'Resources' }).click()
+  await page.getByRole('button', { name: 'Next' }).click()
+  await expect(group().getByRole('radio', { name: 'Include all the definitions' })).toBeChecked()
+  // without the Bible the words can still be chosen (the page offers the same three)
   await page.getByRole('link', { name: 'Resources' }).click()
   await page.getByLabel('Unlocked Literal Bible ulb').uncheck()
   await page.getByRole('button', { name: 'Next' }).click()
-  await expect(page.getByRole('main')).not.toContainText('Limit TW words')
+  await expect(group().getByRole('radio')).toHaveCount(3)
+  // without Translation Words there is no choice
   await page.getByRole('link', { name: 'Resources' }).click()
   await page.getByLabel('Unlocked Literal Bible ulb').check()
   await page.getByLabel('Translation Words tw').uncheck()
   await page.getByRole('button', { name: 'Next' }).click()
-  await expect(page.getByRole('main')).not.toContainText('Limit TW words')
+  await expect(group()).toHaveCount(0)
+  await expect(page.getByRole('main')).not.toContainText('Translation Words definitions')
+  // back with the words: the choice is offered again, and the request carries it (the answer is a stub, no document is made)
   await page.getByRole('link', { name: 'Resources' }).click()
-  await page.getByLabel('Unlocked Literal Bible ulb').check()
   await page.getByLabel('Translation Words tw').check()
   await page.getByRole('button', { name: 'Next' }).click()
-  await expect(page.getByRole('main')).toContainText('Limit TW words')
+  await group()
+    .getByRole('radio', { name: 'Include the definitions of the words used in the chosen books' })
+    .check()
+  let body: Record<string, unknown> = {}
+  await page.route(/\/documents(_docx)?$/, (route) => {
+    body = route.request().postDataJSON() as Record<string, unknown>
+    return route.fulfill({ status: 500, json: { detail: 'stubbed by the test' } })
+  })
+  await page.getByRole('button', { name: 'Generate File' }).click()
+  await expect.poll(() => body.tw_mode).toBe('include_used')
+  expect(body).not.toHaveProperty('limit_words')
 })
 
 test('ordering of books in document title(s) and body', async ({ page }) => {

@@ -45,7 +45,8 @@ declare const $generatePdfStore: boolean
 declare const $generateEpubStore: boolean
 declare const $generateDocxStore: boolean
 declare const $emailStore: string | null
-declare const $limitTwStore: boolean
+declare const $twModeStore: Req['tw_mode'] // the store is typed `TwMode` (`frontend/src/lib/twMode.ts`), the values the contract's enum has
+declare const $twResourceRequestedStore: boolean
 declare const $useChapterLabelsStore: boolean
 declare const $usePrinceStore: boolean
 declare const $showTnBookIntroStore: boolean
@@ -65,7 +66,7 @@ export const documentRequest: Req = {
   generate_docx: $generateDocxStore,
   resource_requests: resourceRequests,
   document_request_source: 'ui',
-  limit_words: $limitTwStore,
+  tw_mode: $twResourceRequestedStore ? $twModeStore : 'link',
   use_chapter_labels: $useChapterLabelsStore,
   use_prince: $usePrinceStore,
   show_tn_book_intro: $showTnBookIntroStore,

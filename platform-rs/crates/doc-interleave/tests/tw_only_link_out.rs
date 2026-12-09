@@ -114,12 +114,16 @@ fn the_python_parity_compat_prints_nothing_for_words_alone_and_for_notes_and_wor
 }
 
 #[test]
-fn include_modes_print_what_they_printed_before_and_no_page() {
+fn include_modes_print_the_whole_list_and_no_link_page() {
     for mode in ["include", "include_used"] {
+        // the Python-parity compat prints the section as it always was: a Heading 2
+        let parity = run_with(&[("en", "tw")], json!({"tw": [tw("en", "English", "ltr")]}), "lbo", mode, "as_built", "as_built");
+        assert!(parity.parts.iter().any(|p| p.starts_with("<h2>Translation Words</h2>")), "{mode}: {:?}", parity.parts);
+        // the product's compat: a Heading 1 for the block (tests/tw_definitions_look.rs), the entries after it
         let r = run(&[("en", "tw")], json!({"tw": [tw("en", "English", "ltr")]}), "lbo", mode);
-        assert!(r.parts.iter().any(|p| p.starts_with("<h2>Translation Words</h2>")), "{mode}: {:?}", r.parts);
+        assert_eq!(r.parts[0], "<h1 class='book-name'>Translation Words</h1>", "{mode}: {:?}", r.parts);
+        assert!(r.parts.iter().any(|p| p.starts_with("<h3 id=\"en-abraham\">Abraham</h3>")), "{mode}: {:?}", r.parts);
         assert!(!r.parts.iter().any(|p| p.contains("are not printed in this document")), "{mode}");
-        assert!(!r.parts.iter().any(|p| p.starts_with("<h1 class='book-name'>")), "{mode}: no Heading 1 is added: {:?}", r.parts);
     }
 }
 

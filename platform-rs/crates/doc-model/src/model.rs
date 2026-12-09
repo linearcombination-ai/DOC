@@ -404,6 +404,9 @@ pub enum FindingCode {
     TwWordRuleNoSpaceScript,
 }
 
+/// The class of a resource title that starts a page (`<h1 class="resource-title page-break-before">`, the Translation Words definitions block of the Proposed look): the Word
+/// writer gives its paragraph `w:pageBreakBefore`, the PDF's stylesheet `break-before: page`. The two writers carry the value once more (they depend on no stage); a test pins them equal.
+pub const PAGE_BREAK_CLASS: &str = "page-break-before";
 /// CSS class carried by every working cross-reference link (one selector switches them all).
 pub const XREF_CLASS: &str = "doc-xref";
 /// The print rule for cross-reference links (captain, 2026-11-25: printed links carry no

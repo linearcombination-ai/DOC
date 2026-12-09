@@ -17,11 +17,15 @@
 
 use doc_model::model::Part;
 
+use doc_model::model::PAGE_BREAK_CLASS;
+
 #[derive(Clone, Copy, PartialEq, Eq, Debug)]
 enum Res {
     Tn,
     Bc,
     Tw,
+    /// The Translation Words definitions block (the heading part the interleaver marks with `add_page_break`): the entries.
+    TwDefs,
     Ulb,
     Other,
 }
@@ -33,6 +37,8 @@ enum Kind {
     BcIntro,
     BcChapter,
     TwList,
+    /// An entry of the definitions block: Heading 2 for the word, Heading 4 for its sections, bullets and nested bullets, the text under a section indented.
+    TwDef,
     Scripture,
     Other,
 }
@@ -125,6 +131,7 @@ fn kind_of(res: Res, content: &str, seen_scripture: bool) -> Kind {
     match res {
         Res::Ulb => Kind::Scripture,
         Res::Tw => Kind::TwList,
+        Res::TwDefs => Kind::TwDef,
         Res::Tn => {
             if is_tn_notes_part(content) {
                 Kind::TnNotes
@@ -154,6 +161,8 @@ fn level_map(kind: Kind, doc_level: u32, chapter_intro: bool) -> u32 {
         (Kind::TnIntro, 5) if chapter_intro => 4,
         (Kind::BcIntro, 3) => 2,
         (Kind::BcIntro, 4 | 5) => 3,
+        // a definition's word is a subheading (the Proposed format's Heading 2, as a note's verse reference); its sections stay Heading 4
+        (Kind::TwDef, 3) => 2,
         (_, l) => l,
     }
 }
@@ -210,10 +219,40 @@ fn render(kind: Kind, content: &str, chapter_intro: bool) -> String {
                 };
                 out.push_str(&format!("<{}>\n", e.tag));
                 for li in elements(e.inner).iter().filter(|x| x.tag == "li") {
-                    out.push_str(&format!("<li class=\"{li_class}\">{}</li>\n", strip_li(li.inner)));
+                    if kind == Kind::TwDef {
+                        // an item with a list inside it is the item, then the inner items (one level of bullets in the look): no `li` is left without a class
+                        let mut items = Vec::new();
+                        li_items(li.inner, &mut items);
+                        for item in items {
+                            out.push_str(&format!("<li class=\"{li_class}\">{item}</li>\n"));
+                        }
+                    } else {
+                        out.push_str(&format!("<li class=\"{li_class}\">{}</li>\n", strip_li(li.inner)));
+                    }
                 }
                 out.push_str(&format!("</{}>\n", e.tag));
                 *after_h4 = false;
+            } else if kind == Kind::TwDef && e.tag != "hr" {
+                // an element the look has no rule for (a block quote, a table) is kept as it is: a definition is the resource's text and none of it is dropped
+                out.push_str(&format!("<{}{}{}>{}</{}>\n", e.tag, if e.attrs.is_empty() { "" } else { " " }, e.attrs, e.inner, e.tag));
+            }
+        }
+    }
+    /// The items of a list item: its own text, then (flattened, in order) the items of the lists inside it.
+    fn li_items(inner: &str, out: &mut Vec<String>) {
+        let t = inner.trim();
+        match ["<ul", "<ol"].iter().filter_map(|m| t.find(m)).min() {
+            None => out.push(strip_li(t)),
+            Some(at) => {
+                let lead = strip_li(t[..at].trim());
+                if !strip_tags(&lead).is_empty() {
+                    out.push(lead);
+                }
+                for list in elements(&t[at..]).iter().filter(|e| e.tag == "ul" || e.tag == "ol") {
+                    for li in elements(list.inner).iter().filter(|x| x.tag == "li") {
+                        li_items(li.inner, out);
+                    }
+                }
             }
         }
     }
@@ -245,6 +284,8 @@ pub fn restructure(parts: &mut Vec<Part>) {
             res = match p.resource_type.as_deref() {
                 Some("tn") => Res::Tn,
                 Some("bc") => Res::Bc,
+                // the heading of the definitions block (the interleaver marks it with `add_page_break`): the entries after it are classified as definitions
+                Some("tw") if p.add_page_break => Res::TwDefs,
                 Some("tw") => Res::Tw,
                 Some("ulb") => Res::Ulb,
                 _ => Res::Other,
@@ -253,11 +294,15 @@ pub fn restructure(parts: &mut Vec<Part>) {
                 seen_scripture = true;
                 tn_intro_seen_after_scripture = false;
             }
-            if !first_h1 {
+            // the definitions block starts a page: a page break class on its title, and no line space before it (the page break is the space). Nothing before it (a document of
+            // the definitions alone): no page break either, as there is no line space before a document's first title
+            let page_break = res == Res::TwDefs && !first_h1;
+            if !first_h1 && !page_break {
                 out.push(Part { content: "<p class=\"line-space\"></p>".to_string(), ..p.clone() });
             }
             first_h1 = false;
-            out.push(Part { content: format!("<h1 class=\"resource-title\">{title}</h1>"), ..p });
+            let class = if page_break { format!("resource-title {PAGE_BREAK_CLASS}") } else { "resource-title".to_string() };
+            out.push(Part { content: format!("<h1 class=\"{class}\">{title}</h1>"), ..p });
             continue;
         }
         if c == "&nbsp;" {

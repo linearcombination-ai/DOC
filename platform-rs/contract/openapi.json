@@ -829,6 +829,17 @@
             "type": [
               "boolean",
               "null"
+            ],
+            "description": "No longer read: kept so clients that send it (and DOC's Python, which has it) still validate. `tw_mode` is what chooses the definitions."
+          },
+          "tw_mode": {
+            "oneOf": [
+              {
+                "$ref": "#/components/schemas/TwMode"
+              },
+              {
+                "type": "null"
+              }
             ]
           },
           "use_chapter_labels": {
@@ -1230,6 +1241,15 @@
             ]
           }
         }
+      },
+      "TwMode": {
+        "type": "string",
+        "description": "How the Translation Words definitions are offered when Translation Words is among the resources (`tw_mode`; the field is ignored without it).",
+        "enum": [
+          "link",
+          "include",
+          "include_used"
+        ]
       },
       "UnavailableBody": {
         "type": "object",

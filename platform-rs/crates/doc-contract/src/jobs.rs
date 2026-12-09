@@ -39,6 +39,18 @@ pub enum DocumentRequestSource {
     BielUi,
 }
 
+/// How the Translation Words definitions are offered when Translation Words is among the resources (`tw_mode`; the field is ignored without it).
+#[derive(Clone, Copy, Debug, PartialEq, Eq, Serialize, Deserialize, ToSchema)]
+#[serde(rename_all = "snake_case")]
+pub enum TwMode {
+    /// The default: no definitions in the document; the words of each chapter link to the definitions online.
+    Link,
+    /// Every definition of the language, in one block at the end (several hundred pages).
+    Include,
+    /// The definitions of the words that occur in the Bible text of the chosen books (all of them when the request has no Bible text).
+    IncludeUsed,
+}
+
 #[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize, ToSchema)]
 pub struct ResourceRequestBody {
     /// 1 to 35 letters, digits or hyphens.
@@ -57,7 +69,9 @@ pub struct DocumentRequestBody {
     pub generate_pdf: Option<bool>,
     pub generate_epub: Option<bool>,
     pub generate_docx: Option<bool>,
+    /// No longer read: kept so clients that send it (and DOC's Python, which has it) still validate. `tw_mode` is what chooses the definitions.
     pub limit_words: Option<bool>,
+    pub tw_mode: Option<TwMode>,
     pub use_chapter_labels: Option<bool>,
     pub use_prince: Option<bool>,
     pub show_tn_book_intro: Option<bool>,
@@ -220,7 +234,7 @@ pub fn get_metrics() {}
 #[openapi(
     paths(post_documents_docx, post_documents, get_task_status, get_health_status, get_metrics),
     components(schemas(
-        AssemblyStrategy, AssemblyLayout, DocumentRequestSource, ResourceRequestBody, DocumentRequestBody, TaskCreated, JobFailureBody, TaskResult,
+        AssemblyStrategy, AssemblyLayout, DocumentRequestSource, TwMode, ResourceRequestBody, DocumentRequestBody, TaskCreated, JobFailureBody, TaskResult,
         TaskStatusBody, ApiProblem, LocItem, RequestProblem, RequestValidationBody, JobsHealthResponse
     ))
 )]

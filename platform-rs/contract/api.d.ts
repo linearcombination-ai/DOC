@@ -292,7 +292,9 @@ export interface components {
             generate_pdf?: boolean | null;
             generate_epub?: boolean | null;
             generate_docx?: boolean | null;
+            /** @description No longer read: kept so clients that send it (and DOC's Python, which has it) still validate. `tw_mode` is what chooses the definitions. */
             limit_words?: boolean | null;
+            tw_mode?: components["schemas"]["TwMode"] | null;
             use_chapter_labels?: boolean | null;
             use_prince?: boolean | null;
             show_tn_book_intro?: boolean | null;
@@ -395,6 +397,11 @@ export interface components {
             state: string;
             result?: components["schemas"]["TaskResult"] | null;
         };
+        /**
+         * @description How the Translation Words definitions are offered when Translation Words is among the resources (`tw_mode`; the field is ignored without it).
+         * @enum {string}
+         */
+        TwMode: "link" | "include" | "include_used";
         UnavailableBody: {
             kind: components["schemas"]["ErrorKind"];
             message: string;

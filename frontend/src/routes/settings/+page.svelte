@@ -24,12 +24,13 @@
   import {
     resourceTypesStore,
     resourceTypesCountStore,
-    limitTwStore,
+    twModeStore,
     twResourceRequestedStore,
     usfmAvailableStore
   } from '$lib/stores/ResourceTypesStore'
   import { langCodesStore, langCountStore } from '$lib/stores/LanguagesStore'
   import { bookCountStore } from '$lib/stores/BooksStore'
+  import { TW_MODE_CHOICES } from '$lib/twMode'
   import GenerateDocument from './GenerateDocument.svelte'
   import LogRocket from 'logrocket'
   import CheckIcon from '$lib/CheckIcon.svelte'
@@ -65,7 +66,6 @@
   const validTws = new Set(['tw'])
   let showUsfmSettingsAsOption: boolean = false
   let verseByVerseFeatureFlag: boolean = false // For now, 2026-05-18, verse by verse interleaving features have been held by TS
-  let limitTWFeatureFlag: boolean = false // TS requested to link to TW words online rather than include them
   let showTnBookIntroAsOption: boolean = false
   let showBcBookIntroAsOption: boolean = false
   let showTnChapterIntroAsOption: boolean = false
@@ -85,7 +85,6 @@
     showBcBookIntroAsOption = hasBc
     showBcChapterCommentaryAsOption = hasBc
     $twResourceRequestedStore = hasTw
-    $limitTwStore = $twResourceRequestedStore && $usfmAvailableStore
   }
   $: console.log(`resourceTypesStore: ${$resourceTypesStore}`)
 
@@ -314,18 +313,36 @@
             </div>
           {/if}
         {/if}
-        {#if limitTWFeatureFlag && $twResourceRequestedStore && $usfmAvailableStore}
-          <div class="mb-2 mt-6 flex">
-            <Switch bind:checked={$limitTwStore} id="limit-tw-store" />
-            <span class="ms-2 text-xl text-[#33445C]">{$t('doc_limit_tw_words')}</span>
-          </div>
-          <div>
-            <span class="text-lg text-[#33445C]"
-              >{$t('doc_limit_tw_words_help')}</span
-            >
-          </div>
-        {/if}
       </div>
+      {#if $twResourceRequestedStore}
+        <fieldset class="mb-2 mt-6" data-testid="tw-mode">
+          <legend class="mb-2 text-2xl text-[#33445C]">{$t('doc_tw_mode_title')}</legend>
+          <div class="ms-4">
+            {#each TW_MODE_CHOICES as choice (choice.value)}
+              <div class="mb-3">
+                <label>
+                  <input
+                    name="twMode"
+                    value={choice.value}
+                    bind:group={$twModeStore}
+                    type="radio"
+                    aria-describedby={`tw-mode-${choice.value}-help`}
+                    on:change={() => {
+                      $settingsUpdatedStore = true
+                      $errorStore = ''
+                    }}
+                    class="h-4 w-4 border-gray-300 bg-gray-100 text-blue-600 focus:ring-2 focus:ring-blue-500 dark:border-gray-600 dark:bg-gray-700 dark:ring-offset-gray-800 dark:focus:ring-blue-600"
+                  />
+                  <span class="ms-2 text-xl text-[#33445C]">{$t(choice.label)}</span>
+                </label>
+                <div id={`tw-mode-${choice.value}-help`} class="ms-6 text-lg text-[#33445C]">
+                  {$t(choice.help)}
+                </div>
+              </div>
+            {/each}
+          </div>
+        </fieldset>
+      {/if}
       {#if hasOptionalSettings}
       <button
         class="mb-4 mt-2 w-1/2 rounded-md

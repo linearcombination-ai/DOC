@@ -13,7 +13,6 @@
   import { langCodesStore, langNamesStore, langCountStore } from '$lib/stores/LanguagesStore'
   import { bookCountStore } from '$lib/stores/BooksStore'
   import {
-    limitTwStore,
     resourceTypesStore,
     resourceTypesCountStore,
     twResourceRequestedStore,
@@ -110,7 +109,6 @@
   $: console.log(`lang0ResourceTypesAndNames: ${lang0ResourceTypesAndNames}`)
   $: console.log(`lang1ResourceTypesAndNames: ${lang1ResourceTypesAndNames}`)
   $: console.log(`$twResourceRequestedStore: ${$twResourceRequestedStore}`)
-  $: console.log(`$limitTwStore: ${$limitTwStore}`)
   $: console.log(`$resourceTypesStore: ${$resourceTypesStore}`)
   $: console.log(`$usfmAvailableStore: ${$usfmAvailableStore}`)
 

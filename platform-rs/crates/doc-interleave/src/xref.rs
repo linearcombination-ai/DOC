@@ -73,6 +73,35 @@ pub fn resolve(parts: &mut [Part], langs: &[String]) -> (usize, Vec<Finding>) {
     (live, dead.findings())
 }
 
+/// With the links off (`xref_links` false) the links between the Translation Words entries that the definitions block carries (`tw::DEFINITION_LINK_CLASS`, a plain link
+/// with no colour) are turned into their text like every other cross reference: the document has none. The links of the Python-parity compat have no class and stay as they were.
+pub fn unlink_definitions(parts: &mut [Part]) {
+    let open = format!("<a class=\"{}\" href=\"#", crate::tw::DEFINITION_LINK_CLASS);
+    for p in parts.iter_mut() {
+        if !p.content.contains(&open) {
+            continue;
+        }
+        let mut out = String::with_capacity(p.content.len());
+        let mut rest = p.content.as_str();
+        while let Some(i) = rest.find(&open) {
+            out.push_str(&rest[..i]);
+            let after = &rest[i + open.len()..];
+            match (after.find("\">"), after.find("</a>")) {
+                (Some(q), Some(close)) if q + 2 <= close => {
+                    out.push_str(&after[q + 2..close]);
+                    rest = &after[close + 4..];
+                }
+                _ => {
+                    out.push_str(&rest[i..i + open.len()]);
+                    rest = after;
+                }
+            }
+        }
+        out.push_str(rest);
+        p.content = out;
+    }
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;
@@ -126,5 +155,12 @@ mod tests {
         assert_eq!(lang_of_id("es-419-066-ch-001-v-005", &langs()), Some("es-419"));
         assert_eq!(lang_of_id("es-adopt", &langs()), Some("es"));
         assert_eq!(lang_of_id("fr-adopt", &langs()), None);
+    }
+
+    #[test]
+    fn the_links_of_the_definitions_are_their_text_with_the_links_off() {
+        let mut parts = vec![part("<p>see <a class=\"doc-xref doc-tw-link\" href=\"#en-isaac\">Isaac</a> and <a class=\"doc-xref\" href=\"#en-065-ch-001-v-004\">Jude 1:4</a> and <a href=\"#en-x\">X</a></p>")];
+        unlink_definitions(&mut parts);
+        assert_eq!(parts[0].content, "<p>see Isaac and <a class=\"doc-xref\" href=\"#en-065-ch-001-v-004\">Jude 1:4</a> and <a href=\"#en-x\">X</a></p>");
     }
 }

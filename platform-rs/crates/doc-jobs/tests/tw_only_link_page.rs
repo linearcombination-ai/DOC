@@ -98,7 +98,9 @@ fn the_html_of_the_web_has_the_same_two_parts() {
 
 #[test]
 fn include_mode_still_prints_the_whole_list_and_no_page() {
+    // (the look of the definitions themselves is checked in tw_definitions_look.rs: an entry is a Heading 2 under a Heading 1, as with a Bible)
     let b = build("en", "ltr", &["tw"], "include", "proposed_look");
     assert!(!b.xml.contains("are not printed in this document"));
-    assert!(b.xml.contains("<w:pStyle w:val=\"Heading3\"/>"), "the definitions");
+    assert!(b.xml.contains("<w:pStyle w:val=\"Heading2\"/>"), "the definitions");
+    assert!(!b.xml.contains("<w:pStyle w:val=\"Heading3\"/>"), "an entry is no longer a Heading 3");
 }

@@ -487,14 +487,6 @@
     "en": "657f455e",
     "state": "draft"
   },
-  "doc_limit_tw_words": {
-    "en": "bb8c2c6c",
-    "state": "draft"
-  },
-  "doc_limit_tw_words_help": {
-    "en": "49f22715",
-    "state": "draft"
-  },
   "doc_new_testament": {
     "en": "437120bb",
     "state": "draft"
@@ -629,6 +621,34 @@
   },
   "doc_transfer_requested_book": {
     "en": "c92abab3",
+    "state": "draft"
+  },
+  "doc_tw_mode_all": {
+    "en": "89c3590a",
+    "state": "draft"
+  },
+  "doc_tw_mode_all_help": {
+    "en": "ee626d09",
+    "state": "draft"
+  },
+  "doc_tw_mode_link": {
+    "en": "0ca70973",
+    "state": "draft"
+  },
+  "doc_tw_mode_link_help": {
+    "en": "375e3e31",
+    "state": "draft"
+  },
+  "doc_tw_mode_title": {
+    "en": "31525662",
+    "state": "draft"
+  },
+  "doc_tw_mode_used": {
+    "en": "0c213be0",
+    "state": "draft"
+  },
+  "doc_tw_mode_used_help": {
+    "en": "026b1f0b",
     "state": "draft"
   },
   "doc_view": {

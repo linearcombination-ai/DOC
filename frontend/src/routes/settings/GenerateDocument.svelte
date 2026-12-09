@@ -7,7 +7,8 @@
   import { langCodesStore, langCountStore } from '$lib/stores/LanguagesStore'
   import { otBookStore, ntBookStore, bookCountStore } from '$lib/stores/BooksStore'
   import {
-    limitTwStore,
+    twModeStore,
+    twResourceRequestedStore,
     resourceTypesStore,
     resourceTypesCountStore
   } from '$lib/stores/ResourceTypesStore'
@@ -27,6 +28,7 @@
     usePrinceStore
   } from '$lib/stores/SettingsStore'
   import { taskStateStore } from '$lib/stores/TaskStore'
+  import { twModeForRequest } from '$lib/twMode'
   import { getCode, getResourceTypeLangCode, getResourceTypeCode } from '$lib/utils'
   import LogRocket from 'logrocket'
   import TaskStatus from './TaskStatus.svelte'
@@ -79,7 +81,7 @@
       generate_docx: $generateDocxStore,
       resource_requests: resourceRequests,
       document_request_source: 'ui',
-      limit_words: $limitTwStore,
+      tw_mode: twModeForRequest($twResourceRequestedStore, $twModeStore),
       use_prince: $usePrinceStore,
       show_tn_book_intro: $showTnBookIntroStore,
       show_tn_chapter_intro: $showTnChapterIntroStore,

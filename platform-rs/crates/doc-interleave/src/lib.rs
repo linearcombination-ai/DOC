@@ -119,6 +119,8 @@ pub fn run_json_with(input: &str, rule: Option<&dyn doc_model::text::WordRule>) 
                 langs.dedup();
                 let (_live, dead) = xref::resolve(&mut out.parts, &langs);
                 out.findings.extend(dead);
+            } else {
+                xref::unlink_definitions(&mut out.parts);
             }
             for u in &parsed.unresolved {
                 out.findings.insert(

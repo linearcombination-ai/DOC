@@ -37,7 +37,7 @@ pub struct BugCompat {
     /// and Indic words, and at apostrophes). Off: UAX #29 word segmentation.
     pub tw_python_word_boundary: bool,
     /// Python's Translation Words are made from Bible text: a language with Translation Words and no Bible book in the request prints none (a request of Translation Words only
-    /// is an empty document). Off: in link mode that language gets a page with a heading and the link to its Translation Words (`tw::link_out_parts`). On only in the Python-parity set.
+    /// is an empty document). Off: in link mode that language gets a page with a heading and the link to its Translation Words (`tw::link_out_parts`); in an include mode the definitions block has the Proposed doc format's look (a title that starts a page, an entry a Heading 2, see `tw::definitions_heading` and `look.rs`), with a Bible and without. On only in the Python-parity set.
     pub tw_without_bible_prints_nothing: bool,
 }
 
@@ -1120,7 +1120,12 @@ pub fn build_with_labels(req: &ValidRequest, books: &Books, compat: BugCompat, r
                 tw_book.clone()
             };
             let start = parts.len();
-            parts.push(Part::new(tw::definitions_section(&section_book, &req.resources, &books.usfm), tw_book.lang_direction.is_rtl()));
+            // the Proposed look's section: a Heading 1 that starts a page and the entries after it (the Python-parity compat keeps the Heading 2 and no page)
+            let look = !compat.tw_without_bible_prints_nothing;
+            if look {
+                parts.extend(tw::definitions_heading(&section_book, &req.resources));
+            }
+            parts.push(Part::new(tw::definitions_section(&section_book, &req.resources, &books.usfm, look), tw_book.lang_direction.is_rtl()));
             parts.push(ctx.hr_trick());
             for p in parts.iter_mut().skip(start) {
                 p.lang = Some(tw_book.lang_code.clone());

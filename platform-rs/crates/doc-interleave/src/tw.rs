@@ -128,27 +128,55 @@ pub fn content_parts(tw: &TwBook, content: &str, mode: TwMode, rule: &dyn WordRu
     ]
 }
 
+/// The class that marks a link inside a definition as an internal reference drawn plain (the shared cross-reference look: no colour, no underline in the PDF, no character
+/// style in Word) without being one the cross-reference resolver reads: the resolver matches the exact text `class="doc-xref" href="#` (a Translation Notes link, which it
+/// turns into its text and counts as a finding when its target is not in the document), and this link is not that text, so no finding is made for it.
+pub const DEFINITION_LINK_CLASS: &str = "doc-xref doc-tw-link";
+
+/// The title of a language's definitions block: the resource type's name, with ` (lang)` when the request has several languages; `None` when the language has no entry to print.
+pub fn definitions_title(tw: &TwBook, requests: &[ResourceRequest]) -> Option<String> {
+    if tw.name_content_pairs.is_empty() {
+        return None;
+    }
+    let mut langs: Vec<&str> = Vec::new();
+    for r in requests {
+        if !langs.contains(&r.lang_code.as_str()) {
+            langs.push(&r.lang_code);
+        }
+    }
+    Some(if langs.len() > 1 { format!("{} ({})", tw.resource_type_name, tw.lang_code) } else { tw.resource_type_name.clone() })
+}
+
+/// The heading of a language's definitions block in the Proposed look: a Heading 1 with the resource type's name (the look classifies the entries after it by it) that starts
+/// a page (`add_page_break`: the look turns it into the page break class). `None` when there is nothing to print.
+pub fn definitions_heading(tw: &TwBook, requests: &[ResourceRequest]) -> Option<Part> {
+    let title = definitions_title(tw, requests)?;
+    let mut heading = Part::resource_heading(h1(&title), &tw.resource_type, &tw.resource_type_name, tw.lang_direction.is_rtl());
+    heading.add_page_break = true;
+    Some(heading)
+}
+
 /// `translation_words_section_for_book` (with `limit_words=False`, the only way DOC
 /// calls it): the heading, then every definition with `<h3>` anchors.
-pub fn definitions_section(tw: &TwBook, requests: &[ResourceRequest], _usfm: &[UsfmBook]) -> String {
+///
+/// With `look` (the Proposed look's section, [`definitions_heading`] is the heading) the `<h2>` is not written and the links to another entry carry
+/// [`DEFINITION_LINK_CLASS`]; without it (the Python-parity compat) the section is what it always was.
+pub fn definitions_section(tw: &TwBook, requests: &[ResourceRequest], _usfm: &[UsfmBook], look: bool) -> String {
     let mut out = String::new();
-    if !tw.name_content_pairs.is_empty() {
-        let mut langs: Vec<&str> = Vec::new();
-        for r in requests {
-            if !langs.contains(&r.lang_code.as_str()) {
-                langs.push(&r.lang_code);
-            }
-        }
-        if langs.len() > 1 {
-            out.push_str(&format!("<h2>{} ({})</h2>", tw.resource_type_name, tw.lang_code));
-        } else {
-            out.push_str(&format!("<h2>{}</h2>", tw.resource_type_name));
+    if !look {
+        if let Some(title) = definitions_title(tw, requests) {
+            out.push_str(&format!("<h2>{title}</h2>"));
         }
     }
     for entry in &tw.name_content_pairs {
         let from = format!("<h3>{}", entry.localized_word);
         let to = format!("<h3 id=\"{}-{}\">{}", tw.lang_code, path_stem(&entry.path), entry.localized_word);
-        out.push_str(&entry.content.replace(&from, &to));
+        let content = entry.content.replace(&from, &to);
+        if look {
+            out.push_str(&content.replace("<a href=\"#", &format!("<a class=\"{DEFINITION_LINK_CLASS}\" href=\"#")));
+        } else {
+            out.push_str(&content);
+        }
     }
     out
 }
