@@ -344,6 +344,57 @@ const REMOVED_VARS: &[&str] = &[
     "DOC_PDF_WORKER",
 ];
 
+/// Settings of DOC's old Python product (`backend/doc/config.py`, the Celery and gunicorn settings, the compose file's ports) that the Rust platform has no use for. A devops
+/// environment file written for the Python product still carries them: they are ignored with one warning at start, never an error. Names the Rust code does read
+/// (`DATA_API_URL`, `ASSET_CACHING_PERIOD`, `ASSET_CACHING_ENABLED`, `CELERY_BROKER_URL`, `RESOURCE_ASSETS_DIR`, `SMTP_*`, ...) and names compose reads (`IMAGE_TAG`, the
+/// `*_HOST_PORT` ports) are not in this list. The test below keeps it that way.
+const OBSOLETE_PYTHON_VARS: &[&str] = &[
+    // the job queue and its dashboard: Valkey streams replace Celery and Flower
+    "CELERY_RESULT_BACKEND",
+    "FLOWER_PORT",
+    "CELERY_DASHBOARD_HOST_PORT",
+    // gunicorn and uvicorn
+    "PORT",
+    "HOST",
+    "BIND",
+    "WORKERS_PER_CORE",
+    "MAX_WORKERS",
+    "WEB_CONCURRENCY",
+    "LOG_LEVEL",
+    "ACCESS_LOG",
+    "ERROR_LOG",
+    "GRACEFUL_TIMEOUT",
+    "TIMEOUT",
+    "KEEP_ALIVE",
+    "API_LOCAL_PORT",
+    "API_TEST_BASE_URL",
+    "DOTNET_API_PORT",
+    // the .NET USFM sidecar's repair switches and the git/download choices: the Rust platform always uses the git command and never repairs USFM
+    "USE_GIT_CLI",
+    "DOWNLOAD_ASSETS",
+    "LOCK_TIMEOUT_SECONDS",
+    "CHECK_USFM",
+    "CHECK_ALL_BOOKS_FOR_LANGUAGE",
+    "USE_LOCALIZED_BOOK_NAME",
+    // choices that are request options or fixed behaviour here
+    "SHOW_TN_BOOK_INTRO",
+    "LINK_RATHER_THAN_INCLUDE_TW_DEFINITIONS",
+    // logging and paths
+    "LOGGING_CONFIG_FILE_PATH",
+    "WORKING_DIR",
+    "DOCUMENT_OUTPUT_DIR",
+    "STET_DIR",
+    "EN_RG_DIR",
+    "DOCX_TEMPLATE_PATH",
+    // read by validation only, never used, even by the Python
+    "TO_EMAIL_ADDRESS",
+];
+
+/// The names of both lists that the environment sets (even to an empty string: a leftover is a leftover), in list order.
+fn leftover_vars(vars: &HashMap<String, String>) -> Vec<&'static str> {
+    REMOVED_VARS.iter().chain(OBSOLETE_PYTHON_VARS).copied().filter(|n| vars.contains_key(*n)).collect()
+}
+
 fn main() -> std::process::ExitCode {
     let args: Vec<String> = std::env::args().collect();
     if args.get(1).map(String::as_str) == Some("core-stage") {
@@ -451,10 +502,10 @@ fn main() -> std::process::ExitCode {
     };
     rt.block_on(async move {
         info!(config = %summary(&cfg, &config), "starting");
-        for name in REMOVED_VARS {
-            if vars.contains_key(*name) {
-                warn!(variable = *name, "this environment variable no longer does anything (the docx is made in-process, the PDF by the engine command) and is ignored");
-            }
+        // one line for all of them: an environment file of the old product carries a dozen
+        let leftover = leftover_vars(&vars);
+        if !leftover.is_empty() {
+            warn!(count = leftover.len(), variables = %leftover.join(", "), "each of these environment variables no longer does anything and is ignored (the docx is made in-process, the PDF by the engine command; there is no Celery, gunicorn or USFM repair): remove them from the environment");
         }
         match cfg.store {
             StoreKind::Memory => run(Arc::new(match &cfg.kinds { Some(k) => MemStore::new().with_kinds(k), None => MemStore::new() }), "memory", cfg.clone(), config, Some(MemLock::new(Duration::from_secs(30)) as Arc<dyn RepoLock>)).await,
@@ -485,4 +536,70 @@ fn main() -> std::process::ExitCode {
             }
         }
     })
+}
+
+#[cfg(test)]
+mod leftover_vars_tests {
+    use super::{leftover_vars, OBSOLETE_PYTHON_VARS, REMOVED_VARS};
+    use std::collections::HashMap;
+
+    fn env(pairs: &[&str]) -> HashMap<String, String> {
+        pairs.iter().map(|k| ((*k).to_string(), "x".to_string())).collect()
+    }
+
+    #[test]
+    fn the_names_of_the_old_python_product_are_found_in_one_list_with_the_removed_prototype_names() {
+        // the ten the task names, one of the prototype's, one blank value
+        let vars = env(&["CELERY_RESULT_BACKEND", "PORT", "USE_GIT_CLI", "DOWNLOAD_ASSETS", "CHECK_USFM", "CHECK_ALL_BOOKS_FOR_LANGUAGE", "USE_LOCALIZED_BOOK_NAME", "SHOW_TN_BOOK_INTRO", "LINK_RATHER_THAN_INCLUDE_TW_DEFINITIONS", "LOGGING_CONFIG_FILE_PATH", "DOC_DOCX_ENGINE"]);
+        let found = leftover_vars(&vars);
+        assert_eq!(found.len(), 11, "{found:?}");
+        let mut blank = HashMap::new();
+        blank.insert("FLOWER_PORT".to_string(), String::new());
+        assert_eq!(leftover_vars(&blank), vec!["FLOWER_PORT"], "a blank leftover is still named");
+        assert!(leftover_vars(&HashMap::new()).is_empty(), "nothing set: no warning at all");
+    }
+
+    #[test]
+    fn names_the_platform_reads_or_compose_reads_are_never_called_obsolete() {
+        let read = [
+            "DATA_API_URL", "BACKEND_CORS_ORIGINS", "ASSET_CACHING_PERIOD", "ASSET_CACHING_ENABLED", "SEND_EMAIL", "SMTP_HOST", "SMTP_PORT", "SMTP_USER", "SMTP_PASSWORD", "FROM_EMAIL_ADDRESS",
+            "EMAIL_SEND_SUBJECT", "USER_AGENT_STR", "X_REQUESTED_WITH_VALUE", "DATA_API_CACHE_TTL_SECONDS", "RESOURCE_ASSETS_DIR", "CELERY_BROKER_URL", "IMAGE_TAG", "DOC_RS_TAG",
+            "API_HOST_PORT", "FILESERVER_HOST_PORT", "FRONTEND_HOST_PORT", "PUBLIC_BACKEND_API_URL", "PUBLIC_FILE_SERVER_URL", "PUBLIC_DOC_VERSION", "RUST_LOG", "DOC_L10N_APPROVAL",
+        ];
+        assert!(leftover_vars(&env(&read)).is_empty(), "{:?}", leftover_vars(&env(&read)));
+        let mut all: Vec<&str> = REMOVED_VARS.iter().chain(OBSOLETE_PYTHON_VARS).copied().collect();
+        let n = all.len();
+        all.sort_unstable();
+        all.dedup();
+        assert_eq!(all.len(), n, "a name is listed twice");
+    }
+
+    /// The list may not name a variable that some crate reads: the check is the source itself (a quoted name in any `src` file of the workspace but this one).
+    #[test]
+    fn no_crate_reads_a_name_the_list_calls_obsolete() {
+        fn walk(dir: &std::path::Path, out: &mut Vec<std::path::PathBuf>) {
+            let Ok(rd) = std::fs::read_dir(dir) else { return };
+            for e in rd.flatten() {
+                let p = e.path();
+                if p.is_dir() {
+                    walk(&p, out);
+                } else if p.extension().is_some_and(|x| x == "rs") {
+                    out.push(p);
+                }
+            }
+        }
+        let crates = std::path::Path::new(env!("CARGO_MANIFEST_DIR")).parent().expect("crates directory").to_path_buf();
+        let mut files = Vec::new();
+        for c in std::fs::read_dir(&crates).expect("crates directory").flatten() {
+            walk(&c.path().join("src"), &mut files);
+        }
+        let this = std::path::Path::new(env!("CARGO_MANIFEST_DIR")).join("src").join("main.rs");
+        assert!(files.len() > 20, "the walk found the workspace's sources ({})", files.len());
+        for f in files.iter().filter(|f| **f != this) {
+            let text = std::fs::read_to_string(f).unwrap_or_default();
+            for name in OBSOLETE_PYTHON_VARS {
+                assert!(!text.contains(&format!("\"{name}\"")), "{} reads {name}, which the list calls obsolete", f.display());
+            }
+        }
+    }
 }

@@ -133,14 +133,21 @@ async fn the_docx_is_made_in_process_with_no_python_at_all() {
     let rig = Rig::new("no-python").await;
     // the daemon's environment holds nothing but PATH made of the fake git's directory and the system's; every Python setting an old deployment had
     // points nowhere, and the job must not care
-    let d = rig.daemon("d", &[("DOC_JOBD_PYTHON", "/nonexistent/python3"), ("DOC_JOBD_DOCX_WORKER", "/nonexistent/docx_worker.py"), ("DOC_DOCX_ENGINE", "python"), ("DOC_DOCX_MODE", "persistent")]).await;
+    let d = rig.daemon("d", &[("DOC_JOBD_PYTHON", "/nonexistent/python3"), ("DOC_JOBD_DOCX_WORKER", "/nonexistent/docx_worker.py"), ("DOC_DOCX_ENGINE", "python"), ("DOC_DOCX_MODE", "persistent"),
+        // an environment file of DOC's old Python product: the same one warning names these too
+        ("CELERY_RESULT_BACKEND", "redis://redis:6379/0"), ("PORT", "5005"), ("USE_GIT_CLI", "true"), ("CHECK_USFM", "true")]).await;
     let id = rig.submit(&d, "documents_docx", &jude_request(json!({}))).await;
     let last = rig.done(&d, &id).await;
     let path = rig.out().join(format!("{}.docx", last["result"].as_str().unwrap()));
     assert_eq!(check_docx(&path)["ok"], true, "{}", check_docx(&path));
     assert!(d.log_text().contains("docx written by the core"), "{}", tail_log(&d.log_text()));
     assert!(!d.log_text().contains("persistent docx worker started"), "no Python process was started");
-    assert!(d.log_text().contains("no longer does anything"), "the old settings are named in the log as ignored");
+    let log = d.log_text();
+    assert!(log.contains("no longer does anything"), "the old settings are named in the log as ignored");
+    assert_eq!(log.matches("no longer does anything").count(), 1, "one warning for all of them, not one line each:\n{}", tail_log(&log));
+    for name in ["DOC_DOCX_ENGINE", "CELERY_RESULT_BACKEND", "PORT", "USE_GIT_CLI", "CHECK_USFM"] {
+        assert!(log.contains(name), "{name} is named in the warning");
+    }
 }
 
 /// The copyright year of the title page is the year of the generation date, read from the daemon's clock: a daemon whose clock says 2031 writes

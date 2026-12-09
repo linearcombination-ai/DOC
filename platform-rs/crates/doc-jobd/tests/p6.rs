@@ -300,7 +300,10 @@ fn bad_configuration_is_reported_all_at_once_and_secrets_are_not_printed() {
     println!("{err}");
     let dir = TempDir::new("cfg");
     let ok = run(&[("DATA_API_URL", "http://127.0.0.1:1/v1"), ("DOC_JOBD_OUTPUT_DIR", &dir.path().join("o").display().to_string()), ("DOC_JOBD_REDIS_URL", "rediss://user:topsecret@redis:6380/0"), ("DOC_REDIS_PASSWORD", "alsosecret"), // the settings of the removed Python workers are still set in an old deployment: ignored, never a start-up error
-        ("DOC_DOCX_ENGINE", "python"), ("DOC_DOCX_MODE", "persistent"), ("DOC_JOBD_PYTHON", "/nope/python"), ("DOC_JOBD_DOCX_WORKER", "/nope/docx_worker.py"), ("DOC_DOCX_POOL_SIZE", "3"), ("DOC_PYWORKER_URL", "http://pyworker:9100"), ("DOC_PDF_PATH", "python"), ("DOC_PDF_PYTHON", "/nope/python"), ("DOC_PDF_WORKER", "/nope/pdf_worker.py")]);
+        ("DOC_DOCX_ENGINE", "python"), ("DOC_DOCX_MODE", "persistent"), ("DOC_JOBD_PYTHON", "/nope/python"), ("DOC_JOBD_DOCX_WORKER", "/nope/docx_worker.py"), ("DOC_DOCX_POOL_SIZE", "3"), ("DOC_PYWORKER_URL", "http://pyworker:9100"), ("DOC_PDF_PATH", "python"), ("DOC_PDF_PYTHON", "/nope/python"), ("DOC_PDF_WORKER", "/nope/pdf_worker.py"),
+        // and so are the settings of DOC's old Python product (Celery, gunicorn, the USFM-repair switches, the logging file): no start-up error either
+        ("CELERY_RESULT_BACKEND", "redis://redis:6379/0"), ("PORT", "5005"), ("USE_GIT_CLI", "true"), ("DOWNLOAD_ASSETS", "false"), ("CHECK_USFM", "true"), ("CHECK_ALL_BOOKS_FOR_LANGUAGE", "false"), ("USE_LOCALIZED_BOOK_NAME", "true"),
+        ("SHOW_TN_BOOK_INTRO", "true"), ("LINK_RATHER_THAN_INCLUDE_TW_DEFINITIONS", "true"), ("LOGGING_CONFIG_FILE_PATH", "backend/logging_config.yaml")]);
     assert_eq!(ok.status.code(), Some(0), "{}", String::from_utf8_lossy(&ok.stderr));
     let out = String::from_utf8_lossy(&ok.stdout);
     assert!(out.contains("configuration ok") && !out.contains("topsecret") && !out.contains("alsosecret"), "{out}");
