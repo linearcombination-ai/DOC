@@ -120,8 +120,8 @@ jobs:
         working-directory: platform-rs
         run: |
           for f in containers/core.Dockerfile containers/gateway/Dockerfile frontend-passages/Dockerfile frontend-stet/Dockerfile; do echo "== $f"; hadolint --config .hadolint.yaml "$f"; done
-      - name: actionlint
-        run: actionlint .github/workflows/platform-rs.yml
+      - name: actionlint (this workflow and the one that publishes the images, which is never run here, so this is its only check)
+        run: actionlint .github/workflows/platform-rs.yml .github/workflows/docker-publish-rs.yml
       - name: compose files (schema and docker compose config)
         working-directory: platform-rs
         run: |
@@ -129,6 +129,12 @@ jobs:
           python ci/check_compose.py "$RUNNER_TEMP/compose-spec.json" docker-compose.yml docker-compose.e2e.yml docker-compose.ui-tests.yml docker-compose.python-parity.yml ci/baseline-e2e.yml ci/docker-compose.doc-baseline.yml ci/docker-compose.doc-ui-baseline.yml
           python ci/check_build_paths.py docker-compose.yml
           docker compose -f docker-compose.yml config --quiet
+          # every name of the RUNBOOK's devops table reaches the containers (compose passes nothing that is not listed), and the rules the old flow depends on: IMAGE_TAG, CELERY_BROKER_URL, the footer's version
+          python ci/check_compose_env.py --self-test
+          python ci/check_compose_env.py
+          # the same, resolved by docker compose with the old product's names set on the host (no container is started)
+          python ci/check_compose_resolved.py --self-test
+          python ci/check_compose_resolved.py docker-compose.yml
           docker compose -f docker-compose.yml -f docker-compose.e2e.yml config --quiet
           docker compose -f docker-compose.yml -f docker-compose.python-parity.yml config --quiet
           docker compose -f docker-compose.yml -f docker-compose.ui-tests.yml --profile ui config --quiet
@@ -140,7 +146,7 @@ jobs:
       - name: mypy --strict, no typing.Any
         working-directory: platform-rs
         run: |
-          MYPYPATH=python/docx mypy --strict e2e/e2e_remote.py e2e/usfm_repair_off.py ci/check_compose.py ci/check_build_paths.py ci/e2e_table.py ci/loadgen.py ci/stats_summary.py \
+          MYPYPATH=python/docx mypy --strict e2e/e2e_remote.py e2e/usfm_repair_off.py ci/check_compose.py ci/check_compose_env.py ci/check_compose_resolved.py ci/check_build_paths.py ci/e2e_table.py ci/loadgen.py ci/stats_summary.py \
             ci/docx_check.py ci/docx_looks.py ci/docx_pages.py ci/docx_real.py ci/docx_single.py ci/docx_verse.py ci/docx_compare.py ci/native_parity.py ci/pdf_look_check.py ci/pdf_use_links.py ci/look_golden.py ci/docx_golden.py ci/gen_entities.py ci/check_deps.py ci/passages_docx_compare.py ci/stet_docx_compare.py ci/text_allowances.py ci/passages_lc.py ci/stet_lc.py ci/abu_diag.py ci/wordread_oracle.py ci/gen_verse_oracle.py ci/gen_stet_tables.py ci/gen_stet_oracle.py ci/check_frontend_fence.py ci/check_logical_css.py ci/refresh_gateway_relations.py ci/refresh_gateway_flags.py ci/draft_gateway_curation.py ci/gen_gateways.py ci/gen_web_states.py ci/gen_label_states.py ci/draft_labels.py ci/refresh_augmented_repos.py ci/languages_oracle.py python/pdf_look.py python/pdf_header.py python/pdfcheck.py python/tests/docx_fixture.py python/tests/test_docx_items.py python/tests/test_docx_looks.py python/tests/test_docx_pages.py python/tests/test_docx_compare.py python/tests/test_passages_docx_compare.py python/tests/test_passages_lc_poll.py python/tests/test_stet_docx_compare.py python/tests/test_native_parity.py python/tests/test_pdf_look.py python/tests/test_pdf_header.py python/tests/test_gateway_relations.py python/tests/test_gateway_flags.py python/tests/test_label_drafts.py python/tests/test_gateway_curation.py python/tests/test_augmented_repos.py
           python ci/check_no_any.py python ci e2e scripts
       - name: Python tests of the docx writer (items 2, 8, 9, 10, 11), of the PDF look (item 12) and of the CI comparison scripts
@@ -577,6 +583,17 @@ jobs:
           docker compose up -d --no-build
           bash ci/wait-healthy.sh 300 valkey api worker gateway frontend frontend-passages frontend-stet
           echo "up_seconds=$(( $(date +%s) - start ))" | tee -a "$GITHUB_STEP_SUMMARY"
+      # The footer reads PUBLIC_DOC_VERSION at run time. The images were built with the build argument rs-build; compose must not replace it (a `${PUBLIC_DOC_VERSION:-...}` default in
+      # a service's environment would). The publish workflow bakes the short commit the same way and checks it on the image before it pushes.
+      - name: The footer's version is the one baked into each frontend image (compose does not mask it)
+        working-directory: platform-rs
+        run: |
+          set -eu
+          for s in frontend frontend-passages frontend-stet; do
+            v=$(docker compose exec -T "$s" printenv PUBLIC_DOC_VERSION)
+            echo "$s: PUBLIC_DOC_VERSION=$v"
+            [ "$v" = rs-build ] || { echo "::error::$s shows '$v' in its footer, its image was built with rs-build"; exit 1; }
+          done
       - name: Versions (docker, compose, runtimes inside the containers)
         working-directory: platform-rs
         run: |

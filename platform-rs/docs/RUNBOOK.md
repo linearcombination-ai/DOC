@@ -151,6 +151,73 @@ Every setting is read once, at start. A wrong value makes the process print **ev
 before it binds a port or touches Redis (`doc-jobd check-config` does only that: it prints a summary with secrets
 redacted, status 0, or the problems, status 2). DOC's own names are kept where DOC has them.
 
+### For devops: the variables a deployment supplies
+
+The names DOC's Python product reads from the environment arrive here **under the same names** (task `doc-rs-env-vars-fixes`, from the audit of 2026-12-10); the new ones are marked.
+Compose passes a container only the names listed under its `environment:`, so each name below is listed there, and `python3 ci/check_compose_env.py` (job `static` of the workflow) fails when a name of this
+table is not. "Reaches" says where a name goes: `container` = into the services' environment (the workers only for the email names), `compose` = read by `docker-compose.yml` itself (image tag, ports, limits).
+A blank value counts as unset: the code's default applies.
+
+| Variable | Reaches | Required | Default | Purpose |
+|---|---|---|---|---|
+| `DATA_API_URL` | container | yes in the code; compose supplies the production URL | `https://api.bibleineverylanguage.org/v1/graphql` | GraphQL data API (the catalogue of repositories) |
+| `BACKEND_CORS_ORIGINS` | container | production: yes | `["http://localhost:8001","http://127.0.0.1:8001"]` | JSON array of the browser origins the API allows |
+| `PUBLIC_BACKEND_API_URL` | container | production: yes | `http://localhost:5005` | API address the browser calls (read by the three frontends at run time) |
+| `PUBLIC_FILE_SERVER_URL` | container | production: yes | `http://localhost:8089` | address of the generated documents (the browser calls it) |
+| `SEND_EMAIL` | container | no | `false` | master switch for emailing documents (workers) |
+| `SMTP_HOST` | container | if `SEND_EMAIL=true` | `localhost` | SMTP server |
+| `SMTP_PORT` | container | no | `587` | SMTP port (465 with `SMTP_TLS=tls`) |
+| `SMTP_TLS` (new) | container | no | `starttls` | `none`, `starttls` or `tls`; a login over `none` is refused at start. The old product always used STARTTLS |
+| `FROM_EMAIL_ADDRESS` | container | if `SEND_EMAIL=true` | `foo@example.com` | sender address, and the SMTP login name when `SMTP_PASSWORD` is set and `SMTP_USER` is not (the old product's way) |
+| `SMTP_USER` (new) | container | no | the value of `FROM_EMAIL_ADDRESS` when a password is set, else none | SMTP login name, only for a server whose login is not the sender's address |
+| `SMTP_PASSWORD` | container | if the server needs a login | none | SMTP password; **secret** |
+| `EMAIL_SEND_SUBJECT` | container | no | `Your document` | subject of the email (workers) |
+| `ASSET_CACHING_PERIOD` | container | no | `30` | minutes a generated document and a repository copy are reused |
+| `ASSET_CACHING_ENABLED` | container | no | `true` | `false` = nothing is reused (the same as a period of 0); `true` or blank keeps the period |
+| `USER_AGENT_STR` | container | no | `wa-doc` | `User-Agent` sent to the data API and the git hosts (Cloudflare) |
+| `X_REQUESTED_WITH_VALUE` | container | no | `WA-Tool-Doc` | `X-Requested-With` sent to the data API and the git hosts (Cloudflare) |
+| `DATA_API_CACHE_TTL_SECONDS` | container | no | `180` | seconds the catalogue is kept |
+| `DOC_JOBD_REDIS_URL` | container | no | the value of `CELERY_BROKER_URL` when that is set (the old name), else `redis://valkey:6379/0` | queue store (Valkey or Redis); credentials may go in `DOC_REDIS_USERNAME` / `DOC_REDIS_PASSWORD[_FILE]` (not forwarded by this compose file: an override file adds them) |
+| `CELERY_BROKER_URL` | container | no | none | the old name of the queue address: used when `DOC_JOBD_REDIS_URL` is not set (an external Redis; the bundled `valkey` service then idles) |
+| `DOC_L10N_APPROVAL` (new) | container | **production: set `required`** | compose `draft` (the demo), code `required` | whether machine-drafted words are used; `draft` marks every document as machine-drafted. The compose default stays `draft` for the demo |
+| `DOC_FINDINGS` (new) | container | no | `on` | findings file and chapter notes |
+| `DOC_XREF_LINKS` (new) | container | no | `true` | working links inside Translation Notes |
+| `DOC_PDF_ENGINE` (new) | container | no | compose `auto` (code `none`) | `auto`, `prince`, `weasyprint` or `none` |
+| `DOC_BOOK_NAME_RULE` (new) | container | no | `written` | the only value of a product image |
+| `DOC_SHELL_MODE` (new) | container | no | `fixed` | the only value of a product image |
+| `DOC_PASSAGES_MODE` (new) | container | no | `fixed` | the Passages app's flag set |
+| `DOC_PASSAGES_COMPAT` (new) | container | no | blank | single Passages flags on or off (`-name`) |
+| `DOC_STET_MODE` (new) | container | no | blank | the STET app's flag set (blank: the product's set) |
+| `DOC_STET_COMPAT` (new) | container | no | blank | single STET flags on or off |
+| `DOC_SOURCE_FIX_HINT` (new) | container | no | `neutral` | `neutral` or `none`; reaches the pages as `PUBLIC_SOURCE_FIX_HINT` |
+| `RUST_LOG` | container | no | `info` | log level |
+| `PUBLIC_DOC_VERSION` | container | no | the commit baked into the image by the publish workflow | footer "system version"; set it on the host only to override the image's value (never to an empty string) |
+| `PUBLIC_DOC_BUILD_TIMESTAMP` | container | no | the build date baked into the image | footer "released on"; same rule |
+| `DOC_RS_TAG` (new; alias `IMAGE_TAG`) | compose | production: yes | `local` | image tag of every service (the old product's `IMAGE_TAG` still works when `DOC_RS_TAG` is not set); also the rollback |
+| `API_HOST_PORT` | compose | no | `5005` | published API port (same name and default as the old product) |
+| `FILESERVER_HOST_PORT` | compose | no | `8089` | published documents port (same) |
+| `FRONTEND_HOST_PORT` | compose | no | `8001` | published UI port (same) |
+| `WORKER_CONCURRENCY` | compose | no | `2` | jobs at once per worker process (DOC's worker) |
+| `WORKER_APPS_CONCURRENCY` | compose | no | `2` | the same for the STET and Passages worker |
+| `API_MEM` | compose | no | `768m` | memory limit of the api |
+| `API_CPUS` | compose | no | `1.0` | CPU limit of the api |
+| `WORKER_MEM` | compose | no | `8g` | memory limit of the worker (a PDF of the largest request peaks at 6.5 GB) |
+| `WORKER_CPUS` | compose | no | `2.0` | CPU limit of the worker |
+| `WORKER_APPS_MEM` | compose | no | `2g` | memory limit of the STET and Passages worker |
+| `WORKER_APPS_CPUS` | compose | no | `1.0` | CPU limit of the STET and Passages worker |
+| `VALKEY_MEM` | compose | no | `256m` | memory limit of the bundled Valkey |
+| `FRONTEND_MEM` | compose | no | `384m` | memory limit of each frontend |
+
+What changes for a devops flow written for the old product:
+
+* **Production must set `DOC_L10N_APPROVAL=required`.** The compose file keeps `draft` (the captain's call for the demo): a production deployment that copies it as is serves machine-drafted words and says so on each document.
+* **Image names, tag and ports.** The images are `doc-rs/core`, `doc-rs/worker`, `doc-rs/gateway`, `doc-rs/frontend`, `doc-rs/frontend-passages` and `doc-rs/frontend-stet` (the repositories pushed to Docker Hub are named once, in the `env:` block `REPO_*` at the top of `.github/workflows/docker-publish-rs.yml`: `wycliffeassociates/doc-rs-core`, `-worker`, `-gateway`, `-frontend`, `-frontend-passages`, `-frontend-stet`; **devops must confirm these names**; the `worker-apps` service runs the `worker` image), not `wycliffeassociates/doc`, `doc-ui` and `doc-usfmparser` (there is no .NET parser, no Celery worker and no Flower any more). The tag variable is `DOC_RS_TAG`; `IMAGE_TAG` is read when `DOC_RS_TAG` is not set. The published ports and their names are unchanged (5005, 8089, 8001); the browser-facing API and documents are now served by the `gateway` service, and the UI at 8001 also serves the Passages and STET pages.
+* **Obsolete names.** A leftover of the old product in the environment is ignored; the process logs **one** warning that lists those it found and starts normally: `CELERY_RESULT_BACKEND`, `FLOWER_PORT`, `CELERY_DASHBOARD_HOST_PORT`, `PORT`, `HOST`, `BIND`, `WORKERS_PER_CORE`, `MAX_WORKERS`, `WEB_CONCURRENCY`, `LOG_LEVEL`, `ACCESS_LOG`, `ERROR_LOG`, `GRACEFUL_TIMEOUT`, `TIMEOUT`, `KEEP_ALIVE`, `API_LOCAL_PORT`, `API_TEST_BASE_URL`, `DOTNET_API_PORT`, `USE_GIT_CLI`, `DOWNLOAD_ASSETS`, `LOCK_TIMEOUT_SECONDS`, `CHECK_USFM`, `CHECK_ALL_BOOKS_FOR_LANGUAGE`, `USE_LOCALIZED_BOOK_NAME`, `SHOW_TN_BOOK_INTRO`, `LINK_RATHER_THAN_INCLUDE_TW_DEFINITIONS`, `LOGGING_CONFIG_FILE_PATH`, `WORKING_DIR`, `DOCUMENT_OUTPUT_DIR`, `STET_DIR`, `EN_RG_DIR`, `DOCX_TEMPLATE_PATH`, `TO_EMAIL_ADDRESS` (plus the twelve of the retired Python workers of the prototype). Through this compose file they do not even arrive: it passes only the names above.
+* **Publishing.** `.github/workflows/docker-publish-rs.yml` is the old `docker-publish.yml`'s flow for these images: on a push to `doc-dev.walink.org` (and on a manual run) it builds, tags each image with the full commit sha, the 8-character sha, the branch slug and (default branch only) `latest`, pushes with the same secrets (`DOCKER_HUB_USER`, `DOCKER_HUB_TOKEN`), and on `doc-dev.walink.org` calls the same deploy hook (1Password item `DEPLOY-doc-dev-walink-org-token`, secret `OP_SERVICE_ACCOUNT_TOKEN`). It never runs on `exp/platform-rs` or on a pull request. The repository's compose file names its images `doc-rs/core` ... (local names): a host that pulls `wycliffeassociates/doc-rs-core:<tag>` retags it (`docker tag`) or names the registry images in its own compose file, as it did for `wycliffeassociates/doc`.
+* **Footer version.** The publish workflow bakes the short commit and the build date into the three frontend images; nothing needs to be set at run time.
+
+### Every setting of the services
+
 | Variable | Default | Meaning |
 |---|---|---|
 | `DATA_API_URL` | required | The BIEL GraphQL endpoint. |
@@ -165,6 +232,7 @@ redacted, status 0, or the problems, status 2). DOC's own names are kept where D
 | `DOC_SHELL_MODE` | `fixed` | `fixed`, the only value of a product image (`as_built`, DOC's defects, exists only in the CI comparison image; a product image refuses it, and ignores the `X-Doc-Mode` request header, which it no longer documents). |
 | `DOC_JOBD_OUTPUT_DIR` | `document_output_rs` | Where documents (`<key>.docx`, `<key>.html`, `<key>.findings.json`) are placed. Scratch is `.scratch/` inside it. |
 | `ASSET_CACHING_PERIOD` | `30` (minutes) | DOC's window: a document younger than this is served again, a repository copy younger than this is reused. |
+| `ASSET_CACHING_ENABLED` | `true` | DOC's old switch. `false` is the same as `ASSET_CACHING_PERIOD=0`: no document and no repository copy is reused, every request is made again. `true`, blank or unset keeps the period. Any other value is a start-up error. |
 | `DOC_JOBD_OUTPUT_GRACE_MS` | 1800000 | Outputs older than the window plus this are deleted by the janitor (`DOC_JOBD_JANITOR_EVERY_MS`, 300000). |
 | `DOC_JOBD_CONCURRENCY` | `2` | Jobs at once per worker process. |
 | `DOC_JOBD_LEASE_TTL_MS` | `60000` | Time a dead worker's job stays invisible before another worker takes it (recovery latency; also the longest tolerated stall of the heartbeat). Must exceed `DOC_JOBD_REAP_EVERY_MS` (5000). |
@@ -187,7 +255,7 @@ redacted, status 0, or the problems, status 2). DOC's own names are kept where D
 | `DOC_JOBD_MAX_RESOURCES` | `800` (the captain's decision; the wizard's largest request from the real catalogue is 660, its theoretical largest, two languages x 66 books x the six types it offers, 792) | Most resource requests per document request (a resource is one language, one book and one resource type); a request above it is refused with a typed 422 whose message names the limit and the count. Language codes are 1 to 35 letters, digits, hyphens (422 otherwise). |
 | `DOC_JOBD_MIN_FREE_MB` | `512` | Below this much free space on the output filesystem new requests get a typed 503 `disk_space_low` and running jobs fail transiently (retried). |
 | `DOC_SHELL_CLONE_LOCK_LEASE_SECS` / `..._WAIT_SECS` | 30 / 660 | The cross-process clone lock. `DOC_JOBD_CLONE_LOCK=false` turns it off (a test control). |
-| `SEND_EMAIL`, `SMTP_HOST`, `SMTP_PORT`, `SMTP_TLS` (`none`/`starttls`/`tls`), `SMTP_USER`, `SMTP_PASSWORD[_FILE]`, `FROM_EMAIL_ADDRESS`, `EMAIL_SEND_SUBJECT`, `SMTP_CA_FILE` | disabled | The email step. Credentials with `SMTP_TLS=none` are refused at start. |
+| `SEND_EMAIL`, `SMTP_HOST`, `SMTP_PORT`, `SMTP_TLS` (`none`/`starttls`/`tls`), `SMTP_USER`, `SMTP_PASSWORD[_FILE]`, `FROM_EMAIL_ADDRESS`, `EMAIL_SEND_SUBJECT`, `SMTP_CA_FILE` | disabled | The email step. The login name is `SMTP_USER`; when a password is set and `SMTP_USER` is not, it is `FROM_EMAIL_ADDRESS`, which is what DOC's Python does (`email_utils.py`: `login(sender, password)`), so the old three names (`SEND_EMAIL`, `FROM_EMAIL_ADDRESS`, `SMTP_PASSWORD`) are enough. `SMTP_USER` without a password is refused at start. Credentials with `SMTP_TLS=none` are refused at start. |
 | `DOC_TEMPLATES_DIR` | `../../../backend/templates/html` relative to the binary | DOC's own template files for the HTML header (checked at start). |
 | `DOC_JOBD_OPS_ADDR` | none | A `worker`-only process serves `/health/status` and `/metrics` here. |
 | `DOC_JOBD_BEAT_EVERY_MS` | `5000` | Each process reports itself to Redis; three missed beats = down. |

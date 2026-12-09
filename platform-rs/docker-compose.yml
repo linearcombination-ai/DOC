@@ -6,6 +6,9 @@
 #   8001 the UI (DOC's own frontend image)      5005 the API (the gateway, in front of the Rust service)
 #   8089 the generated documents (the gateway)  -- nothing else is published; Valkey stays private
 #
+# Image tag: DOC_RS_TAG, or IMAGE_TAG (the old product's name for it) when only that is set; `local` otherwise. Every name a deployment may supply from its environment is listed under
+# `environment:` below (compose passes nothing that is not listed) and in the devops table of docs/RUNBOOK.md, section 2; ci/check_compose_env.py keeps the two in step.
+#
 # Architecture, volumes, limits and operations: docs/RUNBOOK.md. Variables you may want to set (all optional) are listed in
 # .env.example. DOC's own backend (FastAPI + Celery + the .NET sidecar) is NOT in this file: this stack replaces it.
 name: doc-rs
@@ -18,11 +21,18 @@ x-logging: &logging
 
 x-core-env: &core-env
   DATA_API_URL: ${DATA_API_URL:-https://api.bibleineverylanguage.org/v1/graphql}
-  DOC_JOBD_REDIS_URL: redis://valkey:6379/0
+  # the queue store: DOC_JOBD_REDIS_URL, else CELERY_BROKER_URL (the old product's name, an external Redis a deployment already has), else the bundled Valkey
+  DOC_JOBD_REDIS_URL: ${DOC_JOBD_REDIS_URL:-${CELERY_BROKER_URL:-redis://valkey:6379/0}}
   DOC_JOBD_STORE: redis
   # `fixed` is the only mode of a product image; DOC's Python behaviour (`as_built`) is compiled only into the CI comparison image (see docs/COMPARISON.md) and a product image refuses it at start
   DOC_SHELL_MODE: ${DOC_SHELL_MODE:-fixed}
   ASSET_CACHING_PERIOD: ${ASSET_CACHING_PERIOD:-30}
+  # blank = the code's default (true): `false` is a period of 0, nothing is reused (DOC's old switch, `config.py`: "prod will set via env var")
+  ASSET_CACHING_ENABLED: ${ASSET_CACHING_ENABLED:-}
+  # the identity DOC sends to the data API and the git hosts (Cloudflare) and the catalogue's cache time; blank = the code's default (`wa-doc`, `WA-Tool-Doc`, 180 s), because a blank value counts as unset
+  USER_AGENT_STR: ${USER_AGENT_STR:-}
+  X_REQUESTED_WITH_VALUE: ${X_REQUESTED_WITH_VALUE:-}
+  DATA_API_CACHE_TTL_SECONDS: ${DATA_API_CACHE_TTL_SECONDS:-}
   # `written` keeps the book names exactly as the source writes them, in the book list and in every document (the standing rule K5; plus the one choice between two spellings the source gives: `\h` all capitals and `\toc1`/`\toc2` the same word in capital case, see docs/COMPARISON.md); DOC's normalisation (`doc`) exists only in the CI comparison image
   DOC_BOOK_NAME_RULE: ${DOC_BOOK_NAME_RULE:-written}
   BACKEND_CORS_ORIGINS: '${BACKEND_CORS_ORIGINS:-["http://localhost:8001","http://127.0.0.1:8001"]}'
@@ -79,7 +89,7 @@ services:
     logging: *logging
 
   api:
-    image: doc-rs/core:${DOC_RS_TAG:-local}
+    image: doc-rs/core:${DOC_RS_TAG:-${IMAGE_TAG:-local}}
     build:
       context: ..
       dockerfile: platform-rs/containers/core.Dockerfile
@@ -101,7 +111,7 @@ services:
     logging: *logging
 
   worker:
-    image: doc-rs/worker:${DOC_RS_TAG:-local}
+    image: doc-rs/worker:${DOC_RS_TAG:-${IMAGE_TAG:-local}}
     build:
       context: ..
       dockerfile: platform-rs/containers/core.Dockerfile
@@ -122,6 +132,7 @@ services:
       SMTP_USER: ${SMTP_USER:-}
       SMTP_PASSWORD: ${SMTP_PASSWORD:-}
       SMTP_TLS: ${SMTP_TLS:-starttls}
+      EMAIL_SEND_SUBJECT: ${EMAIL_SEND_SUBJECT:-}   # blank = the code's default, "Your document"
     volumes:
       - output:/app/document_output
       - assets:/app/assets_download
@@ -142,7 +153,7 @@ services:
   worker-apps:
     extends:
       service: worker
-    image: doc-rs/worker:${DOC_RS_TAG:-local}
+    image: doc-rs/worker:${DOC_RS_TAG:-${IMAGE_TAG:-local}}
     environment:
       <<: *core-env
       DOC_JOBD_ROLE: worker
@@ -158,11 +169,12 @@ services:
       SMTP_USER: ${SMTP_USER:-}
       SMTP_PASSWORD: ${SMTP_PASSWORD:-}
       SMTP_TLS: ${SMTP_TLS:-starttls}
+      EMAIL_SEND_SUBJECT: ${EMAIL_SEND_SUBJECT:-}   # blank = the code's default, "Your document"
     mem_limit: ${WORKER_APPS_MEM:-2g}
     cpus: ${WORKER_APPS_CPUS:-1.0}
 
   gateway:
-    image: doc-rs/gateway:${DOC_RS_TAG:-local}
+    image: doc-rs/gateway:${DOC_RS_TAG:-${IMAGE_TAG:-local}}
     build:
       context: ./containers/gateway
     ports:
@@ -190,13 +202,22 @@ services:
 
   frontend:
     # DOC's own frontend, built from DOC's own frontend/Dockerfile unchanged; only environment configures it.
-    image: doc-rs/frontend:${DOC_RS_TAG:-local}
+    image: doc-rs/frontend:${DOC_RS_TAG:-${IMAGE_TAG:-local}}
     build:
       context: ../frontend
+      # a local `docker compose build` bakes a placeholder so the footer shows something; the publish workflow bakes the short commit and the build date instead, and a
+      # container started from that image shows them (the runtime variable below is not given a default that would replace them)
+      args:
+        PUBLIC_DOC_VERSION_ARG: ${PUBLIC_DOC_VERSION:-rs-build}
+        PUBLIC_DOC_BUILD_TIMESTAMP_ARG: ${PUBLIC_DOC_BUILD_TIMESTAMP:-}
     environment:
       PUBLIC_BACKEND_API_URL: ${PUBLIC_BACKEND_API_URL:-http://localhost:5005}
       PUBLIC_FILE_SERVER_URL: ${PUBLIC_FILE_SERVER_URL:-http://localhost:8089}
       PUBLIC_LOGROCKET_ID: ${PUBLIC_LOGROCKET_ID:-}
+      # The footer's version and date are baked into the image by the publish workflow (short commit, build date). A name with no value is passed on only when the host sets it:
+      # unset, the container keeps the image's value; set, it overrides it. (A value with a `:-` default, even a blank one, would replace the baked value.) Do not set it to an empty string.
+      PUBLIC_DOC_VERSION:
+      PUBLIC_DOC_BUILD_TIMESTAMP:
       # this stack's API has the web catalog route (/l10n/web/*), so the page asks it for its languages and shows the picker when there are two or more (docs/L10N.md,
       # Stage 4b). The same image on DOC's own stack gets no such variable: no request, English, no picker.
       PUBLIC_L10N_WEB: "true"
@@ -220,15 +241,21 @@ services:
 
   frontend-passages:
     # The Passages UI: its own package (frontend-passages, with the shared kit frontend-kit), same SvelteKit, Svelte and Node versions as DOC's frontend.
-    image: doc-rs/frontend-passages:${DOC_RS_TAG:-local}
+    image: doc-rs/frontend-passages:${DOC_RS_TAG:-${IMAGE_TAG:-local}}
     build:
       context: .
       dockerfile: frontend-passages/Dockerfile
+      # a local `docker compose build` bakes a placeholder so the footer shows something; the publish workflow bakes the short commit and the build date instead, and a
+      # container started from that image shows them (the runtime variable below is not given a default that would replace them)
+      args:
+        PUBLIC_DOC_VERSION_ARG: ${PUBLIC_DOC_VERSION:-rs-build}
+        PUBLIC_DOC_BUILD_TIMESTAMP_ARG: ${PUBLIC_DOC_BUILD_TIMESTAMP:-}
     environment:
       PUBLIC_BACKEND_API_URL: ${PUBLIC_BACKEND_API_URL:-http://localhost:5005}
       PUBLIC_FILE_SERVER_URL: ${PUBLIC_FILE_SERVER_URL:-http://localhost:8089}
-      PUBLIC_DOC_VERSION: ${PUBLIC_DOC_VERSION:-rs-build}
-      PUBLIC_DOC_BUILD_TIMESTAMP: ${PUBLIC_DOC_BUILD_TIMESTAMP:-}
+      # the version and the date baked into the image stay unless the host sets these (same rule as the `frontend` service above)
+      PUBLIC_DOC_VERSION:
+      PUBLIC_DOC_BUILD_TIMESTAMP:
     depends_on:
       gateway:
         condition: service_healthy
@@ -245,15 +272,21 @@ services:
 
   frontend-stet:
     # The STET UI: its own package (frontend-stet, with the shared kit frontend-kit), same SvelteKit, Svelte and Node versions as DOC's frontend.
-    image: doc-rs/frontend-stet:${DOC_RS_TAG:-local}
+    image: doc-rs/frontend-stet:${DOC_RS_TAG:-${IMAGE_TAG:-local}}
     build:
       context: .
       dockerfile: frontend-stet/Dockerfile
+      # a local `docker compose build` bakes a placeholder so the footer shows something; the publish workflow bakes the short commit and the build date instead, and a
+      # container started from that image shows them (the runtime variable below is not given a default that would replace them)
+      args:
+        PUBLIC_DOC_VERSION_ARG: ${PUBLIC_DOC_VERSION:-rs-build}
+        PUBLIC_DOC_BUILD_TIMESTAMP_ARG: ${PUBLIC_DOC_BUILD_TIMESTAMP:-}
     environment:
       PUBLIC_BACKEND_API_URL: ${PUBLIC_BACKEND_API_URL:-http://localhost:5005}
       PUBLIC_FILE_SERVER_URL: ${PUBLIC_FILE_SERVER_URL:-http://localhost:8089}
-      PUBLIC_DOC_VERSION: ${PUBLIC_DOC_VERSION:-rs-build}
-      PUBLIC_DOC_BUILD_TIMESTAMP: ${PUBLIC_DOC_BUILD_TIMESTAMP:-}
+      # the version and the date baked into the image stay unless the host sets these (same rule as the `frontend` service above)
+      PUBLIC_DOC_VERSION:
+      PUBLIC_DOC_BUILD_TIMESTAMP:
     depends_on:
       gateway:
         condition: service_healthy
