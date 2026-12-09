@@ -1,0 +1,180 @@
+name: Docker (Rust platform)
+
+# Publishes the images of the Rust platform (platform-rs/docker-compose.yml) to Docker Hub and calls the deploy hook: the old docker-publish.yml's flow
+# (build, tag with the commit and the branch, push with the same two secrets, then call the hook of the develop host), for the Rust images.
+#
+# WHEN IT RUNS: on a push to the default branch (doc-dev.walink.org) and on a manual run. Nothing else: no pull_request trigger, no push trigger on
+# any other branch, so it does nothing on the experiment branch (exp/platform-rs) or in a PR run. It has never been run (no registry credentials on the fork);
+# CI proves only that the file is well formed (actionlint, job `static` of platform-rs.yml). It does not re-run the tests: platform-rs.yml does.
+#
+# WHAT IT PUSHES: six repositories (names in the env block below), each tagged
+#   <full commit sha>   exactly as docker-publish.yml tagged   |   <short sha (8)>   the footer's version, so a page leads to its image
+#   <branch slug>       as docker-publish.yml tagged (doc-dev.walink.org -> doc-dev-walink-org)
+#   latest              only from the default branch (docker-publish.yml pushed it from every branch)
+# The `worker-apps` service of the compose file runs the `worker` image (a second container of the same image), so there is no seventh repository.
+#
+# SECRETS (names unchanged from docker-publish.yml, none invented): DOCKER_HUB_USER, DOCKER_HUB_TOKEN (login), OP_SERVICE_ACCOUNT_TOKEN and the 1Password item
+# op://DevOps/DEPLOY-doc-dev-walink-org-token/url (the deploy hook of the develop host).
+on:
+  push:
+    branches:
+      - doc-dev.walink.org
+  workflow_dispatch:
+
+# A newer push to the same ref replaces a run that is still building, as in docker-publish.yml
+concurrency:
+  group: ${{ github.workflow }}-${{ github.ref }}
+  cancel-in-progress: true
+
+permissions:
+  contents: read
+
+env:
+  # THE image repositories: the only place this file names one. DEVOPS MUST CONFIRM THESE NAMES (the Python product's were wycliffeassociates/doc, doc-ui,
+  # doc-usfmparser). Docker Hub has no `doc-rs/` organisation, so the compose file's local names `doc-rs/core` ... map to `doc-rs-core` ... in this namespace.
+  REPO_CORE: wycliffeassociates/doc-rs-core
+  REPO_WORKER: wycliffeassociates/doc-rs-worker
+  REPO_GATEWAY: wycliffeassociates/doc-rs-gateway
+  REPO_FRONTEND: wycliffeassociates/doc-rs-frontend
+  REPO_FRONTEND_PASSAGES: wycliffeassociates/doc-rs-frontend-passages
+  REPO_FRONTEND_STET: wycliffeassociates/doc-rs-frontend-stet
+
+jobs:
+  Push-Images:
+    name: Build and push ${{ matrix.name }}
+    runs-on: ubuntu-24.04
+    timeout-minutes: 60
+    strategy:
+      fail-fast: true
+      matrix:
+        include:
+          - name: core
+            repo_var: REPO_CORE
+            context: .
+            file: platform-rs/containers/core.Dockerfile
+            frontend: false
+          # the core image plus the PDF engines the worker runs itself: the `worker` stage of core.Dockerfile
+          - name: worker
+            repo_var: REPO_WORKER
+            context: .
+            file: platform-rs/containers/core.Dockerfile
+            target: worker
+            frontend: false
+          - name: gateway
+            repo_var: REPO_GATEWAY
+            context: platform-rs/containers/gateway
+            file: platform-rs/containers/gateway/Dockerfile
+            frontend: false
+          # DOC's own UI, from DOC's own frontend/Dockerfile
+          - name: frontend
+            repo_var: REPO_FRONTEND
+            context: frontend
+            file: frontend/Dockerfile
+            frontend: true
+          - name: frontend-passages
+            repo_var: REPO_FRONTEND_PASSAGES
+            context: platform-rs
+            file: platform-rs/frontend-passages/Dockerfile
+            frontend: true
+          - name: frontend-stet
+            repo_var: REPO_FRONTEND_STET
+            context: platform-rs
+            file: platform-rs/frontend-stet/Dockerfile
+            frontend: true
+    steps:
+      - uses: actions/checkout@v4
+      # the repository of this matrix entry, named by its variable of the env block above (the `env` context is not available in a job's own `env:`)
+      - name: Repository
+        env:
+          NAMED: ${{ env[matrix.repo_var] }}
+        run: echo "REPO=$NAMED" >> "$GITHUB_ENV"
+      - uses: FranzDiebold/github-env-vars-action@v2
+      - uses: docker/setup-buildx-action@v3
+      - name: Login to Docker Hub
+        uses: docker/login-action@v3
+        with:
+          username: ${{ secrets.DOCKER_HUB_USER }}
+          password: ${{ secrets.DOCKER_HUB_TOKEN }}
+
+      # The tags, and for the three frontends the version of the footer: the short commit and today's date in New York (MM-DD-YYYY), exactly as docker-publish.yml's
+      # "Set version inside UI" step made them. The Dockerfiles turn the two build args into the runtime variables PUBLIC_DOC_VERSION / PUBLIC_DOC_BUILD_TIMESTAMP that the
+      # footer reads; platform-rs/docker-compose.yml passes them on only when the host sets them, so these values are what a page shows.
+      - name: Tags and build arguments
+        id: meta
+        env:
+          IS_DEFAULT_BRANCH: ${{ github.ref_name == github.event.repository.default_branch }}
+          IS_FRONTEND: ${{ matrix.frontend }}
+        run: |
+          set -eu
+          date_ny=$(TZ='America/New_York' date +"%m-%d-%Y")
+          {
+            echo "short=$CI_SHA_SHORT"
+            echo "date=$date_ny"
+            echo "tags<<EOF"
+            echo "$REPO:$GITHUB_SHA"
+            echo "$REPO:$CI_SHA_SHORT"
+            echo "$REPO:$CI_REF_NAME_SLUG"
+            if [ "$IS_DEFAULT_BRANCH" = true ]; then echo "$REPO:latest"; fi
+            echo "EOF"
+            echo "build_args<<EOF"
+            if [ "$IS_FRONTEND" = true ]; then
+              echo "PUBLIC_DOC_VERSION_ARG=$CI_SHA_SHORT"
+              echo "PUBLIC_DOC_BUILD_TIMESTAMP_ARG=$date_ny"
+            fi
+            echo "EOF"
+          } >> "$GITHUB_OUTPUT"
+
+      # The frontends are built into the local daemon first and their runtime variables read back, so an image that would show the wrong version (a build arg that no
+      # longer reaches the footer's variable) is never pushed. The push below builds from the same cache.
+      - name: Build ${{ matrix.name }} for the check
+        if: ${{ matrix.frontend }}
+        uses: docker/build-push-action@v6
+        with:
+          context: ${{ matrix.context }}
+          file: ${{ matrix.file }}
+          load: true
+          tags: check/${{ matrix.name }}:local
+          build-args: ${{ steps.meta.outputs.build_args }}
+          cache-from: type=gha,scope=rs-${{ matrix.name }}
+          cache-to: type=gha,scope=rs-${{ matrix.name }},mode=max
+      - name: The image carries the commit and the date the footer reads
+        if: ${{ matrix.frontend }}
+        env:
+          WANT_VERSION: ${{ steps.meta.outputs.short }}
+          WANT_DATE: ${{ steps.meta.outputs.date }}
+        run: |
+          set -eu
+          env_of_image=$(docker image inspect --format '{{range .Config.Env}}{{println .}}{{end}}' "check/${{ matrix.name }}:local")
+          echo "$env_of_image" | grep -E '^PUBLIC_DOC_' || true
+          printf '%s\n' "$env_of_image" | grep -qx "PUBLIC_DOC_VERSION=$WANT_VERSION" || { echo "::error::PUBLIC_DOC_VERSION in the image is not $WANT_VERSION"; exit 1; }
+          printf '%s\n' "$env_of_image" | grep -qx "PUBLIC_DOC_BUILD_TIMESTAMP=$WANT_DATE" || { echo "::error::PUBLIC_DOC_BUILD_TIMESTAMP in the image is not $WANT_DATE"; exit 1; }
+
+      - name: Build and push ${{ matrix.name }}
+        uses: docker/build-push-action@v6
+        with:
+          context: ${{ matrix.context }}
+          file: ${{ matrix.file }}
+          target: ${{ matrix.target }}
+          push: true
+          tags: ${{ steps.meta.outputs.tags }}
+          build-args: ${{ steps.meta.outputs.build_args }}
+          cache-from: type=gha,scope=rs-${{ matrix.name }}
+          cache-to: type=gha,scope=rs-${{ matrix.name }},mode=max
+
+  Deploy-develop:
+    name: Develop deploy on successful develop build
+    needs: [Push-Images]
+    if: ${{ github.ref_name == 'doc-dev.walink.org' }}
+    runs-on: ubuntu-24.04
+    environment: doc-dev.walink.org
+    steps:
+      - name: Configure 1Password Service Account
+        uses: 1password/load-secrets-action@v1
+        with:
+          export-env: true
+        env:
+          OP_SERVICE_ACCOUNT_TOKEN: ${{ secrets.OP_SERVICE_ACCOUNT_TOKEN }}
+          DEV_DEPLOY_HOOK: op://DevOps/DEPLOY-doc-dev-walink-org-token/url
+
+      - name: Call Deploy Webhook
+        run: curl --fail ${{ env.DEV_DEPLOY_HOOK }}
