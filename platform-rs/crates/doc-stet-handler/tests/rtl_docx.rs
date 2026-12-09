@@ -240,7 +240,10 @@ fn the_occurrence_badge_of_a_right_to_left_reference_cell_is_fenced_and_right_to
 fn a_right_to_left_notice_fences_the_parenthesised_latin_name() {
     let rtl = job("ur", "en", rtl_layout("ur", &[("ur", false), ("en", false)]), vec![format!("{NOTICE} {WORD} (Urdu)")]);
     let xml = body_xml(&rtl);
-    assert!(xml.contains("(Urdu)\u{200F}") && xml.contains("\u{200F}(Urdu)"), "{xml}");
+    // the mark before the bracket ends the Arabic run and the Latin run begins with the bracket (the run split keeps it with the Latin word); the other follows the closing bracket
+    assert!(xml.contains("(Urdu)\u{200F}</w:t>"), "{xml}");
+    assert!(xml.contains("\u{200F}</w:t></w:r><w:r>") && xml.contains("<w:t xml:space=\"preserve\">(Urdu)"), "{xml}");
+    assert_eq!(xml.matches('\u{200F}').count(), 2, "{xml}");
     let ltr = job("en", "en", RtlLayout::default(), vec!["No text for Urdu (ur)".into()]);
     assert!(!body_xml(&ltr).contains('\u{200F}'));
 }
