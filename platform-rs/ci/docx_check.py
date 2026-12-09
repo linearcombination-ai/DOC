@@ -20,7 +20,9 @@ from __future__ import annotations
 import json
 import re
 import sys
+import unicodedata
 import zipfile
+from html.parser import HTMLParser
 from dataclasses import dataclass, field
 from pathlib import Path
 from xml.etree import ElementTree as ET
@@ -464,6 +466,142 @@ def tw_backlinks(doc: Docx, expect_uses: bool = True) -> list[str]:
             problems.append(f"the paragraph of use links is not under a Heading 4 under an entry's Heading 2 ({text_of(p)[:40]!r})")
     if used == 0:
         problems.append("the use links are not in the definitions block")
+    return problems
+
+
+# ---------------------------------------------------------------------------------------------------------------------------------------------------------------
+# Where a Translation Words link goes: the entry of that word, or nowhere (plain text)
+# ---------------------------------------------------------------------------------------------------------------------------------------------------------------
+
+LIST_SEPARATORS = re.compile(r"^[\s,;\u060c\u061b\u3001\u00a0]*$")
+
+
+def fold_word(s: str) -> str:
+    """The word as the rule compares it: accents removed, case folded, white space collapsed (so `Pagano` is `pagano` is `PÁGANO`)."""
+    decomposed = unicodedata.normalize("NFKD", s)
+    return " ".join("".join(c for c in decomposed if not unicodedata.combining(c)).casefold().split())
+
+
+def entry_words(heading: str) -> list[str]:
+    """The words an entry's heading names: its title is `A, B, C` (the article's alternates), the list link is the first of them (`doc_md::links::localized_translation_word`);
+    all of them are accepted here, folded."""
+    return [fold_word(w) for w in re.split(r"[,\u060c\u3001]", heading) if w.strip()]
+
+
+def link_matches_entry(link_text: str, heading: str) -> bool:
+    """Whether a word link's text is the word of the entry heading it goes to (modulo the alternates `A, B` of the article, case and accents)."""
+    return fold_word(link_text) in entry_words(heading)
+
+
+def tw_link_targets(doc: Docx) -> list[str]:
+    """Every link of a chapter's Translation Words list goes to the entry of its own word. The lists are the paragraphs that hold internal hyperlinks and nothing else but separators
+    (a paragraph of text with a link in it is a note or a definition, not a list); the entries are the Heading 2 paragraphs (a document with two languages has one block of them each).
+    For each link: the bookmark it names exists (a link to a word the document has no entry for must have been left as plain text), it sits in a Heading 2, and that heading names the
+    link's word (`link_matches_entry`: the article's alternates `A, B` accepted, case and accents ignored). The "Used in" links of a definition (`b_use_`) go to the lists, not to an entry,
+    and are not asked. A document with no such link (link mode: the links are external) has nothing to check."""
+    problems: list[str] = []
+    paragraphs = doc.paragraphs()
+    holder: dict[str, int] = {}
+    for i, p in enumerate(paragraphs):
+        for b in p.iter(f"{W}bookmarkStart"):
+            holder.setdefault(b.get(f"{W}name", ""), i)
+    for p in paragraphs:
+        hyper = [h for h in p.iter(f"{W}hyperlink") if h.get(f"{W}anchor") is not None and not h.get(f"{W}anchor", "").startswith(USE_BOOKMARK)]
+        if not hyper:
+            continue
+        rest = text_of(p)
+        for h in hyper:
+            rest = rest.replace(text_of(h), "", 1)
+        if not LIST_SEPARATORS.match(rest):
+            continue  # a paragraph of text with a link in it (a note, a definition), not a word list
+        for h in hyper:
+            anchor, word = h.get(f"{W}anchor", ""), text_of(h).strip()
+            at = holder.get(anchor)
+            if at is None:
+                problems.append(f"the link {word!r} goes to bookmark {anchor} that does not exist")
+            elif doc.style_of(paragraphs[at]) != "Heading2":
+                problems.append(f"the link {word!r} goes to a {doc.style_of(paragraphs[at]) or 'Normal'} paragraph ({text_of(paragraphs[at])[:40]!r}), not to an entry")
+            elif not link_matches_entry(word, text_of(paragraphs[at]).strip()):
+                problems.append(f"the link {word!r} goes to the entry {text_of(paragraphs[at]).strip()!r}")
+    return problems
+
+
+class _Entries(HTMLParser):
+    """The entries (headings with an id) and the links of the word lists (`<p class="tw-list">`) of the PDF's HTML."""
+
+    def __init__(self) -> None:
+        super().__init__(convert_charrefs=True)
+        self.headings: dict[str, str] = {}
+        self.entries: list[tuple[str, str]] = []
+        self.links: list[tuple[str, str]] = []
+        self._heading: str | None = None
+        self._text: list[str] = []
+        self._list = False
+        self._link: str | None = None
+        self._link_text: list[str] = []
+
+    def handle_starttag(self, tag: str, attrs: list[tuple[str, str | None]]) -> None:
+        d = {k: (v or "") for k, v in attrs}
+        if tag in ("h2", "h3") and d.get("id"):
+            self._heading, self._text = d["id"], []
+        elif tag == "p" and "tw-list" in d.get("class", "").split():
+            self._list = True
+        elif tag == "a" and self._list and d.get("href", "").startswith("#"):
+            self._link, self._link_text = d["href"][1:], []
+
+    def handle_endtag(self, tag: str) -> None:
+        if tag in ("h2", "h3") and self._heading is not None:
+            text = "".join(self._text).strip()
+            self.headings.setdefault(self._heading, text)
+            if "-ch-" not in self._heading:  # a Translation Notes verse heading's id is `en-065-ch-001-v-001`; an entry's is `{lang}-{stem}`
+                self.entries.append((self._heading, text))
+            self._heading = None
+        elif tag == "p":
+            self._list = False
+        elif tag == "a" and self._link is not None:
+            self.links.append((self._link, "".join(self._link_text).strip()))
+            self._link = None
+
+    def handle_data(self, data: str) -> None:
+        if self._heading is not None:
+            self._text.append(data)
+        if self._link is not None:
+            self._link_text.append(data)
+
+
+def tw_link_targets_html(html: str) -> list[str]:
+    """The same check on the HTML the PDF is made from: each word link of a list (`#id`) goes to a heading that has that id, and the heading names the link's word. Links of a list
+    with an id no heading has are reported (the PDF's link would go nowhere)."""
+    parsed = _Entries()
+    parsed.feed(html)
+    problems: list[str] = []
+    for target, word in parsed.links:
+        if target.startswith("use-"):
+            continue
+        heading = parsed.headings.get(target)
+        if heading is None:
+            problems.append(f"the link {word!r} goes to #{target} that no entry has")
+        elif not link_matches_entry(word, heading):
+            problems.append(f"the link {word!r} goes to the entry {heading!r}")
+    return problems
+
+
+def tw_entries_in_docx(doc: Docx, html: str) -> list[str]:
+    """Every entry the PDF's HTML has for the same request is a Heading 2 of the Word file (by its heading text, as many times as the HTML has it): an entry the Word writer
+    dropped or merged into a neighbour is reported with its id. (The Word file has other Heading 2: the book names, a note's verse reference.)"""
+    parsed = _Entries()
+    parsed.feed(html)
+    have: dict[str, int] = {}
+    for p in doc.paragraphs():
+        if doc.style_of(p) == "Heading2":
+            text = text_of(p).strip()
+            have[text] = have.get(text, 0) + 1
+    problems: list[str] = []
+    for ident, text in parsed.entries:
+        if have.get(text, 0) > 0:
+            have[text] -= 1
+        else:
+            problems.append(f"the entry {text!r} (#{ident}) of the HTML is not in the Word file")
     return problems
 
 

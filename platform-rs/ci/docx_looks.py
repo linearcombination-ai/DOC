@@ -24,6 +24,7 @@ Exit 1 when a check fails or when nothing was checked. mypy --strict clean, no t
 from __future__ import annotations
 
 import argparse
+from collections.abc import Callable
 import subprocess
 import sys
 from pathlib import Path
@@ -62,13 +63,49 @@ def body(lang: str, book: str, types: list[str], **options: docx_real.JsonValue)
             "resource_requests": requests, **options}
 
 
+def words_link_targets(a: argparse.Namespace, out: Path, record: Callable[[str, str, str, list[str]], None], lang: str, stem: str, request: dict[str, docx_real.JsonValue], what: str) -> None:
+    """One request with the Translation Words definitions in the document (`tw_mode` include: every entry), as the Word file and as the PDF's HTML, and the class of check
+    that a link goes to its own word: every link of a chapter's list goes to the entry of the same word in the Word file and in the HTML (`tw_link_targets`,
+    `tw_link_targets_html`), and every entry the HTML has the Word file has too (`tw_entries_in_docx`). The job the writer was given is kept beside the files
+    (`DOC_JOBD_DUMP_PARTS`), so a failure can be run again on the same parts."""
+    key = docx_real.request_docx(a.api, a.files, request, ("docx",), out, stem)
+    try:
+        (out / f"{stem}.docx-job.json").write_bytes(docx_real.http(f"{a.files}/{key}.docx-job.json", timeout=300))
+    except OSError as e:
+        print(f"  (no docx job kept for {stem}: {e})", flush=True)
+    doc = docx_check.Docx.open(out / f"{stem}.docx")
+    docx_real.request_docx(a.api, a.files, {**request, "generate_docx": False}, ("html",), out, f"{stem}-web", path="/documents")
+    html = (out / f"{stem}-web.html").read_text(encoding="utf-8", errors="replace")
+    record(lang, what, "tw_link_targets", docx_check.tw_link_targets(doc))
+    record(lang, what, "tw_link_targets (the HTML)", docx_check.tw_link_targets_html(html))
+    record(lang, what, "tw_entries_in_docx", docx_check.tw_entries_in_docx(doc, html))
+    record(lang, what, "links", docx_check.links(doc))
+
+
+def captain_case(a: argparse.Namespace, out: Path, record: Callable[[str, str, str, list[str]], None], langs: list[str]) -> None:
+    """The request the captain tested by hand: several languages, the Bible, the notes, the Translation Words with every definition, the commentary or the questions each
+    language offers, interleaved by chapter, as a Word file (and its HTML)."""
+    wanted = {"ulb": 0, "tn": 1, "tw": 2, "bc": 3, "tq": 4}
+    requests: list[docx_real.JsonValue] = []
+    for lang in langs:
+        offered = docx_real.resource_types(a.api, lang, a.captain_book)
+        print(f"  {lang} offers {offered} for {a.captain_book}", flush=True)
+        for t in sorted((t for t in offered if t in wanted), key=lambda t: wanted[t]):
+            requests.append({"lang_code": lang, "resource_type": t, "book_code": a.captain_book})
+    request: dict[str, docx_real.JsonValue] = {"email_address": None, "assembly_strategy_kind": "blo", "assembly_layout_kind": "1c", "generate_pdf": False, "generate_epub": False, "generate_docx": True,
+                                               "resource_requests": requests, "tw_mode": "include"}
+    words_link_targets(a, out, record, "+".join(langs), "captain-" + "+".join(langs), request, f"{a.captain_book}: ulb, tn, tw, bc or tq, by chapter, every definition")
+
+
 def main() -> int:
     ap = argparse.ArgumentParser()
     ap.add_argument("--api", default="http://localhost:5005")
     ap.add_argument("--files", default="http://localhost:8089")
     ap.add_argument("--out", type=Path, required=True)
-    ap.add_argument("--langs", default="en,ceb")
+    ap.add_argument("--langs", default="en,ceb,es-419")
     ap.add_argument("--book", default="luk")
+    ap.add_argument("--captain-langs", default="en,es-419", help="the languages of the one request of several (the captain's hand test: two languages, the Translation Words with every definition, interleaved by chapter); empty: none")
+    ap.add_argument("--captain-book", default="mat")
     ap.add_argument("--pdf-langs", default="en", help="the languages whose Translation Words requests are also made as PDFs, by both engines (empty: none)")
     a = ap.parse_args()
     out: Path = a.out
@@ -136,6 +173,11 @@ def main() -> int:
                 print(f"  styles of the block ({lang}, ulb + tw, include_used): {docx_check.tw_block_styles(doc)}", flush=True)
                 record(lang, "ulb + tw, include_used", "tw_backlinks", docx_check.tw_backlinks(doc))
                 record(lang, "ulb + tw, include_used", "chapter_field", docx_check.chapter_field(doc))
+                record(lang, "ulb + tw, include_used", "tw_link_targets", docx_check.tw_link_targets(doc))
+                words_link_targets(a, out, record, lang, f"{lang}-ulb+tw-include", body(lang, a.book, ["ulb", "tw"], tw_mode="include"), "ulb + tw, include")
+    langs = [x for x in a.captain_langs.split(",") if x]
+    if langs:
+        captain_case(a, out, record, langs)
     (out / "summary.md").write_text("\n".join(lines) + "\n", encoding="utf-8")
     print(f"{checked} checks, {failures} failed")
     return 1 if failures or not checked else 0
