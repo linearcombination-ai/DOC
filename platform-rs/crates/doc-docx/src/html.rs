@@ -89,8 +89,58 @@ fn find_ci(hay: &str, needle: &str, from: usize) -> Option<usize> {
     (from..h.len().saturating_sub(n.len() - 1)).find(|&i| h[i..i + n.len()].eq_ignore_ascii_case(n))
 }
 
+/// The longest quoted attribute value the writer takes for an attribute (an `href`, an `id`, a `style`): a quote that runs past it is almost certainly one that was never closed.
+const MAX_ATTR_VALUE: usize = 1024;
+
+/// The first characters of a tag, as an excerpt for a warning (white space runs as one space, never the whole of what a bad quote swallowed).
+fn excerpt(text: &str) -> String {
+    let flat: Vec<&str> = text.split_whitespace().collect();
+    let flat = flat.join(" ");
+    let mut out: String = flat.chars().take(60).collect();
+    if flat.chars().count() > 60 {
+        out.push_str(" ...");
+    }
+    out
+}
+
+/// Why a quoted attribute value of the tag text (what lies between `<` and `>`) is not one a tag has, if it is not: a value with a new line, a `<` or a `>` in it, or one of more
+/// than [`MAX_ATTR_VALUE`] characters. The reader (Python's, and so ours) takes a quote for the start of a value that runs to the next quote, so a value that was never closed
+/// (`<h2 id="a b>Title</h2>`) ends at the next quote of the document and takes the text between for attributes; a legitimate value has none of these. A warning only: the tag is
+/// still read as Python reads it.
+fn value_problem(inner: &str) -> Option<&'static str> {
+    let mut start: Option<(u8, usize)> = None;
+    for (k, &c) in inner.as_bytes().iter().enumerate() {
+        match (start, c) {
+            (None, b'"' | b'\'') => start = Some((c, k + 1)),
+            (Some((q, from)), c) if q == c => {
+                let value = &inner[from..k];
+                if value.contains(['\n', '\r']) {
+                    return Some("a new line");
+                }
+                if value.contains(['<', '>']) {
+                    return Some("a '<' or '>'");
+                }
+                if value.chars().count() > MAX_ATTR_VALUE {
+                    return Some("more characters than an attribute value has");
+                }
+                start = None;
+            }
+            _ => {}
+        }
+    }
+    None
+}
+
 /// Tokenize one document (the parts concatenated).
 pub fn tokenize(html: &str) -> Vec<Tok> {
+    tokenize_checked(html).0
+}
+
+/// [`tokenize`], and what looked wrong about a tag on the way (one line each, with the element's name and a short excerpt): an attribute value that has a new line, a `<` or a `>`
+/// or is far too long (a quote that was never closed: the tokens are as before, the text up to the next quote is read as attributes), and a tag that is never closed before the end
+/// of the document (the rest is text). The tokens are the same with or without the lines: this is only a report.
+pub fn tokenize_checked(html: &str) -> (Vec<Tok>, Vec<String>) {
+    let mut suspect: Vec<String> = Vec::new();
     let b = html.as_bytes();
     let n = html.len();
     let mut out = Vec::new();
@@ -120,12 +170,18 @@ pub fn tokenize(html: &str) -> Vec<Tok> {
         let next = b.get(i + 1).copied();
         if next.is_some_and(|c| c.is_ascii_alphabetic()) {
             let Some(end) = tag_end(html, i) else {
+                let rest = &html[i + 1..];
+                let name = rest.find(|c: char| is_ws(c) || c == '/' || c == '>' || c == '\0').unwrap_or(rest.len());
+                suspect.push(format!("<{}> is never closed before the end of the part (the rest of the part is read as text): {}", rest[..name].to_lowercase(), excerpt(&html[i..])));
                 out.push(Tok::Data(html[i..].to_string()));
                 break;
             };
             let inner = &html[i + 1..end];
             let name_end = inner.find(|c: char| is_ws(c) || c == '/' || c == '\0').unwrap_or(inner.len());
             let tag = inner[..name_end].to_lowercase();
+            if let Some(why) = value_problem(&inner[name_end..]) {
+                suspect.push(format!("<{tag}> has an attribute value with {why}: a quote was probably never closed, and the text up to the next quote is read as the tag's attributes: <{}", excerpt(inner)));
+            }
             let (attrs, self_close) = parse_attrs(&inner[name_end..]);
             if (tag == "script" || tag == "style") && !self_close {
                 raw = Some(tag.clone());
@@ -169,5 +225,5 @@ pub fn tokenize(html: &str) -> Vec<Tok> {
             i += 1;
         }
     }
-    out
+    (out, suspect)
 }

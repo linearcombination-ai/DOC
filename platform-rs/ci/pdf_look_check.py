@@ -21,7 +21,9 @@ import urllib.request
 from pathlib import Path
 
 sys.path.insert(0, str(Path(__file__).resolve().parent.parent / "python"))
+sys.path.insert(0, str(Path(__file__).resolve().parent))
 import pdf_header  # noqa: E402
+import pdf_parts_check  # noqa: E402
 import pdf_look  # noqa: E402
 import pdf_use_links  # noqa: E402
 import pdfcheck  # noqa: E402
@@ -31,6 +33,7 @@ FILES = os.environ.get("FILES", "http://localhost:8089")
 OUT = Path(os.environ.get("OUT", "ci-out/pdf-look"))
 BOOK = os.environ.get("PDF_LOOK_BOOK", "luk")
 LANGS = os.environ.get("PDF_LOOK_LANGS", "ceb,en").split(",")
+PARTS_LANGS = [x for x in os.environ.get("PDF_PARTS_LANGS", "en,ceb,es-419").split(",") if x]  # the languages whose Translation Words HTML (the look's) is checked; empty: none
 HEADER_PAGES = 8  # the running header is read from pages 1 to 8 (title page, license, then the first pages of the body)
 TIMEOUT_S = int(os.environ.get("PDF_LOOK_TIMEOUT_S", "1500"))
 
@@ -135,6 +138,32 @@ def look_html_lines(key: str) -> tuple[list[str], bool]:
     return lines, not same
 
 
+def tw_parts_check(lang: str) -> tuple[list[str], bool]:
+    """The Translation Words definitions of one language (Luke, the Bible and every entry, `tw_mode` include) as a PDF (Prince), and the HTML the PDF was made from (`<key>.look.html`) against the web HTML of
+    the same request: `pdf_parts_check.check` (every tag's quotes balanced, every list link to an id defined once whose heading is the link's word, every entry of the web HTML in the look's HTML).
+    The old bug (an entry id cut at the space of `groan (3).md`: `<h2 id="es-419-groan>`) is in the look's HTML only: the web HTML and the Word-file checks do not read it. Returns the summary lines and
+    whether it failed."""
+    offered = resource_types(lang)
+    if "tw" not in offered:
+        return [f"* {lang}: PROBLEM: no Translation Words (tw) offered for {BOOK}: nothing to check"], True
+    types: dict[str, list[str]] = {lang: [t for t in ("ulb", "tw") if t in offered]}
+    pdf_key = wait(submit("/documents", request_body(types, pdf=True, prince=True, tw_mode="include")))
+    look_path = OUT / f"{lang}-parts-look.html"
+    try:
+        fetch(pdf_key, "look.html", look_path)
+    except OSError as e:
+        return [f"* {lang}: PROBLEM: the PDF's HTML was not kept ({e}): the stack was not running with DOC_JOBD_DUMP_PARTS"], True
+    web_key = wait(submit("/documents", {**request_body(types, pdf=False, prince=False, tw_mode="include"), "generate_docx": False}))
+    web_path = OUT / f"{lang}-parts-web.html"
+    fetch(web_key, "html", web_path)
+    look, web = look_path.read_text(encoding="utf-8", errors="replace"), web_path.read_text(encoding="utf-8", errors="replace")
+    problems = pdf_parts_check.check(look, web)
+    entries = f"{len(pdf_parts_check.entry_texts(look))} entries in the look's HTML, {len(pdf_parts_check.entry_texts(web))} in the web HTML"
+    lines = [f"* {lang} ({'+'.join(types[lang])}, every definition): {entries}: " + ("every tag's quotes closed, every list link goes to its own word's entry, every entry present" if not problems else f"PROBLEM ({len(problems)})")]
+    lines += [f"  * PROBLEM: {p}" for p in problems[:10]]
+    return lines, bool(problems)
+
+
 def main() -> int:
     OUT.mkdir(parents=True, exist_ok=True)
     types = {lang: resource_types(lang) for lang in LANGS}
@@ -205,6 +234,13 @@ def main() -> int:
             summary += [f"* {engine}: {used.expected} use links in the HTML, {used.found} link annotations in the PDF, {used.checked} destinations read, the farthest {used.max_gap_pt:.0f} pt from its word: " + ("each goes to the chapter's word list" if used.ok() else "PROBLEM")]
             summary += [f"  * PROBLEM: {p}" for p in used.problems[:10]]
             failed = failed or not used.ok()
+        summary.append("")
+    if PARTS_LANGS:
+        summary += ["## the HTML the PDF is made from (the look's parts), Translation Words with every definition: the quotes, the list links, the entries", ""]
+        for lang in PARTS_LANGS:
+            lines, parts_failed = tw_parts_check(lang)
+            summary += lines
+            failed = failed or parts_failed
         summary.append("")
     (OUT / "pdf-look-summary.md").write_text("\n".join(summary), encoding="utf-8")
     print("\n".join(summary))

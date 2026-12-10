@@ -1215,7 +1215,9 @@ impl<C: Catalog, A: Acquirer, S: JobStore> DocPipeline<C, A, S> {
             place_atomic(&out_scratch, doc_path).await?;
             info!(request_id = %ctx.request_id, key = %key, task_id = %ctx.task_id, total_ms = started.elapsed().as_millis() as u64, docx_wall_ms = report.wall.as_millis() as u64, worker_pid = report.pid, "document placed");
             if !report.result.warnings.is_empty() {
-                warn!(request_id = %ctx.request_id, key = %key, warnings = report.result.warnings.len(), "docx worker warnings");
+                // the first lines, not only the count: a tag the writer read with a quote that never closes (it swallows the text up to the next quote) must be seen in the log (they are a few lines each, capped by the writer)
+                let first = report.result.warnings.iter().take(5).map(String::as_str).collect::<Vec<_>>().join(" | ");
+                warn!(request_id = %ctx.request_id, key = %key, warnings = report.result.warnings.len(), first = %first, "docx worker warnings");
             }
         } else {
             let (timestring, year) = (self.cfg.clock.ctime(), self.cfg.clock.year());

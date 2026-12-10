@@ -4,7 +4,7 @@
 #
 # Which jobs run: a push runs `static`, `rust` and `stack` (build + smoke). Markers in the head commit message add more: [e2e] the API end-to-end
 # jobs on both stacks, [e2e-ui] the frontend tests on both stacks (and the New Testament tab screenshots), [ops] the operations scenarios, [e2e-native] the
-# native Rust suite compared with DOC's pytest, [all66] the all-66-books test, [docx] the docx checks on real ceb+en content, [pdf] the PDF look against the docx (ceb+en Luke, both engines; files and page images attached), [verse] the verse model of STET and Passages against DOC's Python on the real corpus (needs the network: clones 34 pinned repositories), [all] everything. workflow_dispatch takes the
+# native Rust suite compared with DOC's pytest, [all66] the all-66-books test, [docx] the docx checks on real ceb+en content, [pdf] the PDF look against the docx (ceb+en Luke, both engines; files and page images attached), [tw-survey] the survey of every language's Translation Words repository (file names and titles, no document built) and the link-class check on the odd languages and a few big ones (a weekly schedule runs only this, once the workflow file is on the default branch), [verse] the verse model of STET and Passages against DOC's Python on the real corpus (needs the network: clones 34 pinned repositories), [all] everything. workflow_dispatch takes the
 # `jobs` input instead (it only works for a workflow file on the default branch, so on this experiment branch the markers are the way).
 #
 # The CI scripts under platform-rs/ci (wait-healthy, smoke, ops, loadgen, e2e_table, stats) and the shape of the end-to-end jobs follow the
@@ -16,10 +16,13 @@ on:
     branches:
       - exp/platform-rs
       - exp/platform-rs/**
+  # weekly, Monday 04:17 UTC: only the Translation Words survey (a schedule runs the workflow file of the default branch)
+  schedule:
+    - cron: "17 4 * * 1"
   workflow_dispatch:
     inputs:
       jobs:
-        description: "Which jobs: all, static, rust, stack (build + smoke), e2e-api, e2e-ui, ops, e2e-native, all66, docx, pdf-look (a comma list also works)"
+        description: "Which jobs: all, static, rust, stack (build + smoke), e2e-api, e2e-ui, ops, e2e-native, all66, docx, pdf-look, tw-survey (a comma list also works)"
         required: false
         default: all
 
@@ -60,6 +63,7 @@ jobs:
       e2e_fresh: ${{ steps.sel.outputs.e2e_fresh }}
       bench: ${{ steps.sel.outputs.bench }}
       verse: ${{ steps.sel.outputs.verse }}
+      tw_survey: ${{ steps.sel.outputs.tw_survey }}
     steps:
       - id: sel
         env:
@@ -67,7 +71,8 @@ jobs:
           INPUT: ${{ inputs.jobs }}
           MSG: ${{ github.event.head_commit.message }}
         run: |
-          if [ "$EVENT" = workflow_dispatch ]; then want="${INPUT:-all}"; else
+          if [ "$EVENT" = schedule ]; then want="tw-survey"
+          elif [ "$EVENT" = workflow_dispatch ]; then want="${INPUT:-all}"; else
             want="static,rust,stack"
             case "$MSG" in *"[all]"*) want="all";; esac
             case "$MSG" in *"[e2e]"*) want="$want,e2e-api";; esac
@@ -83,14 +88,16 @@ jobs:
             case "$MSG" in *"[bench]"*) want="$want,bench";; esac
             # the verse model against DOC's Python (clones 34 pinned repositories; needs no images and no stack)
             case "$MSG" in *"[verse]"*) want="$want,verse";; esac
+            # the Translation Words survey of every language (clones each language's repository; the link-class check on the odd ones needs the images and the stack)
+            case "$MSG" in *"[tw-survey]"*) want="$want,tw-survey";; esac
           fi
           has() { case ",$want," in *,all,*|*,"$1",*) echo true;; *) echo false;; esac; }
           # the stack job (build + smoke) is also needed by every end-to-end job
-          stack=$(has stack); for j in e2e-api e2e-ui ops e2e-native all66 docx pdf-look; do [ "$(has $j)" = true ] && stack=true; done; case ",$want," in *,bench,*) stack=true;; esac
+          stack=$(has stack); for j in e2e-api e2e-ui ops e2e-native all66 docx pdf-look tw-survey; do [ "$(has $j)" = true ] && stack=true; done; case ",$want," in *,bench,*) stack=true;; esac
           {
             echo "static=$(has static)"; echo "rust=$(has rust)"; echo "stack=$stack"
             echo "e2e_api=$(has e2e-api)"; echo "e2e_ui=$(has e2e-ui)"; echo "ops=$(has ops)"
-            echo "e2e_native=$(has e2e-native)"; case ",$want," in *,all66,*) echo "all66=true";; *) echo "all66=false";; esac; echo "docx=$(has docx)"; echo "pdf_look=$(has pdf-look)"; echo "e2e_fresh=$(has e2e-fresh)"; case ",$want," in *,bench,*) echo "bench=true";; *) echo "bench=false";; esac; echo "verse=$(has verse)"  # all66 is slow: only when named, not by [all]
+            echo "e2e_native=$(has e2e-native)"; case ",$want," in *,all66,*) echo "all66=true";; *) echo "all66=false";; esac; echo "docx=$(has docx)"; echo "pdf_look=$(has pdf-look)"; echo "e2e_fresh=$(has e2e-fresh)"; case ",$want," in *,bench,*) echo "bench=true";; *) echo "bench=false";; esac; echo "verse=$(has verse)"; echo "tw_survey=$(has tw-survey)"  # all66 is slow: only when named, not by [all]
           } >> "$GITHUB_OUTPUT"
           echo "selected: $want" | tee -a "$GITHUB_STEP_SUMMARY"
 
@@ -147,7 +154,7 @@ jobs:
         working-directory: platform-rs
         run: |
           MYPYPATH=python/docx mypy --strict e2e/e2e_remote.py e2e/usfm_repair_off.py ci/check_compose.py ci/check_compose_env.py ci/check_compose_resolved.py ci/check_build_paths.py ci/e2e_table.py ci/loadgen.py ci/stats_summary.py \
-            ci/docx_check.py ci/docx_looks.py ci/docx_pages.py ci/docx_real.py ci/docx_single.py ci/docx_verse.py ci/docx_compare.py ci/native_parity.py ci/pdf_look_check.py ci/pdf_use_links.py ci/look_golden.py ci/docx_golden.py ci/gen_entities.py ci/check_deps.py ci/passages_docx_compare.py ci/stet_docx_compare.py ci/text_allowances.py ci/passages_lc.py ci/stet_lc.py ci/abu_diag.py ci/wordread_oracle.py ci/gen_verse_oracle.py ci/gen_stet_tables.py ci/gen_stet_oracle.py ci/check_frontend_fence.py ci/check_logical_css.py ci/refresh_gateway_relations.py ci/refresh_gateway_flags.py ci/draft_gateway_curation.py ci/gen_gateways.py ci/gen_web_states.py ci/gen_label_states.py ci/draft_labels.py ci/refresh_augmented_repos.py ci/languages_oracle.py python/pdf_look.py python/pdf_header.py python/pdfcheck.py python/tests/docx_fixture.py python/tests/test_docx_items.py python/tests/test_docx_looks.py python/tests/test_docx_pages.py python/tests/test_docx_compare.py python/tests/test_passages_docx_compare.py python/tests/test_passages_lc_poll.py python/tests/test_stet_docx_compare.py python/tests/test_native_parity.py python/tests/test_pdf_look.py python/tests/test_pdf_header.py python/tests/test_gateway_relations.py python/tests/test_gateway_flags.py python/tests/test_label_drafts.py python/tests/test_gateway_curation.py python/tests/test_augmented_repos.py
+            ci/docx_check.py ci/tw_survey.py ci/tw_link_check.py ci/pdf_parts_check.py python/tests/test_tw_survey.py python/tests/test_pdf_parts_check.py ci/docx_looks.py ci/docx_pages.py ci/docx_real.py ci/docx_single.py ci/docx_verse.py ci/docx_compare.py ci/native_parity.py ci/pdf_look_check.py ci/pdf_use_links.py ci/look_golden.py ci/docx_golden.py ci/gen_entities.py ci/check_deps.py ci/passages_docx_compare.py ci/stet_docx_compare.py ci/text_allowances.py ci/passages_lc.py ci/stet_lc.py ci/abu_diag.py ci/wordread_oracle.py ci/gen_verse_oracle.py ci/gen_stet_tables.py ci/gen_stet_oracle.py ci/check_frontend_fence.py ci/check_logical_css.py ci/refresh_gateway_relations.py ci/refresh_gateway_flags.py ci/draft_gateway_curation.py ci/gen_gateways.py ci/gen_web_states.py ci/gen_label_states.py ci/draft_labels.py ci/refresh_augmented_repos.py ci/languages_oracle.py python/pdf_look.py python/pdf_header.py python/pdfcheck.py python/tests/docx_fixture.py python/tests/test_docx_items.py python/tests/test_docx_looks.py python/tests/test_docx_pages.py python/tests/test_docx_compare.py python/tests/test_passages_docx_compare.py python/tests/test_passages_lc_poll.py python/tests/test_stet_docx_compare.py python/tests/test_native_parity.py python/tests/test_pdf_look.py python/tests/test_pdf_header.py python/tests/test_gateway_relations.py python/tests/test_gateway_flags.py python/tests/test_label_drafts.py python/tests/test_gateway_curation.py python/tests/test_augmented_repos.py
           python ci/check_no_any.py python ci e2e scripts
       - name: Python tests of the docx writer (items 2, 8, 9, 10, 11), of the PDF look (item 12) and of the CI comparison scripts
         working-directory: platform-rs
@@ -1859,6 +1866,16 @@ jobs:
           code=${PIPESTATUS[0]}
           { echo '### docx: Rust writer against the Python generator, part by part'; echo '```'; tail -n 40 ../ci-out/docx-compare.txt; echo '```'; } >> "$GITHUB_STEP_SUMMARY"
           exit "$code"
+      - name: "the Word writer read no tag with a quote that never closes (a warning there on this real content is a new bug: it swallows text up to the next quote)"
+        if: always()
+        working-directory: platform-rs
+        run: |
+          docker compose logs --no-color > "$RUNNER_TEMP/all-logs.txt" 2>&1 || true
+          grep -q "document placed" "$RUNNER_TEMP/all-logs.txt" || { echo "no worker log of a document placed: this check read nothing"; exit 1; }
+          if grep -E "a quote was probably never closed|never closed before the end of the part|more tags like these were read" "$RUNNER_TEMP/all-logs.txt" | cut -c1-600 | head -n 10 | grep .; then
+            echo "the writer warned about a tag (above)"; exit 1
+          fi
+          echo "no such warning in $(grep -c 'document placed' "$RUNNER_TEMP/all-logs.txt") documents placed"
       - name: Logs
         if: always()
         working-directory: platform-rs
@@ -1873,6 +1890,105 @@ jobs:
         if: always()
         with:
           name: docx-real
+          path: ci-out
+          retention-days: 14
+
+  # ---------------------------------------------------------------------------------------------------------------------------------------------
+  # The Translation Words survey (a file name or a title that the entry id or the heading cannot carry lost 625 of es-419's entries in the Word file): every language
+  # the catalogue has a Translation Words repository for is cloned shallowly, one at a time in four, and its file names and titles are read; no document is built. Then
+  # the link-class check (every list link goes to its own word's entry, every entry of the HTML is in the Word file) runs on the languages the survey found odd and a few
+  # big ones. Not on every push: the marker [tw-survey], a dispatch, or the weekly schedule.
+  # ---------------------------------------------------------------------------------------------------------------------------------------------
+  tw-survey:
+    name: Translation Words survey (every language's file names and titles)
+    needs: [plan]
+    if: ${{ needs.plan.outputs.tw_survey == 'true' }}
+    runs-on: ubuntu-24.04
+    timeout-minutes: 60
+    outputs:
+      selected: ${{ steps.selected.outputs.languages }}
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.13"
+      - name: Survey
+        working-directory: platform-rs
+        run: |
+          set -o pipefail
+          mkdir -p ../ci-out
+          python3 ci/tw_survey.py --out ../ci-out/tw-survey 2>&1 | tee ../ci-out/tw-survey.txt
+      - name: The table
+        if: always()
+        run: |
+          if [ -f ci-out/tw-survey/tw-survey.md ]; then cat ci-out/tw-survey/tw-survey.md >> "$GITHUB_STEP_SUMMARY"; else echo "the survey wrote no table" >> "$GITHUB_STEP_SUMMARY"; fi
+      - id: selected
+        name: The languages for the link-class check
+        if: always()
+        run: |
+          if [ -f ci-out/tw-survey/selected-languages.txt ]; then echo "languages=$(cat ci-out/tw-survey/selected-languages.txt)" >> "$GITHUB_OUTPUT"; else echo "languages=" >> "$GITHUB_OUTPUT"; fi
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: tw-survey
+          path: ci-out
+          retention-days: 30
+
+  tw-link-class:
+    name: Translation Words link-class check (the odd languages and the big ones)
+    needs: [plan, build, tw-survey]
+    if: ${{ always() && needs.build.result == 'success' && needs.plan.outputs.tw_survey == 'true' && needs.tw-survey.outputs.selected != '' }}
+    runs-on: ubuntu-24.04
+    timeout-minutes: 90
+    env:
+      DOC_JOBD_DUMP_PARTS: "1"  # the worker keeps each docx job's inputs beside the docx (ci/docx_looks.words_link_targets reads them)
+      WORKER_MEM: 4g
+      LANGUAGES: ${{ needs.tw-survey.outputs.selected }}
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/download-artifact@v4
+        with:
+          pattern: "image-*"
+          path: ${{ runner.temp }}/images
+          merge-multiple: true
+      - name: Load images
+        run: for f in "${{ runner.temp }}"/images/*.tar; do docker load -i "$f"; done
+      - name: Start the stack
+        working-directory: platform-rs
+        run: |
+          mkdir -p ../ci-out
+          docker compose up -d --no-build valkey api worker gateway
+          bash ci/wait-healthy.sh 300 valkey api worker gateway
+      - name: "Every list link goes to its own word's entry, every entry of the HTML is in the Word file (Luke, ulb + tw, every definition)"
+        working-directory: platform-rs
+        run: |
+          set -o pipefail
+          python3 ci/tw_link_check.py --api http://localhost:5005 --files http://localhost:8089 --out ../ci-out/tw-link-class --langs "$LANGUAGES" 2>&1 | tee ../ci-out/tw-link-class.txt
+          { echo "### Translation Words link-class check: $LANGUAGES"; cat ../ci-out/tw-link-class/summary.md; } >> "$GITHUB_STEP_SUMMARY"
+      - name: the Word writer read no tag with a quote that never closes
+        if: always()
+        working-directory: platform-rs
+        run: |
+          docker compose logs --no-color > "$RUNNER_TEMP/all-logs.txt" 2>&1 || true
+          grep -q "document placed" "$RUNNER_TEMP/all-logs.txt" || { echo "no worker log of a document placed: this check read nothing"; exit 1; }
+          if grep -E "a quote was probably never closed|never closed before the end of the part|more tags like these were read" "$RUNNER_TEMP/all-logs.txt" | cut -c1-600 | head -n 10 | grep .; then
+            echo "the writer warned about a tag (above)"; exit 1
+          fi
+          echo "no such warning in $(grep -c 'document placed' "$RUNNER_TEMP/all-logs.txt") documents placed"
+      - name: Logs
+        if: always()
+        working-directory: platform-rs
+        run: |
+          mkdir -p ../ci-out
+          docker compose logs --no-color --timestamps --tail=3000 > ../ci-out/compose-logs.txt 2>&1
+      - name: Tear down
+        if: always()
+        working-directory: platform-rs
+        run: docker compose down -v
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: tw-link-class
           path: ci-out
           retention-days: 14
 

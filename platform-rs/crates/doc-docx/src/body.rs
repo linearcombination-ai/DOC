@@ -6,7 +6,7 @@
 
 use crate::base::{bidi_for, build_base_full, escape, sect, BIDI, W};
 use crate::error::DocxError;
-use crate::html::{tokenize, Tok};
+use crate::html::{tokenize_checked, Tok};
 use crate::script::{self, LabelLang};
 use crate::{Built, Job};
 use doc_look::py_strip;
@@ -111,6 +111,8 @@ pub struct Body {
     /// `ol`, `ul` or empty
     list_kind: String,
     pub warnings: Vec<String>,
+    /// the tags the tokenizer found suspect (a quote never closed, a tag never closed): reported by `suspect_tag_warnings`, a few lines, never one per tag
+    suspect_tags: Vec<String>,
     known_ids: BTreeSet<String>,
     /// the ids that get a bookmark (`None`: every id, the first pass)
     linked: Option<BTreeSet<String>>,
@@ -164,7 +166,9 @@ impl Body {
     }
 
     fn feed(&mut self, html: &str) {
-        for t in tokenize(html) {
+        let (tokens, suspect) = tokenize_checked(html);
+        self.suspect_tags.extend(suspect);
+        for t in tokens {
             match t {
                 Tok::Start { tag, attrs, self_close } => {
                     self.start(&tag, &attrs);
@@ -497,6 +501,17 @@ fn header_rid(book: &str, title: &str, headers: &[(String, String)]) -> String {
 }
 
 const MAX_DEAD_LINK_WARNINGS: usize = 3;
+const MAX_SUSPECT_TAG_WARNINGS: usize = 3;
+
+/// The first few tags the tokenizer found suspect (an attribute value with a new line, `<` or `>` in it, or far too long: a quote that was never closed, which makes the reader
+/// take everything up to the next quote for attributes; a tag never closed), then one line for the rest. A report only: what the writer makes of such a tag is Python's.
+fn suspect_tag_warnings(suspect: &[String]) -> Vec<String> {
+    let mut out: Vec<String> = suspect.iter().take(MAX_SUSPECT_TAG_WARNINGS).cloned().collect();
+    if suspect.len() > MAX_SUSPECT_TAG_WARNINGS {
+        out.push(format!("{} more tags like these were read with a quote or a bracket that never closed", suspect.len() - MAX_SUSPECT_TAG_WARNINGS));
+    }
+    out
+}
 
 /// One warning for each of the first few (sorted) ids that a link points at and the document does not have, then one line for the rest: a whole Bible has
 /// thousands, and the report (the worker's answer, the findings) must stay small (python/docx/gen_docx.py `dead_link_warnings`).
@@ -648,7 +663,7 @@ pub fn build(job: &Job) -> Result<Built, DocxError> {
     }
     Ok(Built {
         files,
-        warnings: p.warnings.iter().cloned().chain(dead_link_warnings(&p.dead)).collect(),
+        warnings: p.warnings.iter().cloned().chain(dead_link_warnings(&p.dead)).chain(suspect_tag_warnings(&p.suspect_tags)).collect(),
         paragraphs: p.xml.len(),
         sections: labels.len(),
         header_parts: headers.len(),
