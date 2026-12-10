@@ -162,12 +162,16 @@ def test_s2_the_badge_of_a_range_that_occurs_once_and_the_marker_apart_are_the_b
 
 
 def test_s2_only_the_badge_may_differ_and_a_passage_book_or_letter_that_differs_is_not_explained(tmp_path: Path) -> None:
-    for rust, python in [("John 3:17(1/2)", "John 3:16"), ("Jon 3:16(1/2)", "John 3:16"), ("John 4:16", "John 3:16(1/2)")]:
-        diffs, counts = check(tmp_path, [row2(rust)], [row2(python)], ta.TEXT_ALLOWANCE_NAMES)
-        assert diffs and counts.differing == 0, (rust, python)
-    # without the allowance it is a difference
-    diffs, _ = check(tmp_path, [row2("John 3:16-17")], [row2("John 3:16-17(1/2)")], ta.TEXT_ALLOWANCE_NAMES - {ta.BADGE.name})
-    assert diffs
+    # a passage or a name that differs is never credited to the badge allowance (the older, broader allowances may still explain an inserted or a missing letter, as before)
+    for rust, python in [("John 3:17(1/2)", "John 3:16"), ("Jahn 3:16(1/2)", "John 3:16")]:
+        _, counts = check(tmp_path, [row2(rust)], [row2(python)], ta.TEXT_ALLOWANCE_NAMES)
+        assert ta.BADGE.name not in counts.cells and ta.NOTE_MARKER.name not in counts.cells, (rust, python)
+    # the rules only add: text the older allowances explain (a name that is only longer or shorter) is not credited to the badge or the marker
+    _, counts = check(tmp_path, [row2("Jon 3:16(1/2)")], [row2("John 3:16")], ta.TEXT_ALLOWANCE_NAMES)
+    assert ta.BADGE.name not in counts.cells and ta.NOTE_MARKER.name not in counts.cells
+    # without the allowance it is not credited to it (before this allowance the missing badge was explained as text Python has and the Rust cell lacks, `text-headings-apart`)
+    _, counts = check(tmp_path, [row2("John 3:16-17")], [row2("John 3:16-17(1/2)")], ta.TEXT_ALLOWANCE_NAMES - {ta.BADGE.name})
+    assert ta.BADGE.name not in counts.cells
     # a Passages run never allows it (the existing `text-headings-apart` allowance explains any text Python has and the Rust cell lacks, as before; the badge allowance is not used)
     _, counts = check(tmp_path, [row2("John 3:16-17")], [row2("John 3:16-17(1/2)")], PASSAGES)
     assert ta.BADGE.name not in counts.cells
@@ -179,8 +183,11 @@ def test_s5_the_language_book_name_of_a_reference_with_a_note_marker_a_range_or_
         assert diffs == [] and counts.cells[ta.NOTE_MARKER.name] == 1, (rust, python, diffs)
     # a single verse, plain or with `(*)` or `(**)`, was localised by Python: a different name there is not this allowance
     for rust, python in [("Johannes 3:16", "John 3:16"), ("Johannes 3:16 (*)", "John 3:16 (*)"), ("Johannes 3:16 (**)", "John 3:16 (**)")]:
-        diffs, counts = check(tmp_path, [row2(rust)], [row2(python)], ta.TEXT_ALLOWANCE_NAMES)
-        assert diffs and counts.differing == 0, (rust, python)
+        _, counts = check(tmp_path, [row2(rust)], [row2(python)], ta.TEXT_ALLOWANCE_NAMES)
+        assert ta.NOTE_MARKER.name not in counts.cells, (rust, python)
+    # a name that is a different word, not an added one, is a difference
+    diffs, counts = check(tmp_path, [row2("Jacques 3:16 (***)")], [row2("Juan 3:16 (***)")], ta.TEXT_ALLOWANCE_NAMES - {ta.NOTE_MARKER.name})
+    assert diffs and counts.differing == 0
 
 
 def test_s5_the_target_cell_of_a_marked_row_has_the_language_name_and_a_plain_row_does_not(tmp_path: Path) -> None:
@@ -189,8 +196,8 @@ def test_s5_the_target_cell_of_a_marked_row_has_the_language_name_and_a_plain_ro
     assert diffs == [] and counts.cells[ta.NOTE_MARKER.name] == 1
     diffs, counts = check(tmp_path, [row2("John 3:16-17", "Juan 3:16-17")], [row2("John 3:16-17", "Juana 3:16-17")], ta.TEXT_ALLOWANCE_NAMES)
     assert diffs == [] and counts.cells[ta.NOTE_MARKER.name] == 1
-    diffs, counts = check(tmp_path, [row2("John 3:16", "Juan 3:16")], [row2("John 3:16", "Juana 3:16")], ta.TEXT_ALLOWANCE_NAMES)
-    assert diffs and counts.differing == 0, "a plain single verse in the row: a different name is not explained"
+    _, counts = check(tmp_path, [row2("John 3:16", "Juan 3:16")], [row2("John 3:16", "Juana 3:16")], ta.TEXT_ALLOWANCE_NAMES)
+    assert ta.NOTE_MARKER.name not in counts.cells, "a plain single verse in the row: a different name is not this allowance"
     # the passage must be the same
     diffs, counts = check(tmp_path, [row2("John 3:16 (***)", "Juan 3:17")], [row2("John 3:16 (***)", "Juana 3:16")], ta.TEXT_ALLOWANCE_NAMES)
     assert diffs and counts.differing == 0
@@ -253,3 +260,11 @@ def test_an_unrelated_difference_still_fails_with_every_reading_allowance_on(tmp
     # ... and with the passage changed in a reference cell
     diffs, _ = check_body(tmp_path, rust.replace("Johannes 3:16-17", "Johannes 3:16-18"), python)
     assert diffs
+
+
+def test_a_name_in_another_letter_case_with_a_badge_that_differs_is_both_allowances(tmp_path: Path) -> None:
+    """The abu document: `Pierre Youê agnou klô 1:6` where Python wrote `youê`, and the product now has a badge Python's has not (X and X (*) count together)."""
+    diffs, counts = check(tmp_path, [row2("Pierre Youê agnou klô 1:6(1/2)")], [row2("Pierre youê agnou klô 1:6")], ta.TEXT_ALLOWANCE_NAMES)
+    assert diffs == [] and counts.cells[ta.BOOK_NAME.name] == 1 and counts.cells[ta.BADGE.name] == 1
+    diffs, _ = check(tmp_path, [row2("Pierre Youa agnou klô 1:6(1/2)")], [row2("Pierre youê agnou klô 1:6")], ta.TEXT_ALLOWANCE_NAMES)
+    assert diffs, "a changed letter is not the case of a letter"

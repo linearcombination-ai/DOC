@@ -187,8 +187,8 @@ def has_new_tail(tail: str) -> bool:
 
 
 def explain_reference(rust_text: str, python_text: str, allow: frozenset[str], row_tail: str | None, first_cell: bool) -> tuple[bool, list[str] | None]:
-    """`(True, names)` for a reference cell on both sides: the reading allowances that explain it (`None`: it differs by something else); `(False, None)` when the cells are not both
-    reference cells, and the other allowances look at them. The book
+    """`(True, names)` for a reference cell on both sides: the allowances that explain it (`None`: it differs by something else, and `explain` goes on with the others, so these rules only add);
+    `(False, None)` when the cells are not both reference cells. The book
     name differs only in a row whose reference (the source cell's tail in Python's document, `row_tail`) has a note marker, a range or a list; in the source cell itself only when
     its tail is one Python does not localise, in the target cell (which has no marker of its own: Python's tail there is a bare passage with a trailing space) when the row's is."""
     r, p = reference_cell(rust_text), reference_cell(python_text)
@@ -204,9 +204,12 @@ def explain_reference(rust_text: str, python_text: str, allow: frozenset[str], r
     if r.name != p.name:
         tail = row_tail if row_tail is not None else p.tail
         carries = has_new_tail(p.tail) if first_cell else (has_new_tail(tail) or NOTE_MARKER_TAIL.search(tail) is not None)
-        if NOTE_MARKER.name not in allow or not carries:
+        if BOOK_NAME.name in allow and squash(numerals_as_digits(r.name)).casefold() == squash(numerals_as_digits(p.name)).casefold():
+            names.append(BOOK_NAME.name)  # the letters' case of a name as the source writes it, with a badge that differs too
+        elif NOTE_MARKER.name in allow and carries:
+            names.append(NOTE_MARKER.name)
+        else:
             return True, None
-        names.append(NOTE_MARKER.name)
     return True, names or None
 
 
@@ -220,8 +223,9 @@ def explain(rust_text: str, python_text: str, reference_line: str, allow: frozen
     if BOOK_NAME.name in allow and (r.casefold() == p.casefold() or squash(numerals_as_digits(rust_text)).casefold() == squash(numerals_as_digits(python_text)).casefold()):
         return [BOOK_NAME.name]
     if allow & STET_READING_NAMES:
-        is_reference, ref = explain_reference(rust_text, python_text, allow, row_tail, first_cell)
-        if is_reference:
+        # purely additive: a reference cell these rules do not explain is looked at by the allowances below, as before
+        _, ref = explain_reference(rust_text, python_text, allow, row_tail, first_cell)
+        if ref is not None:
             return ref
     names: set[str] = set()
     for tag, _i1, _i2, j1, j2 in difflib.SequenceMatcher(None, p, r, autojunk=False).get_opcodes():
