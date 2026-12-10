@@ -543,6 +543,13 @@ SAME_STEM_ENTRIES: dict[str, tuple[str, int]] = {"hi": ("forsaken", 1), "ru": ("
 FOLDER_PREFIX = r"(?:kt|names|other)"
 
 
+def is_first_word_of(link_text: str, heading: str) -> bool:
+    """Whether a list link's text is the first word of the entry heading `A, B, C` (the list writes the article's first title, `doc_md::links::localized_translation_word`). The pair of one stem can share an
+    alternate (hi: `छोड़ना` is the first word of one and a later word of the other), so the pair is told by the first word, which is what the link says."""
+    words = entry_words(heading)
+    return bool(words) and fold_word(link_text) == words[0]
+
+
 def tw_same_stem_html(html: str, lang: str, stem: str, min_links: int, say: Callable[[str], None] = lambda _: None) -> list[str]:
     """In the HTML (the web HTML, or the look's parts: the same ids): the two entries of one stem in two folders are two entries with two ids, each list link whose word is the title of one of them goes
     to that entry (and not to the other), and at least `min_links` list links read one of the two words (else the check read nothing). `say` is given one line of what was found."""
@@ -560,7 +567,7 @@ def tw_same_stem_html(html: str, lang: str, stem: str, min_links: int, say: Call
     counts = {plain: 0, qualified[0]: 0}
     for target, word in parsed.links:
         for ident, title in ((plain, mine), (qualified[0], other)):
-            if link_matches_entry(word, title):
+            if is_first_word_of(word, title):
                 counts[ident] += 1
                 if target != ident:
                     problems.append(f"{lang} `{stem}`: the link {word!r} (the word of #{ident}, {title!r}) goes to #{target}")
@@ -584,7 +591,7 @@ def tw_same_stem_docx(doc: Docx, html: str, lang: str, stem: str, say: Callable[
     counts = {i: 0 for i in titles}
     for word, _anchor, style, heading in word_list_links(doc):
         for ident, title in titles.items():
-            if link_matches_entry(word, title):
+            if is_first_word_of(word, title):
                 counts[ident] += 1
                 if style != "Heading2" or heading != title:
                     problems.append(f"{lang} `{stem}`: the link {word!r} (the word of #{ident}, {title!r}) goes to {heading!r}")

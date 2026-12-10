@@ -83,3 +83,16 @@ def test_word_list_links_and_tw_link_targets_are_what_they_were() -> None:
     assert docx_check.tw_link_targets(GOOD_DOCX) == []
     wrong = docx([("b_hi-forsaken", "त्याग"), ("b_hi-other-forsaken", "छोड़ना, छोड़ देता")], [("b_hi-forsaken", "छोड़ना"), ("b_missing", "त्याग")])
     assert docx_check.tw_link_targets(wrong) == ["the link 'छोड़ना' goes to the entry 'त्याग'", "the link 'त्याग' goes to bookmark b_missing that does not exist"]
+
+
+def test_a_word_that_is_a_later_alternate_of_the_other_entry_is_told_by_the_first_word() -> None:
+    """hi: `छोड़ना` is the first word of kt's article and the last of other's (`त्याग, त्यागना, छोड़ना`); the link for the first goes to kt's entry and is not the other's."""
+    web = (
+        "<div><span id='use-hi-luk-1-forsaken'><a href='#hi-forsaken'>छोड़ना</a></span>, <span id='use-hi-luk-1-other-forsaken'><a href='#hi-other-forsaken'>त्याग</a></span></div>\n"
+        '<h3 id="hi-forsaken">छोड़ना, छोड़ देता</h3>\n<h3 id="hi-other-forsaken">त्याग, त्यागना, छोड़ना</h3>\n'
+    )
+    assert docx_check.tw_same_stem_html(web, "hi", "forsaken", 2) == []
+    word = docx([("b_hi-forsaken", "छोड़ना, छोड़ देता"), ("b_hi-other-forsaken", "त्याग, त्यागना, छोड़ना")], [("b_hi-forsaken", "छोड़ना"), ("b_hi-other-forsaken", "त्याग")])
+    assert docx_check.tw_same_stem_docx(word, web, "hi", "forsaken") == []
+    swapped = web.replace("href='#hi-forsaken'>छोड़ना", "href='#hi-other-forsaken'>छोड़ना")
+    assert docx_check.tw_same_stem_html(swapped, "hi", "forsaken", 2) == ["hi `forsaken`: the link 'छोड़ना' (the word of #hi-forsaken, 'छोड़ना, छोड़ देता') goes to #hi-other-forsaken"]
