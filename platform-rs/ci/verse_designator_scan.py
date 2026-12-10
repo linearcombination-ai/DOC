@@ -406,7 +406,7 @@ def visible(s: str) -> str:
     for c in s:
         if c in "\r\n":
             out.append("\u23ce")
-        elif c in FORMAT_CHARS or unicodedata.category(c) in ("Cc", "Cf", "Zs", "Zl", "Zp") and c != " ":
+        elif c in FORMAT_CHARS or unicodedata.category(c) in ("Cc", "Cf", "Co", "Cs", "Cn", "Zs", "Zl", "Zp") and c != " ":
             out.append(f"<U+{ord(c):04X}>")
         else:
             out.append(c)
@@ -430,6 +430,8 @@ class Tally:
     lost: int = 0  # found now, not found narrowed: the verse's text would be an empty cell and a `verse_missing` warning
     shadowed_now: int = 0  # the reference finds ANOTHER verse (a later verse with the same label wins: `4a` / `4b`)
     word_hidden: int = 0  # found narrowed, but the written-together text (the rest) is not in the verse text any more (it stays in the label only)
+    txt_verses: int = 0  # of `verses`, those read from `.txt` chunk files (the Writer layout; the product stitches them first)
+    tails: Counter[str] = field(default_factory=Counter)  # what stood straight after the number, cut at 8 characters
     samples: list[dict[str, str]] = field(default_factory=list)
 
 
@@ -489,7 +491,7 @@ def book_code(text: str, fallback: str) -> str:
     return m.group(1).upper() if m else fallback
 
 
-def account(scope: Scope, resource: str, rtype: str, book: str, tokens: list[Token]) -> None:
+def account(scope: Scope, resource: str, rtype: str, book: str, tokens: list[Token], layout: str = ".usfm") -> None:
     """Put one book's tokens into a scope: the tallies, the samples, and for each verse what a reference to its number finds with the current split and with a narrowed split (the verses the detector does not flag keep their
     raw designator)."""
     by_chapter: dict[int, list[Token]] = {}
@@ -520,6 +522,8 @@ def account(scope: Scope, resource: str, rtype: str, book: str, tokens: list[Tok
             hidden = found_nar and bool(rest) and not flagged[i]
             for tl in scope_tallies(scope, t.cls, t.sub):
                 tl.verses += 1
+                tl.txt_verses += layout == ".txt"
+                tl.tails[visible(t.tail[:8])] += 1
                 tl.books.add(f"{resource}/{book}")
                 tl.repos.add(resource)
                 tl.detector_flags += flagged[i]
@@ -533,10 +537,12 @@ def account(scope: Scope, resource: str, rtype: str, book: str, tokens: list[Tok
                 tl.shadowed_now += shadowed
                 tl.word_hidden += hidden
                 if len(tl.samples) < MAX_SAMPLES:
-                    tl.samples.append({"resource": resource, "book": book, "at": f"{chapter}:{t.verse_in_chapter}", "raw": visible(t.raw)})
+                    tl.samples.append({"resource": resource, "book": book, "at": f"{chapter}:{t.verse_in_chapter}" if layout == ".usfm" else f"verse #{t.verse_in_chapter} of the file", "raw": visible(t.raw)})
             if t.digits and t.tail and (t.cls == "b" or (t.cls == "a" and t.sub == "segment")) and len(t.tail) == 1:
                 sibling = bool(letters.get(t.digits, set()) - {t.tail})
                 scope.hints[f"{t.cls}/{one_letter_hint(t.tail, sibling)}"] += 1
+            if t.digits and flagged[i] and len(t.tail) >= 2 and all(ch in "abc" for ch in t.tail):
+                scope.hints["detector flags a tail made only of the segment letters a-c (a false-positive candidate: a double segment such as `5ab`)"] += 1
             if t.tail and unicodedata.category(t.tail[0]) in ("Mn", "Mc"):
                 scope.hints["port-uncertain: the tail starts with a combining mark (the detector's `is_alphabetic` is the Alphabetic property)"] += 1
 
@@ -650,7 +656,9 @@ def scan_dir(lang: str, rtype: str, url: str, root: Path) -> RepoScan:
             r.bom += 1
         tokens = scan_text(text)
         if tokens:
-            account(r.scope, resource, rtype, book_code(text, f.stem), tokens)
+            # a `.txt` chunk file is named by its path (`<book>/<chapter>/<chunk>.txt`): the chapter is not in the chunk, so the sample's place is the file and the verse's number among the chunk's verses
+            label = book_code(text, f.stem) if r.layout == ".usfm" else str(f.relative_to(root))
+            account(r.scope, resource, rtype, label, tokens, r.layout)
     return r
 
 
@@ -689,6 +697,8 @@ def merge(into: Scope, other: Scope) -> None:
         for k, t in src.items():
             d = dst.setdefault(k, Tally())
             d.verses += t.verses
+            d.txt_verses += t.txt_verses
+            d.tails.update(t.tails)
             d.books |= t.books
             d.repos |= t.repos
             d.detector_flags += t.detector_flags
@@ -725,14 +735,14 @@ def render(repos: list[RepoScan], total: Scope, per_lang: dict[str, Scope], sour
         out.append(
             f"| {CLASS_TITLES[k]} | {t.verses:,} | {len(t.books):,} | {len(t.repos):,} | {len(langs)} | {t.detector_flags:,} | {t.kitchen_flags:,} | {t.split_changes:,} | {t.silent_split:,} | {t.found_now:,} | {t.found_narrowed:,} | {t.lost:,} | {t.silent_lost:,} | {t.shadowed_now:,} | {t.word_hidden:,} |"
         )
-    out += ["", "## Per sub-class (all languages)", "", "| class/sub | verses | books | languages | detector flags | kitchen flags | split moves text | silent split | found now | found narrowed | lost | lost, no finding | shadowed now | word hidden | languages (verses) | samples |", "|---|---:|---:|---:|---:|---:|---:|---:|---:|---:|---:|---:|---:|---:|---|---|"]
+    out += ["", "## Per sub-class (all languages)", "", "| class/sub | verses | books | languages | detector flags | kitchen flags | split moves text | silent split | found now | found narrowed | lost | lost, no finding | shadowed now | word hidden | in .txt chunks | top tails | languages (verses) | samples |", "|---|---:|---:|---:|---:|---:|---:|---:|---:|---:|---:|---:|---:|---:|---:|---|---|---|"]
     for k in sorted(total.by_sub):
         t = total.by_sub[k]
         lv = sorted(((lang, sc.by_sub[k].verses) for lang, sc in per_lang.items() if k in sc.by_sub), key=lambda x: -x[1])
         shown = ", ".join(f"{lang} {n:,}" for lang, n in lv[:12]) + (" ..." if len(lv) > 12 else "")
         samples = "; ".join(f"`{x['resource']} {x['book']} {x['at']} {x['raw']}`" for x in t.samples)
         out.append(
-            f"| {k} | {t.verses:,} | {len(t.books):,} | {len(lv)} | {t.detector_flags:,} | {t.kitchen_flags:,} | {t.split_changes:,} | {t.silent_split:,} | {t.found_now:,} | {t.found_narrowed:,} | {t.lost:,} | {t.silent_lost:,} | {t.shadowed_now:,} | {t.word_hidden:,} | {shown} | {samples} |"
+            f"| {k} | {t.verses:,} | {len(t.books):,} | {len(lv)} | {t.detector_flags:,} | {t.kitchen_flags:,} | {t.split_changes:,} | {t.silent_split:,} | {t.found_now:,} | {t.found_narrowed:,} | {t.lost:,} | {t.silent_lost:,} | {t.shadowed_now:,} | {t.word_hidden:,} | {t.txt_verses:,} | {", ".join(f"`{x}` {n:,}" for x, n in t.tails.most_common(6))} | {shown} | {samples} |"
         )
     out += ["", "## One letter after the number: what the neighbours say", ""]
     for k, n in sorted(total.hints.items()):
@@ -750,6 +760,8 @@ def render(repos: list[RepoScan], total: Scope, per_lang: dict[str, Scope], sour
 def tally_json(t: Tally) -> dict[str, object]:
     return {
         "verses": t.verses,
+        "verses_in_txt_chunks": t.txt_verses,
+        "top_tails": dict(t.tails.most_common(25)),
         "books": len(t.books),
         "repositories": len(t.repos),
         "detector_flags": t.detector_flags,
