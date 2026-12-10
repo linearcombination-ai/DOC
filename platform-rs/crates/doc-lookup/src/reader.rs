@@ -94,6 +94,8 @@ impl RepoReader for MemRepo {
 pub struct Workspace {
     tree: Tree,
     readers: HashMap<String, Arc<dyn RepoReader>>,
+    /// The listing of each repository, as the reader gave it when the workspace was made (so a look at the whole repository does not walk the disk again).
+    listings: HashMap<String, Vec<String>>,
 }
 
 impl Workspace {
@@ -102,15 +104,18 @@ impl Workspace {
     pub fn new(entries: Vec<(String, Arc<dyn RepoReader>)>) -> Workspace {
         let mut tree = Tree::default();
         let mut readers: HashMap<String, Arc<dyn RepoReader>> = HashMap::new();
+        let mut listings: HashMap<String, Vec<String>> = HashMap::new();
         for (segment, reader) in entries {
             if readers.contains_key(&segment) {
                 continue;
             }
-            tree.add_dir(&segment, &TreeData { files: reader.files(), texts: HashMap::new() });
+            let files = reader.files();
+            listings.insert(segment.clone(), files.clone());
+            tree.add_dir(&segment, &TreeData { files, texts: HashMap::new() });
             tree.add_dirs(&segment, &reader.dirs());
             readers.insert(segment, reader);
         }
-        Workspace { tree, readers }
+        Workspace { tree, readers, listings }
     }
 
     /// Python `glob.glob`, sorted.
@@ -125,6 +130,15 @@ impl Workspace {
     /// `os.scandir(dir)`: `None` is DOC's `FileNotFoundError`.
     pub fn scandir(&self, dir: &str) -> Option<Vec<(String, bool)>> {
         self.tree.scandir(dir)
+    }
+
+    /// Every file of the repository `segment` (paths relative to its root, sorted); `None` when the repository is not in the workspace (it was not cloned).
+    pub fn repo_files(&self, segment: &str) -> Option<Vec<String>> {
+        self.listings.get(segment).map(|files| {
+            let mut v = files.clone();
+            v.sort();
+            v
+        })
     }
 
     pub fn has_dir(&self, segment: &str) -> bool {

@@ -1,8 +1,9 @@
 //! Routes, their OpenAPI annotations, error mapping and the FastAPI-compatible fallbacks.
 
+use std::collections::HashMap;
 use std::sync::Arc;
 
-use axum::extract::{Path, Request, State};
+use axum::extract::{Path, Query, Request, State};
 use axum::http::{header, HeaderMap, HeaderValue, Method, StatusCode};
 use axum::middleware::{self, Next};
 use axum::response::{IntoResponse, Response};
@@ -225,18 +226,32 @@ fn books_param(raw: &str, mode: Mode) -> Result<String, Response> {
     }
 }
 
-/// Resource types a language offers for the given books (`all` or a comma-separated list).
+/// The optional `for_books` query flag of the two resource-type routes: `true` (or `1`) judges the offer by the books of the path (a type is offered only if it has text
+/// for at least one of them); absent, `false` or `0` keeps the language-wide offer.
+#[allow(clippy::result_large_err)] // the Err is the ready-made HTTP response, returned at once by the handler
+fn for_books_param(query: &HashMap<String, String>) -> Result<bool, Response> {
+    match query.get("for_books").map(String::as_str) {
+        None | Some("false") | Some("0") => Ok(false),
+        Some("true") | Some("1") => Ok(true),
+        Some(v) => Err(validation_response(&ValidationError { loc: "query.for_books".into(), msg: "must be true or false".into(), input: v.chars().take(32).collect() })),
+    }
+}
+
+/// Resource types a language offers for the given books (`all` or a comma-separated list). With `for_books=true` a type is offered only if it has text for at least one of the books.
 #[utoipa::path(get, path = "/resource_types/{lang_code}/{book_codes}", tag = "resources",
-    params(("lang_code" = String, Path, description = "language code"), ("book_codes" = String, Path, description = "`all` or comma-separated book codes")),
+    params(("lang_code" = String, Path, description = "language code"), ("book_codes" = String, Path, description = "`all` or comma-separated book codes"),
+        ("for_books" = Option<bool>, Query, description = "`true`: offer a type only if it has text for at least one of the books (a type that is empty for them is left out); absent: the language-wide offer")),
     responses(
         (status = 200, description = "resource type code and name", body = Vec<ResourceTypeEntry>),
         (status = 422, description = "invalid path parameter", body = ValidationBody),
         (status = 503, description = "data API unavailable", body = UnavailableBody)))]
-async fn resource_types(State(s): State_, headers: HeaderMap, Path((lang, books)): Path<(String, String)>) -> Response {
+async fn resource_types(State(s): State_, headers: HeaderMap, Path((lang, books)): Path<(String, String)>, Query(query): Query<HashMap<String, String>>) -> Response {
     let mode = mode_or_return!(headers, s);
     let lang = ok_or_return!(lang_param(&lang, "lang_code", mode));
     let books = ok_or_return!(books_param(&books, mode));
-    match s.app.resource_types(&lang, &books, mode).await {
+    let for_books = ok_or_return!(for_books_param(&query));
+    let answer = if for_books { s.app.resource_types_for_books(&lang, &books, mode).await } else { s.app.resource_types(&lang, &books, mode).await };
+    match answer {
         Ok(o) => plain(o, mode),
         Err(e) => app_error(e),
     }
@@ -289,14 +304,17 @@ async fn findings_shared_book_codes(State(s): State_, headers: HeaderMap, Path((
 
 /// `resource_types` with findings.
 #[utoipa::path(get, path = "/findings/resource_types/{lang_code}/{book_codes}", tag = "findings",
-    params(("lang_code" = String, Path, description = "language code"), ("book_codes" = String, Path, description = "`all` or comma-separated book codes")),
+    params(("lang_code" = String, Path, description = "language code"), ("book_codes" = String, Path, description = "`all` or comma-separated book codes"),
+        ("for_books" = Option<bool>, Query, description = "`true`: offer a type only if it has text for at least one of the books; absent: the language-wide offer")),
     responses((status = 200, description = "resource types and findings", body = WithFindings<Vec<ResourceTypeEntry>>),
         (status = 503, description = "data API unavailable", body = UnavailableBody)))]
-async fn findings_resource_types(State(s): State_, headers: HeaderMap, Path((lang, books)): Path<(String, String)>) -> Response {
+async fn findings_resource_types(State(s): State_, headers: HeaderMap, Path((lang, books)): Path<(String, String)>, Query(query): Query<HashMap<String, String>>) -> Response {
     let mode = mode_or_return!(headers, s);
     let lang = ok_or_return!(lang_param(&lang, "lang_code", mode));
     let books = ok_or_return!(books_param(&books, mode));
-    match s.app.resource_types(&lang, &books, mode).await {
+    let for_books = ok_or_return!(for_books_param(&query));
+    let answer = if for_books { s.app.resource_types_for_books(&lang, &books, mode).await } else { s.app.resource_types(&lang, &books, mode).await };
+    match answer {
         Ok(o) => enveloped(o, mode),
         Err(e) => app_error(e),
     }

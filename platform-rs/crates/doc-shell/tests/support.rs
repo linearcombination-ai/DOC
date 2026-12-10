@@ -164,6 +164,7 @@ esac
 mkdir -p "$dest/.git/objects" "$dest/front"
 echo "[core]" > "$dest/.git/config"; echo "ref: refs/heads/master" > "$dest/.git/HEAD"
 printf 'Title-%s\n' "$base" > "$dest/front/title.txt"
+[ -d "$state/content/$base" ] && cp -r "$state/content/$base/." "$dest/"
 exit 0
 "#,
             state = state.display()
@@ -172,6 +173,12 @@ exit 0
         use std::os::unix::fs::PermissionsExt;
         std::fs::set_permissions(&bin, std::fs::Permissions::from_mode(0o755)).unwrap();
         FakeGit { bin, state }
+    }
+    /// A file the fake clone of the repository whose URL ends in `repo` will contain (the clone also has the fake's own `front/title.txt`).
+    pub fn put(&self, repo: &str, rel: &str, bytes: &[u8]) {
+        let path = self.state.join("content").join(repo).join(rel);
+        std::fs::create_dir_all(path.parent().unwrap()).unwrap();
+        std::fs::write(path, bytes).unwrap();
     }
     pub fn mode(&self, m: &str) {
         std::fs::write(self.state.join("mode"), m).unwrap();

@@ -378,6 +378,15 @@
             "schema": {
               "type": "string"
             }
+          },
+          {
+            "name": "for_books",
+            "in": "query",
+            "description": "`true`: offer a type only if it has text for at least one of the books; absent: the language-wide offer",
+            "required": false,
+            "schema": {
+              "type": "boolean"
+            }
           }
         ],
         "responses": {
@@ -530,7 +539,7 @@
         "tags": [
           "resources"
         ],
-        "summary": "Resource types a language offers for the given books (`all` or a comma-separated list).",
+        "summary": "Resource types a language offers for the given books (`all` or a comma-separated list). With `for_books=true` a type is offered only if it has text for at least one of the books.",
         "operationId": "resource_types",
         "parameters": [
           {
@@ -549,6 +558,15 @@
             "required": true,
             "schema": {
               "type": "string"
+            }
+          },
+          {
+            "name": "for_books",
+            "in": "query",
+            "description": "`true`: offer a type only if it has text for at least one of the books (a type that is empty for them is left out); absent: the language-wide offer",
+            "required": false,
+            "schema": {
+              "type": "boolean"
             }
           }
         ],

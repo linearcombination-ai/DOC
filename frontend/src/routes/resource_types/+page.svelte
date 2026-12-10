@@ -31,6 +31,8 @@
   ): Promise<Array<[string, string, string]>> {
     let book_codes = bookCodeAndNames.map(([code]) => code).join(',')
     const url = new URL(`${apiRootUrl}${sharedResourceTypesUrl}${langCode}/${book_codes}`)
+    // ask for the types that have text for these books (a type that is empty for them is not offered); a backend that does not know the flag ignores it
+    url.searchParams.set('for_books', 'true')
     console.log(`About to send request ${url} to backend`)
     const response = await fetch(url)
     if (!response.ok) {

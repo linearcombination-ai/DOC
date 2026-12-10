@@ -17,7 +17,7 @@ use std::sync::{Arc, Mutex};
 use std::time::{Duration, Instant};
 
 use doc_contract::wire::{BookEntry, ChaptersInBooks, LanguageEntry, ResourceTypeEntry};
-use doc_contract::{Finding, FindingCode, Mode};
+use doc_contract::{Finding, Mode};
 use doc_lookup::booklist;
 #[cfg(feature = "python-parity")]
 use doc_lookup::catalog::AsBuilt;
@@ -86,8 +86,8 @@ pub struct App<C: Catalog, A: Acquirer> {
     names: Arc<dyn NameProvider + Send + Sync>,
     cfg: AppConfig,
     state: Mutex<AsBuiltState>,
-    /// What reading a cloned version's USFM files for verse text found, by the version's directory (the offer list's check).
-    text_probes: Mutex<HashMap<String, restypes::Probe>>,
+    /// What reading a cloned version's files for text found, by the version's directory and what was looked at (the offer list's check).
+    text_probes: Mutex<HashMap<String, HashMap<restypes::Scope, restypes::Probe>>>,
 }
 
 /// A catalog as a use case sees it.
@@ -406,7 +406,18 @@ impl<C: Catalog, A: Acquirer> App<C, A> {
         Ok(Outcome { value, findings })
     }
 
+    /// The resource types a language offers: a USFM type whose files hold no verse text anywhere is left out (the language-wide offer; Passages and STET ask for this one).
     pub async fn resource_types(&self, lang: &str, book_codes: &str, mode: Mode) -> Result<Outcome<Vec<ResourceTypeEntry>>, AppError> {
+        self.resource_types_checked(lang, book_codes, mode, false).await
+    }
+
+    /// The same offer judged by the chosen books (DOC's wizard, step 3): a type is offered only if it has real text for at least one of `book_codes`; Translation Words
+    /// (no book) only if the language's repository has an entry. What cannot be judged stays offered (`restypes::TextCheck`).
+    pub async fn resource_types_for_books(&self, lang: &str, book_codes: &str, mode: Mode) -> Result<Outcome<Vec<ResourceTypeEntry>>, AppError> {
+        self.resource_types_checked(lang, book_codes, mode, true).await
+    }
+
+    async fn resource_types_checked(&self, lang: &str, book_codes: &str, mode: Mode, by_books: bool) -> Result<Outcome<Vec<ResourceTypeEntry>>, AppError> {
         let deadline = self.deadline();
         let codes = restypes::split_book_codes(book_codes);
         let _ = BOOK_NAMES;
@@ -415,13 +426,13 @@ impl<C: Catalog, A: Acquirer> App<C, A> {
         };
         let (ws, versions) = self.workspace(&refs, deadline, &mut findings).await;
         // the offer hides a USFM type whose cloned files have no verse text (a deliberate difference from DOC; `restypes::TextCheck`); probes are remembered per cloned version
-        let mut check = restypes::TextCheck::default();
+        let mut check = restypes::TextCheck { by_books, ..restypes::TextCheck::default() };
         let checking = self.cfg.offer_needs_verse_text;
         {
             let cache = self.text_probes.lock().unwrap_or_else(|e| e.into_inner());
             for (segment, version) in &versions {
-                if let Some(p) = cache.get(version) {
-                    check.known.insert(segment.clone(), p.clone());
+                for (scope, p) in cache.get(version).into_iter().flatten() {
+                    check.known.insert((segment.clone(), scope.clone()), p.clone());
                 }
             }
         }
@@ -436,16 +447,25 @@ impl<C: Catalog, A: Acquirer> App<C, A> {
                     if cache.len() > 4096 {
                         cache.clear();
                     }
-                    for (segment, probe) in &checked.probed {
+                    for ((segment, scope), probe) in &checked.probed {
                         if let (Some(version), false) = (versions.get(segment), matches!(probe, restypes::Probe::Unchecked(_))) {
-                            cache.insert(version.clone(), probe.clone());
+                            cache.entry(version.clone()).or_default().insert(scope.clone(), probe.clone());
                         }
                     }
                 }
-                for f in checked.outcome.findings.iter().filter(|f| f.code == FindingCode::RepoUnreadable) {
-                    warn!(lang, repo = ?f.repo, detail = %f.detail, "offer list: verse-text check not made, type stays offered");
+                if !checked.kept.is_empty() {
+                    // the deliberate fail-open: a type that could not be judged is offered; one line per request, the reasons counted (the first repository of each reason is named)
+                    let mut reasons: Vec<(String, usize, String)> = Vec::new();
+                    for (repo, why) in &checked.kept {
+                        match reasons.iter_mut().find(|(w, _, _)| w == why) {
+                            Some(r) => r.1 += 1,
+                            None => reasons.push((why.clone(), 1, repo.clone())),
+                        }
+                    }
+                    let reasons: Vec<String> = reasons.iter().map(|(why, n, first)| format!("{n} x {why} (first: {first})")).collect();
+                    warn!(lang, by_books, kept = checked.kept.len(), reasons = ?reasons, "offer list: not judged, the types stay offered");
                 }
-                info!(lang, hidden = ?checked.hidden, probes = checked.probed.len(), files_read = checked.files_read, bytes_read = checked.bytes_read, elapsed_ms = started.elapsed().as_millis() as u64, "resource types: verse-text check");
+                info!(lang, by_books, hidden = ?checked.hidden, kept = checked.kept.len(), probes = checked.probed.len(), files_read = checked.files_read, bytes_read = checked.bytes_read, elapsed_ms = started.elapsed().as_millis() as u64, "resource types: verse-text check");
                 let mut o = checked.outcome;
                 if mode == Mode::Fixed {
                     // as_built answers without findings (the log line above still says it)

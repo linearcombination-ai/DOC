@@ -211,7 +211,7 @@ export interface paths {
             path?: never;
             cookie?: never;
         };
-        /** Resource types a language offers for the given books (`all` or a comma-separated list). */
+        /** Resource types a language offers for the given books (`all` or a comma-separated list). With `for_books=true` a type is offered only if it has text for at least one of the books. */
         get: operations["resource_types"];
         put?: never;
         post?: never;
@@ -720,7 +720,10 @@ export interface operations {
     };
     findings_resource_types: {
         parameters: {
-            query?: never;
+            query?: {
+                /** @description `true`: offer a type only if it has text for at least one of the books; absent: the language-wide offer */
+                for_books?: boolean;
+            };
             header?: never;
             path: {
                 /** @description language code */
@@ -857,7 +860,10 @@ export interface operations {
     };
     resource_types: {
         parameters: {
-            query?: never;
+            query?: {
+                /** @description `true`: offer a type only if it has text for at least one of the books (a type that is empty for them is left out); absent: the language-wide offer */
+                for_books?: boolean;
+            };
             header?: never;
             path: {
                 /** @description language code */
