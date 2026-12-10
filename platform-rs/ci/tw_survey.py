@@ -15,7 +15,7 @@ What is checked, for each language, on the articles the platform reads (`bible/k
     folders) that have one id afterwards (a link would go to the other word's entry);
   * the title (`doc_md::links::localized_translation_word`: the first line, after `# `, up to the first comma): an article with no title (the platform skips it), titles with `&`, `<`, `>` or `"` (the
     renderer writes them as character references: the heading is found by the escaped text) and with markdown marks (`*`, `_`, a backtick, `[`, `]`, `\\`, `~`: the heading may not read as the word), and
-    two articles with one title (the list links the first), and an article with a second `# ` heading that begins with the title (the platform writes the article's id on every `<h3>` that begins with the title, as the Python does with
+    two articles with one title (the list links the first), and an article with a second `# ` heading (`# ` or `### `) that begins with the title (the platform writes the article's id on every `<h3>` that begins with the title, as the Python does with
     `str.replace`: the id is then on the document twice, in Word the second bookmark is lost, the list link goes to the first; a second heading is also counted, information only);
   * the file names: a space, a bracket, a quote, another symbol, a name that is not UTF-8 text, two stems that differ only in case, and (information only) non-ASCII letters.
 Verdict: `FAIL` when two entries have one id; `ODD` when anything else above was found except the duplicate titles (the fix handles each: the id is made safe, a heading with no id is plain text in the list;
@@ -73,20 +73,23 @@ def localized_word(content: str) -> str:
     return word.strip()
 
 
-def heading_lines(content: str) -> list[str]:
-    """The text of every top-level heading line (`# text`) of the article, not counting fenced code: the first is the title, each later one is rendered as one more `<h3>`."""
-    found: list[str] = []
+def heading_lines(content: str) -> list[tuple[int, str]]:
+    """`(level, text)` of every heading line that the renderer turns into an `<h3>`, not counting fenced code: a `# ` line (`sub_heading` turns `h1` into `h3`; the first one is the title) and a `### ` line
+    (an `h3` stays one)."""
+    found: list[tuple[int, str]] = []
     fenced = False
     for line in content.split("\n"):
         if line.lstrip().startswith("```"):
             fenced = not fenced
         elif not fenced and line.startswith("# "):
-            found.append(line[2:].strip())
+            found.append((1, line[2:].strip()))
+        elif not fenced and line.startswith("### "):
+            found.append((3, line[4:].strip()))
     return found
 
 
 def top_headings(content: str) -> int:
-    return len(heading_lines(content))
+    return sum(1 for level, _ in heading_lines(content) if level == 1)
 
 
 def html_text(s: str) -> str:
@@ -95,9 +98,16 @@ def html_text(s: str) -> str:
 
 
 def repeats_of_title(content: str, word: str) -> list[str]:
-    """The later headings that begin with the title: the platform finds the entry's heading by `<h3>` + the title (`str.replace`, every place), so each of them gets the article's id as well."""
+    """The headings after the title that begin with the title: the platform finds the entry's heading by `<h3>` + the title (`str.replace`, every place), so each of them gets the article's id as well."""
     lead = html_text(word)
-    return [h for h in heading_lines(content)[1:] if lead and html_text(h).startswith(lead)]
+    again: list[str] = []
+    titled = False
+    for level, text in heading_lines(content):
+        if level == 1 and not titled:
+            titled = True
+        elif lead and html_text(text).startswith(lead):
+            again.append(text)
+    return again
 
 
 def odd_name_kind(stem: str) -> list[str]:

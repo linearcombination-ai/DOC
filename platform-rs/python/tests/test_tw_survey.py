@@ -102,11 +102,12 @@ def test_a_later_heading_that_begins_with_the_title_gets_the_id_again(tmp_path: 
             "bible/kt/other.md": "# other\n\ntext\n\n# something else\n",
             "bible/kt/fenced.md": "# fenced\n\n```\n# fenced again\n```\n",
             "bible/kt/sub.md": "# sub\n\n## sub heading\n",
+            "bible/kt/h3.md": "# raise, raised\n\ntext\n\n### raised again\n\n#### raise up\n",
             "bible/kt/amp.md": "# Pan & Vino\n\n# Pan & Vino blanco\n",
         },
     )
     s = tw_survey.survey_dir("xx", r)
-    assert s.repeated_headings == ["kt/amp.md: Pan & Vino blanco", "kt/joy.md: joyfully"]
+    assert s.repeated_headings == ["kt/amp.md: Pan & Vino blanco", "kt/h3.md: raised again", "kt/joy.md: joyfully"]
     assert s.extra_headings == ["kt/amp.md (2 top-level headings)", "kt/joy.md (2 top-level headings)", "kt/other.md (2 top-level headings)"]
     assert s.verdict() == "ODD"
     only_second = repo(tmp_path / "b", {"bible/kt/other.md": "# other\n\n# something else\n"})
