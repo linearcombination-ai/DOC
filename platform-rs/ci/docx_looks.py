@@ -85,20 +85,26 @@ def words_link_targets(a: argparse.Namespace, out: Path, record: Callable[[str, 
     record(lang, what, "tw_link_targets (the HTML)", docx_check.tw_link_targets_html(html))
     record(lang, what, "tw_entries_in_docx", docx_check.tw_entries_in_docx(doc, html))
     record(lang, what, "links", docx_check.links(doc))
-    # hi and ru have `forsaken` in two folders (two words): two entries with two ids, and every list link goes to the entry of its own word (a language with no such pair has nothing to ask)
-    twins = [x for x in lang.split("+") if x in docx_check.SAME_STEM_ENTRIES]
-    if twins:
-
-        def say(line: str) -> None:
-            print(f"  {line}", flush=True)
-
-        record(lang, what, "tw_same_stem_entries (two folders, one stem)", docx_check.tw_same_stem_entries(doc, html, twins, say))
     # the PDF is made from the look's parts, the writer's input: the same class on them (quotes, list links to an id defined once, every entry of the web HTML)
-    if job_path.is_file():
-        look = pdf_parts_check.job_parts_html(job_path)
+    look = pdf_parts_check.job_parts_html(job_path) if job_path.is_file() else ""
+    if look:
         record(lang, what, "the look's parts (what the PDF is made from)", pdf_parts_check.check(look, html))
-        for twin in [x for x in lang.split("+") if x in docx_check.SAME_STEM_ENTRIES]:
-            record(lang, what, "tw_same_stem_entries in the look's parts", docx_check.tw_same_stem_html(look, twin, docx_check.SAME_STEM_ENTRIES[twin][0], docx_check.SAME_STEM_ENTRIES[twin][1]))
+    if not entries_read and "unusable by this system until translators fix the issue" in html:
+        # DOC's own HTML (the Python's `check_content_for_issues`): a Bible with no verse in the HTML (ru's Luke has no text) turns the whole document into one notice, so the HTML checks read nothing
+        # for it; the Word file and the look's parts have the entries and are checked
+        print(f"  {stem}: the web HTML is DOC's notice about a Bible with no verse text (no entries): the HTML checks read nothing, the Word file and the look's parts are checked", flush=True)
+    # hi and ru have `forsaken` in two folders (two words): two entries with two ids, and every list link goes to the entry of its own word (a language with no such pair has nothing to ask).
+    # The ids and titles are read from the web HTML, or from the look's parts when the web HTML has no entry
+    source = html if entries_read else look
+
+    def say(line: str) -> None:
+        print(f"  {line}", flush=True)
+
+    for twin in [x for x in lang.split("+") if x in docx_check.SAME_STEM_ENTRIES]:
+        record(lang, what, "tw_same_stem_entries (two folders, one stem)", docx_check.tw_same_stem_entries(doc, source, [twin], say))
+        if look and source is not look:
+            stem_of_pair, min_links = docx_check.SAME_STEM_ENTRIES[twin]
+            record(lang, what, "tw_same_stem_entries in the look's parts", docx_check.tw_same_stem_html(look, twin, stem_of_pair, min_links, say))
     # a check that reads nothing passes: a document with entries and a Bible must have list links in the HTML
     requested = request.get("resource_requests")
     has_bible = isinstance(requested, list) and any(isinstance(r, dict) and r.get("resource_type") in ("ulb", "ult") for r in requested)
