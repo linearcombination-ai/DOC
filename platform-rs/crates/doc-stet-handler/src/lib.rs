@@ -53,7 +53,7 @@ pub struct StetConfig {
     pub fresh_for: Duration,
     pub locate: Duration,
     pub provision: Duration,
-    /// The resolved flag set (`DOC_STET_MODE`, `DOC_STET_COMPAT`); [`Compat::product`] (the six text corrections, the bridge text and the bullet styles) unless the operator says otherwise.
+    /// The resolved flag set (`DOC_STET_MODE`, `DOC_STET_COMPAT`); [`Compat::product`] (the six text corrections, the bridge text, the bullet styles and the four reading corrections) unless the operator says otherwise.
     pub compat: Compat,
     pub clock: Clock,
     /// DOC's `SEND_EMAIL` and SMTP settings; `None` sends nothing.

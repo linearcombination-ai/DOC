@@ -761,7 +761,7 @@ def main(argv: list[str]) -> int:
             doc_allow = doc_allow | {RTL_VERSE_NUMBER.name, RTL_PAREN_FENCE.name}
         if a.text_allowances:
             # Passages: no `text-more-verses` (that is STET's: an extra verse here is a middle chapter or a bridge, or it is not allowed)
-            doc_allow = doc_allow | (ta.TEXT_ALLOWANCE_NAMES - {ta.MORE_VERSES.name})
+            doc_allow = doc_allow | (ta.TEXT_ALLOWANCE_NAMES - {ta.MORE_VERSES.name} - ta.STET_READING_NAMES)
         diffs = compare(rust_doc, py_doc, doc_allow)
         if allow:
             diffs += [f"{part}: {m}" for part, el in (("body", rust_doc.body), ("header", rust_doc.header), ("footer", rust_doc.footer)) for m in rtl_verse_number_problems(unfenced(el, doc_allow))]

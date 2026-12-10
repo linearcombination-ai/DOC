@@ -47,7 +47,7 @@ x-core-env: &core-env
   DOC_PASSAGES_MODE: ${DOC_PASSAGES_MODE:-fixed}
   DOC_PASSAGES_COMPAT: ${DOC_PASSAGES_COMPAT:-}
   # STET: the worker reads the flags once. Unset is the product's set (the captain's call): the six text flags (`accumulate_verses`, `spaced_flat_text`, `headings_apart`, `tight_word_markup`,
-  # `tight_notes`, `lenient_verse_grammar`) plus `bridge_aware_lookup` and `bullet_styles` (rounds 8 and 9); the four layout flags stay as built. `fixed` is every flag
+  # `tight_notes`, `lenient_verse_grammar`) plus `bridge_aware_lookup` and `bullet_styles` (rounds 8 and 9) and the four reading flags (`badge_counts_references`, `localize_any_tail`, `skip_suspect_rows`, `heading_separator`; the captain, 2026-12-10), so every flag is on. `fixed` is the same set
   DOC_STET_MODE: ${DOC_STET_MODE:-}
   DOC_STET_COMPAT: ${DOC_STET_COMPAT:-}
   # TRANSLATION TEST ROUND (captain, 2026-12-04): `draft` lets the documents' words be the machine-drafted translations (catalog/draft/: nl, ne, es-419, fr, hi, id) so several

@@ -38,7 +38,7 @@ of the text column (4513 and 9026 twips on A4), so the page number is centred an
 ## The beginning of the double-spaced sample
 
 The stage 6 sample was made from a crafted source whose first table row is a column header (`Terms (Strongs) | Definition`). A row with no reference and no bold list is read as a word by
-Python and by the default set (`skip_suspect_rows`, S7, stays off: it is a behaviour of STET), so the document began with a word "Terms (Strongs)", the definition "Definition" and a table
+Python and, until 2026-12-10, by the default set (`skip_suspect_rows`, S7: the captain then made it a default, so such a row is still an entry but a `source_header_row` warning names it), so the document began with a word "Terms (Strongs)", the definition "Definition" and a table
 with only its header row, then the next word's heading without space above it (Python's `reduce_spacing_around_tables` zeroed the heading's space). Not a writer defect and not the
 double spacing. The stage 7 sample is the real English file; the writer no longer zeroes spacing around tables and the word's heading has 18 pt above it.
 

@@ -285,7 +285,7 @@ and Python's text is reachable only in the CI comparison image (`DOC_PASSAGES_MO
 | App | Default (nothing set) | Still off |
 |---|---|---|
 | Passages | `middle_chapters`, `headings_apart`, `tight_word_markup`, `tight_notes`, `numeric_verse_sort`, `bridge_text_under_each_member` | nothing |
-| STET | `accumulate_verses`, `spaced_flat_text`, `headings_apart`, `tight_word_markup`, `tight_notes`, `lenient_verse_grammar`, `bridge_aware_lookup`, `bullet_styles` | `badge_counts_references`, `heading_separator`, `localize_any_tail`, `skip_suspect_rows` (layout only, as built) |
+| STET | `accumulate_verses`, `spaced_flat_text`, `headings_apart`, `tight_word_markup`, `tight_notes`, `lenient_verse_grammar`, `bridge_aware_lookup`, `bullet_styles`, and since 2026-12-10 `badge_counts_references`, `heading_separator`, `localize_any_tail`, `skip_suspect_rows` (K2) | nothing |
 
 The STET job reads each language's book list in the fixed mode: one repository or book code that cannot be used is a finding (`repo_*`, `unknown_book_code`, ...) and the
 language still gets its list, instead of an empty list and the source language's book names in every reference.
@@ -293,12 +293,25 @@ language still gets its list, instead of an empty list and the source language's
 **Two kinds of comparison with Python.** The jobs that need Python's text (`passages-lc`, `stet-lc`, the L-C runs) run on the parity image and pin the as_built set: `DOC_PASSAGES_MODE=as_built` with
 `DOC_PASSAGES_COMPAT=-bridge_text_under_each_member`, `DOC_STET_MODE=as_built`; they allow no text difference. A second run of each, `--product-default`, compares the product
 default with Python and allows exactly the **named text allowances** of `ci/text_allowances.py`, each with its reason, each counted in cells (`text-white-space`,
-`text-headings-apart`, `text-middle-chapters`, `text-bridge-under-member`, `text-more-verses` (STET), `text-row-planning`) and, for the verse list, `verse-list-numeric-order`
+`text-headings-apart`, `text-middle-chapters`, `text-bridge-under-member`, `text-more-verses` (STET), `text-row-planning`; and, STET only, the four reading allowances `stet-badge-counts-references`, `stet-note-marker-book-name`, `stet-heading-words`, `stet-empty-row-skipped`) and, for the verse list, `verse-list-numeric-order`
 (`ci/passages_lc.py`). A cell with any other difference (text the Rust side changed, text it added that no allowance explains) fails the run. The counts are in the job summary.
 
 **Nothing is silent.** Where source text cannot be used in full the document's findings file says so: Passages `cross_chapter_middle_included` (info) and
 `cross_chapter_middle_skipped` (warning, as built), `chapter_not_found`, `verse_not_found`; STET `range_verses_not_found`, `verse_reference_not_understood`,
 `verse_part_dropped`, `verse_missing`, `chapter_missing`, `range_text_overwritten` (as built).
+
+## STET reading flags on (K2, captain, 2026-12-10)
+
+The four flags the compat inventory called layout-only are on in the product default (`Compat::product()` has every flag on; `as_built()` stays Python's and is the test oracle):
+
+| Flag | Register | The rule |
+|---|---|---|
+| `badge_counts_references` | S2 | the badge `(i/n)` counts references on both sides (`John 3:16-17` once is 1 of 1; a badge is printed only when n is above one). The identity of a reference is its passage; a trailing note marker is not part of it, so `X` and `X (*)` count together. The marker is printed as written |
+| `localize_any_tail` | S5 | the note marker is exactly one to three asterisks in parentheses at the end of the reference text, optionally preceded by spaces. It is taken off first and the passage that is left is read and localised as it is without one (one verse, a range or a list), and the marker is put back as written. Any other tail (`(cf. 4:2)`, four stars) is not a marker: the source's book name is kept and `reference_tail_not_localized` says so, as before |
+| `skip_suspect_rows` | S7 | a completely empty row (every cell blank) is skipped and an `info` finding `source_row_empty` names it (`table 1, row 18`); a probable header row is **kept**, as before, and a `warning` finding `source_header_row` names it with its first cell. The header rule is narrow: the first row of a table, a first cell with text, no reference read from it, no bold list and no digit in the third or fourth cell. A row with content but no word is an entry as before (`source_row_suspect`) |
+| `heading_separator` | S21 | the words of a heading are joined with a comma and a space, with Strong's numbers or without: `love, loved`, `love, loved (G25)` |
+
+Findings text stays English by design and is written where the finding is made (there is no central findings catalogue for STET, so no catalogue entry and no translation drafts were added). The comparison with Python's text allows exactly these differences, each named and counted in `ci/text_allowances.py`: `stet-badge-counts-references` (a reference cell that differs only by its badge), `stet-note-marker-book-name` (a reference cell with Python's passage and badge whose book name differs, in a row whose reference has a marker, a range or a list), `stet-heading-words` (a heading that differs only by commas and white space) and `stet-empty-row-skipped` (the empty heading and header-only table Python makes of an empty row, absent from the Rust document). `python/tests/test_text_allowances.py` pins each one and shows that an unrelated difference still fails.
 
 ## Bible footnotes and cross references (task `doc-rs-footnotes-build`, captain, 2026-12-08)
 

@@ -14,7 +14,7 @@ import text_allowances as ta  # noqa: E402
 
 NS = 'xmlns:w="http://schemas.openxmlformats.org/wordprocessingml/2006/main" xmlns:r="http://schemas.openxmlformats.org/officeDocument/2006/relationships"'
 STYLES = f'<w:styles {NS}><w:docDefaults><w:rPrDefault><w:rPr><w:sz w:val="22"/></w:rPr></w:rPrDefault></w:docDefaults></w:styles>'
-PASSAGES = ta.TEXT_ALLOWANCE_NAMES - {ta.MORE_VERSES.name}
+PASSAGES = ta.TEXT_ALLOWANCE_NAMES - {ta.MORE_VERSES.name} - ta.STET_READING_NAMES
 
 
 def para(text: str) -> str:
@@ -117,3 +117,139 @@ def test_the_report_names_every_allowance_with_its_count(tmp_path: Path) -> None
     text = "\n".join(ta.report(1, counts))
     for a in ta.TEXT_ALLOWANCES:
         assert a.name in text
+
+
+# --- the four reading flags of STET (S2, S5, S7, S21): one named allowance each, narrow, STET only ----------------------------------------------------------------
+
+
+def row2(*cells: str) -> str:
+    """A row of several cells, each one paragraph."""
+    return "<w:tr>" + "".join(f'<w:tc><w:tcPr><w:tcW w:w="2000" w:type="dxa"/></w:tcPr>{para(c)}</w:tc>' for c in cells) + "</w:tr>"
+
+
+def heading(text: str, style: str = "Heading2") -> str:
+    return f'<w:p><w:pPr><w:pStyle w:val="{style}"/></w:pPr>' + (f'<w:r><w:t xml:space="preserve">{text}</w:t></w:r>' if text else "") + "</w:p>"
+
+
+def table(*rows: str) -> str:
+    return f'<w:tbl><w:tblPr><w:tblW w:w="0" w:type="auto"/></w:tblPr><w:tblGrid><w:gridCol w:w="2000"/></w:tblGrid>{"".join(rows)}</w:tbl>'
+
+
+def doc_body(path: Path, body: str) -> pdc.Doc:
+    with zipfile.ZipFile(path, "w") as z:
+        z.writestr("word/document.xml", f"<w:document {NS}><w:body>{body}<w:sectPr/></w:body></w:document>")
+        z.writestr("word/header1.xml", f"<w:hdr {NS}><w:p/></w:hdr>")
+        z.writestr("word/footer1.xml", f"<w:ftr {NS}><w:p/></w:ftr>")
+        z.writestr("word/styles.xml", STYLES)
+    return pdc.load_docx(path)
+
+
+def check_body(tmp: Path, rust: str, python: str, allow: frozenset[str] = ta.TEXT_ALLOWANCE_NAMES) -> tuple[list[str], ta.TextCounts]:
+    r, p = doc_body(tmp / "r.docx", rust), doc_body(tmp / "p.docx", python)
+    return pdc.compare(r, p, allow), pdc.text_counts(r, p, allow)
+
+
+def test_s2_the_badge_of_a_range_that_occurs_once_and_the_marker_apart_are_the_badge_allowance(tmp_path: Path) -> None:
+    # Python counted the range's two verses: `(1/2)`; the product counts references: no badge
+    diffs, counts = check(tmp_path, [row2("John 3:16-17", "Juan 3:16-17")], [row2("John 3:16-17(1/2)", "Juan 3:16-17(1/2)")], ta.TEXT_ALLOWANCE_NAMES)
+    assert diffs == [] and counts.cells[ta.BADGE.name] == 2
+    # X and X (*) count together: Python had no badge on either, the product (1/2) and (2/2)
+    diffs, counts = check(tmp_path, [row2("John 3:16(1/2)"), row2("John 3:16 (*)(2/2)")], [row2("John 3:16"), row2("John 3:16 (*)")], ta.TEXT_ALLOWANCE_NAMES)
+    assert diffs == [] and counts.cells[ta.BADGE.name] == 2
+    # a different total (it is the badge: both sides have one)
+    diffs, counts = check(tmp_path, [row2("John 3:16(1/2)")], [row2("John 3:16(1/3)")], ta.TEXT_ALLOWANCE_NAMES)
+    assert diffs == [] and counts.cells[ta.BADGE.name] == 1
+
+
+def test_s2_only_the_badge_may_differ_and_a_passage_book_or_letter_that_differs_is_not_explained(tmp_path: Path) -> None:
+    for rust, python in [("John 3:17(1/2)", "John 3:16"), ("Jon 3:16(1/2)", "John 3:16"), ("John 4:16", "John 3:16(1/2)")]:
+        diffs, counts = check(tmp_path, [row2(rust)], [row2(python)], ta.TEXT_ALLOWANCE_NAMES)
+        assert diffs and counts.differing == 0, (rust, python)
+    # without the allowance it is a difference
+    diffs, _ = check(tmp_path, [row2("John 3:16-17")], [row2("John 3:16-17(1/2)")], ta.TEXT_ALLOWANCE_NAMES - {ta.BADGE.name})
+    assert diffs
+    # a Passages run never allows it (the existing `text-headings-apart` allowance explains any text Python has and the Rust cell lacks, as before; the badge allowance is not used)
+    _, counts = check(tmp_path, [row2("John 3:16-17")], [row2("John 3:16-17(1/2)")], PASSAGES)
+    assert ta.BADGE.name not in counts.cells
+
+
+def test_s5_the_language_book_name_of_a_reference_with_a_note_marker_a_range_or_a_list(tmp_path: Path) -> None:
+    for rust, python in [("Johannes 3:16 (***)", "John 3:16 (***)"), ("Johannes 3:16-17", "John 3:16-17"), ("Johannes 3:16, 18-19 (**)", "John 3:16, 18-19 (**)"), ("Johannes 3:16(***)(2/2)", "John 3:16(***)")]:
+        diffs, counts = check(tmp_path, [row2(rust)], [row2(python)], ta.TEXT_ALLOWANCE_NAMES)
+        assert diffs == [] and counts.cells[ta.NOTE_MARKER.name] == 1, (rust, python, diffs)
+    # a single verse, plain or with `(*)` or `(**)`, was localised by Python: a different name there is not this allowance
+    for rust, python in [("Johannes 3:16", "John 3:16"), ("Johannes 3:16 (*)", "John 3:16 (*)"), ("Johannes 3:16 (**)", "John 3:16 (**)")]:
+        diffs, counts = check(tmp_path, [row2(rust)], [row2(python)], ta.TEXT_ALLOWANCE_NAMES)
+        assert diffs and counts.differing == 0, (rust, python)
+
+
+def test_s5_the_target_cell_of_a_marked_row_has_the_language_name_and_a_plain_row_does_not(tmp_path: Path) -> None:
+    # the target reference has no marker of its own: it is in the row of a reference that has one
+    diffs, counts = check(tmp_path, [row2("John 3:16 (*)", "Juan 3:16")], [row2("John 3:16 (*)", "Juana 3:16")], ta.TEXT_ALLOWANCE_NAMES)
+    assert diffs == [] and counts.cells[ta.NOTE_MARKER.name] == 1
+    diffs, counts = check(tmp_path, [row2("John 3:16-17", "Juan 3:16-17")], [row2("John 3:16-17", "Juana 3:16-17")], ta.TEXT_ALLOWANCE_NAMES)
+    assert diffs == [] and counts.cells[ta.NOTE_MARKER.name] == 1
+    diffs, counts = check(tmp_path, [row2("John 3:16", "Juan 3:16")], [row2("John 3:16", "Juana 3:16")], ta.TEXT_ALLOWANCE_NAMES)
+    assert diffs and counts.differing == 0, "a plain single verse in the row: a different name is not explained"
+    # the passage must be the same
+    diffs, counts = check(tmp_path, [row2("John 3:16 (***)", "Juan 3:17")], [row2("John 3:16 (***)", "Juana 3:16")], ta.TEXT_ALLOWANCE_NAMES)
+    assert diffs and counts.differing == 0
+    # not in a Passages run
+    diffs, _ = check(tmp_path, [row2("Johannes 3:16 (***)")], [row2("John 3:16 (***)")], PASSAGES)
+    assert diffs
+
+
+def test_s21_the_heading_words_differ_in_separators_only(tmp_path: Path) -> None:
+    for rust, python in [("love, loved", "loveloved"), ("love, loved (G25)", "love,loved (G25)"), ("a, b, c", "abc")]:
+        diffs, counts = check_body(tmp_path, heading(rust) + table(row2("x")), heading(python) + table(row2("x")))
+        assert diffs == [] and counts.cells[ta.HEADING_WORDS.name] == 1, (rust, python, diffs)
+    # a letter, a word or an order that differs is not a separator
+    for rust, python in [("love, loved", "lovely"), ("love, loved", "loved, love"), ("love", "love, loved")]:
+        diffs, counts = check_body(tmp_path, heading(rust) + table(row2("x")), heading(python) + table(row2("x")))
+        assert diffs and ta.HEADING_WORDS.name not in counts.cells, (rust, python)
+    # only a heading: a definition paragraph that differs by a comma is not explained
+    diffs, _ = check_body(tmp_path, heading("w") + para("one, two") + table(row2("x")), heading("w") + para("onetwo") + table(row2("x")))
+    assert diffs
+    diffs, _ = check_body(tmp_path, heading("love, loved") + table(row2("x")), heading("loveloved") + table(row2("x")), PASSAGES)
+    assert diffs, "a Passages run never allows it"
+
+
+def test_s7_the_empty_heading_and_header_only_table_python_made_of_an_empty_row_are_not_in_the_rust_document(tmp_path: Path) -> None:
+    entry = heading("love") + table(row2("h"), row2("John 3:16"))
+    empty = heading("") + table(row2("h"))
+    py_entry = heading("love") + table(row2("h"), row2("John 3:16"))
+    diffs, counts = check_body(tmp_path, entry + entry, py_entry + empty + py_entry)
+    assert diffs == [] and counts.cells[ta.EMPTY_ROW.name] == 1
+    diffs, counts = check_body(tmp_path, entry, empty + py_entry + empty)
+    assert diffs == [] and counts.cells[ta.EMPTY_ROW.name] == 2
+    # it is not an allowance when Rust has an empty heading itself (it did not skip), nor for an empty heading with a table of more rows or with a definition between, nor for a word
+    diffs, _ = check_body(tmp_path, entry + heading("") + table(row2("h")), py_entry + empty + empty)
+    assert diffs
+    diffs, _ = check_body(tmp_path, entry, py_entry + heading("") + table(row2("h"), row2("John 3:17")))
+    assert diffs
+    diffs, _ = check_body(tmp_path, entry, py_entry + heading("") + para("a definition") + table(row2("h")))
+    assert diffs
+    diffs, _ = check_body(tmp_path, entry, py_entry + heading("hate") + table(row2("h")))
+    assert diffs, "a missing entry that has a word is not an empty row"
+    diffs, _ = check_body(tmp_path, entry + entry, py_entry + empty + py_entry, ta.TEXT_ALLOWANCE_NAMES - {ta.EMPTY_ROW.name})
+    assert diffs
+    diffs, _ = check_body(tmp_path, entry + entry, py_entry + empty + py_entry, PASSAGES)
+    assert diffs, "a Passages run never allows it"
+
+
+def test_an_unrelated_difference_still_fails_with_every_reading_allowance_on(tmp_path: Path) -> None:
+    """The negative test: the four reading allowances explain their own differences and nothing else in the same documents."""
+    rust = heading("love, loved") + table(row2("h"), row2("Johannes 3:16-17", "Juan 3:16-17"), row2("A verse text.", "Un texto."))
+    python = heading("loveloved") + table(row2("h"), row2("John 3:16-17(1/2)", "Juana 3:16-17(1/2)"), row2("A verse text.", "Un texto."))
+    diffs, counts = check_body(tmp_path, rust, python)
+    assert diffs == [], diffs
+    assert counts.cells[ta.HEADING_WORDS.name] == 1 and counts.cells[ta.BADGE.name] == 2 and counts.cells[ta.NOTE_MARKER.name] == 2
+    # the same documents with one unrelated change in a verse cell: the difference is reported
+    diffs, _ = check_body(tmp_path, rust.replace("A verse text.", "A changed text."), python)
+    assert diffs and "tbl" in diffs[0]
+    # ... and with one changed letter in the heading
+    diffs, _ = check_body(tmp_path, rust.replace("love, loved", "love, lovex"), python)
+    assert diffs
+    # ... and with the passage changed in a reference cell
+    diffs, _ = check_body(tmp_path, rust.replace("Johannes 3:16-17", "Johannes 3:16-18"), python)
+    assert diffs

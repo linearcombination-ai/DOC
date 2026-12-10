@@ -142,13 +142,20 @@ pub fn target_has_text(p: &PassageEntry) -> bool {
     has_text(&p.target_paragraphs)
 }
 
+/// The heading of an entry: its words and, when it has one, its Strong's number in parentheses. As built the words are joined by `,` with a Strong's number and by nothing
+/// without one (`loveloved`); with `heading_separator` (S21) they are joined by a comma and a space in both cases (`love, loved`).
 pub fn heading(entry: &WordEntry, compat: &Compat) -> String {
-    if !entry.strongs_numbers.is_empty() {
-        format!("{} ({})", entry.words.join(","), entry.strongs_numbers)
-    } else if compat.heading_separator {
+    let words = if compat.heading_separator {
         entry.words.join(", ")
-    } else {
+    } else if entry.strongs_numbers.is_empty() {
         entry.words.concat()
+    } else {
+        entry.words.join(",")
+    };
+    if entry.strongs_numbers.is_empty() {
+        words
+    } else {
+        format!("{words} ({})", entry.strongs_numbers)
     }
 }
 
@@ -283,5 +290,11 @@ mod tests {
         assert_eq!(heading(&e(&["a", "b"], "G5"), &Compat::as_built()), "a,b (G5)");
         assert_eq!(heading(&e(&["a", "b"], ""), &Compat::as_built()), "ab", "as built the words run together");
         assert_eq!(heading(&e(&["a", "b"], ""), &Compat::fixed()), "a, b");
+        // S21: a comma and a space in both cases, so `love, loved` whether or not the entry has Strong's numbers
+        assert_eq!(heading(&e(&["love", "loved"], ""), &Compat::fixed()), "love, loved");
+        assert_eq!(heading(&e(&["love", "loved"], "G25"), &Compat::fixed()), "love, loved (G25)");
+        assert_eq!(heading(&e(&["love"], ""), &Compat::fixed()), "love");
+        assert_eq!(heading(&e(&["love"], "G25"), &Compat::fixed()), "love (G25)");
+        assert_eq!(heading(&e(&["love", "loved"], ""), &Compat::product()), "love, loved", "the product default");
     }
 }

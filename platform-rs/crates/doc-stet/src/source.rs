@@ -84,6 +84,20 @@ pub struct ShapeCounts {
     pub absent: usize,
 }
 
+/// S7: a row of which every cell is blank (white space only, as Python strips it) has no word, no definition, no reference and no bold list: nothing in it can be lost.
+pub fn row_is_empty(row: &Row) -> bool {
+    row.cells.iter().all(|c| py_strip(c).is_empty())
+}
+
+/// S7: a probable header row. The rule is narrow: the **first row of a table**, with a first cell that has text, of which **no reference** was read (no reference in the third
+/// cell, no marked-up block in the fourth), no bold list, and no digit in the third or fourth cell (a cell with digits may be a reference that could not be read: that row is an
+/// entry with a warning of its own, not a header). The real Bulgarian file's first row is `Terms` / `Definition` / `References`.
+pub fn is_header_row(row_index: usize, row: &Row, dto: &WordEntryDto) -> bool {
+    let first_has_text = row.cells.first().is_some_and(|c| !py_strip(c).is_empty());
+    let digits_in_reference_cells = row.cells.iter().skip(2).any(|c| c.chars().any(|ch| ch.is_ascii_digit()));
+    row_index == 0 && first_has_text && dto.passage_ref_dtos.is_empty() && dto.bolded_phrases.is_empty() && !digits_in_reference_cells
+}
+
 /// `get_word_entry_dtos` over a [`SourceTable`].
 pub fn read_source(table: &SourceTable, ctx: &RefContext, compat: &Compat) -> ReadResult {
     let mut dtos = Vec::new();
@@ -134,10 +148,15 @@ pub fn read_source(table: &SourceTable, ctx: &RefContext, compat: &Compat) -> Re
                 }
             }
             if compat.skip_suspect_rows {
-                let empty = dto.words.iter().all(String::is_empty) && dto.passage_ref_dtos.is_empty();
-                let header = row_index == 0 && dto.passage_ref_dtos.is_empty() && dto.bolded_phrases.is_empty();
-                if empty || header {
-                    findings.push(Finding::new("source_row_skipped", Severity::Info, format!("{at}: {:?} has no reference and is not an entry (skip_suspect_rows)", dto.words)).at(at.clone()));
+                // S7: a completely empty row is not an entry (skipped, said); a probable header row is an entry all the same (kept, a warning names it): nothing is lost without a word
+                if row_is_empty(row) {
+                    findings.push(Finding::new("source_row_empty", Severity::Info, format!("{at}: the row is completely empty (no word, no definition, no reference): it is skipped, no entry is made of it")).at(at.clone()));
+                    continue;
+                }
+                if is_header_row(row_index, row, &dto) {
+                    let first = py_strip(cell0);
+                    findings.push(Finding::new("source_header_row", Severity::Warning, format!("{at}: looks like a header row (the first row of a table, a first cell {first:?} and no passage reference in its reference cells): it is kept as an entry, as before; if it is a header, take it out of the source file")).at(at.clone()));
+                    dtos.push(dto);
                     continue;
                 }
             }

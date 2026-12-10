@@ -1,7 +1,7 @@
 //! The product default of STET (the captain's call: STET never drops, glues together or inserts source text): the six text flags (`accumulate_verses`,
-//! `spaced_flat_text`, `headings_apart`, `tight_word_markup`, `tight_notes`, `lenient_verse_grammar`) are on when nothing is set, the four layout flags
-//! (`badge_counts_references`, `heading_separator`, `localize_any_tail`, `skip_suspect_rows`) stay as built, and a reference whose verses cannot all be used is a
-//! finding. The same inputs under `as_built` (Python's text, reachable only by naming it) show what each flag changes.
+//! `spaced_flat_text`, `headings_apart`, `tight_word_markup`, `tight_notes`, `lenient_verse_grammar`) and, since 2026-12-10, the four reading flags
+//! (`badge_counts_references`, `heading_separator`, `localize_any_tail`, `skip_suspect_rows`; `reading_fixes.rs` tests them) are on when nothing is set, and a
+//! reference whose verses cannot all be used is a finding. The same inputs under `as_built` (Python's text, reachable only by naming it) show what each flag changes.
 #![allow(clippy::unwrap_used, clippy::expect_used, clippy::panic)]
 
 use doc_stet::{build_entries, BuildInput, Compat, Finding, LoadedBook, PassageEntry, PassageRefDto, WordEntryDto};
@@ -61,10 +61,11 @@ fn codes(f: &[Finding]) -> Vec<&str> {
 }
 
 #[test]
-fn the_six_text_flags_are_on_and_the_four_layout_flags_are_not() {
+fn the_six_text_flags_and_the_four_reading_flags_are_on() {
     let c = product();
     assert!(c.accumulate_verses && c.spaced_flat_text && c.headings_apart && c.tight_word_markup && c.tight_notes && c.lenient_verse_grammar);
-    assert!(!c.badge_counts_references && !c.heading_separator && !c.localize_any_tail && !c.skip_suspect_rows);
+    assert!(c.badge_counts_references && c.heading_separator && c.localize_any_tail && c.skip_suspect_rows, "the four reading flags are on since 2026-12-10");
+    assert!(!as_built().badge_counts_references && !as_built().heading_separator && !as_built().localize_any_tail && !as_built().skip_suspect_rows, "as_built stays Python");
     assert_eq!(Compat::default(), c);
 }
 

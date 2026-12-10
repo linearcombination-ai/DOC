@@ -21,6 +21,7 @@ struct Regexes {
     range: Regex,
     tail: Regex,
     tail_any: Regex,
+    star_marker: Regex,
 }
 
 #[allow(clippy::expect_used)] // literal patterns, compiled once; they cannot fail
@@ -33,15 +34,40 @@ fn regexes() -> &'static Regexes {
         range: Regex::new(r"^(\d+)-(\d+)").expect("static pattern"),
         // re.search(r"\d+:\d+(\s*\(\*\*?\))?$", text)
         tail: Regex::new(r"\d+:\d+(\s*\(\*\*?\))?$").expect("static pattern"),
-        tail_any: Regex::new(r"\d+:\d+(?:-\d+)?(?:,\s*\d+(?:-\d+)?)*(\s*\([^)]*\))?\s*$").expect("static pattern"),
+        // the passage of a reference with the note marker already taken off: one verse, a range or a list; group 1 is the tail (the white space after it is not part of it).
+        // A tail with any other comment (`(cf. 4:2)`) does not end in a passage: the source's book name is kept.
+        tail_any: Regex::new(r"(\d+:\d+(?:-\d+)?(?:,\s*\d+(?:-\d+)?)*)\s*$").expect("static pattern"),
+        // the note marker (captain, 2026-12-10): exactly one to three asterisks in parentheses at the end, optionally preceded by spaces
+        star_marker: Regex::new(r"\s*\(\*{1,3}\)\s*$").expect("static pattern"),
     })
 }
 
-/// `stet.utils.util.extract_chapter_and_beyond` (or, with `localize_any_tail`, the more general tail).
+/// `stet.utils.util.extract_chapter_and_beyond`. With `localize_any_tail` the note marker is taken off first (see [`split_star_marker`]) and the tail is that of the passage that
+/// is left (one verse, a range or a list: what the reference parser reads), with the marker put back as written: `3:16-17 (***)`. Any other tail is not recognised, as built.
 pub fn extract_chapter_and_beyond(text: &str, compat: &Compat) -> Option<String> {
     let r = regexes();
-    let re = if compat.localize_any_tail { &r.tail_any } else { &r.tail };
-    re.find(text).map(|m| m.as_str().to_string())
+    if compat.localize_any_tail {
+        let (passage, marker) = split_star_marker(text);
+        let tail = r.tail_any.captures(passage).and_then(|c| c.get(1))?;
+        let end = marker.map_or(tail.end(), |_| text.trim_end().len());
+        return Some(text[tail.start()..end].to_string());
+    }
+    r.tail.find(text).map(|m| m.as_str().to_string())
+}
+
+/// The passage of a source reference without its note marker, and the marker: `John 3:16-17 (***)` is `("John 3:16-17", Some("(***)"))`. The marker is exactly one to three
+/// asterisks in parentheses at the end, optionally preceded by spaces (the captain, 2026-12-10: it is the nomenclature of a class of comment on the reference, not a part of
+/// it); anything else at the end stays with the passage. The passage has no white space at its end.
+pub fn split_star_marker(reference: &str) -> (&str, Option<&str>) {
+    match regexes().star_marker.find(reference) {
+        Some(m) => (&reference[..m.start()], Some(reference[m.start()..].trim())),
+        None => (reference.trim_end(), None),
+    }
+}
+
+/// What two references have in common when they are the same passage: the source reference without its note marker (`X` and `X (*)` are one passage).
+pub fn passage_identity(source_reference: &str) -> &str {
+    split_star_marker(source_reference).0
 }
 
 /// The verse parts of a verse list (`1,3-5`) as DOC expands them: an integer part is kept as written, a range part becomes its numbers, anything else is dropped.

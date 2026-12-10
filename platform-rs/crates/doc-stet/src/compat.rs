@@ -1,6 +1,7 @@
 //! The compatibility flags of STET: the platform's `as_built`/`fixed` pattern (`doc_contract::Mode`), one boolean per register entry, a flag named for the
 //! **fixed** behaviour it switches on. **The product runs [`Compat::product`]** (the captain's call: STET never drops, glues together or inserts source text, so
-//! the six text flags are on, the bridge text and the bullet styles stay on, and the four layout-only flags stay as built). `Compat::as_built()` reproduces
+//! the six text flags are on, the bridge text and the bullet styles stay on, and, since the captain's call of 2026-12-10, the four reading flags
+//! (`badge_counts_references`, `localize_any_tail`, `skip_suspect_rows`, `heading_separator`) are on too). `Compat::as_built()` reproduces
 //! DOC's Python exactly and exists **only** in a build with the Cargo feature `python-parity` (the comparison with Python in CI and the tests; no product build has it,
 //! captain 2026-12-08), as does [`Compat::parity`], Python plus the two earlier decisions (bridge text, bullet styles). A product build refuses `DOC_STET_MODE=as_built`
 //! and a `-flag` in `DOC_STET_COMPAT` (switching a correction off is Python's behaviour); `fixed()` switches every repair on; flags may be switched on by a list
@@ -15,21 +16,24 @@ use doc_contract::Mode;
 pub struct Compat {
     /// S1: every verse of a range or list is printed (as built only the last survives: the loop assigns instead of appending).
     pub accumulate_verses: bool,
-    /// S2: the occurrence total counts references, like the running index (as built the total counts verses, the index references).
+    /// S2: the occurrence total counts references, like the running index (as built the total counts verses, the index references), and the identity of a reference is
+    /// its passage alone: the note marker `(*)`, `(**)`, `(***)` is not part of it, so `X` and `X (*)` count together (as built the marker is part of the key).
     pub badge_counts_references: bool,
     /// S3: a verse number inside a bridge (`3` in `3-4`) finds the bridge's text (as built it prints nothing).
     pub bridge_aware_lookup: bool,
     /// S4: the verse parts of a reference are trimmed and read as numbers (as built `" 5"` and `"05"` are kept as written and never found).
     pub lenient_verse_grammar: bool,
-    /// S5: the tail of a reference may carry any `(...)` comment and a range (as built only `(*)` and `(**)` after `chapter:verse`, so any other reference
-    /// keeps the source language's book name).
+    /// S5: the note marker `(*)`, `(**)` or `(***)` at the end of a reference is taken off first and the passage that is left (one verse, a range or a list) is localised as it is without a marker, and the book
+    /// name is the language's (as built only `(*)` and `(**)` after a single `chapter:verse`, so any other reference keeps the source language's book name). Any other
+    /// tail is not a marker: that reference keeps the source's name, as before.
     pub localize_any_tail: bool,
     /// S6, the captain's switch: a definition paragraph whose style name contains "Bullet" (`STET Definition Bullet`, `List Bullet`) is a list item. As built
     /// only the style `List Paragraph` is, and every other style, "...Bullet" ones included, is read as a plain line.
     pub bullet_styles: bool,
-    /// S7: a row with no word and no reference, and a leading row with neither reference nor bold list (a header), are not entries (as built they are).
+    /// S7: a completely empty row is not an entry (skipped, an `info` finding with its row); a probable header row (the first row of a table with no reference in it)
+    /// is kept as an entry and named by a `warning` finding (as built both are entries, silently).
     pub skip_suspect_rows: bool,
-    /// S21: the words of an entry without Strong's numbers are joined with `, ` in the heading (as built `,`-less: `abc` for `a`, `b`, `c`).
+    /// S21: the words of an entry are joined with a comma and a space in the heading, with Strong's numbers or without (as built `a,b (G1)` with, `ab` without).
     pub heading_separator: bool,
     /// D34: the section headings after a verse stay out of the verse text (as built the sidecar nests them in it). A verse-layer flag.
     pub headings_apart: bool,
@@ -107,7 +111,7 @@ impl Compat {
     }
     /// The set STET runs with when nothing says otherwise (**the captain's call**: no source text dropped, glued together or inserted): [`Compat::parity`] plus the
     /// six text-affecting flags `accumulate_verses`, `spaced_flat_text`, `headings_apart`, `tight_word_markup`, `tight_notes` and `lenient_verse_grammar`.
-    /// The four layout-only flags (`badge_counts_references`, `heading_separator`, `localize_any_tail`, `skip_suspect_rows`) stay as built.
+    /// The four reading flags (`badge_counts_references`, `heading_separator`, `localize_any_tail`, `skip_suspect_rows`) are on too (the captain, 2026-12-10).
     pub const fn product() -> Compat {
         let mut c = Compat::baseline();
         c.bridge_aware_lookup = true;
@@ -118,6 +122,10 @@ impl Compat {
         c.tight_word_markup = true;
         c.tight_notes = true;
         c.lenient_verse_grammar = true;
+        c.badge_counts_references = true;
+        c.localize_any_tail = true;
+        c.skip_suspect_rows = true;
+        c.heading_separator = true;
         c
     }
     pub const fn fixed() -> Compat {
@@ -279,19 +287,26 @@ mod tests {
         assert!(Compat::fixed().verse().bridge_aware_lookup && Compat::fixed().verse().spaced_flat_text && !Compat::fixed().verse().middle_chapters);
     }
 
-    /// The six text flags of the product default, one by one, and the four layout flags that stay as built.
+    /// The product default has all twelve flags on: the six text flags, the two earlier decisions and the four reading flags (S2, S5, S7, S21; the captain, 2026-12-10).
     #[test]
-    fn the_six_text_flags_are_on_in_the_product_default_and_the_four_layout_flags_are_not() {
+    fn the_product_default_has_every_flag_on_one_by_one() {
         let c = Compat::from_values(None, None).unwrap();
         assert!(c.accumulate_verses && c.spaced_flat_text && c.headings_apart && c.tight_word_markup && c.tight_notes && c.lenient_verse_grammar);
         assert!(c.bridge_aware_lookup && c.bullet_styles, "the two earlier decisions stay on");
-        assert!(!c.badge_counts_references && !c.heading_separator && !c.localize_any_tail && !c.skip_suspect_rows, "layout-only flags stay as built");
+        assert!(c.badge_counts_references && c.heading_separator && c.localize_any_tail && c.skip_suspect_rows, "the four reading flags are on since 2026-12-10");
+        assert_eq!(c.on().len(), FLAG_NAMES.len());
         let v = c.verse();
         assert!(v.headings_apart && v.spaced_flat_text && v.tight_word_markup && v.tight_notes && v.bridge_aware_lookup);
-        for flag in ["accumulate_verses", "spaced_flat_text", "headings_apart", "tight_word_markup", "tight_notes", "lenient_verse_grammar"] {
-            let off = Compat::from_values(None, Some(format!("-{flag}").as_str())).unwrap();
-            assert!(!off.on().contains(&flag), "-{flag} switches it off by name");
-            assert_eq!(off.on().len(), 7, "-{flag}: only that flag changes");
+        for flag in FLAG_NAMES {
+            let off = Compat::from_values(None, Some(format!("-{flag}").as_str()));
+            #[cfg(feature = "python-parity")]
+            {
+                let off = off.unwrap();
+                assert!(!off.on().contains(&flag), "-{flag} switches it off by name");
+                assert_eq!(off.on().len(), FLAG_NAMES.len() - 1, "-{flag}: only that flag changes");
+            }
+            #[cfg(not(feature = "python-parity"))]
+            assert_eq!(off, Err(CompatError::OffNeedsPythonParity(flag.to_string())), "a product build cannot switch a correction off");
         }
     }
 }

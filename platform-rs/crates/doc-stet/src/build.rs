@@ -16,7 +16,7 @@ use crate::compat::Compat;
 use crate::markdown;
 use crate::model::{Finding, PassageEntry, Severity, WordEntry, WordEntryDto};
 use crate::pytext::py_strip;
-use crate::refs::extract_chapter_and_beyond;
+use crate::refs::{extract_chapter_and_beyond, passage_identity};
 
 /// `resolve_resource_type`: the language's preferred type if the language has it, else the first type with `ulb` in its code, else the first USFM type, else `""`.
 /// `types` are the codes `resource_types()` returned, in its order.
@@ -149,15 +149,17 @@ fn lookup(book: &LoadedBook, chapter: i64, verse: &str, compat: &Compat, side: &
 /// Assemble `WordEntry[]`: localized references, per-verse lookup, occurrence badges.
 pub fn build_entries(input: &BuildInput, compat: &Compat) -> Result<BuildOutput, BuildError> {
     let mut findings = Vec::new();
-    // Count the occurrences of each source reference (as built: its verses; fixed: itself).
-    let mut counter: HashMap<&str, i64> = HashMap::new();
+    // Count the occurrences of each source reference. As built: the key is the reference as written (its note marker included) and each reference adds its verses;
+    // with `badge_counts_references`: the key is the passage alone (`X` and `X (*)` are one passage) and each reference adds one, like the running index.
+    let identity = |source_reference: &'_ str| -> String { if compat.badge_counts_references { passage_identity(source_reference).to_string() } else { source_reference.to_string() } };
+    let mut counter: HashMap<String, i64> = HashMap::new();
     for e in input.dtos {
         for p in &e.passage_ref_dtos {
             let add = if compat.badge_counts_references { 1 } else { i64::try_from(p.verse_refs.len()).unwrap_or(i64::MAX) };
-            *counter.entry(p.source_reference.as_str()).or_insert(0) += add;
+            *counter.entry(identity(&p.source_reference)).or_insert(0) += add;
         }
     }
-    let mut tracker: HashMap<&str, i64> = HashMap::new();
+    let mut tracker: HashMap<String, i64> = HashMap::new();
     let mut entries = Vec::new();
     let mut definition_blocks = Vec::new();
     let mut not_loaded: BTreeSet<(String, String)> = BTreeSet::new();
@@ -212,7 +214,11 @@ pub fn build_entries(input: &BuildInput, compat: &Compat) -> Result<BuildOutput,
                 _ => p.target_reference.clone(),
             };
             if src_name.is_some() && tail_s.is_none() {
-                findings.push(Finding::new("reference_tail_not_localized", Severity::Info, format!("`{}` has a tail DOC does not recognise (only `chapter:verse` with `(*)` or `(**)` is); the source language's book name is kept (flag localize_any_tail)", p.source_reference)).at(p.source_reference.clone()).for_lang(input.lang0));
+                findings.push(Finding::new("reference_tail_not_localized", Severity::Info, if compat.localize_any_tail {
+                    format!("`{}` has a tail that is not a passage (one verse, a range or a list) with an optional note marker of asterisks in parentheses; the source language's book name is kept", p.source_reference)
+                } else {
+                    format!("`{}` has a tail DOC does not recognise (only `chapter:verse` with `(*)` or `(**)` is); the source language's book name is kept (flag localize_any_tail)", p.source_reference)
+                }).at(p.source_reference.clone()).for_lang(input.lang0));
             }
             // the paragraphs of the text: as built each verse of the reference replaces the last (register S1); accumulating keeps them all
             let (mut source_paragraphs, mut target_paragraphs): (Vec<String>, Vec<String>) = (Vec::new(), Vec::new());
@@ -283,8 +289,9 @@ pub fn build_entries(input: &BuildInput, compat: &Compat) -> Result<BuildOutput,
                         .for_lang(input.lang0),
                 );
             }
-            let total = counter.get(p.source_reference.as_str()).copied().unwrap_or(0);
-            let index = tracker.entry(p.source_reference.as_str()).or_insert(0);
+            let key = identity(&p.source_reference);
+            let total = counter.get(&key).copied().unwrap_or(0);
+            let index = tracker.entry(key).or_insert(0);
             *index += 1;
             entry.passage_entries.push(PassageEntry {
                 source_reference: localized_source,

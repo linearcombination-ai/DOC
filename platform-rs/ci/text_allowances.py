@@ -18,6 +18,18 @@ apply, each named, each with its reason, each counted (cells, not documents):
 * `text-book-name-as-written`: a cell whose text is Python's but for the letters' case (and white space): a book name is shown as the source writes it, Python's normaliser lower-cases it (`Youê`, `youê`);
 * `text-row-planning`: a row with a cell that differs by one of the above is planned on its own text (`cantSplit`, `pageBreakBefore`): its row properties are Python's.
 
+The four **reading** flags of STET (`badge_counts_references`, `localize_any_tail`, `skip_suspect_rows`, `heading_separator`; on in the product default since the captain's call of
+2026-12-10) have one named allowance each, narrower than the ones above, and they apply only in a STET run (`STET_READING`; a Passages run never allows them):
+
+* `stet-badge-counts-references` (S2): a reference cell whose text is Python's but for the occurrence badge `(i/n)`: the badge counts references on both sides and a note marker is not
+  part of a reference's identity (Python counts a range's verses, and `X` and `X (*)` separately); the name and the passage in the cell are Python's;
+* `stet-note-marker-book-name` (S5): a reference cell whose passage and badge are Python's and whose book name differs: a range, a list or a note marker of one to three stars after the
+  passage has the language's book name (Python keeps the source file's name for it); only in a row whose reference has such a tail, so a name that differs next to a plain `John 3:16` is
+  not explained;
+* `stet-heading-words` (S21): a word's heading that is Python's once commas and white space are set aside (`love, loved` for `loveloved` and for `love,loved (G25)`): only separators differ;
+* `stet-empty-row-skipped` (S7): the heading with no word and the table with only its header row that Python makes of a completely empty row of the source table are not in the Rust
+  document (the row is skipped and the findings file says so); a Rust document that has such a heading itself explains nothing.
+
 A cell is explained by these or it is not: a cell with a difference that is not one of them (text the Rust side changed, a missing paragraph kind, a different cell count) stays
 a difference and fails the run. Nothing but the text of a cell is replaced (its paragraphs, by Python's), and only in a cell with an explanation; the table, the rows, the
 cells' properties and every other cell are compared as before. mypy --strict clean, no typing.Any.
@@ -73,7 +85,30 @@ ROW_PLANNING = TextAllowance(
     "text-row-planning",
     "a row that has a cell differing by one of the allowances above is kept together or broken before a page on its own text: its `cantSplit` and `pageBreakBefore` are Python's",
 )
-TEXT_ALLOWANCES: tuple[TextAllowance, ...] = (WHITE_SPACE, HEADINGS, MIDDLE, BRIDGE, MORE_VERSES, BOOK_NAME, ROW_PLANNING)
+BADGE = TextAllowance(
+    "stet-badge-counts-references",
+    "a reference cell whose text is Python's but for the occurrence badge `(i/n)` (flag badge_counts_references, S2, captain 2026-12-10): the total counts references like the running index "
+    "(Python adds a range's verses, so `John 3:16-17` once is `(1/2)`), and the note marker `(*)`, `(**)`, `(***)` is not part of a reference's identity (Python counts `X` and `X (*)` apart). "
+    "The name and the passage in the cell are Python's",
+)
+NOTE_MARKER = TextAllowance(
+    "stet-note-marker-book-name",
+    "a reference cell with Python's passage and badge whose book name differs, in a row whose reference has a note marker of one to three asterisks or a range or a list (flag localize_any_tail, S5, "
+    "captain 2026-12-10): the book name is the language's, where Python keeps the source file's name for every tail but one verse with `(*)` or `(**)`",
+)
+HEADING_WORDS = TextAllowance(
+    "stet-heading-words",
+    "a word's heading that is Python's once commas and white space are set aside (flag heading_separator, S21, captain 2026-12-10): the words of an entry are joined with a comma and a space, "
+    "`love, loved`, where Python writes `loveloved` or `love,loved (G25)`. Only the separators differ",
+)
+EMPTY_ROW = TextAllowance(
+    "stet-empty-row-skipped",
+    "the empty heading and the table with only its header row that Python makes of a completely empty row of the source table are not in the Rust document (flag skip_suspect_rows, S7, captain "
+    "2026-12-10: the row is skipped and the findings file says so with `source_row_empty`); counted in entries. A Rust document with such a heading of its own explains nothing",
+)
+STET_READING: tuple[TextAllowance, ...] = (BADGE, NOTE_MARKER, HEADING_WORDS, EMPTY_ROW)
+STET_READING_NAMES = frozenset(a.name for a in STET_READING)
+TEXT_ALLOWANCES: tuple[TextAllowance, ...] = (WHITE_SPACE, HEADINGS, MIDDLE, BRIDGE, MORE_VERSES, BOOK_NAME, *STET_READING, ROW_PLANNING)
 TEXT_ALLOWANCE_NAMES = frozenset(a.name for a in TEXT_ALLOWANCES)
 
 CROSS_CHAPTER = re.compile(r"\d+\s*:\s*\d+\s*[-–—]\s*\d+\s*:\s*\d+")
@@ -94,6 +129,10 @@ class TextCounts:
         for n in names:
             self.cells[n] = self.cells.get(n, 0) + 1
 
+    def add_other(self, name: str) -> None:
+        """A difference that is not a cell (a heading, an entry): counted under its name, not in `differing`."""
+        self.cells[name] = self.cells.get(name, 0) + 1
+
 
 def paragraphs(tc: El) -> list[El]:
     return [k for k in tc.kids if k.tag == "p"]
@@ -111,6 +150,12 @@ def squash(text: str) -> str:
     return WHITE.sub("", text)
 
 
+# A reference cell of the table: one paragraph `<book name> <chapter>:<verses>[ (<stars>)][ (<i>/<n>)]`. The text of the paragraph's runs is joined with the white space at the edge of
+# each run removed, so the badge may follow the passage without a space.
+REFERENCE_CELL = re.compile(r"^(?P<name>\S.*?)\s+(?P<tail>\d+:\d[0-9,\-\s]*?(?:\s*\(\*{1,3}\))?)\s*(?:\((?P<index>\d+)/(?P<total>\d+)\))?$")
+# the tail DOC's Python localises (`extract_chapter_and_beyond`): one verse, with `(*)` or `(**)`
+AS_BUILT_TAIL = re.compile(r"^\d+:\d+(\s*\(\*\*?\))?$")
+NOTE_MARKER_TAIL = re.compile(r"\(\*{1,3}\)")
 LEADING_NUMERAL = re.compile(r"^\s*(III|II|I)(?=[\s\u2060A-Z])", re.MULTILINE)
 
 
@@ -119,7 +164,53 @@ def numerals_as_digits(text: str) -> str:
     return LEADING_NUMERAL.sub(lambda m: str(len(m.group(1))), text)
 
 
-def explain(rust_text: str, python_text: str, reference_line: str, allow: frozenset[str]) -> list[str] | None:
+@dataclass(frozen=True)
+class ReferenceCell:
+    """A reference cell's text split into the book name, the tail (the passage with its note marker) and the occurrence badge."""
+
+    name: str
+    tail: str
+    badge: str
+
+
+def reference_cell(text: str) -> ReferenceCell | None:
+    m = REFERENCE_CELL.match(text.strip())
+    if m is None:
+        return None
+    badge = f"{m['index']}/{m['total']}" if m["index"] else ""
+    return ReferenceCell(" ".join(m["name"].split()), squash(m["tail"]), badge)
+
+
+def has_new_tail(tail: str) -> bool:
+    """Whether a passage is one Python's `extract_chapter_and_beyond` does not localise: a note marker of one to three stars, a range or a list (one verse with `(*)` or `(**)` it does)."""
+    return AS_BUILT_TAIL.fullmatch(tail) is None
+
+
+def explain_reference(rust_text: str, python_text: str, allow: frozenset[str], row_tail: str | None, first_cell: bool) -> tuple[bool, list[str] | None]:
+    """`(True, names)` for a reference cell on both sides: the reading allowances that explain it (`None`: it differs by something else); `(False, None)` when the cells are not both
+    reference cells, and the other allowances look at them. The book
+    name differs only in a row whose reference (the source cell's tail in Python's document, `row_tail`) has a note marker, a range or a list; in the source cell itself only when
+    its tail is one Python does not localise, in the target cell (which has no marker of its own: Python's tail there is a bare passage with a trailing space) when the row's is."""
+    r, p = reference_cell(rust_text), reference_cell(python_text)
+    if r is None or p is None:
+        return False, None
+    if r.tail != p.tail:
+        return True, None
+    names: list[str] = []
+    if r.badge != p.badge:
+        if BADGE.name not in allow:
+            return True, None
+        names.append(BADGE.name)
+    if r.name != p.name:
+        tail = row_tail if row_tail is not None else p.tail
+        carries = has_new_tail(p.tail) if first_cell else (has_new_tail(tail) or NOTE_MARKER_TAIL.search(tail) is not None)
+        if NOTE_MARKER.name not in allow or not carries:
+            return True, None
+        names.append(NOTE_MARKER.name)
+    return True, names or None
+
+
+def explain(rust_text: str, python_text: str, reference_line: str, allow: frozenset[str], row_tail: str | None = None, first_cell: bool = False) -> list[str] | None:
     """The allowances that explain how the Rust cell's text differs from Python's, or `None` when something else does. Compared with all white space removed (the white-space
     allowance), the text of each side as one string: Python's characters the Rust side lacks are `delete`s, the Rust side's extra characters `insert`s; a `replace` (text the
     Rust side changed) is never explained."""
@@ -128,6 +219,10 @@ def explain(rust_text: str, python_text: str, reference_line: str, allow: frozen
         return [WHITE_SPACE.name] if WHITE_SPACE.name in allow else None
     if BOOK_NAME.name in allow and (r.casefold() == p.casefold() or squash(numerals_as_digits(rust_text)).casefold() == squash(numerals_as_digits(python_text)).casefold()):
         return [BOOK_NAME.name]
+    if allow & STET_READING_NAMES:
+        is_reference, ref = explain_reference(rust_text, python_text, allow, row_tail, first_cell)
+        if is_reference:
+            return ref
     names: set[str] = set()
     for tag, _i1, _i2, j1, j2 in difflib.SequenceMatcher(None, p, r, autojunk=False).get_opcodes():
         if tag == "equal":
@@ -151,6 +246,10 @@ def apply(rust_body: El, python_body: El, allow: frozenset[str]) -> TextCounts:
     counts = TextCounts()
     if not (allow & TEXT_ALLOWANCE_NAMES):
         return counts
+    if EMPTY_ROW.name in allow:
+        drop_empty_row_entries(rust_body, python_body, counts)
+    if HEADING_WORDS.name in allow:
+        explain_headings(rust_body, python_body, counts)
     rust_rows = [e for e in _walk(rust_body) if e.tag == "tr"]
     python_rows = [e for e in _walk(python_body) if e.tag == "tr"]
     if len(rust_rows) != len(python_rows):
@@ -161,12 +260,14 @@ def apply(rust_body: El, python_body: El, allow: frozenset[str]) -> TextCounts:
         if len(rust_cells) != len(python_cells):
             continue
         row_changed = False
-        for rc, pc in zip(rust_cells, python_cells):
+        row_reference = reference_cell(cell_text(python_cells[0])) if python_cells else None
+        row_tail = row_reference.tail if row_reference is not None else None
+        for index, (rc, pc) in enumerate(zip(rust_cells, python_cells)):
             if rc.render() == pc.render():
                 continue
             rp = paragraphs(rc)
             line = paragraph_text(rp[0]) if rp else ""
-            names = explain(cell_text(rc), cell_text(pc), line, allow)
+            names = explain(cell_text(rc), cell_text(pc), line, allow, row_tail, index == 0)
             if names is None:
                 continue
             counts.add(names)
@@ -180,6 +281,57 @@ def apply(rust_body: El, python_body: El, allow: frozenset[str]) -> TextCounts:
     return counts
 
 
+HEADING_STYLES = frozenset({"Heading", "Heading1", "Heading2"})
+SEPARATORS = re.compile(r"[\s,]+")
+
+
+def is_heading(p: El) -> bool:
+    ppr = p.find("pPr")
+    style = ppr.find("pStyle") if ppr is not None else None
+    return p.tag == "p" and style is not None and style.attrs.get("val", "") in HEADING_STYLES
+
+
+def body_element(root: El) -> El:
+    """The `w:body` of a document root (the roots here are `w:document`); a root that is the body itself, as is."""
+    return root if root.tag == "body" else (root.find("body") or root)
+
+
+def drop_empty_row_entries(rust_root: El, python_root: El, counts: TextCounts) -> None:
+    """S7: remove from Python's body each empty heading directly followed by a table with its header row only (what a completely empty row of the source table makes), when the
+    Rust body has no empty heading at all (it skipped the row). Counted per entry."""
+    rust_body, python_body = body_element(rust_root), body_element(python_root)
+    if any(is_heading(k) and not paragraph_text(k).strip() for k in rust_body.kids):
+        return
+    kept: list[El] = []
+    i = 0
+    kids = python_body.kids
+    while i < len(kids):
+        k = kids[i]
+        nxt = kids[i + 1] if i + 1 < len(kids) else None
+        if is_heading(k) and not paragraph_text(k).strip() and nxt is not None and nxt.tag == "tbl" and sum(1 for r in nxt.kids if r.tag == "tr") == 1:
+            counts.add_other(EMPTY_ROW.name)
+            i += 2
+            continue
+        kept.append(k)
+        i += 1
+    python_body.kids = kept
+
+
+def explain_headings(rust_root: El, python_root: El, counts: TextCounts) -> None:
+    """S21: a word's heading that is Python's once commas and white space are set aside takes Python's text (the paragraph properties stay the Rust side's); counted per heading.
+    Only when both documents have the same number of headings (the tables are compared as before)."""
+    rust_headings = [k for k in body_element(rust_root).kids if is_heading(k)]
+    python_headings = [k for k in body_element(python_root).kids if is_heading(k)]
+    if len(rust_headings) != len(python_headings):
+        return
+    for rp, pp in zip(rust_headings, python_headings):
+        rt, pt = paragraph_text(rp), paragraph_text(pp)
+        if rt == pt or SEPARATORS.sub("", rt) != SEPARATORS.sub("", pt):
+            continue
+        rp.kids = [k for k in rp.kids if k.tag == "pPr"] + [copy.deepcopy(k) for k in pp.kids if k.tag != "pPr"]
+        counts.add_other(HEADING_WORDS.name)
+
+
 def _walk(el: El) -> list[El]:
     out = [el]
     for k in el.kids:
@@ -190,6 +342,7 @@ def _walk(el: El) -> list[El]:
 def report(total_cells: int, counts: TextCounts) -> list[str]:
     """The lines a run prints for the allowances: each name with the cells it explained, then its reason."""
     lines = [f"text allowances (the product default against Python's text; {counts.differing} of {total_cells} cells differ, every one explained below):"]
+    units = {ROW_PLANNING.name: "rows", HEADING_WORDS.name: "headings", EMPTY_ROW.name: "entries"}
     for a in TEXT_ALLOWANCES:
-        lines.append(f"  - {a.name} ({counts.cells.get(a.name, 0)} {'rows' if a is ROW_PLANNING else 'cells'}): {a.reason}")
+        lines.append(f"  - {a.name} ({counts.cells.get(a.name, 0)} {units.get(a.name, 'cells')}): {a.reason}")
     return lines
