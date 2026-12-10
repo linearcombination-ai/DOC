@@ -33,6 +33,7 @@ HERE = Path(__file__).resolve().parent
 sys.path.insert(0, str(HERE))
 import docx_check  # noqa: E402
 import docx_real  # noqa: E402
+import pdf_parts_check  # noqa: E402
 
 BIEL = "https://bibleineverylanguage.org/resources/languages/{lang}?resource-type=tw"
 
@@ -69,17 +70,29 @@ def words_link_targets(a: argparse.Namespace, out: Path, record: Callable[[str, 
     `tw_link_targets_html`), and every entry the HTML has the Word file has too (`tw_entries_in_docx`). The job the writer was given is kept beside the files
     (`DOC_JOBD_DUMP_PARTS`), so a failure can be run again on the same parts."""
     key = docx_real.request_docx(a.api, a.files, request, ("docx",), out, stem)
+    job_path = out / f"{stem}.docx-job.json"
     try:
-        (out / f"{stem}.docx-job.json").write_bytes(docx_real.http(f"{a.files}/{key}.docx-job.json", timeout=300))
+        job_path.write_bytes(docx_real.http(f"{a.files}/{key}.docx-job.json", timeout=300))
     except OSError as e:
         print(f"  (no docx job kept for {stem}: {e})", flush=True)
     doc = docx_check.Docx.open(out / f"{stem}.docx")
     docx_real.request_docx(a.api, a.files, {**request, "generate_docx": False}, ("html",), out, f"{stem}-web", path="/documents")
     html = (out / f"{stem}-web.html").read_text(encoding="utf-8", errors="replace")
+    links_read, entries_read = docx_check.tw_html_counts(html)
+    print(f"  {stem}: the web HTML has {entries_read} entries and {links_read} list links", flush=True)
     record(lang, what, "tw_link_targets", docx_check.tw_link_targets(doc))
     record(lang, what, "tw_link_targets (the HTML)", docx_check.tw_link_targets_html(html))
     record(lang, what, "tw_entries_in_docx", docx_check.tw_entries_in_docx(doc, html))
     record(lang, what, "links", docx_check.links(doc))
+    # the PDF is made from the look's parts, the writer's input: the same class on them (quotes, list links to an id defined once, every entry of the web HTML)
+    if job_path.is_file():
+        look = pdf_parts_check.job_parts_html(job_path)
+        record(lang, what, "the look's parts (what the PDF is made from)", pdf_parts_check.check(look, html))
+    # a check that reads nothing passes: a document with entries and a Bible must have list links in the HTML
+    requested = request.get("resource_requests")
+    has_bible = isinstance(requested, list) and any(isinstance(r, dict) and r.get("resource_type") in ("ulb", "ult") for r in requested)
+    if has_bible and entries_read and not links_read:
+        record(lang, what, "the HTML check read list links", [f"the web HTML has {entries_read} entries and no list link the check could read"])
 
 
 def captain_case(a: argparse.Namespace, out: Path, record: Callable[[str, str, str, list[str]], None], langs: list[str]) -> None:

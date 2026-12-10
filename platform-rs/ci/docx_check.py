@@ -537,6 +537,7 @@ class _Entries(HTMLParser):
         self._heading: str | None = None
         self._text: list[str] = []
         self._list = False
+        self._use = False
         self._link: str | None = None
         self._link_text: list[str] = []
 
@@ -546,7 +547,9 @@ class _Entries(HTMLParser):
             self._heading, self._text = d["id"], []
         elif tag == "p" and "tw-list" in d.get("class", "").split():
             self._list = True
-        elif tag == "a" and self._list and d.get("href", "").startswith("#"):
+        elif tag == "span" and d.get("id", "").startswith("use-"):
+            self._use = True  # the web HTML (before the look) writes a list's word as `<span id='use-...'><a href='#id'>word</a></span>`, not in a `p.tw-list`
+        elif tag == "a" and (self._list or self._use) and d.get("href", "").startswith("#"):
             self._link, self._link_text = d["href"][1:], []
 
     def handle_endtag(self, tag: str) -> None:
@@ -558,6 +561,8 @@ class _Entries(HTMLParser):
             self._heading = None
         elif tag == "p":
             self._list = False
+        elif tag == "span":
+            self._use = False
         elif tag == "a" and self._link is not None:
             self.links.append((self._link, "".join(self._link_text).strip()))
             self._link = None
@@ -584,6 +589,14 @@ def tw_link_targets_html(html: str) -> list[str]:
         elif not link_matches_entry(word, heading):
             problems.append(f"the link {word!r} goes to the entry {heading!r}")
     return problems
+
+
+def tw_html_counts(html: str) -> tuple[int, int]:
+    """`(list links, entries)` the reader of `tw_link_targets_html` and `tw_entries_in_docx` found in the HTML: a check that reads nothing passes (the web HTML's lists are `<span id='use-...'>` runs,
+    which the reader did not know for the first version of the check: it passed on 0 links), so the caller says the counts and fails a document that has entries and no list link."""
+    parsed = _Entries()
+    parsed.feed(html)
+    return len(parsed.links), len(parsed.entries)
 
 
 def tw_entries_in_docx(doc: Docx, html: str) -> list[str]:

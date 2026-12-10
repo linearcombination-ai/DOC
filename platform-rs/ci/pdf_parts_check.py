@@ -16,6 +16,7 @@ look's parts, which neither reads, so a malformed id the look writes (`<h2 id="e
 
 from __future__ import annotations
 
+import json
 import re
 import sys
 from collections import Counter
@@ -103,6 +104,15 @@ def entries_present(look_html: str, web_html: str) -> list[str]:
         else:
             problems.append(f"the entry {text!r} of the web HTML is not an entry of the look's HTML")
     return problems
+
+
+def job_parts_html(job: Path) -> str:
+    """The look's parts of a kept docx job (`<key>.docx-job.json`, the writer's input, the parts the PDF is made from) joined as the PDF's body is."""
+    raw: object = json.loads(job.read_text(encoding="utf-8"))
+    parts = raw.get("parts") if isinstance(raw, dict) else None
+    if not isinstance(parts, list):
+        raise ValueError(f"{job}: no `parts` list")
+    return "".join(str(p["content"]) for p in parts if isinstance(p, dict) and isinstance(p.get("content"), str))
 
 
 def check(look_html: str, web_html: str | None = None) -> list[str]:

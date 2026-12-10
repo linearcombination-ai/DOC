@@ -15,7 +15,8 @@ What is checked, for each language, on the articles the platform reads (`bible/k
     folders) that have one id afterwards (a link would go to the other word's entry);
   * the title (`doc_md::links::localized_translation_word`: the first line, after `# `, up to the first comma): an article with no title (the platform skips it), titles with `&`, `<`, `>` or `"` (the
     renderer writes them as character references: the heading is found by the escaped text) and with markdown marks (`*`, `_`, a backtick, `[`, `]`, `\\`, `~`: the heading may not read as the word), and
-    two articles with one title (the list links the first);
+    two articles with one title (the list links the first), and an article with a second `# ` heading (the platform makes every top-level heading of an article an entry heading with the article's id: the id is then
+    on the document twice, the list link goes to the first);
   * the file names: a space, a bracket, a quote, another symbol, a name that is not UTF-8 text, two stems that differ only in case, and (information only) non-ASCII letters.
 Verdict: `FAIL` when two entries have one id; `ODD` when anything else above was found except the duplicate titles (the fix handles each: the id is made safe, a heading with no id is plain text in the list;
 two articles with one title are normal, every language has some: the second is not in the word list, its entry is in the definitions, so they are information only, like the non-ASCII names); `OK`;
@@ -72,6 +73,17 @@ def localized_word(content: str) -> str:
     return word.strip()
 
 
+def top_headings(content: str) -> int:
+    """How many lines of the article are top-level headings (`# `), not counting fenced code: the first is the title, each other one is rendered as one more entry heading."""
+    count, fenced = 0, False
+    for line in content.split("\n"):
+        if line.lstrip().startswith("```"):
+            fenced = not fenced
+        elif not fenced and line.startswith("# "):
+            count += 1
+    return count
+
+
 def odd_name_kind(stem: str) -> list[str]:
     """What is unusual about a file stem, in the words of the table: `space`, `bracket`, `quote`, `symbol` (any other character an id does not keep)."""
     kinds: list[str] = []
@@ -102,6 +114,7 @@ class LangSurvey:
     odd_names: list[str] = field(default_factory=list)
     case_only: list[str] = field(default_factory=list)
     not_utf8: list[str] = field(default_factory=list)
+    extra_headings: list[str] = field(default_factory=list)  # `file (n top-level headings)`: each is an entry heading with the article's id
     non_ascii_names: int = 0
 
     def verdict(self) -> str:
@@ -109,12 +122,12 @@ class LangSurvey:
             return "NOT REACHED" if self.status == "not reached" else "NO ARTICLES"
         if self.collisions:
             return "FAIL"
-        odd = (self.sanitised, self.html_titles, self.markdown_titles, self.no_title, self.odd_names, self.case_only, self.not_utf8)
+        odd = (self.sanitised, self.html_titles, self.markdown_titles, self.no_title, self.odd_names, self.case_only, self.not_utf8, self.extra_headings)
         return "ODD" if any(odd) else "OK"
 
     def unusual(self) -> int:
         """How unusual the language's articles are, for the choice of the languages the link-class check runs on."""
-        return 1000 * len(self.collisions) + 100 * len(self.sanitised) + 10 * (len(self.html_titles) + len(self.markdown_titles) + len(self.case_only) + len(self.not_utf8)) + len(self.no_title)
+        return 1000 * len(self.collisions) + 100 * len(self.sanitised) + 10 * (len(self.html_titles) + len(self.markdown_titles) + len(self.case_only) + len(self.not_utf8) + len(self.extra_headings)) + len(self.no_title)
 
 
 def article_files(root: Path) -> list[tuple[str, Path]]:
@@ -161,6 +174,8 @@ def survey_dir(lang: str, root: Path, repo: str = "") -> LangSurvey:
             s.no_title.append(label)
             continue
         titles.setdefault(word, []).append(label)
+        if top_headings(text) > 1:
+            s.extra_headings.append(f"{label} ({top_headings(text)} top-level headings)")
         if any(c in HTML_SPECIAL for c in word):
             s.html_titles.append(f"{label}: {word}")
         if any(c in MARKDOWN_SPECIAL for c in word):
@@ -259,15 +274,15 @@ def survey_remote(lang: str, url: str, work: Path) -> LangSurvey:
 
 def table(surveys: list[LangSurvey]) -> list[str]:
     lines = [
-        "| language | articles | stems made safe | id collisions | titles with `& < > \"` | titles with markdown marks | no title | duplicate titles (info) | odd file names | other-case twins | not UTF-8 | non-ASCII names (info) | verdict |",
-        "|---|---:|---:|---:|---:|---:|---:|---:|---:|---:|---:|---:|---|",
+        "| language | articles | stems made safe | id collisions | titles with `& < > \"` | titles with markdown marks | no title | second `#` heading | duplicate titles (info) | odd file names | other-case twins | not UTF-8 | non-ASCII names (info) | verdict |",
+        "|---|---:|---:|---:|---:|---:|---:|---:|---:|---:|---:|---:|---:|---|",
     ]
     for s in surveys:
         if s.status != "ok":
-            lines.append(f"| {s.lang} | - | - | - | - | - | - | - | - | - | - | - | {s.verdict()}{': ' + s.note if s.note else ''} |")
+            lines.append(f"| {s.lang} | - | - | - | - | - | - | - | - | - | - | - | - | {s.verdict()}{': ' + s.note if s.note else ''} |")
             continue
         lines.append(
-            f"| {s.lang} | {s.articles} | {len(s.sanitised)} | {len(s.collisions)} | {len(s.html_titles)} | {len(s.markdown_titles)} | {len(s.no_title)} | {len(s.duplicate_titles)} | "
+            f"| {s.lang} | {s.articles} | {len(s.sanitised)} | {len(s.collisions)} | {len(s.html_titles)} | {len(s.markdown_titles)} | {len(s.no_title)} | {len(s.extra_headings)} | {len(s.duplicate_titles)} | "
             f"{len(s.odd_names)} | {len(s.case_only)} | {len(s.not_utf8)} | {s.non_ascii_names} | {s.verdict()} |"
         )
     return lines
@@ -293,6 +308,7 @@ def details(surveys: list[LangSurvey]) -> list[str]:
             ("titles with `& < > \"`", s.html_titles),
             ("titles with markdown marks", s.markdown_titles),
             ("articles with no title (skipped by the platform)", s.no_title),
+            ("articles with a second top-level heading (an entry heading with the article's id: the id is on the document twice)", s.extra_headings),
             ("one title on several articles (information: the list links the first, every entry is in the definitions)", s.duplicate_titles),
             ("odd file names", s.odd_names),
             ("stems that differ only in case", s.case_only),

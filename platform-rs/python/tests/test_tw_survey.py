@@ -94,6 +94,21 @@ def test_titles_with_special_characters_missing_titles_and_duplicates(tmp_path: 
     assert s.not_utf8 == ["other/bad.md"]
 
 
+def test_a_second_top_level_heading_is_odd_and_fenced_code_is_not_a_heading(tmp_path: Path) -> None:
+    r = repo(
+        tmp_path,
+        {
+            "bible/kt/joy.md": "# joy, joyful\n\ntext\n\n# rejoice\n\nmore\n",
+            "bible/kt/fenced.md": "# fenced\n\n```\n# not a heading\n```\n",
+            "bible/kt/sub.md": "# sub\n\n## a subheading\n",
+        },
+    )
+    s = tw_survey.survey_dir("xx", r)
+    assert s.extra_headings == ["kt/joy.md (2 top-level headings)"]
+    assert s.verdict() == "ODD"
+    assert tw_survey.top_headings("# a\n# b\n# c\n") == 3
+
+
 def test_duplicate_titles_alone_are_information_not_odd(tmp_path: Path) -> None:
     r = repo(tmp_path, {"bible/other/philip.md": "# Philip\n", "bible/names/philiptheapostle.md": "# Philip\n", "bible/kt/god.md": "# God\n"})
     s = tw_survey.survey_dir("xx", r)

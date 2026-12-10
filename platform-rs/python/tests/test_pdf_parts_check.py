@@ -4,13 +4,17 @@ not at all or goes to another word, on an id with white space and on an entry of
 
 from __future__ import annotations
 
+import json
 import sys
 from pathlib import Path
 
 HERE = Path(__file__).resolve().parent
 sys.path.insert(0, str(HERE.parent.parent / "ci"))
+import docx_check  # noqa: E402
 import pdf_parts_check  # noqa: E402
 
+GOOD_PART_A = '<h2 id="xx-a">A</h2>\n'
+GOOD_PART_B = "<p>b</p>\n"
 HEAD = "<html><head><style>p > a { color: red } a[href=\"#x\"] { top: 0 }</style></head><body>\n"
 LIST = '<p class="tw-list"><a href="#es-419-groan--3-">Gemido</a>, <a href="#es-419-name">Nombre</a>, <a href="#es-419-pagan--4-">Pagano</a></p>\n'
 ENTRIES = (
@@ -88,3 +92,21 @@ def test_main_reads_files_and_exits_one_on_the_old_bug(tmp_path: Path) -> None:
     assert pdf_parts_check.main([str(good), str(web)]) == 0
     good.write_text(GOOD.replace('<h2 id="es-419-groan--3-">Gemido</h2>', '<h2 id="es-419-groan>Gemido</h2>'), encoding="utf-8")
     assert pdf_parts_check.main([str(good), str(web)]) == 1
+
+
+def test_the_web_htmls_lists_are_read_too_and_a_wrong_link_there_fails() -> None:
+    # the web HTML (before the look) writes a list as `<span id='use-...'><a href='#id'>word</a></span>` runs, not as `p.tw-list`: the reader once read none of them and the check passed on nothing
+    web = (
+        "<p><span id='use-xx-luk-1-name'><a href='#xx-name'>Nombre</a></span>, <span id='use-xx-luk-1-time'><a href='#xx-time'>Tiempo</a></span></p>\n"
+        "<h3 id=\"xx-name\">Nombre</h3>\n<h3 id=\"xx-time\">Tiempo</h3>\n"
+    )
+    assert docx_check.tw_html_counts(web) == (2, 2)
+    assert docx_check.tw_link_targets_html(web) == []
+    wrong = web.replace("href='#xx-time'", "href='#xx-name'")
+    assert docx_check.tw_link_targets_html(wrong) == ["the link 'Tiempo' goes to the entry 'Nombre'"]
+
+
+def test_job_parts_html_joins_the_parts_of_a_kept_job(tmp_path: Path) -> None:
+    job = tmp_path / "x.docx-job.json"
+    job.write_text(json.dumps({"parts": [{"content": GOOD_PART_A}, {"content": GOOD_PART_B}, {"other": 1}]}), encoding="utf-8")
+    assert pdf_parts_check.job_parts_html(job) == GOOD_PART_A + GOOD_PART_B
