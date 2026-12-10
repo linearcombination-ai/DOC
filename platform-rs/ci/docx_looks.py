@@ -67,7 +67,8 @@ def body(lang: str, book: str, types: list[str], **options: docx_real.JsonValue)
 def words_link_targets(a: argparse.Namespace, out: Path, record: Callable[[str, str, str, list[str]], None], lang: str, stem: str, request: dict[str, docx_real.JsonValue], what: str) -> None:
     """One request with the Translation Words definitions in the document (`tw_mode` include: every entry), as the Word file and as the PDF's HTML, and the class of check
     that a link goes to its own word: every link of a chapter's list goes to the entry of the same word in the Word file and in the HTML (`tw_link_targets`,
-    `tw_link_targets_html`), and every entry the HTML has the Word file has too (`tw_entries_in_docx`). The job the writer was given is kept beside the files
+    `tw_link_targets_html`), and every entry the HTML has the Word file has too (`tw_entries_in_docx`); for hi and ru, whose Translation Words have `forsaken` in two folders, that the two words
+    have two entries and each list link goes to its own (`tw_same_stem_entries`). The job the writer was given is kept beside the files
     (`DOC_JOBD_DUMP_PARTS`), so a failure can be run again on the same parts."""
     key = docx_real.request_docx(a.api, a.files, request, ("docx",), out, stem)
     job_path = out / f"{stem}.docx-job.json"
@@ -84,10 +85,20 @@ def words_link_targets(a: argparse.Namespace, out: Path, record: Callable[[str, 
     record(lang, what, "tw_link_targets (the HTML)", docx_check.tw_link_targets_html(html))
     record(lang, what, "tw_entries_in_docx", docx_check.tw_entries_in_docx(doc, html))
     record(lang, what, "links", docx_check.links(doc))
+    # hi and ru have `forsaken` in two folders (two words): two entries with two ids, and every list link goes to the entry of its own word (a language with no such pair has nothing to ask)
+    twins = [x for x in lang.split("+") if x in docx_check.SAME_STEM_ENTRIES]
+    if twins:
+
+        def say(line: str) -> None:
+            print(f"  {line}", flush=True)
+
+        record(lang, what, "tw_same_stem_entries (two folders, one stem)", docx_check.tw_same_stem_entries(doc, html, twins, say))
     # the PDF is made from the look's parts, the writer's input: the same class on them (quotes, list links to an id defined once, every entry of the web HTML)
     if job_path.is_file():
         look = pdf_parts_check.job_parts_html(job_path)
         record(lang, what, "the look's parts (what the PDF is made from)", pdf_parts_check.check(look, html))
+        for twin in [x for x in lang.split("+") if x in docx_check.SAME_STEM_ENTRIES]:
+            record(lang, what, "tw_same_stem_entries in the look's parts", docx_check.tw_same_stem_html(look, twin, docx_check.SAME_STEM_ENTRIES[twin][0], docx_check.SAME_STEM_ENTRIES[twin][1]))
     # a check that reads nothing passes: a document with entries and a Bible must have list links in the HTML
     requested = request.get("resource_requests")
     has_bible = isinstance(requested, list) and any(isinstance(r, dict) and r.get("resource_type") in ("ulb", "ult") for r in requested)

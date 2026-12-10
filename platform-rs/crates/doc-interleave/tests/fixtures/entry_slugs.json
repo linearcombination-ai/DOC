@@ -1,0 +1,26 @@
+{
+ "about": "The name each Translation Words entry has in the ids of the document (doc_interleave::tw::entry_slugs), by the path of its file. Run by crates/doc-interleave/tests/tw_entry_ids.rs (the Rust) and python/tests/test_tw_survey.py (ci/tw_survey.py's copy of the rule), so the survey and the platform cannot differ.",
+ "cases": [
+  {"name": "no twin: every stem is its own name",
+   "paths": ["bible/kt/god.md", "bible/names/abel.md", "bible/other/ox.md"],
+   "slugs": {"bible/kt/god.md": "god", "bible/names/abel.md": "abel", "bible/other/ox.md": "ox"}},
+  {"name": "hi and ru: kt and other have forsaken, kt keeps the stem",
+   "paths": ["bible/other/forsaken.md", "bible/kt/forsaken.md", "bible/kt/faith.md"],
+   "slugs": {"bible/kt/forsaken.md": "forsaken", "bible/other/forsaken.md": "other-forsaken", "bible/kt/faith.md": "faith"}},
+  {"name": "three folders: kt, then names, then other",
+   "paths": ["bible/other/x.md", "bible/names/x.md", "bible/kt/x.md"],
+   "slugs": {"bible/kt/x.md": "x", "bible/names/x.md": "names-x", "bible/other/x.md": "other-x"}},
+  {"name": "names, other: names comes first",
+   "paths": ["bible/other/x.md", "bible/names/x.md"],
+   "slugs": {"bible/names/x.md": "x", "bible/other/x.md": "other-x"}},
+  {"name": "a name an entry with no twin already has is not taken",
+   "paths": ["bible/kt/x.md", "bible/other/x.md", "bible/kt/other-x.md"],
+   "slugs": {"bible/kt/x.md": "x", "bible/kt/other-x.md": "other-x", "bible/other/x.md": "other-x-2"}},
+  {"name": "two stems that are one id once the rule has made them safe (es-419 shapes)",
+   "paths": ["bible/other/groan--3-.md", "bible/other/groan (3).md", "bible/other/groan.md"],
+   "slugs": {"bible/other/groan (3).md": "groan (3)", "bible/other/groan--3-.md": "other-groan--3-", "bible/other/groan.md": "groan"}},
+  {"name": "a folder that is not one of the three comes after them, by its name",
+   "paths": ["bible/zeta/x.md", "bible/alpha/x.md", "bible/other/x.md"],
+   "slugs": {"bible/other/x.md": "x", "bible/alpha/x.md": "alpha-x", "bible/zeta/x.md": "zeta-x"}}
+ ]
+}

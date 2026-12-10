@@ -11,15 +11,18 @@ the API refuses the request, the languages that have content (`crates/doc-l10n/t
 `https://content.bibletranslationtools.org/WA-Catalog/` (the pattern every row of the catalogue has). `--from-dir DIR` reads `DIR/{lang}/` (a clone, or the files) instead of cloning (the tests, and a rerun).
 
 What is checked, for each language, on the articles the platform reads (`bible/kt/*.md`, `bible/names/*.md`, `bible/other/*.md`, as `doc-md` reads them):
-  * the entry id (`doc_interleave::tw::entry_id`: every character that is not a letter, a digit, `-`, `_` or `.` becomes `-`): the stems that needed it, and two stems (or two files of one stem in two
-    folders) that have one id afterwards (a link would go to the other word's entry);
+  * the entry id (`doc_interleave::tw::entry_id` of the entry's name, `doc_interleave::tw::entry_slugs`): every character that is not a letter, a digit, `-`, `_` or `.` becomes `-` (the stems that needed it),
+    and when two folders have a file of one stem (hi and ru: `kt/forsaken.md` and `other/forsaken.md`) the file of the first folder (`kt`, `names`, `other`) keeps the stem and the other is named `folder-stem`
+    (information: the entries told apart). A FAIL is two entries that still have one id after that rule (a link would go to the other word's entry); the rule is written here as the Rust writes it, and
+    `crates/doc-interleave/tests/fixtures/entry_slugs.json` is run by both, so they cannot differ;
   * the title (`doc_md::links::localized_translation_word`: the first line, after `# `, up to the first comma): an article with no title (the platform skips it), titles with `&`, `<`, `>` or `"` (the
     renderer writes them as character references: the heading is found by the escaped text) and with markdown marks (`*`, `_`, a backtick, `[`, `]`, `\\`, `~`: the heading may not read as the word), and
-    two articles with one title (the list links the first), and an article with a second `# ` heading (`# ` or `### `) that begins with the title (the platform writes the article's id on every `<h3>` that begins with the title, as the Python does with
-    `str.replace`: the id is then on the document twice, in Word the second bookmark is lost, the list link goes to the first; a second heading is also counted, information only);
+    two articles with one title (the list links the first), and an article with a later heading (`# ` or `### `) that begins with the title (information: the platform writes the article's id on the first
+    heading only, so the id is on the document once and the later heading has none; before that rule it was written on every one, as the Python's `str.replace` does, and a second bookmark was lost in Word);
   * the file names: a space, a bracket, a quote, another symbol, a name that is not UTF-8 text, two stems that differ only in case, and (information only) non-ASCII letters.
-Verdict: `FAIL` when two entries have one id; `ODD` when anything else above was found except the duplicate titles (the fix handles each: the id is made safe, a heading with no id is plain text in the list;
-two articles with one title are normal, every language has some: the second is not in the word list, its entry is in the definitions, so they are information only, like the non-ASCII names); `OK`;
+Verdict: `FAIL` when two entries still have one id after the rule; `ODD` when anything else above was found except the duplicate titles, the entries told apart by their folder and the later headings (the fix handles each: the id is
+made safe, a heading with no id is plain text in the list, the second of two stems is named by its folder, a later heading has no id; two articles with one title are normal, every language has some: the second is not in
+the word list, its entry is in the definitions, so they are information only, like the non-ASCII names); `OK`;
 `NOT REACHED` when the repository could not be cloned (said so, never counted as OK). Exit 1 on a FAIL, and when no language was reached.
 
 Writes `tw-survey.md` (the table, then what is odd and examples), `tw-survey.json` and `selected-languages.txt`: the languages the full link-class check (`ci/tw_link_check.py`) runs on, which is
@@ -37,7 +40,7 @@ import sys
 import tempfile
 import time
 import unicodedata
-from collections.abc import Iterable
+from collections.abc import Callable, Iterable
 from concurrent.futures import ThreadPoolExecutor
 from dataclasses import dataclass, field
 from pathlib import Path
@@ -59,6 +62,45 @@ MAX_EXAMPLES = 8
 def entry_stem_id(stem: str) -> str:
     """`doc_interleave::tw::entry_id` without the language: every character that is not a letter, a digit, `-`, `_` or `.` is `-`."""
     return "".join(c if c.isalnum() or c in "-_." else "-" for c in stem)
+
+
+def folder_rank(folder: str) -> tuple[int, str]:
+    """`doc_interleave::tw::folder_rank`: the order the reader takes the folders (`kt`, `names`, `other`), any other folder after them by its name."""
+    return {"kt": (0, ""), "names": (1, ""), "other": (2, "")}.get(folder, (3, folder))
+
+
+def entry_slugs(paths: Iterable[str]) -> dict[str, str]:
+    """`doc_interleave::tw::entry_slugs` by the path of each file (`bible/kt/forsaken.md`): the file stem, and for the entry that has to give way when another has the same id (two folders with one stem, or two stems
+    that are one id once `entry_stem_id` has made them safe) `folder-stem`, with `-2`, `-3` after it if that is taken too. The first folder in the order the reader takes them keeps the stem (then by path); the
+    qualified names are made after every entry that keeps its stem has it. `crates/doc-interleave/tests/fixtures/entry_slugs.json` is run by this and by the Rust."""
+
+    def folder(path: str) -> str:
+        parts = path.split("/")
+        return parts[-2] if len(parts) >= 2 else ""
+
+    def stem(path: str) -> str:
+        name = path.rsplit("/", 1)[-1]
+        i = name.rfind(".")
+        return name[:i] if i > 0 else name
+
+    order = sorted(set(paths), key=lambda p: (folder_rank(folder(p)), p))
+    taken: set[str] = set()
+    slugs: dict[str, str] = {}
+    gave_way: list[str] = []
+    for path in order:
+        if entry_stem_id(stem(path)) in taken:
+            gave_way.append(path)
+        else:
+            taken.add(entry_stem_id(stem(path)))
+            slugs[path] = stem(path)
+    for path in gave_way:
+        base = f"{folder(path)}-{stem(path)}"
+        slug, n = base, 2
+        while entry_stem_id(slug) in taken:
+            slug, n = f"{base}-{n}", n + 1
+        taken.add(entry_stem_id(slug))
+        slugs[path] = slug
+    return slugs
 
 
 def localized_word(content: str) -> str:
@@ -98,7 +140,8 @@ def html_text(s: str) -> str:
 
 
 def repeats_of_title(content: str, word: str) -> list[str]:
-    """The headings after the title that begin with the title: the platform finds the entry's heading by `<h3>` + the title (`str.replace`, every place), so each of them gets the article's id as well."""
+    """The headings after the title that begin with the title. The platform finds the entry's heading by `<h3>` + the title and writes the id on the first one only (`replacen`, once); the Python-parity compat
+    (and the platform before that rule) wrote it on each of them (`str.replace`), so these are the places an id was written twice: information now."""
     lead = html_text(word)
     again: list[str] = []
     titled = False
@@ -132,7 +175,8 @@ class LangSurvey:
     note: str = ""
     articles: int = 0
     sanitised: list[str] = field(default_factory=list)  # `stem -> id`
-    collisions: list[str] = field(default_factory=list)  # `id: stem, stem`
+    collisions: list[str] = field(default_factory=list)  # `id: file, file`: two entries with one id after the rule (a FAIL)
+    told_apart: list[str] = field(default_factory=list)  # `file -> name`: an entry named by its folder because another folder has the stem (information: the rule handles it)
     html_titles: list[str] = field(default_factory=list)
     markdown_titles: list[str] = field(default_factory=list)
     no_title: list[str] = field(default_factory=list)
@@ -141,7 +185,7 @@ class LangSurvey:
     case_only: list[str] = field(default_factory=list)
     not_utf8: list[str] = field(default_factory=list)
     extra_headings: list[str] = field(default_factory=list)  # `file (n top-level headings)`: information
-    repeated_headings: list[str] = field(default_factory=list)  # `file: heading`: a later heading that begins with the title, so it gets the article's id too
+    repeated_headings: list[str] = field(default_factory=list)  # `file: heading`: a later heading that begins with the title (information: it has no id, the first heading has it)
     non_ascii_names: int = 0
 
     def verdict(self) -> str:
@@ -149,12 +193,12 @@ class LangSurvey:
             return "NOT REACHED" if self.status == "not reached" else "NO ARTICLES"
         if self.collisions:
             return "FAIL"
-        odd = (self.sanitised, self.html_titles, self.markdown_titles, self.no_title, self.odd_names, self.case_only, self.not_utf8, self.repeated_headings)
+        odd = (self.sanitised, self.html_titles, self.markdown_titles, self.no_title, self.odd_names, self.case_only, self.not_utf8)
         return "ODD" if any(odd) else "OK"
 
     def unusual(self) -> int:
         """How unusual the language's articles are, for the choice of the languages the link-class check runs on."""
-        return 1000 * len(self.collisions) + 100 * len(self.sanitised) + 10 * (len(self.html_titles) + len(self.markdown_titles) + len(self.case_only) + len(self.not_utf8) + len(self.repeated_headings)) + len(self.no_title)
+        return 1000 * len(self.collisions) + 100 * len(self.sanitised) + 10 * (len(self.html_titles) + len(self.markdown_titles) + len(self.case_only) + len(self.not_utf8)) + len(self.no_title)
 
 
 def article_files(root: Path) -> list[tuple[str, Path]]:
@@ -167,8 +211,8 @@ def article_files(root: Path) -> list[tuple[str, Path]]:
     return found
 
 
-def survey_dir(lang: str, root: Path, repo: str = "") -> LangSurvey:
-    """The survey of one language's repository directory (no network)."""
+def survey_dir(lang: str, root: Path, repo: str = "", slug_rule: Callable[[Iterable[str]], dict[str, str]] | None = None) -> LangSurvey:
+    """The survey of one language's repository directory (no network). `slug_rule` is the rule that names the entries (the Rust's, `entry_slugs`, when none is given); a test passes another to show that two entries with one id fail."""
     s = LangSurvey(lang=lang, repo=repo)
     files = article_files(root)
     if not files:
@@ -176,16 +220,20 @@ def survey_dir(lang: str, root: Path, repo: str = "") -> LangSurvey:
         return s
     s.articles = len(files)
     ids: dict[str, list[str]] = {}
+    slugs = (slug_rule or entry_slugs)(f"{folder}/{path.name}" for folder, path in files)
     titles: dict[str, list[str]] = {}
     stems: dict[str, list[str]] = {}
     for folder, path in files:
         stem = path.stem
         label = f"{folder.split('/')[1]}/{path.name}"
-        entry = entry_stem_id(stem)
+        slug = slugs[f"{folder}/{path.name}"]
+        entry = entry_stem_id(slug)
         ids.setdefault(entry, []).append(label)
+        if slug != stem:
+            s.told_apart.append(f"{label} -> {slug}")
         stems.setdefault(stem.casefold(), []).append(stem)
-        if entry != stem:
-            s.sanitised.append(f"{stem} -> {entry}")
+        if entry_stem_id(stem) != stem:
+            s.sanitised.append(f"{stem} -> {entry_stem_id(stem)}")
         kinds = odd_name_kind(stem)
         if kinds:
             s.odd_names.append(f"{label} ({', '.join(kinds)})")
@@ -304,15 +352,15 @@ def survey_remote(lang: str, url: str, work: Path) -> LangSurvey:
 
 def table(surveys: list[LangSurvey]) -> list[str]:
     lines = [
-        "| language | articles | stems made safe | id collisions | titles with `& < > \"` | titles with markdown marks | no title | heading repeats the title | second `#` heading (info) | duplicate titles (info) | odd file names | other-case twins | not UTF-8 | non-ASCII names (info) | verdict |",
-        "|---|---:|---:|---:|---:|---:|---:|---:|---:|---:|---:|---:|---:|---:|---|",
+        "| language | articles | stems made safe | id collisions | same stem in two folders (told apart, info) | titles with `& < > \"` | titles with markdown marks | no title | later heading begins with the title (info) | second `#` heading (info) | duplicate titles (info) | odd file names | other-case twins | not UTF-8 | non-ASCII names (info) | verdict |",
+        "|---|---:|---:|---:|---:|---:|---:|---:|---:|---:|---:|---:|---:|---:|---:|---|",
     ]
     for s in surveys:
         if s.status != "ok":
-            lines.append(f"| {s.lang} | - | - | - | - | - | - | - | - | - | - | - | - | - | {s.verdict()}{': ' + s.note if s.note else ''} |")
+            lines.append(f"| {s.lang} | - | - | - | - | - | - | - | - | - | - | - | - | - | - | {s.verdict()}{': ' + s.note if s.note else ''} |")
             continue
         lines.append(
-            f"| {s.lang} | {s.articles} | {len(s.sanitised)} | {len(s.collisions)} | {len(s.html_titles)} | {len(s.markdown_titles)} | {len(s.no_title)} | {len(s.repeated_headings)} | {len(s.extra_headings)} | {len(s.duplicate_titles)} | "
+            f"| {s.lang} | {s.articles} | {len(s.sanitised)} | {len(s.collisions)} | {len(s.told_apart)} | {len(s.html_titles)} | {len(s.markdown_titles)} | {len(s.no_title)} | {len(s.repeated_headings)} | {len(s.extra_headings)} | {len(s.duplicate_titles)} | "
             f"{len(s.odd_names)} | {len(s.case_only)} | {len(s.not_utf8)} | {s.non_ascii_names} | {s.verdict()} |"
         )
     return lines
@@ -326,7 +374,7 @@ def examples(label: str, items: list[str]) -> str:
 def details(surveys: list[LangSurvey]) -> list[str]:
     lines: list[str] = []
     for s in surveys:
-        if s.verdict() in ("OK",):
+        if s.verdict() in ("OK",) and not (s.told_apart or s.repeated_headings):
             continue
         lines.append(f"* **{s.lang}** ({s.verdict()}) {s.repo}")
         if s.status != "ok":
@@ -335,10 +383,11 @@ def details(surveys: list[LangSurvey]) -> list[str]:
         for label, items in (
             ("stems made safe in the id", s.sanitised),
             ("two entries with one id", s.collisions),
+            ("entries named by their folder because another folder has the stem (information: the id is told apart)", s.told_apart),
             ("titles with `& < > \"`", s.html_titles),
             ("titles with markdown marks", s.markdown_titles),
             ("articles with no title (skipped by the platform)", s.no_title),
-            ("articles with a later heading that begins with the title (it gets the article's id too: the id is on the document twice)", s.repeated_headings),
+            ("articles with a later heading that begins with the title (information: only the first heading has the id)", s.repeated_headings),
             ("articles with a second top-level heading (information)", s.extra_headings),
             ("one title on several articles (information: the list links the first, every entry is in the definitions)", s.duplicate_titles),
             ("odd file names", s.odd_names),

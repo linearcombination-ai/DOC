@@ -104,7 +104,7 @@ struct Ctx<'a> {
     rule: &'a dyn doc_model::text::WordRule,
     /// The label set of each language of the request (by its tag as requested): the words of that language's sections. A language with no set here has English labels.
     labels: &'a Labels,
-    /// Where each Translation Words entry is used in the document, by language and the word's file stem (an include mode with the Proposed look: the ids of the word links
+    /// Where each Translation Words entry is used in the document, by language and the entry's name in the ids ([`tw::entry_slugs`]: its file stem unless two folders have one) (an include mode with the Proposed look: the ids of the word links
     /// and the "Used in" paragraphs of the definitions).
     uses: tw::Uses,
 }
@@ -1167,7 +1167,7 @@ pub fn build_with_labels(req: &ValidRequest, books: &Books, compat: BugCompat, r
                 None => doc_l10n::fmt("doc_tw_used_in_more", &[("count", count.to_string().as_str().into())]),
             };
             let used_in = ctx.uses.get(&tw_book.lang_code).filter(|_| look && ctx.backlinks()).map(|uses| tw::UsedIn { uses, heading, more: &more, separator, rtl: tw_book.lang_direction.is_rtl() });
-            parts.push(Part::new(tw::definitions_section(&section_book, &req.resources, &books.usfm, look, used_in.as_ref()), tw_book.lang_direction.is_rtl()));
+            parts.push(Part::new(tw::definitions_section(&section_book, &req.resources, &books.usfm, look, used_in.as_ref(), &tw::entry_slugs(tw_book)), tw_book.lang_direction.is_rtl()));
             parts.push(ctx.hr_trick());
             for p in parts.iter_mut().skip(start) {
                 p.lang = Some(tw_book.lang_code.clone());

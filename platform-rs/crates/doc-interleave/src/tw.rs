@@ -51,13 +51,76 @@ pub fn path_stem(path: &str) -> &str {
     }
 }
 
-/// The id of an entry's heading and the target of the links to it, `{lang}-{stem}`, for the Proposed look. An id is one token of an HTML attribute and a Word bookmark is made of
+/// The id of an entry's heading and the target of the links to it, `{lang}-{stem}` (the stem is the entry's name from [`entry_slugs`]: the file stem unless two folders have one), for the Proposed look. An id is one token of an HTML attribute and a Word bookmark is made of
 /// it: a file stem with a space or a bracket in it (`groan (3).md` is an article of es-419's Translation Words) must not put those in it, so every character that is not a letter, a digit,
 /// `-`, `_` or `.` is a hyphen. A stem made of those characters (all of English's and Cebuano's) is what it was. The Python-parity compat writes the stem as it is (what the Python
 /// writes), which is why this is not used there.
 pub fn entry_id(lang: &str, stem: &str) -> String {
     let safe: String = stem.chars().map(|c| if c.is_alphanumeric() || matches!(c, '-' | '_' | '.') { c } else { '-' }).collect();
     format!("{lang}-{safe}")
+}
+
+/// The folder an entry's file is in (`bible/kt/forsaken.md` is in `kt`).
+fn path_folder(path: &str) -> &str {
+    let mut parts = path.rsplit('/');
+    parts.next();
+    parts.next().unwrap_or("")
+}
+
+/// The place of a folder in the order the reader takes them (`translation_word_filepaths`: `kt`, then `names`, then `other`); any other folder after those, by its name.
+fn folder_rank(folder: &str) -> (u8, &str) {
+    match folder {
+        "kt" => (0, ""),
+        "names" => (1, ""),
+        "other" => (2, ""),
+        f => (3, f),
+    }
+}
+
+/// What an entry is named by in the ids of the document (see [`entry_slugs`]), by the file's path.
+pub type EntrySlugs = BTreeMap<String, String>;
+
+/// The name each entry of a language's Translation Words has in the ids of the document, by the path of its file: the file stem (`forsaken`), and for the entry that has to give
+/// way when two folders have a file of the same stem (`kt/forsaken.md` and `other/forsaken.md` in Hindi and Russian) the folder and the stem (`other-forsaken`). The ids of
+/// the entry, of the links to it and of the "Used in" links are made of this name ([`entry_id`], [`use_id`]), so they are one id for one entry.
+///
+/// Which entry keeps the stem is not a matter of chance and not of the order of the titles: it is the file in the first folder in the order the reader takes the folders (`kt`,
+/// `names`, `other`, then any other folder by name). So the word of `kt/` keeps `{lang}-forsaken` and the id of every entry that has no other file of its stem is what it always
+/// was. The same holds when the stems differ only by the characters [`entry_id`] writes as hyphens (`groan (3)` and `groan--3-`): the ids would be one. A name already taken by
+/// another entry gets a number after it (`other-forsaken-2`). Must be given the whole book (not the entries a mode keeps): the id of an entry must not depend on which of the others are printed.
+pub fn entry_slugs(tw: &TwBook) -> EntrySlugs {
+    let mut order: Vec<&doc_model::model::TwEntry> = tw.name_content_pairs.iter().collect();
+    order.sort_by(|a, b| (folder_rank(path_folder(&a.path)), a.path.as_str()).cmp(&(folder_rank(path_folder(&b.path)), b.path.as_str())));
+    let mut taken: std::collections::BTreeSet<String> = std::collections::BTreeSet::new();
+    let mut slugs = EntrySlugs::new();
+    let mut gave_way: Vec<&doc_model::model::TwEntry> = Vec::new();
+    for entry in order {
+        if slugs.contains_key(&entry.path) {
+            continue;
+        }
+        if taken.insert(entry_id(&tw.lang_code, path_stem(&entry.path))) {
+            slugs.insert(entry.path.clone(), path_stem(&entry.path).to_string());
+        } else {
+            gave_way.push(entry);
+        }
+    }
+    // the second pass: a folder-qualified name is made only after every entry that keeps its stem has it, so it can never take the id of one of them
+    for entry in gave_way {
+        let base = format!("{}-{}", path_folder(&entry.path), path_stem(&entry.path));
+        let mut slug = base.clone();
+        let mut n = 2;
+        while !taken.insert(entry_id(&tw.lang_code, &slug)) {
+            slug = format!("{base}-{n}");
+            n += 1;
+        }
+        slugs.insert(entry.path.clone(), slug);
+    }
+    slugs
+}
+
+/// The name of one entry in the ids ([`entry_slugs`]); the file stem for an entry the map does not have.
+fn slug_of<'a>(slugs: &'a EntrySlugs, entry: &'a doc_model::model::TwEntry) -> &'a str {
+    slugs.get(&entry.path).map(String::as_str).unwrap_or_else(|| path_stem(&entry.path))
 }
 
 /// A text as the markdown renderer writes it into HTML (`&`, `<`, `>` and `"` are escapes; the apostrophe is not): an entry's heading is found in the article's HTML by it.
@@ -200,12 +263,13 @@ pub fn content_parts_with_uses(tw: &TwBook, content: &str, mode: TwMode, rule: &
     if found.is_empty() {
         return (Vec::new(), Vec::new());
     }
+    let slugs = entry_slugs(tw);
     let rtl = tw.lang_direction.is_rtl();
     let mut uses = Vec::new();
     let spans: Vec<String> = found
         .iter()
         .map(|entry| {
-            let (word, stem) = (entry.localized_word.as_str(), path_stem(&entry.path));
+            let (word, stem) = (entry.localized_word.as_str(), slug_of(&slugs, entry));
             match mode {
                 TwMode::Link => format!("<span><a href='{}'>{}</a></span>", biel_tw_url(&tw.lang_code), word),
                 TwMode::Include | TwMode::IncludeUsed => match scope {
@@ -216,7 +280,7 @@ pub fn content_parts_with_uses(tw: &TwBook, content: &str, mode: TwMode, rule: &
                         format!("<span id='{id}'><a href='#{}'>{}</a></span>", entry_id(&tw.lang_code, stem), word)
                     }
                     Some(_) => format!("<span>{word}</span>"),
-                    None => format!("<span><a href='#{}-{}'>{}</a></span>", tw.lang_code, stem, word),
+                    None => format!("<span><a href='#{}-{}'>{}</a></span>", tw.lang_code, path_stem(&entry.path), word),
                 },
             }
         })
@@ -333,7 +397,9 @@ pub fn definitions_heading(tw: &TwBook, requests: &[ResourceRequest]) -> Option<
 ///
 /// With `look` (the Proposed look's section, [`definitions_heading`] is the heading) the `<h2>` is not written and the links to another entry carry
 /// [`DEFINITION_LINK_CLASS`]; without it (the Python-parity compat) the section is what it always was.
-pub fn definitions_section(tw: &TwBook, requests: &[ResourceRequest], _usfm: &[UsfmBook], look: bool, used_in: Option<&UsedIn<'_>>) -> String {
+///
+/// `slugs` is [`entry_slugs`] of the language's whole book (the entries a mode keeps are fewer, and an id must not depend on which of the others are printed); the compat does not use it.
+pub fn definitions_section(tw: &TwBook, requests: &[ResourceRequest], _usfm: &[UsfmBook], look: bool, used_in: Option<&UsedIn<'_>>, slugs: &EntrySlugs) -> String {
     let mut out = String::new();
     if !look {
         if let Some(title) = definitions_title(tw, requests) {
@@ -343,16 +409,18 @@ pub fn definitions_section(tw: &TwBook, requests: &[ResourceRequest], _usfm: &[U
     for entry in &tw.name_content_pairs {
         // the Proposed look finds the heading as the HTML writes the title and makes the id of it ([`entry_id`]); the compat finds it as the Python does and uses the stem as it is
         let (from, to) = if look {
-            (heading_start(entry), format!("<h3 id=\"{}\">{}", entry_id(&tw.lang_code, path_stem(&entry.path)), html_text(&entry.localized_word)))
+            (heading_start(entry), format!("<h3 id=\"{}\">{}", entry_id(&tw.lang_code, slug_of(slugs, entry)), html_text(&entry.localized_word)))
         } else {
             (format!("<h3>{}", entry.localized_word), format!("<h3 id=\"{}-{}\">{}", tw.lang_code, path_stem(&entry.path), entry.localized_word))
         };
-        let content = entry.content.replace(&from, &to);
+        // the Proposed look puts the id on the first heading that begins with the title only (an article may have a later `#` or `###` line that begins with it: that stays a heading
+        // with no id, so an id is written once); the compat writes it on every one, as the Python's `str.replace` does
+        let content = if look { entry.content.replacen(&from, &to, 1) } else { entry.content.replace(&from, &to) };
         // the links to another entry are drawn plain (the paragraph of uses is put in after this, its links are the ones a reader looks for and keep the links' look)
         let mut content = if look { content.replace("<a href=\"#", &format!("<a class=\"{DEFINITION_LINK_CLASS}\" href=\"#")) } else { content };
         // under the entry's title: where the word is used in the document (an entry with no use has none)
         if let Some(used) = used_in {
-            let paragraph = used_in_html(path_stem(&entry.path), used);
+            let paragraph = used_in_html(slug_of(slugs, entry), used);
             if let (false, Some(at)) = (paragraph.is_empty(), content.find(&to).and_then(|i| content[i..].find("</h3>").map(|j| i + j + 5))) {
                 content.insert_str(at, &paragraph);
             }

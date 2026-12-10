@@ -22,6 +22,7 @@ import re
 import sys
 import unicodedata
 import zipfile
+from collections.abc import Callable
 from html.parser import HTMLParser
 from dataclasses import dataclass, field
 from pathlib import Path
@@ -493,18 +494,16 @@ def link_matches_entry(link_text: str, heading: str) -> bool:
     return fold_word(link_text) in entry_words(heading)
 
 
-def tw_link_targets(doc: Docx) -> list[str]:
-    """Every link of a chapter's Translation Words list goes to the entry of its own word. The lists are the paragraphs that hold internal hyperlinks and nothing else but separators
-    (a paragraph of text with a link in it is a note or a definition, not a list); the entries are the Heading 2 paragraphs (a document with two languages has one block of them each).
-    For each link: the bookmark it names exists (a link to a word the document has no entry for must have been left as plain text), it sits in a Heading 2, and that heading names the
-    link's word (`link_matches_entry`: the article's alternates `A, B` accepted, case and accents ignored). The "Used in" links of a definition (`b_use_`) go to the lists, not to an entry,
-    and are not asked. A document with no such link (link mode: the links are external) has nothing to check."""
-    problems: list[str] = []
+def word_list_links(doc: Docx) -> list[tuple[str, str, str | None, str]]:
+    """`(word, anchor, style of the paragraph the anchor is in or None when no bookmark has the name, that paragraph's text)` of every link of a chapter's Translation Words list. The lists are the
+    paragraphs that hold internal hyperlinks and nothing else but separators (a paragraph of text with a link in it is a note or a definition, not a list); the "Used in" links of a definition
+    (`b_use_`) go to the lists, not to an entry, and are not listed."""
     paragraphs = doc.paragraphs()
     holder: dict[str, int] = {}
     for i, p in enumerate(paragraphs):
         for b in p.iter(f"{W}bookmarkStart"):
             holder.setdefault(b.get(f"{W}name", ""), i)
+    found: list[tuple[str, str, str | None, str]] = []
     for p in paragraphs:
         hyper = [h for h in p.iter(f"{W}hyperlink") if h.get(f"{W}anchor") is not None and not h.get(f"{W}anchor", "").startswith(USE_BOOKMARK)]
         if not hyper:
@@ -517,12 +516,90 @@ def tw_link_targets(doc: Docx) -> list[str]:
         for h in hyper:
             anchor, word = h.get(f"{W}anchor", ""), text_of(h).strip()
             at = holder.get(anchor)
-            if at is None:
-                problems.append(f"the link {word!r} goes to bookmark {anchor} that does not exist")
-            elif doc.style_of(paragraphs[at]) != "Heading2":
-                problems.append(f"the link {word!r} goes to a {doc.style_of(paragraphs[at]) or 'Normal'} paragraph ({text_of(paragraphs[at])[:40]!r}), not to an entry")
-            elif not link_matches_entry(word, text_of(paragraphs[at]).strip()):
-                problems.append(f"the link {word!r} goes to the entry {text_of(paragraphs[at]).strip()!r}")
+            found.append((word, anchor, None if at is None else doc.style_of(paragraphs[at]), "" if at is None else text_of(paragraphs[at]).strip()))
+    return found
+
+
+def tw_link_targets(doc: Docx) -> list[str]:
+    """Every link of a chapter's Translation Words list goes to the entry of its own word (the entries are the Heading 2 paragraphs; a document with two languages has one block of them each).
+    For each link (`word_list_links`): the bookmark it names exists (a link to a word the document has no entry for must have been left as plain text), it sits in a Heading 2, and that heading names
+    the link's word (`link_matches_entry`: the article's alternates `A, B` accepted, case and accents ignored). A document with no such link (link mode: the links are external) has nothing to check."""
+    problems: list[str] = []
+    for word, anchor, style, heading in word_list_links(doc):
+        if style is None:
+            problems.append(f"the link {word!r} goes to bookmark {anchor} that does not exist")
+        elif style != "Heading2":
+            problems.append(f"the link {word!r} goes to a {style or 'Normal'} paragraph ({heading[:40]!r}), not to an entry")
+        elif not link_matches_entry(word, heading):
+            problems.append(f"the link {word!r} goes to the entry {heading!r}")
+    return problems
+
+
+# Two folders of a language's Translation Words with a file of one stem (`kt/forsaken.md` and `other/forsaken.md`: two words, two entries). The ids of the entries are `{lang}-{stem}` for the first folder
+# (`kt`, `names`, `other`) and `{lang}-{folder}-{stem}` for the other (`doc_interleave::tw::entry_slugs`); before that rule both were `{lang}-{stem}` and in Hindi a list link went to the other word.
+# The languages and the stem the check expects to find (a repository can change: the check then says so, because a check that finds nothing proves nothing), and how many list links the Bible
+# of the request must have to the pair's words (hi's Luke has one for `forsaken`).
+SAME_STEM_ENTRIES: dict[str, tuple[str, int]] = {"hi": ("forsaken", 1), "ru": ("forsaken", 0)}
+FOLDER_PREFIX = r"(?:kt|names|other)"
+
+
+def tw_same_stem_html(html: str, lang: str, stem: str, min_links: int, say: Callable[[str], None] = lambda _: None) -> list[str]:
+    """In the HTML (the web HTML, or the look's parts: the same ids): the two entries of one stem in two folders are two entries with two ids, each list link whose word is the title of one of them goes
+    to that entry (and not to the other), and at least `min_links` list links read one of the two words (else the check read nothing). `say` is given one line of what was found."""
+    parsed = _Entries()
+    parsed.feed(html)
+    plain = f"{lang}-{stem}"
+    qualified = sorted({i for i, _ in parsed.entries if re.fullmatch(f"{re.escape(lang)}-{FOLDER_PREFIX}-{re.escape(stem)}", i)})
+    ids = [i for i, _ in parsed.entries]
+    if ids.count(plain) != 1 or len(qualified) != 1 or ids.count(qualified[0]) != 1:
+        return [f"{lang} `{stem}`: expected one entry #{plain} and one entry #{lang}-<folder>-{stem}, found {ids.count(plain)} and {qualified}"]
+    mine, other = parsed.headings.get(plain, ""), parsed.headings.get(qualified[0], "")
+    if fold_word(mine) == fold_word(other):
+        return [f"{lang} `{stem}`: both entries have the heading {mine!r}"]
+    problems: list[str] = []
+    counts = {plain: 0, qualified[0]: 0}
+    for target, word in parsed.links:
+        for ident, title in ((plain, mine), (qualified[0], other)):
+            if link_matches_entry(word, title):
+                counts[ident] += 1
+                if target != ident:
+                    problems.append(f"{lang} `{stem}`: the link {word!r} (the word of #{ident}, {title!r}) goes to #{target}")
+    say(f"{lang} `{stem}`: #{plain} {mine!r} has {counts[plain]} list link(s), #{qualified[0]} {other!r} has {counts[qualified[0]]}")
+    if sum(counts.values()) < min_links:
+        problems.append(f"{lang} `{stem}`: {sum(counts.values())} list links read one of the two words, {min_links} expected: the check did not read what it claims to")
+    return problems
+
+
+def tw_same_stem_docx(doc: Docx, html: str, lang: str, stem: str, say: Callable[[str], None] = lambda _: None) -> list[str]:
+    """The same in the Word file: the two entries (their headings, found by the ids of the HTML) are each a Heading 2, and each list link whose word is the title of one of them goes to that Heading 2."""
+    parsed = _Entries()
+    parsed.feed(html)
+    plain = f"{lang}-{stem}"
+    qualified = sorted({i for i, _ in parsed.entries if re.fullmatch(f"{re.escape(lang)}-{FOLDER_PREFIX}-{re.escape(stem)}", i)})
+    if plain not in parsed.headings or len(qualified) != 1:
+        return []  # said by `tw_same_stem_html`
+    titles = {plain: parsed.headings[plain], qualified[0]: parsed.headings[qualified[0]]}
+    headings = [text_of(p).strip() for p in doc.paragraphs() if doc.style_of(p) == "Heading2"]
+    problems = [f"{lang} `{stem}`: the entry {t!r} (#{i}) is not a Heading 2 of the Word file" for i, t in titles.items() if t not in headings]
+    counts = {i: 0 for i in titles}
+    for word, _anchor, style, heading in word_list_links(doc):
+        for ident, title in titles.items():
+            if link_matches_entry(word, title):
+                counts[ident] += 1
+                if style != "Heading2" or heading != title:
+                    problems.append(f"{lang} `{stem}`: the link {word!r} (the word of #{ident}, {title!r}) goes to {heading!r}")
+    say(f"{lang} `{stem}` in the Word file: {', '.join(f'{titles[i]!r} {n} list link(s)' for i, n in counts.items())}")
+    return problems
+
+
+def tw_same_stem_entries(doc: Docx, html: str, langs: list[str], say: Callable[[str], None] = lambda _: None) -> list[str]:
+    """`tw_same_stem_html` and `tw_same_stem_docx` for each language of the request that has a known pair (`SAME_STEM_ENTRIES`); none of the languages: nothing to check."""
+    problems: list[str] = []
+    for lang in langs:
+        if lang in SAME_STEM_ENTRIES:
+            stem, min_links = SAME_STEM_ENTRIES[lang]
+            problems += tw_same_stem_html(html, lang, stem, min_links, say)
+            problems += tw_same_stem_docx(doc, html, lang, stem, say)
     return problems
 
 

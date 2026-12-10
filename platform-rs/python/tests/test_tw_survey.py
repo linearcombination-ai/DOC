@@ -6,7 +6,10 @@ from __future__ import annotations
 
 import json
 import sys
+from collections.abc import Iterable
 from pathlib import Path
+
+import pytest
 
 HERE = Path(__file__).resolve().parent
 sys.path.insert(0, str(HERE.parent.parent / "ci"))
@@ -58,16 +61,43 @@ def test_the_es_419_shapes_are_odd_not_failing(tmp_path: Path) -> None:
     assert all("space, bracket" in o for o in s.odd_names)
 
 
-def test_two_stems_with_one_id_fail(tmp_path: Path) -> None:
+def old_rule(paths: Iterable[str]) -> dict[str, str]:
+    """The rule before the folders told apart: every entry is named by its stem, so two files of one stem have one id."""
+    return {p: p.rsplit("/", 1)[-1].removesuffix(".md") for p in paths}
+
+
+def test_the_names_of_the_entries_are_the_rusts_in_every_shared_case() -> None:
+    fixture = json.loads((HERE.parent.parent / "crates" / "doc-interleave" / "tests" / "fixtures" / "entry_slugs.json").read_text(encoding="utf-8"))
+    assert len(fixture["cases"]) >= 6
+    for case in fixture["cases"]:
+        assert tw_survey.entry_slugs(case["paths"]) == case["slugs"], case["name"]
+        assert tw_survey.entry_slugs(reversed(case["paths"])) == case["slugs"], case["name"] + " (in the other order)"
+
+
+def test_two_entries_that_still_have_one_id_fail(tmp_path: Path) -> None:
+    """A real collision still fails: with the rule of the platform the two files below are told apart (the next test), so the survey is shown the old rule, which leaves them with one id."""
+    r = repo(tmp_path, {"bible/kt/faith.md": "# Faith\n", "bible/other/faith.md": "# Faith again\n"})
+    s = tw_survey.survey_dir("xx", r, slug_rule=old_rule)
+    assert s.verdict() == "FAIL"
+    assert s.collisions == ["faith: kt/faith.md, other/faith.md"]
+    # and a rule that gives two entries one name by mistake (a name both files get) fails the same way
+    both = tw_survey.survey_dir("xx", r, slug_rule=lambda paths: {p: "same" for p in paths})
+    assert both.verdict() == "FAIL" and both.collisions == ["same: kt/faith.md, other/faith.md"]
+
+
+def test_the_same_stem_in_two_folders_is_told_apart_not_a_failure(tmp_path: Path) -> None:
+    """hi and ru: `kt/forsaken.md` and `other/forsaken.md` (two words) have two ids since the platform names the second by its folder, so the survey is green and says what it did."""
+    r = repo(tmp_path, {"bible/kt/forsaken.md": "# Forsaken\n", "bible/other/forsaken.md": "# Abandon\n", "bible/kt/faith.md": "# Faith\n"})
+    s = tw_survey.survey_dir("hi", r)
+    assert s.collisions == [] and s.verdict() == "OK"
+    assert s.told_apart == ["other/forsaken.md -> other-forsaken"]
+
+
+def test_two_stems_with_one_id_after_the_safe_rule_are_told_apart_too(tmp_path: Path) -> None:
     r = repo(tmp_path, {"bible/other/a b.md": "# One\n", "bible/other/a-b.md": "# Two\n"})
     s = tw_survey.survey_dir("xx", r)
-    assert s.verdict() == "FAIL"
-    assert s.collisions == ["a-b: other/a b.md, other/a-b.md"]
-
-
-def test_the_same_stem_in_two_folders_is_one_id_twice(tmp_path: Path) -> None:
-    r = repo(tmp_path, {"bible/kt/faith.md": "# Faith\n", "bible/other/faith.md": "# Faith again\n"})
-    assert tw_survey.survey_dir("xx", r).verdict() == "FAIL"
+    assert s.collisions == [] and s.told_apart == ["other/a-b.md -> other-a-b"]
+    assert tw_survey.survey_dir("xx", r, slug_rule=old_rule).collisions == ["a-b: other/a b.md, other/a-b.md"]
 
 
 def test_titles_with_special_characters_missing_titles_and_duplicates(tmp_path: Path) -> None:
@@ -94,7 +124,7 @@ def test_titles_with_special_characters_missing_titles_and_duplicates(tmp_path: 
     assert s.not_utf8 == ["other/bad.md"]
 
 
-def test_a_later_heading_that_begins_with_the_title_gets_the_id_again(tmp_path: Path) -> None:
+def test_a_later_heading_that_begins_with_the_title_is_information_since_only_the_first_has_the_id(tmp_path: Path) -> None:
     r = repo(
         tmp_path,
         {
@@ -109,7 +139,9 @@ def test_a_later_heading_that_begins_with_the_title_gets_the_id_again(tmp_path: 
     s = tw_survey.survey_dir("xx", r)
     assert s.repeated_headings == ["kt/amp.md: Pan & Vino blanco", "kt/h3.md: raised again", "kt/joy.md: joyfully"]
     assert s.extra_headings == ["kt/amp.md (2 top-level headings)", "kt/joy.md (2 top-level headings)", "kt/other.md (2 top-level headings)"]
-    assert s.verdict() == "ODD"
+    assert s.verdict() == "ODD" and len(s.html_titles) == 1, "only amp.md's `&` makes it odd"
+    repeats_only = repo(tmp_path / "c", {"bible/kt/joy.md": "# joy, joyful\n\ntext\n\n# joyfully\n", "bible/kt/h3.md": "# raise\n\n### raised again\n"})
+    assert tw_survey.survey_dir("xx", repeats_only).verdict() == "OK", "the id is written once now: a later heading that begins with the title is information"
     only_second = repo(tmp_path / "b", {"bible/kt/other.md": "# other\n\n# something else\n"})
     assert tw_survey.survey_dir("xx", only_second).verdict() == "OK", "a second heading alone is information"
     assert tw_survey.top_headings("# a\n# b\n# c\n") == 3
@@ -151,13 +183,14 @@ def test_the_link_check_runs_on_the_most_unusual_languages_not_already_checked_a
     sanitised = repo(tmp_path / "a", {"bible/other/groan (3).md": "# Gemido\n"})
     plain = repo(tmp_path / "b", {"bible/other/ox.md": "# ox\n"})
     clash = repo(tmp_path / "c", {"bible/kt/faith.md": "# Faith\n", "bible/other/faith.md": "# Faith\n"})
+    clash_old = tw_survey.survey_dir("hi", clash, slug_rule=old_rule)
     quote = repo(tmp_path / "d", {"bible/other/q.md": '# Say "hi"\n'})
     nothing = repo(tmp_path / "e", {"bible/other/n.md": "no title\n"})
     surveys = [
         tw_survey.survey_dir("es-419", sanitised),
         tw_survey.survey_dir("fr", plain),
         tw_survey.LangSurvey("ru", status="not reached"),
-        tw_survey.survey_dir("hi", clash),
+        clash_old,
         tw_survey.survey_dir("ilo", quote),
         tw_survey.survey_dir("ta", nothing),
         tw_survey.survey_dir("th", sanitised),
@@ -180,6 +213,18 @@ def test_main_from_directories_writes_the_table_and_the_selection(tmp_path: Path
     assert (out / "selected-languages.txt").read_text(encoding="utf-8") == "es-419,en"
     data = json.loads((out / "tw-survey.json").read_text(encoding="utf-8"))
     assert data["selected"] == ["es-419", "en"] and [x["verdict"] for x in data["languages"]] == ["OK", "ODD"]
-    # a failing language fails the run
+    # two stems that are one id once made safe are told apart now, so the run is green and says so
     repo(root / "xx", {"bible/other/a b.md": "# One\n", "bible/other/a-b.md": "# Two\n"})
+    assert tw_survey.main(["--out", str(out), "--from-dir", str(root)]) == 0
+    assert "other/a-b.md -> other-a-b" in (out / "tw-survey.md").read_text(encoding="utf-8")
+
+
+def test_a_failing_language_fails_the_run(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> None:
+    """Two entries with one id (here: the rule of the platform gone wrong, every entry named by its stem) make the survey exit 1, so the weekly job is red until it is fixed."""
+    root = tmp_path / "clones"
+    repo(root / "hi", {"bible/kt/forsaken.md": "# Forsaken\n", "bible/other/forsaken.md": "# Abandon\n"})
+    out = tmp_path / "out"
+    assert tw_survey.main(["--out", str(out), "--from-dir", str(root)]) == 0
+    monkeypatch.setattr(tw_survey, "entry_slugs", old_rule)
     assert tw_survey.main(["--out", str(out), "--from-dir", str(root)]) == 1
+    assert "| hi | 2 | 0 | 1 |" in (out / "tw-survey.md").read_text(encoding="utf-8") and "| FAIL |" in (out / "tw-survey.md").read_text(encoding="utf-8")
