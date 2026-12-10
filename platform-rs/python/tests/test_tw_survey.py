@@ -94,18 +94,23 @@ def test_titles_with_special_characters_missing_titles_and_duplicates(tmp_path: 
     assert s.not_utf8 == ["other/bad.md"]
 
 
-def test_a_second_top_level_heading_is_odd_and_fenced_code_is_not_a_heading(tmp_path: Path) -> None:
+def test_a_later_heading_that_begins_with_the_title_gets_the_id_again(tmp_path: Path) -> None:
     r = repo(
         tmp_path,
         {
-            "bible/kt/joy.md": "# joy, joyful\n\ntext\n\n# rejoice\n\nmore\n",
-            "bible/kt/fenced.md": "# fenced\n\n```\n# not a heading\n```\n",
-            "bible/kt/sub.md": "# sub\n\n## a subheading\n",
+            "bible/kt/joy.md": "# joy, joyful\n\ntext\n\n# joyfully\n\nmore\n",
+            "bible/kt/other.md": "# other\n\ntext\n\n# something else\n",
+            "bible/kt/fenced.md": "# fenced\n\n```\n# fenced again\n```\n",
+            "bible/kt/sub.md": "# sub\n\n## sub heading\n",
+            "bible/kt/amp.md": "# Pan & Vino\n\n# Pan & Vino blanco\n",
         },
     )
     s = tw_survey.survey_dir("xx", r)
-    assert s.extra_headings == ["kt/joy.md (2 top-level headings)"]
+    assert s.repeated_headings == ["kt/amp.md: Pan & Vino blanco", "kt/joy.md: joyfully"]
+    assert s.extra_headings == ["kt/amp.md (2 top-level headings)", "kt/joy.md (2 top-level headings)", "kt/other.md (2 top-level headings)"]
     assert s.verdict() == "ODD"
+    only_second = repo(tmp_path / "b", {"bible/kt/other.md": "# other\n\n# something else\n"})
+    assert tw_survey.survey_dir("xx", only_second).verdict() == "OK", "a second heading alone is information"
     assert tw_survey.top_headings("# a\n# b\n# c\n") == 3
 
 
