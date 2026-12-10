@@ -22,7 +22,7 @@ on:
   workflow_dispatch:
     inputs:
       jobs:
-        description: "Which jobs: all, static, rust, stack (build + smoke), e2e-api, e2e-ui, ops, e2e-native, all66, docx, pdf-look, tw-survey (a comma list also works)"
+        description: "Which jobs: all, static, rust, stack (build + smoke), e2e-api, e2e-ui, ops, e2e-native, all66, docx, pdf-look, tw-survey, verse-scan (a comma list also works)"
         required: false
         default: all
 
@@ -64,6 +64,7 @@ jobs:
       bench: ${{ steps.sel.outputs.bench }}
       verse: ${{ steps.sel.outputs.verse }}
       tw_survey: ${{ steps.sel.outputs.tw_survey }}
+      verse_scan: ${{ steps.sel.outputs.verse_scan }}
     steps:
       - id: sel
         env:
@@ -90,6 +91,8 @@ jobs:
             case "$MSG" in *"[verse]"*) want="$want,verse";; esac
             # the Translation Words survey of every language (clones each language's repository; the link-class check on the odd ones needs the images and the stack)
             case "$MSG" in *"[tw-survey]"*) want="$want,tw-survey";; esac
+            # the verse designator scan (what stands straight after the verse number of every \v of every Bible USFM; clones each repository; needs no images and no stack)
+            case "$MSG" in *"[verse-scan]"*) want="$want,verse-scan";; esac
           fi
           has() { case ",$want," in *,all,*|*,"$1",*) echo true;; *) echo false;; esac; }
           # the stack job (build + smoke) is also needed by every end-to-end job
@@ -97,7 +100,7 @@ jobs:
           {
             echo "static=$(has static)"; echo "rust=$(has rust)"; echo "stack=$stack"
             echo "e2e_api=$(has e2e-api)"; echo "e2e_ui=$(has e2e-ui)"; echo "ops=$(has ops)"
-            echo "e2e_native=$(has e2e-native)"; case ",$want," in *,all66,*) echo "all66=true";; *) echo "all66=false";; esac; echo "docx=$(has docx)"; echo "pdf_look=$(has pdf-look)"; echo "e2e_fresh=$(has e2e-fresh)"; case ",$want," in *,bench,*) echo "bench=true";; *) echo "bench=false";; esac; echo "verse=$(has verse)"; echo "tw_survey=$(has tw-survey)"  # all66 is slow: only when named, not by [all]
+            echo "e2e_native=$(has e2e-native)"; case ",$want," in *,all66,*) echo "all66=true";; *) echo "all66=false";; esac; echo "docx=$(has docx)"; echo "pdf_look=$(has pdf-look)"; echo "e2e_fresh=$(has e2e-fresh)"; case ",$want," in *,bench,*) echo "bench=true";; *) echo "bench=false";; esac; echo "verse=$(has verse)"; echo "tw_survey=$(has tw-survey)"; case ",$want," in *,verse-scan,*) echo "verse_scan=true";; *) echo "verse_scan=false";; esac  # verse-scan is slow and reads every language: only when named, not by [all]. all66 is slow: only when named, not by [all]
           } >> "$GITHUB_OUTPUT"
           echo "selected: $want" | tee -a "$GITHUB_STEP_SUMMARY"
 
@@ -154,7 +157,7 @@ jobs:
         working-directory: platform-rs
         run: |
           MYPYPATH=python/docx mypy --strict e2e/e2e_remote.py e2e/usfm_repair_off.py ci/check_compose.py ci/check_compose_env.py ci/check_compose_resolved.py ci/check_build_paths.py ci/e2e_table.py ci/loadgen.py ci/stats_summary.py \
-            ci/docx_check.py ci/tw_survey.py ci/tw_link_check.py ci/pdf_parts_check.py python/tests/test_tw_survey.py python/tests/test_pdf_parts_check.py ci/docx_looks.py ci/docx_pages.py ci/docx_real.py ci/docx_single.py ci/docx_verse.py ci/docx_compare.py ci/native_parity.py ci/pdf_look_check.py ci/pdf_use_links.py ci/look_golden.py ci/docx_golden.py ci/gen_entities.py ci/check_deps.py ci/passages_docx_compare.py ci/stet_docx_compare.py ci/text_allowances.py ci/passages_lc.py ci/stet_lc.py ci/abu_diag.py ci/wordread_oracle.py ci/gen_verse_oracle.py ci/gen_stet_tables.py ci/gen_stet_oracle.py ci/check_frontend_fence.py ci/check_logical_css.py ci/refresh_gateway_relations.py ci/refresh_gateway_flags.py ci/draft_gateway_curation.py ci/gen_gateways.py ci/gen_web_states.py ci/gen_label_states.py ci/draft_labels.py ci/refresh_augmented_repos.py ci/languages_oracle.py python/pdf_look.py python/pdf_header.py python/pdfcheck.py python/tests/docx_fixture.py python/tests/test_docx_items.py python/tests/test_docx_looks.py python/tests/test_docx_pages.py python/tests/test_docx_compare.py python/tests/test_passages_docx_compare.py python/tests/test_passages_lc_poll.py python/tests/test_stet_docx_compare.py python/tests/test_native_parity.py python/tests/test_pdf_look.py python/tests/test_pdf_header.py python/tests/test_gateway_relations.py python/tests/test_gateway_flags.py python/tests/test_label_drafts.py python/tests/test_gateway_curation.py python/tests/test_augmented_repos.py
+            ci/docx_check.py ci/tw_survey.py ci/verse_designator_scan.py python/tests/test_verse_designator_scan.py ci/tw_link_check.py ci/pdf_parts_check.py python/tests/test_tw_survey.py python/tests/test_pdf_parts_check.py ci/docx_looks.py ci/docx_pages.py ci/docx_real.py ci/docx_single.py ci/docx_verse.py ci/docx_compare.py ci/native_parity.py ci/pdf_look_check.py ci/pdf_use_links.py ci/look_golden.py ci/docx_golden.py ci/gen_entities.py ci/check_deps.py ci/passages_docx_compare.py ci/stet_docx_compare.py ci/text_allowances.py ci/passages_lc.py ci/stet_lc.py ci/abu_diag.py ci/wordread_oracle.py ci/gen_verse_oracle.py ci/gen_stet_tables.py ci/gen_stet_oracle.py ci/check_frontend_fence.py ci/check_logical_css.py ci/refresh_gateway_relations.py ci/refresh_gateway_flags.py ci/draft_gateway_curation.py ci/gen_gateways.py ci/gen_web_states.py ci/gen_label_states.py ci/draft_labels.py ci/refresh_augmented_repos.py ci/languages_oracle.py python/pdf_look.py python/pdf_header.py python/pdfcheck.py python/tests/docx_fixture.py python/tests/test_docx_items.py python/tests/test_docx_looks.py python/tests/test_docx_pages.py python/tests/test_docx_compare.py python/tests/test_passages_docx_compare.py python/tests/test_passages_lc_poll.py python/tests/test_stet_docx_compare.py python/tests/test_native_parity.py python/tests/test_pdf_look.py python/tests/test_pdf_header.py python/tests/test_gateway_relations.py python/tests/test_gateway_flags.py python/tests/test_label_drafts.py python/tests/test_gateway_curation.py python/tests/test_augmented_repos.py
           python ci/check_no_any.py python ci e2e scripts
       - name: Python tests of the docx writer (items 2, 8, 9, 10, 11), of the PDF look (item 12) and of the CI comparison scripts
         working-directory: platform-rs
@@ -1931,6 +1934,40 @@ jobs:
         if: always()
         with:
           name: tw-survey
+          path: ci-out
+          retention-days: 30
+
+  # ---------------------------------------------------------------------------------------------------------------------------------------------
+  # The verse designator scan (read-only measurement, no document is built): every Bible USFM the catalogue has a Primary repository for is cloned shallowly, and what stands straight after
+  # the verse number of every \v marker is classified (nothing, a letter, a word, a glued range, punctuation, a direction mark ...) and compared with what the detector `verse-number-glued`
+  # and the display split do to it (ci/verse_designator_scan.py has the classes). On request only: the marker [verse-scan] or a dispatch with jobs=verse-scan.
+  # ---------------------------------------------------------------------------------------------------------------------------------------------
+  verse-scan:
+    name: Verse designator scan (every Bible USFM of the catalogue)
+    needs: [plan]
+    if: ${{ needs.plan.outputs.verse_scan == 'true' }}
+    runs-on: ubuntu-24.04
+    timeout-minutes: 120
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.13"
+      - name: Scan
+        working-directory: platform-rs
+        run: |
+          set -o pipefail
+          mkdir -p ../ci-out
+          python3 ci/verse_designator_scan.py --self-test
+          python3 ci/verse_designator_scan.py --out ../ci-out/verse-scan 2>&1 | tee ../ci-out/verse-scan.txt
+      - name: The tables
+        if: always()
+        run: |
+          if [ -f ci-out/verse-scan/verse-designator-scan.md ]; then head -c 900000 ci-out/verse-scan/verse-designator-scan.md >> "$GITHUB_STEP_SUMMARY"; else echo "the scan wrote no table" >> "$GITHUB_STEP_SUMMARY"; fi
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: verse-scan
           path: ci-out
           retention-days: 30
 
