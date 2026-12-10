@@ -17,6 +17,7 @@
   "passages_loading_books": "I kisim na skelim ol buk i stap long {count, plural, other {tok}} yu makim, plis wetim",
   "passages_loading_nt": "I kisim na lodim ol hap RG bilong wok painimaut bilong NT, plis wetim",
   "passages_loading_ot_rg": "I kisim na lodim ol hap {group} bilong wok painimaut bilong OT, plis wetim",
+  "passages_no_bible": "Long lis bilong mipela, {language} i no gat Baibel tok. Yu inap yet long wokim dispela dokumen, tasol ol ples bilong ol vas bilong {language} bai i empti.",
   "passages_other_passages": "Ol narapela hap",
   "passages_passages": "Ol Hap",
   "passages_select_languages": "Makim tupela tok tasol",

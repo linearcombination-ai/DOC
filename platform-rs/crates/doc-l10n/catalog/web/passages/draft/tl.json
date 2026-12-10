@@ -17,6 +17,7 @@
   "passages_loading_books": "Kinukuha at sinusuri ang mga aklat na magagamit para sa napiling {count, plural, =0 {wika} =1 {wika} other {mga wika}}, mangyaring maghintay",
   "passages_loading_nt": "Kinukuha at nilo-load ang mga bahagi ng RG sa pagsusuri ng BT, mangyaring maghintay",
   "passages_loading_ot_rg": "Kinukuha at nilo-load ang mga bahagi ng {group} sa pagsusuri ng LT, mangyaring maghintay",
+  "passages_no_bible": "Walang tekstong Bibliya ang {language} sa aming katalogo. Maaari mo pa ring gawin ang dokumentong ito, ngunit walang laman ang mga cell ng talata para sa {language}.",
   "passages_other_passages": "Iba pang bahagi",
   "passages_passages": "Mga Bahagi",
   "passages_select_languages": "Pumili ng hanggang 2 wika",

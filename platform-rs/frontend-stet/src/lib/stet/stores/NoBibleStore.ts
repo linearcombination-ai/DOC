@@ -1,28 +1,18 @@
-import { derived, writable } from 'svelte/store'
-import type { Readable, Writable } from 'svelte/store'
-import { getLanguagesWithoutBible } from '$lib/api/api'
-import { lackingBible } from '$lib/stet/noBible'
+import { derived } from 'svelte/store'
+import { createNoBible } from '$kit/noBible'
 import { lang0CodeAndNameStore, lang1CodeAndNameStore } from '$lib/stet/stores/LanguagesStore'
 
+// The early warning is the kit's (`$kit/noBible`, shared with Passages); STET gives it its route and the two languages the person has chosen.
+const noBible = createNoBible(
+  '/stet/languages_without_bible',
+  derived([lang0CodeAndNameStore, lang1CodeAndNameStore], ([source, target]) => [source, target])
+)
+
 /** The codes of the languages the catalog lists with no Bible text (empty until the API has answered, and when it cannot: then no warning is shown). */
-export const noBibleLanguagesStore: Writable<string[]> = writable([])
-
-let asked = false
-
-/** Ask the API once per page load (a failed answer is asked again the next time a page needs it). */
-export async function loadNoBibleLanguages(apiRootUrl: string): Promise<void> {
-  if (asked) return
-  asked = true
-  try {
-    noBibleLanguagesStore.set(await getLanguagesWithoutBible(apiRootUrl))
-  } catch (err) {
-    asked = false
-    console.error(err)
-  }
-}
+export const noBibleLanguagesStore = noBible.withoutBible
 
 /** The selected languages that have no Bible text: `[code, name]`. */
-export const languagesLackingBibleStore: Readable<Array<[string, string]>> = derived(
-  [lang0CodeAndNameStore, lang1CodeAndNameStore, noBibleLanguagesStore],
-  ([source, target, withoutBible]) => lackingBible([source, target], withoutBible)
-)
+export const languagesLackingBibleStore = noBible.lacking
+
+/** Ask the API once per page load. */
+export const loadNoBibleLanguages = noBible.load

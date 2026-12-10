@@ -18,6 +18,7 @@
   import { isAvailable } from '$lib/passages/utils'
   import LogRocket from 'logrocket'
   import TaskStatus from './TaskStatus.svelte'
+  import NoBibleWarning from '$lib/passages/NoBibleWarning.svelte'
   import type { PassagesDocumentRequest } from '$lib/passages/models'
   import { getTaskStatus, postDocumentRequest } from '$lib/api/api'
   import type { PassagesDocumentRequestBody } from '$lib/api/api'
@@ -225,6 +226,7 @@
       </div>
     </div>
   {:else if (!generatingDocument && !$documentReadyStore) || $settingsUpdatedStore}
+    <NoBibleWarning />
     {#if $langCodesStore}
       <div class="pb-4">
         <button

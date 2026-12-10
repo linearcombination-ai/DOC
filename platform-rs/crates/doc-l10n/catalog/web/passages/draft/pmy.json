@@ -17,6 +17,7 @@
   "passages_loading_books": "Sedang ambil dan periksa kitab-kitab yang ada untuk {count, plural, other {bahasa}} yang dipilih, harap sabar",
   "passages_loading_nt": "Sedang ambil dan muat bagian RG survei Perjanjian Baru, harap sabar",
   "passages_loading_ot_rg": "Sedang ambil dan muat bagian {group} survei Perjanjian Lama, harap sabar",
+  "passages_no_bible": "{language} tidak ada teks Alkitab di katalog kitong. Dokumen ini masih bisa dibuat, tapi kotak-kotak ayat untuk {language} akan kosong.",
   "passages_other_passages": "Bagian lain",
   "passages_passages": "Bagian-bagian",
   "passages_select_languages": "Pilih sampai 2 bahasa",

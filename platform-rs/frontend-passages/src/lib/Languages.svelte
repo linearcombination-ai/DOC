@@ -7,6 +7,7 @@
   import { getCode, getName, loadLangCodesNames } from '$lib/utils'
   import WizardBasketModal from '$kit/WizardBasketModal.svelte'
   import LanguageSearch from '$lib/LanguageSearch.svelte'
+  import NoBibleWarning from '$lib/passages/NoBibleWarning.svelte'
 
   export let WizardBreadcrumb: ComponentType
   export let WizardBasket: ComponentType
@@ -93,6 +94,7 @@
     <h3 class="ms-4 text-4xl font-normal leading-[48px] text-[#33445C]">
       {message}
     </h3>
+    <NoBibleWarning />
     <LanguageSearch
       {langCodeNameAndTypes}
       bind:showGatewayLanguages

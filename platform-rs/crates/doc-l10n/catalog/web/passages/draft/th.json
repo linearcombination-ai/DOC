@@ -17,6 +17,7 @@
   "passages_loading_books": "กำลังดึงและวิเคราะห์หนังสือที่มีสำหรับ{count, plural, other {ภาษา}}ที่เลือก โปรดรอสักครู่",
   "passages_loading_nt": "กำลังดึงและโหลดตอน RG ของการสำรวจพันธสัญญาใหม่ โปรดรอสักครู่",
   "passages_loading_ot_rg": "กำลังดึงและโหลดตอน {group} ของการสำรวจพันธสัญญาเดิม โปรดรอสักครู่",
+  "passages_no_bible": "{language} ไม่มีข้อความพระคัมภีร์ในรายการของเรา คุณยังสร้างเอกสารนี้ได้ แต่ช่องข้อพระคัมภีร์ของ{language}จะว่างเปล่า",
   "passages_other_passages": "ตอนอื่น ๆ",
   "passages_passages": "ตอน",
   "passages_select_languages": "เลือกได้สูงสุด 2 ภาษา",

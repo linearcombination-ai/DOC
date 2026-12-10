@@ -17,6 +17,7 @@
   "passages_loading_books": "Maala ken masukimat dagiti libro a magun-od para iti napili a {count, plural, other {pagsasao}}, pangngaasi, agtaktakderkayo",
   "passages_loading_nt": "Maala ken maload dagiti paset ti RG ti panagsukimat iti BT, pangngaasi, agtaktakderkayo",
   "passages_loading_ot_rg": "Maala ken maload dagiti paset ti {group} ti panagsukimat iti DT, pangngaasi, agtaktakderkayo",
+  "passages_no_bible": "Awan ti testo ti Biblia ti {language} iti listaanmi. Mabalin pay laeng a mangaramid iti daytoy a dokumento, ngem awan ti laman dagiti kahon ti bersikulo para iti {language}.",
   "passages_other_passages": "Dadduma pay a paset",
   "passages_passages": "Dagiti Paset",
   "passages_select_languages": "Agpili agingga iti 2 a pagsasao",

@@ -17,6 +17,7 @@
   "passages_loading_books": "Mengambil dan menganalisis kitab yang tersedia untuk {count, plural, other {bahasa}} yang dipilih, harap bersabar",
   "passages_loading_nt": "Mengambil dan memuat perikop RG Perjanjian Baru, harap bersabar",
   "passages_loading_ot_rg": "Mengambil dan memuat perikop {group} Perjanjian Lama, harap bersabar",
+  "passages_no_bible": "{language} tidak memiliki teks Alkitab di daftar kami. Anda tetap dapat membuat dokumen ini, tetapi sel ayat untuk {language} akan kosong.",
   "passages_other_passages": "Perikop lainnya",
   "passages_passages": "Perikop",
   "passages_select_languages": "Pilih hingga 2 bahasa",

@@ -17,6 +17,7 @@
   "passages_loading_books": "Maka sy mandinika ireo boky misy ho an'ny {count, plural, =0 {fiteny voafidy} one {fiteny voafidy} other {fiteny voafidy rehetra}}, mahareta azafady",
   "passages_loading_nt": "Maka sy mametraka ireo ampahany RG amin'ny fanadihadiana ny TV, mahareta azafady",
   "passages_loading_ot_rg": "Maka sy mametraka ireo ampahany {group} amin'ny fanadihadiana ny TT, mahareta azafady",
+  "passages_no_bible": "Tsy misy lahatsoratra ao amin'ny Baiboly amin'ny {language} ao amin'ny lisitray. Mbola azonao atao ihany ity antontan-taratasy ity, nefa hisy banga ny efitrano ho an'ny andininy amin'ny {language}.",
   "passages_other_passages": "Ampahany hafa",
   "passages_passages": "Ampahany",
   "passages_select_languages": "Fidio hatramin'ny fiteny 2",

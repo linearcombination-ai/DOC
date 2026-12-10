@@ -17,6 +17,7 @@
   "passages_loading_books": "ለተመረጡት {count, plural, =1 {ቋንቋ} other {ቋንቋዎች}} የሚገኙ መጻሕፍትን በማግኘትና በመተንተን ላይ ነው፤ እባክዎ ይታገሱ",
   "passages_loading_nt": "የአዲስ ኪዳን ቅኝት RG ምንባቦችን በማግኘትና በመጫን ላይ ነው፤ እባክዎ ይታገሱ",
   "passages_loading_ot_rg": "የብሉይ ኪዳን ቅኝት {group} ምንባቦችን በማግኘትና በመጫን ላይ ነው፤ እባክዎ ይታገሱ",
+  "passages_no_bible": "{language} በካታሎጋችን ውስጥ የመጽሐፍ ቅዱስ ጽሑፍ የለውም። ይህን ሰነድ አሁንም መፍጠር ይችላሉ፤ ነገር ግን የ{language} የቁጥር ሕዋሶች ባዶ ይሆናሉ።",
   "passages_other_passages": "ሌሎች ምንባቦች",
   "passages_passages": "ምንባቦች",
   "passages_select_languages": "እስከ 2 ቋንቋዎች ይምረጡ",

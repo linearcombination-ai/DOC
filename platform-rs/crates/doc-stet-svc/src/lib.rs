@@ -169,15 +169,10 @@ async fn source_languages<C: Catalog, A: Acquirer, S: JobStore>(State(svc): Stat
 
 // ------------------------------------------------------------------ GET /stet/languages_without_bible
 
-/// The languages with no Bible text in the catalog, for the page's early warning: `{"lang_codes": ["pmy", ...]}` (sorted). The answer is the catalog's (no clone is made), so it costs
-/// no more than the language list. A client may cache it for a few minutes.
+/// The languages with no Bible text in the catalog, for the page's early warning: `{"lang_codes": ["pmy", ...]}` (sorted). One implementation for STET and Passages: `doc_jobs::api::languages_without_bible`.
 async fn languages_without_bible<C: Catalog, A: Acquirer, S: JobStore>(State(svc): State<Arc<StetSvc<C, A, S>>>) -> Response {
-    match svc.app.language_codes_without_usfm().await {
-        Ok(codes) => {
-            let mut r = Json(json!({ "lang_codes": codes })).into_response();
-            r.headers_mut().insert(header::CACHE_CONTROL, HeaderValue::from_static("public, max-age=300"));
-            r
-        }
+    match doc_jobs::api::languages_without_bible(&svc.app).await {
+        Ok(r) => r,
         Err(e) => app_error(e),
     }
 }

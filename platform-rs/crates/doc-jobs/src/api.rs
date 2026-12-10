@@ -17,6 +17,9 @@ use rand::RngExt;
 use serde_json::{json, Value};
 use tracing::{info, warn};
 
+use doc_app::{App, AppError};
+use doc_ports::{Acquirer, Catalog};
+
 use crate::limits::{check_request, Limits};
 use crate::metrics::{self, Snapshot, WorkerView};
 use crate::model::JobView;
@@ -40,6 +43,16 @@ pub struct JobsApi<S: JobStore> {
 
 #[derive(Clone, Debug)]
 pub struct RequestId(pub String);
+
+/// The answer of `GET /stet/languages_without_bible` and `GET /passages/languages_without_bible`, one function for both services (the captain's rule: one implementation of what the
+/// apps share): `{"lang_codes": ["pmy", ...]}`, the languages the catalog lists with no Bible text (sorted), for the early warning the STET and Passages pages show at selection. It reads
+/// the catalog only (no clone), so it costs no more than the language list; a client may cache it for a few minutes. The caller maps the error as it maps every other (503 for the catalog).
+pub async fn languages_without_bible<C: Catalog, A: Acquirer>(app: &App<C, A>) -> Result<Response, AppError> {
+    let codes = app.language_codes_without_usfm().await?;
+    let mut r = Json(json!({ "lang_codes": codes })).into_response();
+    r.headers_mut().insert(header::CACHE_CONTROL, HeaderValue::from_static("public, max-age=300"));
+    Ok(r)
+}
 
 pub fn new_task_id() -> String {
     let mut b: [u8; 16] = rand::rng().random();

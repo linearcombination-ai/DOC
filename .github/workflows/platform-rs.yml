@@ -213,6 +213,9 @@ jobs:
           if npm run lint:fence >/dev/null 2>&1; then echo "the fence rule did not fire"; exit 1; fi
           rm src/lib/zz-fence-probe.ts
           npm run check
+      - name: "frontend-passages: the early warning for a language with no Bible text (its stores, its message, the note above Generate, the button not gated on it)"
+        working-directory: platform-rs/frontend-passages
+        run: npx vitest run
       - name: "frontend-stet: dependencies, the generated API client is what the contract says, the fence rule fires and holds, svelte-check"
         working-directory: platform-rs/frontend-stet
         run: |
@@ -1143,6 +1146,14 @@ jobs:
             sh -c 'exec npx playwright test --reporter=list,junit rtl_web_test' 2>&1 | tee ci-out/playwright-rtl.txt
           code=${PIPESTATUS[0]}
           echo "right-to-left web tests, exit=$code" | tee -a "$GITHUB_STEP_SUMMARY"
+          exit "$code"
+      - name: The early warning for a language with no Bible text, on a Passages page (a note, Generate enabled) and a STET page (the alert, Generate disabled), and the two routes (platform-rs/e2e-ui/no_bible_web_test.ts)
+        run: |
+          set +e
+          docker run --rm --network host --ipc host -e CI=true -e PLAYWRIGHT_JUNIT_OUTPUT_NAME=/results/junit-no-bible.xml -v "$PWD/e2e-results:/results" -v "$PWD/platform-rs/e2e-ui:/app/tests/rs:ro" wycliffeassociates/doc-ui-tests:local \
+            sh -c 'exec npx playwright test --reporter=list,junit no_bible_web_test' 2>&1 | tee ci-out/playwright-no-bible.txt
+          code=${PIPESTATUS[0]}
+          echo "no-bible warning web tests, exit=$code" | tee -a "$GITHUB_STEP_SUMMARY"
           exit "$code"
       - name: Translation Words definitions, the choice on the settings page, a right-to-left page and a real include request (platform-rs/e2e-ui/tw_definitions_web_test.ts)
         run: |

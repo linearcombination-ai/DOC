@@ -17,6 +17,7 @@
   "passages_loading_books": "Đang lấy và phân tích các sách có sẵn cho {count, plural, other {ngôn ngữ}} đã chọn, vui lòng kiên nhẫn",
   "passages_loading_nt": "Đang lấy và tải các đoạn RG của khảo sát Tân Ước, vui lòng kiên nhẫn",
   "passages_loading_ot_rg": "Đang lấy và tải các đoạn {group} của khảo sát Cựu Ước, vui lòng kiên nhẫn",
+  "passages_no_bible": "{language} không có văn bản Kinh Thánh trong danh mục của chúng tôi. Bạn vẫn có thể tạo tài liệu này, nhưng các ô câu Kinh Thánh của {language} sẽ để trống.",
   "passages_other_passages": "Các đoạn khác",
   "passages_passages": "Các đoạn",
   "passages_select_languages": "Chọn tối đa 2 ngôn ngữ",

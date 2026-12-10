@@ -32,17 +32,6 @@ export async function getSourceLanguages(url: string, isProduction: boolean) {
   return (await response.json()) as LanguageEntry[]
 }
 
-/**
- * GET /stet/languages_without_bible: the codes of the languages the catalog lists with no Bible text (a STET document cannot be made with one). Not in the contract
- * document (a plain `{"lang_codes": [...]}`, which the page reads once), so it is typed here.
- */
-export async function getLanguagesWithoutBible(apiRootUrl: string): Promise<string[]> {
-  const response = await fetch(`${apiRootUrl}/stet/languages_without_bible`)
-  if (!response.ok) throw new Error(response.statusText)
-  const body = (await response.json()) as { lang_codes?: unknown }
-  return Array.isArray(body.lang_codes) ? body.lang_codes.filter((c): c is string => typeof c === 'string') : []
-}
-
 /** GET /stet/target_languages/{lang0_code} */
 export async function getTargetLanguages(url: string) {
   const response = await fetch(url)

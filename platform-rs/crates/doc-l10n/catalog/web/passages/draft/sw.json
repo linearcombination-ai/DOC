@@ -17,6 +17,7 @@
   "passages_loading_books": "Inapata na kuchambua vitabu vinavyopatikana kwa {count, plural, =0 {lugha iliyochaguliwa} one {lugha iliyochaguliwa} other {lugha zilizochaguliwa}}, tafadhali subiri",
   "passages_loading_nt": "Inapata na kupakia vifungu vya RG vya utafiti wa AJ, tafadhali subiri",
   "passages_loading_ot_rg": "Inapata na kupakia vifungu vya {group} vya utafiti wa AK, tafadhali subiri",
+  "passages_no_bible": "{language} haina maandishi ya Biblia katika orodha yetu. Bado unaweza kutengeneza waraka huu, lakini visanduku vya mistari kwa lugha ya {language} vitakuwa tupu.",
   "passages_other_passages": "Vifungu vingine",
   "passages_passages": "Vifungu",
   "passages_select_languages": "Chagua hadi lugha 2",

@@ -47,6 +47,22 @@ impl Catalog for FakeCatalog {
     }
 }
 
+/// en and vi with a Bible (`ulb`), pmy (Papuan Malay) with only the translation helps (`tn`, `tq`, `tw`): the catalogue of the captain's request (the same as the STET service's test).
+struct NoBibleCatalog;
+impl Catalog for NoBibleCatalog {
+    fn snapshot(&self, query: Query, _deadline: Deadline) -> impl Future<Output = Result<Arc<CatalogSnapshot>, CatalogError>> + Send {
+        let row = |lang: &str, name: &str, resource_type: &str| {
+            format!(r#"{{"repo_url":"https://content.example.org/WA-Catalog/{lang}_{resource_type}","content":{{"resource_type":"{resource_type}","language":{{"english_name":"{name}","ietf_code":"{lang}","national_name":"{name}","direction":"ltr"}}}}}}"#)
+        };
+        let all = [row("en", "English", "ulb"), row("vi", "Vietnamese", "ulb"), row("pmy", "Papuan Malay", "tn"), row("pmy", "Papuan Malay", "tq"), row("pmy", "Papuan Malay", "tw")];
+        let body = match query {
+            Query::Primary => format!(r#"{{"data":{{"git_repo":[{}]}}}}"#, all.join(",")),
+            Query::Augmented => r#"{"data":{"git_repo":[]}}"#.to_string(),
+        };
+        std::future::ready(Ok(Arc::new(CatalogSnapshot::new(1, query, Arc::new(body.into_bytes()), false, 0))))
+    }
+}
+
 #[derive(Clone)]
 struct FakeGit;
 impl Acquirer for FakeGit {
@@ -74,9 +90,13 @@ struct Server {
 }
 
 async fn serve_with(data_dir: PathBuf, mode: doc_contract::Mode, compat: Compat) -> Server {
+    serve_with_catalog(FakeCatalog, data_dir, mode, compat).await
+}
+
+async fn serve_with_catalog<C: Catalog>(catalog: C, data_dir: PathBuf, mode: doc_contract::Mode, compat: Compat) -> Server {
     let dir = tempfile::tempdir().unwrap();
     let store = Arc::new(MemStore::new().with_kinds(&["passages.docx".to_string()]));
-    let app = Arc::new(App::new(FakeCatalog, FakeGit, Arc::new(NoNames), AppConfig::default()));
+    let app = Arc::new(App::new(catalog, FakeGit, Arc::new(NoNames), AppConfig::default()));
     let svc = Arc::new(PassagesSvc::new(
         app,
         store.clone(),
@@ -309,4 +329,21 @@ async fn the_served_document_is_the_contract_file_and_lists_exactly_the_routes()
     let file = std::fs::read_to_string(repo_root().join("platform-rs/contract/passages-openapi.json")).expect("platform-rs/contract/passages-openapi.json");
     let on_disk: Value = serde_json::from_str(&file).unwrap();
     assert_eq!(on_disk, served, "contract/passages-openapi.json is stale: regenerate it with `doc-jobd print-passages-openapi`");
+}
+
+#[tokio::test]
+async fn the_languages_without_a_bible_are_the_ones_the_catalog_lists_with_no_usfm_type() {
+    // pmy has tn, tq and tw but no Bible: the Passages document is still made (empty cells), and the page warns at selection; en and vi have a Bible
+    let s = serve_with_catalog(NoBibleCatalog, repo_root().join("backend/passages/data"), doc_contract::Mode::AsBuilt, Compat::as_built()).await;
+    let r = get(&s, "/passages/languages_without_bible").await;
+    assert_eq!(r.status(), 200);
+    assert_eq!(r.headers().get("cache-control").and_then(|v| v.to_str().ok()), Some("public, max-age=300"));
+    let v: Value = r.json().await.unwrap();
+    let list: Vec<&str> = v["lang_codes"].as_array().unwrap().iter().map(|c| c.as_str().unwrap()).collect();
+    assert!(list.contains(&"pmy"), "{list:?}");
+    assert!(!list.contains(&"en") && !list.contains(&"vi"), "a language with a Bible is not listed: {list:?}");
+    // the catalogue whose only language has a Bible lists none of them
+    let s = serve().await;
+    let v: Value = get(&s, "/passages/languages_without_bible").await.json().await.unwrap();
+    assert!(!v["lang_codes"].as_array().unwrap().iter().any(|c| c == "es-419"), "{v}");
 }

@@ -17,6 +17,7 @@
   "passages_loading_books": "Acquisition et analyse des livres disponibles pour {count, plural, =0 {la langue choisie} one {la langue choisie} other {les langues choisies}}, veuillez patienter",
   "passages_loading_nt": "Acquisition et chargement des passages RG du Nouveau Testament, veuillez patienter",
   "passages_loading_ot_rg": "Acquisition et chargement des passages {group} de l'Ancien Testament, veuillez patienter",
+  "passages_no_bible": "{language} n'a pas de texte de la Bible dans notre catalogue. Vous pouvez quand même créer ce document, mais les cellules des versets pour {language} seront vides.",
   "passages_other_passages": "Autres passages",
   "passages_passages": "Passages",
   "passages_select_languages": "Choisissez jusqu'à 2 langues",

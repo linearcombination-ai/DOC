@@ -7,6 +7,7 @@
 //! | `GET /passages/task_status/{task_id}` | the job's state (`PENDING`, the progress strings, `SUCCESS` with the key as `result`, `FAILURE`), as DOC's task status |
 //! | `GET /nt_survey_rg_passages/{lang_code}`, `GET /ot_survey_rg{1..4}_passages/{lang_code}` | the Reviewer's Guide passages with the language's book names |
 //! | `GET /passages/stet_verse_list/{lang_code}` | the exhaustive verse list, localised |
+//! | `GET /passages/languages_without_bible` | the codes of the languages the catalog lists with no Bible text, for the page's early warning (not in the OpenAPI contract, like STET's; one function for both: `doc_jobs::api::languages_without_bible`) |
 //!
 //! The language list, the book list for a language and the chapter counts the Passages page uses are DOC's own read routes (`doc-shell`); this service does not
 //! repeat them. The five survey routes and the verse list are fast reads: the bundled files are parsed once (and again when they change), no clone and no worker.
@@ -301,6 +302,15 @@ async fn ot_survey_rg4_passages<C: Catalog, A: Acquirer, S: JobStore>(State(svc)
     survey(svc, "ot_rg4", lang).await
 }
 
+/// The languages with no Bible text in the catalog, for the page's early warning: `{"lang_codes": ["pmy", ...]}` (sorted). Not a block: Passages still builds the document for such a language (empty
+/// cells, a note at the top, a warning in the file). One implementation for STET and Passages: `doc_jobs::api::languages_without_bible`. Not in the OpenAPI contract (STET's is not either).
+async fn languages_without_bible<C: Catalog, A: Acquirer, S: JobStore>(State(svc): State<Arc<PassagesSvc<C, A, S>>>) -> Response {
+    match doc_jobs::api::languages_without_bible(&svc.app).await {
+        Ok(r) => r,
+        Err(e) => app_error(e),
+    }
+}
+
 /// The exhaustive verse list (the STET passages), with the language's book names.
 #[utoipa::path(get, path = "/passages/stet_verse_list/{lang_code}", tag = "passages",
     params(("lang_code" = String, Path, description = "language code")),
@@ -361,6 +371,7 @@ pub fn routes<C: Catalog, A: Acquirer, S: JobStore>(svc: Arc<PassagesSvc<C, A, S
         .route("/passages/document_docx", axum::routing::post(document_docx::<C, A, S>).layer(DefaultBodyLimit::max(MAX_BODY_BYTES)))
         .route("/passages/task_status/{task_id}", get(task_status::<C, A, S>))
         .route("/passages/stet_verse_list/{lang_code}", get(stet_verse_list::<C, A, S>))
+        .route("/passages/languages_without_bible", get(languages_without_bible::<C, A, S>))
         .route("/nt_survey_rg_passages/{lang_code}", get(nt_survey_rg_passages::<C, A, S>))
         .route("/ot_survey_rg1_passages/{lang_code}", get(ot_survey_rg1_passages::<C, A, S>))
         .route("/ot_survey_rg2_passages/{lang_code}", get(ot_survey_rg2_passages::<C, A, S>))

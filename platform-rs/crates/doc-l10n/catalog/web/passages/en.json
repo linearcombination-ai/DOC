@@ -17,6 +17,7 @@
   "passages_loading_books": "Acquiring and analyzing books available for {count, plural, =0 {language} one {language} other {languages}} chosen, please be patient",
   "passages_loading_nt": "Acquiring and loading NT survey RG passages, please be patient",
   "passages_loading_ot_rg": "Acquiring and loading OT survey {group} passages, please be patient",
+  "passages_no_bible": "{language} has no Bible text in our catalog. You can still make this document, but the verse cells for {language} will be empty.",
   "passages_other_passages": "Other Passages",
   "passages_passages": "Passages",
   "passages_select_languages": "Select up to 2 languages",

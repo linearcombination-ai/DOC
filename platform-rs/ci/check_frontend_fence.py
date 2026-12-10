@@ -22,7 +22,9 @@ the baseline (the fence holds) and on a baseline entry that no longer occurs (th
 * a file of the Passages package imports only: its own files (`$lib/...`, relative paths that stay inside `src`), the kit (`$kit/<file>` that exists), SvelteKit's own
   (`$app/*`, `$env/*`), `svelte`, `svelte/*`, `logrocket` and `zod`; never DOC's frontend, DOC's stores (`$lib/stores/*`), another app (`$lib/stet*`), nor a path outside
   `src`; and a `$lib` or `$kit` import must name a file that exists;
-* a file of the kit is presentational: relative imports inside the kit, `$app/*`, `svelte`, `svelte/*`; no `$lib`, `$kit`, `$env`, no store and no `fetch(`.
+* a file of the kit is presentational: relative imports inside the kit, `$app/*`, `svelte`, `svelte/*`; no `$lib`, `$kit`, `$env`, no store and no `fetch(`, with one exception: `noBible.ts` (the early warning for a language with no Bible
+  text, one fetch helper and its stores for the STET and Passages pages, written once because the captain's rule is one implementation of what the apps share; the route is a
+  parameter, the file imports only `svelte/store`).
 
 The same rules are enforced in the package by ESLint (`no-restricted-imports`, `npm run lint:fence`).
 
@@ -96,6 +98,9 @@ def app_of(rel: str) -> str | None:
             return app
     return None
 
+
+# the kit files that may call `fetch(`: the shared early warning (see the docstring)
+KIT_MAY_FETCH = frozenset({"noBible.ts"})
 
 COMMENT_RE = re.compile(r"(?m)^[ \t]*//.*$|/\*.*?\*/|<!--.*?-->", re.DOTALL)
 
@@ -203,7 +208,7 @@ def scan_package(pkg: Path, kit: Path, name: str = "frontend-passages", own_apps
                 reason = classify_package(rel, spec, pkg, kit, in_kit, own_apps and not in_kit)
                 if reason is not None:
                     out.append(f"{where}: imports {spec}: {reason}")
-            if in_kit and re.search(r"\bfetch\(", COMMENT_RE.sub("", text)):
+            if in_kit and rel not in KIT_MAY_FETCH and re.search(r"\bfetch\(", COMMENT_RE.sub("", text)):
                 out.append(f"{where}: the kit does not fetch")
     return out
 

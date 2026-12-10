@@ -17,6 +17,7 @@
   "passages_loading_books": "বাছনি কৰা {count, plural, other {ভাষাৰ}} বাবে উপলব্ধ পুস্তক আনি বিশ্লেষণ কৰা হৈ আছে, অনুগ্ৰহ কৰি অপেক্ষা কৰক",
   "passages_loading_nt": "নতুন নিয়ম সমীক্ষাৰ RG অংশ আনি লোড কৰা হৈ আছে, অনুগ্ৰহ কৰি অপেক্ষা কৰক",
   "passages_loading_ot_rg": "পুৰণি নিয়ম সমীক্ষাৰ {group} অংশ আনি লোড কৰা হৈ আছে, অনুগ্ৰহ কৰি অপেক্ষা কৰক",
+  "passages_no_bible": "আমাৰ তালিকাত {language} ভাষাৰ কোনো বাইবেলৰ পাঠ নাই। আপুনি তথাপিও এই নথিখন সৃষ্টি কৰিব পাৰিব, কিন্তু {language} ভাষাৰ পদৰ ঘৰবোৰ খালী হ'ব।",
   "passages_other_passages": "অন্য অংশ",
   "passages_passages": "অংশ",
   "passages_select_languages": "সৰ্বাধিক 2টা ভাষা বাছনি কৰক",
