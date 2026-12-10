@@ -346,10 +346,11 @@ const REMOVED_VARS: &[&str] = &[
 
 /// Settings of DOC's old Python product (`backend/doc/config.py`, the Celery and gunicorn settings, the compose file's ports) that the Rust platform has no use for. A devops
 /// environment file written for the Python product still carries them: they are ignored with one warning at start, never an error. Names the Rust code does read
-/// (`DATA_API_URL`, `ASSET_CACHING_PERIOD`, `ASSET_CACHING_ENABLED`, `CELERY_BROKER_URL`, `RESOURCE_ASSETS_DIR`, `SMTP_*`, ...) and names compose reads (`IMAGE_TAG`, the
+/// (`DATA_API_URL`, `ASSET_CACHING_PERIOD`, `ASSET_CACHING_ENABLED`, `RESOURCE_ASSETS_DIR`, `SMTP_*`, ...) and names compose reads (`IMAGE_TAG`, the
 /// `*_HOST_PORT` ports) are not in this list. The test below keeps it that way.
 const OBSOLETE_PYTHON_VARS: &[&str] = &[
-    // the job queue and its dashboard: Valkey streams replace Celery and Flower
+    // the job queue and its dashboard: Valkey streams replace Celery and Flower (the queue store is DOC_JOBD_REDIS_URL, nothing else)
+    "CELERY_BROKER_URL",
     "CELERY_RESULT_BACKEND",
     "FLOWER_PORT",
     "CELERY_DASHBOARD_HOST_PORT",
@@ -505,7 +506,7 @@ fn main() -> std::process::ExitCode {
         // one line for all of them: an environment file of the old product carries a dozen
         let leftover = leftover_vars(&vars);
         if !leftover.is_empty() {
-            warn!(count = leftover.len(), variables = %leftover.join(", "), "each of these environment variables no longer does anything and is ignored (the docx is made in-process, the PDF by the engine command; there is no Celery, gunicorn or USFM repair): remove them from the environment");
+            warn!(count = leftover.len(), variables = %leftover.join(", "), "each of these environment variables no longer does anything and is ignored (the docx is made in-process, the PDF by the engine command; the Rust platform does not use Celery, gunicorn or USFM repair; the queue store is set with DOC_JOBD_REDIS_URL): remove them from the environment");
         }
         match cfg.store {
             StoreKind::Memory => run(Arc::new(match &cfg.kinds { Some(k) => MemStore::new().with_kinds(k), None => MemStore::new() }), "memory", cfg.clone(), config, Some(MemLock::new(Duration::from_secs(30)) as Arc<dyn RepoLock>)).await,
@@ -560,10 +561,16 @@ mod leftover_vars_tests {
     }
 
     #[test]
+    fn celery_broker_url_is_a_leftover_and_the_queue_address_is_not() {
+        assert_eq!(leftover_vars(&env(&["CELERY_BROKER_URL", "DOC_JOBD_REDIS_URL"])), vec!["CELERY_BROKER_URL"]);
+        assert!(leftover_vars(&env(&["DOC_JOBD_REDIS_URL"])).is_empty());
+    }
+
+    #[test]
     fn names_the_platform_reads_or_compose_reads_are_never_called_obsolete() {
         let read = [
             "DATA_API_URL", "BACKEND_CORS_ORIGINS", "ASSET_CACHING_PERIOD", "ASSET_CACHING_ENABLED", "SEND_EMAIL", "SMTP_HOST", "SMTP_PORT", "SMTP_USER", "SMTP_PASSWORD", "FROM_EMAIL_ADDRESS",
-            "EMAIL_SEND_SUBJECT", "USER_AGENT_STR", "X_REQUESTED_WITH_VALUE", "DATA_API_CACHE_TTL_SECONDS", "RESOURCE_ASSETS_DIR", "CELERY_BROKER_URL", "IMAGE_TAG", "DOC_RS_TAG",
+            "EMAIL_SEND_SUBJECT", "USER_AGENT_STR", "X_REQUESTED_WITH_VALUE", "DATA_API_CACHE_TTL_SECONDS", "RESOURCE_ASSETS_DIR", "DOC_JOBD_REDIS_URL", "IMAGE_TAG", "DOC_RS_TAG",
             "API_HOST_PORT", "FILESERVER_HOST_PORT", "FRONTEND_HOST_PORT", "PUBLIC_BACKEND_API_URL", "PUBLIC_FILE_SERVER_URL", "PUBLIC_DOC_VERSION", "RUST_LOG", "DOC_L10N_APPROVAL",
         ];
         assert!(leftover_vars(&env(&read)).is_empty(), "{:?}", leftover_vars(&env(&read)));

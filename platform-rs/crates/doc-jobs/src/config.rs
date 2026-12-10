@@ -2,8 +2,7 @@
 //! reported together (a name, the bad value, what was expected), and the process exits 2 before it binds a
 //! port or touches Redis: a typo does not become a runtime surprise at the first request.
 //!
-//! DOC's own variable names are kept where DOC has them (`CELERY_BROKER_URL` as the Redis URL fallback,
-//! `ASSET_CACHING_PERIOD` in minutes, `SEND_EMAIL`, `SMTP_*`, `FROM_EMAIL_ADDRESS`, `EMAIL_SEND_SUBJECT`);
+//! DOC's own variable names are kept where DOC has them (`ASSET_CACHING_PERIOD` in minutes, `SEND_EMAIL`, `SMTP_*`, `FROM_EMAIL_ADDRESS`, `EMAIL_SEND_SUBJECT`);
 //! the new ones are `DOC_JOBD_*` and `DOC_REDIS_*`. `docs/RUNBOOK.md` lists them all with their defaults.
 
 use std::collections::HashMap;
@@ -185,7 +184,7 @@ impl JobdConfig {
         }
 
         // Redis: URL, credentials, TLS
-        let url = e.get("DOC_JOBD_REDIS_URL").or_else(|| e.get("CELERY_BROKER_URL")).unwrap_or("redis://127.0.0.1:6379/0").to_string();
+        let url = e.get("DOC_JOBD_REDIS_URL").unwrap_or("redis://127.0.0.1:6379/0").to_string();
         if !(url.starts_with("redis://") || url.starts_with("rediss://") || url.starts_with("redis+unix://") || url.starts_with("unix://")) {
             e.bad("DOC_JOBD_REDIS_URL", &crate::redis_store::redact(&url), "must start with redis:// or rediss://");
         }

@@ -5,9 +5,9 @@
 
 Three scenarios, each one a way the old flow broke without a sound:
 
-* old names only: IMAGE_TAG gives every image its tag, CELERY_BROKER_URL is the queue address, the four settings the code reads (and EMAIL_SEND_SUBJECT for the workers)
+* old names only: IMAGE_TAG gives every image its tag, a host CELERY_BROKER_URL is ignored (the queue address stays the bundled Valkey), the four settings the code reads (and EMAIL_SEND_SUBJECT for the workers)
   reach the containers, and a host PUBLIC_DOC_VERSION does NOT reach the three frontends (it would replace the version baked into the image; see docker-compose.yml);
-* the new names win: DOC_RS_TAG over IMAGE_TAG, DOC_JOBD_REDIS_URL over CELERY_BROKER_URL;
+* the new names win: DOC_RS_TAG over IMAGE_TAG, DOC_JOBD_REDIS_URL is the queue address (CELERY_BROKER_URL, set too, changes nothing);
 * nothing set: tag `local`, the bundled Valkey, and (as in every scenario) no PUBLIC_DOC_VERSION / PUBLIC_DOC_BUILD_TIMESTAMP in the frontends' environment, so the container keeps the
   commit and date baked into the image (a bare name would delete them, a default replace them: CI run 48419190039).
 
@@ -63,7 +63,7 @@ def verify(scenario: str, host: dict[str, str], resolved: object) -> list[str]:
         image = as_dict(body).get("image")
         if isinstance(image, str) and image.startswith("doc-rs/") and not image.endswith(":" + tag):
             problems.append(f"[{scenario}] {svc}: image {image!r} should end in :{tag}")
-    queue = host.get("DOC_JOBD_REDIS_URL") or host.get("CELERY_BROKER_URL") or "redis://valkey:6379/0"
+    queue = host.get("DOC_JOBD_REDIS_URL") or "redis://valkey:6379/0"
     for svc in CORE:
         expect(svc, "DOC_JOBD_REDIS_URL", queue)
         for name in ("USER_AGENT_STR", "X_REQUESTED_WITH_VALUE", "DATA_API_CACHE_TTL_SECONDS", "ASSET_CACHING_ENABLED"):
@@ -88,7 +88,7 @@ def resolve(compose_file: str, host: dict[str, str]) -> object:
 def fake(host: dict[str, str], tag_ignored: bool = False, mask_version: bool = False) -> dict[str, object]:
     """What a correct compose file resolves to for `host` (for the self-test); the flags build the two wrong ones."""
     tag = "local" if tag_ignored else (host.get("DOC_RS_TAG") or host.get("IMAGE_TAG") or "local")
-    queue = host.get("DOC_JOBD_REDIS_URL") or host.get("CELERY_BROKER_URL") or "redis://valkey:6379/0"
+    queue = host.get("DOC_JOBD_REDIS_URL") or "redis://valkey:6379/0"
     core = {"DOC_JOBD_REDIS_URL": queue}
     for name in ("USER_AGENT_STR", "X_REQUESTED_WITH_VALUE", "DATA_API_CACHE_TTL_SECONDS", "ASSET_CACHING_ENABLED"):
         core[name] = host.get(name, "")

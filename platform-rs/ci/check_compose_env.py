@@ -15,7 +15,7 @@ code's default is used without a word. The table "For devops" in section 2 of th
 It also keeps four rules of the compose file itself that devops depends on (each one a way the old flow broke without a sound):
 
 * the image tag is `DOC_RS_TAG`, else `IMAGE_TAG` (the old product's name), on every `image:` of this project;
-* `DOC_JOBD_REDIS_URL` falls back to `CELERY_BROKER_URL`;
+* `DOC_JOBD_REDIS_URL` is the only queue-store setting (default: the bundled Valkey); `CELERY_BROKER_URL` is not read by compose;
 * the footer's `PUBLIC_DOC_VERSION` and `PUBLIC_DOC_BUILD_TIMESTAMP` are in no service's `environment:`, so the commit and date baked into the image are what a container has
   (a `${...:-default}`, even an empty default, replaces them; a bare name passes "delete this variable" to Docker when the host has none: found by CI run 48419190039);
 * the settings the code reads but compose once did not pass (`EMAIL_SEND_SUBJECT` to both workers, the other four to the api and both workers) are passed on.
@@ -129,8 +129,8 @@ def check(runbook_text: str, compose_text: str) -> list[str]:
             problems.append(f"compose: {svc} image {image!r} must end in ${{DOC_RS_TAG:-${{IMAGE_TAG:-...}}}} (DOC_RS_TAG, else the old name IMAGE_TAG)")
     core = as_dict(compose.get("x-core-env"))
     redis = core.get("DOC_JOBD_REDIS_URL")
-    if not (isinstance(redis, str) and re.match(r"\$\{DOC_JOBD_REDIS_URL:-\$\{CELERY_BROKER_URL:-[^}]+\}\}$", redis)):
-        problems.append(f"compose: x-core-env DOC_JOBD_REDIS_URL must be ${{DOC_JOBD_REDIS_URL:-${{CELERY_BROKER_URL:-<valkey>}}}}, not {redis!r}")
+    if not (isinstance(redis, str) and re.match(r"\$\{DOC_JOBD_REDIS_URL:-[^}$]+\}$", redis)):
+        problems.append(f"compose: x-core-env DOC_JOBD_REDIS_URL must be ${{DOC_JOBD_REDIS_URL:-<valkey>}} (no CELERY_BROKER_URL), not {redis!r}")
     for svc in FRONTENDS:
         env = envs.get(svc)
         if env is None:
@@ -165,7 +165,7 @@ Text after the table.
 SELF_COMPOSE = """
 x-core-env: &core-env
   DATA_API_URL: ${DATA_API_URL:-x}
-  DOC_JOBD_REDIS_URL: ${DOC_JOBD_REDIS_URL:-${CELERY_BROKER_URL:-redis://valkey:6379/0}}
+  DOC_JOBD_REDIS_URL: ${DOC_JOBD_REDIS_URL:-redis://valkey:6379/0}
   USER_AGENT_STR: ${USER_AGENT_STR:-}
   X_REQUESTED_WITH_VALUE: ${X_REQUESTED_WITH_VALUE:-}
   DATA_API_CACHE_TTL_SECONDS: ${DATA_API_CACHE_TTL_SECONDS:-}
@@ -213,7 +213,8 @@ def self_test() -> int:
     expect("unmarked row", SELF_RUNBOOK.replace("| container | yes | none", "| somewhere | yes | none"), SELF_COMPOSE, "must be `container`, `compose` or `image`")
     expect("no table", "## nothing\n", SELF_COMPOSE, "no table under")
     expect("tag without the old name", SELF_RUNBOOK, SELF_COMPOSE.replace("doc-rs/core:${DOC_RS_TAG:-${IMAGE_TAG:-local}}", "doc-rs/core:${DOC_RS_TAG:-local}"), "must end in")
-    expect("queue address without the old name", SELF_RUNBOOK, SELF_COMPOSE.replace("${DOC_JOBD_REDIS_URL:-${CELERY_BROKER_URL:-redis://valkey:6379/0}}", "redis://valkey:6379/0"), "DOC_JOBD_REDIS_URL must be")
+    expect("queue address without its own name", SELF_RUNBOOK, SELF_COMPOSE.replace("${DOC_JOBD_REDIS_URL:-redis://valkey:6379/0}", "redis://valkey:6379/0"), "DOC_JOBD_REDIS_URL must be")
+    expect("queue address falls back to the Celery name", SELF_RUNBOOK, SELF_COMPOSE.replace("${DOC_JOBD_REDIS_URL:-redis://valkey:6379/0}", "${DOC_JOBD_REDIS_URL:-${CELERY_BROKER_URL:-redis://valkey:6379/0}}"), "DOC_JOBD_REDIS_URL must be")
     expect("a default replaces the baked version", SELF_RUNBOOK, SELF_COMPOSE.replace("  frontend-stet:\n    image: doc-rs/frontend-stet:${DOC_RS_TAG:-${IMAGE_TAG:-local}}\n    environment:\n", "  frontend-stet:\n    image: doc-rs/frontend-stet:${DOC_RS_TAG:-${IMAGE_TAG:-local}}\n    environment:\n      PUBLIC_DOC_VERSION: ${PUBLIC_DOC_VERSION:-rs-build}\n"), "frontend-stet lists PUBLIC_DOC_VERSION")
     expect("a bare name deletes the baked version", SELF_RUNBOOK, SELF_COMPOSE.replace("environment: [PUBLIC_BACKEND_API_URL]", "environment: [PUBLIC_BACKEND_API_URL, PUBLIC_DOC_BUILD_TIMESTAMP]"), "frontend-passages lists PUBLIC_DOC_BUILD_TIMESTAMP")
     expect("an image row that compose passes", SELF_RUNBOOK, SELF_COMPOSE.replace("environment: [PUBLIC_BACKEND_API_URL]", "environment: [PUBLIC_BACKEND_API_URL, PUBLIC_DOC_VERSION]"), "baked into the image")

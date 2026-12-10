@@ -21,8 +21,8 @@ x-logging: &logging
 
 x-core-env: &core-env
   DATA_API_URL: ${DATA_API_URL:-https://api.bibleineverylanguage.org/v1/graphql}
-  # the queue store: DOC_JOBD_REDIS_URL, else CELERY_BROKER_URL (the old product's name, an external Redis a deployment already has), else the bundled Valkey
-  DOC_JOBD_REDIS_URL: ${DOC_JOBD_REDIS_URL:-${CELERY_BROKER_URL:-redis://valkey:6379/0}}
+  # the queue store: DOC_JOBD_REDIS_URL, else the bundled Valkey (there is no Celery here: CELERY_BROKER_URL is ignored)
+  DOC_JOBD_REDIS_URL: ${DOC_JOBD_REDIS_URL:-redis://valkey:6379/0}
   DOC_JOBD_STORE: redis
   # `fixed` is the only mode of a product image; DOC's Python behaviour (`as_built`) is compiled only into the CI comparison image (see docs/COMPARISON.md) and a product image refuses it at start
   DOC_SHELL_MODE: ${DOC_SHELL_MODE:-fixed}
