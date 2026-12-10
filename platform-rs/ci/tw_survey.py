@@ -17,11 +17,13 @@ What is checked, for each language, on the articles the platform reads (`bible/k
     renderer writes them as character references: the heading is found by the escaped text) and with markdown marks (`*`, `_`, a backtick, `[`, `]`, `\\`, `~`: the heading may not read as the word), and
     two articles with one title (the list links the first);
   * the file names: a space, a bracket, a quote, another symbol, a name that is not UTF-8 text, two stems that differ only in case, and (information only) non-ASCII letters.
-Verdict: `FAIL` when two entries have one id; `ODD` when anything else above was found (the fix handles each: the id is made safe, a heading with no id is plain text in the list); `OK`; `NOT REACHED`
-when the repository could not be cloned (said so, never counted as OK). Exit 1 on a FAIL, and when no language was reached.
+Verdict: `FAIL` when two entries have one id; `ODD` when anything else above was found except the duplicate titles (the fix handles each: the id is made safe, a heading with no id is plain text in the list;
+two articles with one title are normal, every language has some: the second is not in the word list, its entry is in the definitions, so they are information only, like the non-ASCII names); `OK`;
+`NOT REACHED` when the repository could not be cloned (said so, never counted as OK). Exit 1 on a FAIL, and when no language was reached.
 
-Writes `tw-survey.md` (the table, then what is odd and examples), `tw-survey.json` and `selected-languages.txt` (the languages the full link-class check should run on: every ODD or FAIL one and the
-`--also` ones that were reached). mypy --strict clean, no typing.Any.
+Writes `tw-survey.md` (the table, then what is odd and examples), `tw-survey.json` and `selected-languages.txt`: the languages the full link-class check (`ci/tw_link_check.py`) runs on, which is
+the `--odd` most unusual ones (the score: two entries with one id, then stems made safe, then titles with `& < > "` or markdown marks, then articles with no title; the languages the always-on docx
+job already checks, `--known`, are left out) and the `--also` ones that were reached. mypy --strict clean, no typing.Any.
 """
 
 from __future__ import annotations
@@ -107,8 +109,12 @@ class LangSurvey:
             return "NOT REACHED" if self.status == "not reached" else "NO ARTICLES"
         if self.collisions:
             return "FAIL"
-        odd = (self.sanitised, self.html_titles, self.markdown_titles, self.no_title, self.duplicate_titles, self.odd_names, self.case_only, self.not_utf8)
+        odd = (self.sanitised, self.html_titles, self.markdown_titles, self.no_title, self.odd_names, self.case_only, self.not_utf8)
         return "ODD" if any(odd) else "OK"
+
+    def unusual(self) -> int:
+        """How unusual the language's articles are, for the choice of the languages the link-class check runs on."""
+        return 1000 * len(self.collisions) + 100 * len(self.sanitised) + 10 * (len(self.html_titles) + len(self.markdown_titles) + len(self.case_only) + len(self.not_utf8)) + len(self.no_title)
 
 
 def article_files(root: Path) -> list[tuple[str, Path]]:
@@ -253,7 +259,7 @@ def survey_remote(lang: str, url: str, work: Path) -> LangSurvey:
 
 def table(surveys: list[LangSurvey]) -> list[str]:
     lines = [
-        "| language | articles | stems made safe | id collisions | titles with `& < > \"` | titles with markdown marks | no title | duplicate titles | odd file names | other-case twins | not UTF-8 | non-ASCII names | verdict |",
+        "| language | articles | stems made safe | id collisions | titles with `& < > \"` | titles with markdown marks | no title | duplicate titles (info) | odd file names | other-case twins | not UTF-8 | non-ASCII names (info) | verdict |",
         "|---|---:|---:|---:|---:|---:|---:|---:|---:|---:|---:|---:|---|",
     ]
     for s in surveys:
@@ -287,7 +293,7 @@ def details(surveys: list[LangSurvey]) -> list[str]:
             ("titles with `& < > \"`", s.html_titles),
             ("titles with markdown marks", s.markdown_titles),
             ("articles with no title (skipped by the platform)", s.no_title),
-            ("one title on several articles (the list links the first)", s.duplicate_titles),
+            ("one title on several articles (information: the list links the first, every entry is in the definitions)", s.duplicate_titles),
             ("odd file names", s.odd_names),
             ("stems that differ only in case", s.case_only),
             ("files that are not UTF-8", s.not_utf8),
@@ -297,9 +303,13 @@ def details(surveys: list[LangSurvey]) -> list[str]:
     return lines
 
 
-def select_for_link_check(surveys: Iterable[LangSurvey], also: list[str]) -> list[str]:
-    """The languages the full link-class check runs on: every one that is ODD or FAIL, and the `--also` ones that were reached (in the order given), without repeats."""
-    chosen: list[str] = [s.lang for s in surveys if s.verdict() in ("ODD", "FAIL")]
+def select_for_link_check(surveys: Iterable[LangSurvey], also: list[str], odd: int = 3, known: Iterable[str] = ()) -> list[str]:
+    """The languages the full link-class check runs on: the `odd` most unusual ones (FAIL first, then by `LangSurvey.unusual`, ties by code; the languages in `known` are not chosen, the always-on job
+    checks them), then the `--also` ones that were reached (in the order given), without repeats."""
+    surveys = list(surveys)
+    skip = set(known)
+    candidates = sorted((s for s in surveys if s.verdict() in ("ODD", "FAIL") and s.lang not in skip), key=lambda s: (-s.unusual(), s.lang))
+    chosen: list[str] = [s.lang for s in candidates[: max(0, odd)]]
     reached = {s.lang for s in surveys if s.status == "ok"}
     chosen += [a for a in also if a in reached and a not in chosen]
     return chosen
@@ -318,7 +328,7 @@ def render(surveys: list[LangSurvey], source: str, selected: list[str]) -> str:
     ]
     odd = [s for s in surveys if s.verdict() not in ("OK",)]
     return "\n".join(
-        [*head, *table(surveys), "", "## What is not plain", "", *(details(surveys) or ["nothing: every language is OK"]), "", f"## The full link-class check runs on: {', '.join(selected) or 'none'}", "", f"({len(odd)} languages not OK)", ""]
+        [*head, *table(surveys), "", "## What is not plain", "", *(details(surveys) or ["nothing: every language is OK"]), "", f"## The full link-class check runs on: {', '.join(selected) or 'none'} (the most unusual ones not checked every day, and the big ones)", "", f"({len(odd)} languages not OK)", ""]
     )
 
 
@@ -338,6 +348,8 @@ def main(argv: list[str]) -> int:
     ap.add_argument("--from-dir", type=Path, help="read DIR/<language>/ instead of cloning")
     ap.add_argument("--workers", type=int, default=4, help="clones at a time (default 4: this is somebody else's server)")
     ap.add_argument("--also", default="pt-br,fr,ru,hi", help="languages to run the full link-class check on besides the odd ones, when reached")
+    ap.add_argument("--odd", type=int, default=3, help="how many of the most unusual languages the link-class check runs on (default 3)")
+    ap.add_argument("--known", default="en,ceb,es-419", help="the languages the always-on docx job already checks (not chosen as odd)")
     ap.add_argument("--max-languages", type=int, default=0, help="survey only the first N languages (0: all)")
     ap.add_argument("--languages", default="", help="survey only these languages (comma list)")
     a = ap.parse_args(argv)
@@ -379,7 +391,7 @@ def main(argv: list[str]) -> int:
         with ThreadPoolExecutor(max_workers=max(1, a.workers)) as pool:
             surveys = list(pool.map(one, rows))
     surveys.sort(key=lambda s: unicodedata.normalize("NFKD", s.lang))
-    selected = select_for_link_check(surveys, [x for x in a.also.split(",") if x])
+    selected = select_for_link_check(surveys, [x for x in a.also.split(",") if x], a.odd, [x for x in a.known.split(",") if x])
     text = render(surveys, source, selected)
     (out / "tw-survey.md").write_text(text, encoding="utf-8")
     (out / "tw-survey.json").write_text(to_json(surveys, selected), encoding="utf-8")

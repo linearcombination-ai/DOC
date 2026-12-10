@@ -94,6 +94,12 @@ def test_titles_with_special_characters_missing_titles_and_duplicates(tmp_path: 
     assert s.not_utf8 == ["other/bad.md"]
 
 
+def test_duplicate_titles_alone_are_information_not_odd(tmp_path: Path) -> None:
+    r = repo(tmp_path, {"bible/other/philip.md": "# Philip\n", "bible/names/philiptheapostle.md": "# Philip\n", "bible/kt/god.md": "# God\n"})
+    s = tw_survey.survey_dir("xx", r)
+    assert (len(s.duplicate_titles), s.verdict()) == (1, "OK")
+
+
 def test_a_repository_with_no_articles_is_not_ok(tmp_path: Path) -> None:
     r = repo(tmp_path, {"README.md": "x"})
     s = tw_survey.survey_dir("xx", r)
@@ -120,11 +126,25 @@ def test_the_committed_list_of_languages_is_the_fallback() -> None:
     assert ("en", f"{tw_survey.CONTENT_HOST}/en_tw") in rows
 
 
-def test_the_link_check_runs_on_the_odd_languages_and_the_big_ones_that_were_reached(tmp_path: Path) -> None:
-    odd = repo(tmp_path / "a", {"bible/other/groan (3).md": "# Gemido\n"})
+def test_the_link_check_runs_on_the_most_unusual_languages_not_already_checked_and_the_big_ones_that_were_reached(tmp_path: Path) -> None:
+    sanitised = repo(tmp_path / "a", {"bible/other/groan (3).md": "# Gemido\n"})
     plain = repo(tmp_path / "b", {"bible/other/ox.md": "# ox\n"})
-    surveys = [tw_survey.survey_dir("es-419", odd), tw_survey.survey_dir("fr", plain), tw_survey.LangSurvey("ru", status="not reached"), tw_survey.survey_dir("hi", plain)]
-    assert tw_survey.select_for_link_check(surveys, ["pt-br", "fr", "ru", "hi"]) == ["es-419", "fr", "hi"]
+    clash = repo(tmp_path / "c", {"bible/kt/faith.md": "# Faith\n", "bible/other/faith.md": "# Faith\n"})
+    quote = repo(tmp_path / "d", {"bible/other/q.md": '# Say "hi"\n'})
+    nothing = repo(tmp_path / "e", {"bible/other/n.md": "no title\n"})
+    surveys = [
+        tw_survey.survey_dir("es-419", sanitised),
+        tw_survey.survey_dir("fr", plain),
+        tw_survey.LangSurvey("ru", status="not reached"),
+        tw_survey.survey_dir("hi", clash),
+        tw_survey.survey_dir("ilo", quote),
+        tw_survey.survey_dir("ta", nothing),
+        tw_survey.survey_dir("th", sanitised),
+    ]
+    # the order of the odd ones: the id collision, the stem made safe, the title with a quote, the missing title
+    assert tw_survey.select_for_link_check(surveys, ["pt-br", "fr", "ru"], odd=3, known=["es-419"]) == ["hi", "th", "ilo", "fr"]
+    assert tw_survey.select_for_link_check(surveys, [], odd=1) == ["hi"]
+    assert tw_survey.select_for_link_check(surveys, ["fr"], odd=0) == ["fr"]
 
 
 def test_main_from_directories_writes_the_table_and_the_selection(tmp_path: Path) -> None:
@@ -132,7 +152,7 @@ def test_main_from_directories_writes_the_table_and_the_selection(tmp_path: Path
     repo(root / "es-419", {"bible/other/groan (3).md": "# Gemido\n", "bible/kt/god.md": "# Dios\n"})
     repo(root / "en", {"bible/kt/god.md": "# God\n"})
     out = tmp_path / "out"
-    assert tw_survey.main(["--out", str(out), "--from-dir", str(root), "--also", "en"]) == 0
+    assert tw_survey.main(["--out", str(out), "--from-dir", str(root), "--also", "en", "--known", ""]) == 0
     md = (out / "tw-survey.md").read_text(encoding="utf-8")
     assert "| es-419 | 2 | 1 | 0 |" in md and "| ODD |" in md and "| en | 1 | 0 | 0 |" in md
     assert "groan (3) -> groan--3-" in md
