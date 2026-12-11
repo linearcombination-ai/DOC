@@ -189,6 +189,12 @@ type FindingId =
   | 'common_finding_book_list_explain'
   | 'common_finding_version_chosen_title'
   | 'common_finding_version_chosen_explain'
+  | 'common_finding_scheme_unsure_title'
+  | 'common_finding_scheme_unsure_explain'
+  | 'common_finding_schemes_differ_title'
+  | 'common_finding_schemes_differ_explain'
+  | 'common_finding_scheme_dissent_title'
+  | 'common_finding_scheme_dissent_explain'
   | 'common_finding_other_title'
   | 'common_finding_other_explain'
 
@@ -466,6 +472,10 @@ export const FINDING_MESSAGES: Record<string, FindingMessage> = {
   bridged_verse_empty: VERSE_BRIDGE,
   target_book_name_missing: M('text', 'common_finding_target_name_title', 'common_finding_target_name_explain'),
   resource_type_chosen: M('text', 'common_finding_version_chosen_title', 'common_finding_version_chosen_explain'),
+  // the numbering of a Bible's verses (versification), sniffed from the Bible: findings only, no verse is changed
+  scheme_undetermined: M('text', 'common_finding_scheme_unsure_title', 'common_finding_scheme_unsure_explain'),
+  schemes_differ: M('text', 'common_finding_schemes_differ_title', 'common_finding_schemes_differ_explain'),
+  scheme_dissent: M('text', 'common_finding_scheme_dissent_title', 'common_finding_scheme_dissent_explain'),
   // codes for the maintainers that have no message of their own (rare, and the English detail says all there is): the source group with the generic message
   owner_prefix_stripped: M('source', 'common_finding_other_title', 'common_finding_other_explain'),
   title_file_multiline: M('source', 'common_finding_other_title', 'common_finding_other_explain'),

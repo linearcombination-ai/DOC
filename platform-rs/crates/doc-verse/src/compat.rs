@@ -27,14 +27,18 @@ pub struct Compat {
     /// verse at every note caller and joins the pieces with a line break, so the text reads `Pai .` (a space before the punctuation,
     /// which the cleaning's own `\s+([,;.])` never gets to remove). See [`crate::source::NOTE_GAP`].
     pub tight_notes: bool,
+    /// A cross-chapter range ends each chapter at the last verse of the numbering scheme the Bible follows (kitchen's `canon`, found by `doc-scheme`: sniffed, or declared in its table).
+    /// As built the last verse comes from DOC's English table `BOOK_CHAPTER_VERSES`, which is neither `eng` (Revelation 12 has 17 verses in it, 18 in `eng` and in every real Bible) nor
+    /// `ulb` (Acts 19 has 41 and 2 Corinthians 13 has 14 in it, 40 and 13 in the English ULB), and is the same for every Bible.
+    pub scheme_counts: bool,
 }
 
 /// The flag names, in declaration order, for the environment list and for reports.
-pub const FLAG_NAMES: [&str; 6] = ["bridge_aware_lookup", "middle_chapters", "headings_apart", "spaced_flat_text", "tight_word_markup", "tight_notes"];
+pub const FLAG_NAMES: [&str; 7] = ["bridge_aware_lookup", "middle_chapters", "headings_apart", "spaced_flat_text", "tight_word_markup", "tight_notes", "scheme_counts"];
 
 #[derive(Clone, Debug, PartialEq, Eq, thiserror::Error)]
 pub enum CompatError {
-    #[error("unknown compat flag `{0}` (known: bridge_aware_lookup, middle_chapters, headings_apart, spaced_flat_text, tight_word_markup, tight_notes)")]
+    #[error("unknown compat flag `{0}` (known: bridge_aware_lookup, middle_chapters, headings_apart, spaced_flat_text, tight_word_markup, tight_notes, scheme_counts)")]
     UnknownFlag(String),
     #[error("`-{0}` switches a correction off, which is Python's behaviour: only a build with the Cargo feature `python-parity` (CI and tests) can do that")]
     OffNeedsPythonParity(String),
@@ -43,10 +47,10 @@ pub enum CompatError {
 impl Compat {
     #[cfg(feature = "python-parity")]
     pub const fn as_built() -> Compat {
-        Compat { bridge_aware_lookup: false, middle_chapters: false, headings_apart: false, spaced_flat_text: false, tight_word_markup: false, tight_notes: false }
+        Compat { bridge_aware_lookup: false, middle_chapters: false, headings_apart: false, spaced_flat_text: false, tight_word_markup: false, tight_notes: false, scheme_counts: false }
     }
     pub const fn fixed() -> Compat {
-        Compat { bridge_aware_lookup: true, middle_chapters: true, headings_apart: true, spaced_flat_text: true, tight_word_markup: true, tight_notes: true }
+        Compat { bridge_aware_lookup: true, middle_chapters: true, headings_apart: true, spaced_flat_text: true, tight_word_markup: true, tight_notes: true, scheme_counts: true }
     }
     pub const fn from_mode(mode: Mode) -> Compat {
         match mode {
@@ -77,6 +81,7 @@ impl Compat {
                 "spaced_flat_text" => self.spaced_flat_text = on,
                 "tight_word_markup" => self.tight_word_markup = on,
                 "tight_notes" => self.tight_notes = on,
+                "scheme_counts" => self.scheme_counts = on,
                 other => return Err(CompatError::UnknownFlag(other.to_string())),
             }
         }
@@ -95,7 +100,7 @@ impl Compat {
 
     /// The flags that are on, for the findings file of a document and for the cache key of a mixed set.
     pub fn on(&self) -> Vec<&'static str> {
-        let v = [self.bridge_aware_lookup, self.middle_chapters, self.headings_apart, self.spaced_flat_text, self.tight_word_markup, self.tight_notes];
+        let v = [self.bridge_aware_lookup, self.middle_chapters, self.headings_apart, self.spaced_flat_text, self.tight_word_markup, self.tight_notes, self.scheme_counts];
         FLAG_NAMES.iter().zip(v).filter(|(_, on)| *on).map(|(n, _)| *n).collect()
     }
 }

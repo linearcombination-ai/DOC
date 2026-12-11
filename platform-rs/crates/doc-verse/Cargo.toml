@@ -15,6 +15,7 @@ python-parity = ["doc-contract/python-parity"]
 doc-contract.workspace = true
 thiserror.workspace = true
 doc-usfm = { path = "../doc-usfm" }
+doc-scheme.workspace = true
 
 [dev-dependencies]
 doc-verse = { path = ".", features = ["python-parity"] }  # the as_built code is compared with DOC's Python in this crate's tests

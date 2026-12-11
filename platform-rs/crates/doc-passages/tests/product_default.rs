@@ -33,8 +33,8 @@ fn request(book_code: &str, start_chapter: i64, start: &str, end_chapter: Option
 
 fn built(usfm: &str, req: &PassagesRequest, compat: &Compat) -> Built {
     let b = book(usfm, compat);
-    let none = LangInput { usfm_type: "ulb", books: &[] };
-    build(req, &LangInput { usfm_type: "ulb", books: &[b] }, &none, compat).unwrap()
+    let none = LangInput { usfm_type: "ulb", books: &[], scheme: None };
+    build(req, &LangInput { usfm_type: "ulb", books: &[b], scheme: None }, &none, compat).unwrap()
 }
 
 fn text(b: &Built) -> String {

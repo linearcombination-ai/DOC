@@ -19,7 +19,7 @@ members = [
     "crates/doc-app", "crates/doc-shell",
     "crates/doc-request", "crates/doc-interleave", "crates/doc-md", "crates/doc-canon",
     "crates/doc-jobs", "crates/doc-jobd", "crates/doc-look", "crates/doc-docx",
-    "crates/doc-usfm", "crates/doc-verse", "crates/doc-wordread", "crates/doc-wordtable", "crates/doc-passages", "crates/doc-passages-handler", "crates/doc-passages-svc", "crates/doc-stet", "crates/doc-stet-handler", "crates/doc-stet-svc", "crates/doc-l10n-svc",
+    "crates/doc-usfm", "crates/doc-scheme", "crates/doc-verse", "crates/doc-wordread", "crates/doc-wordtable", "crates/doc-passages", "crates/doc-passages-handler", "crates/doc-passages-svc", "crates/doc-stet", "crates/doc-stet-handler", "crates/doc-stet-svc", "crates/doc-l10n-svc",
 ]
 
 [workspace.package]
@@ -54,6 +54,7 @@ reqwest = { version = "0.13", default-features = false, features = ["rustls", "j
 sha2 = "0.11"
 rand = "0.10"
 doc-books = { path = "crates/doc-books" }
+doc-scheme = { path = "crates/doc-scheme" }
 doc-l10n = { path = "crates/doc-l10n" }
 doc-contract = { path = "crates/doc-contract" }
 doc-model = { path = "crates/doc-model" }

@@ -387,6 +387,30 @@
     "en": "18b90669",
     "state": "draft"
   },
+  "common_finding_scheme_dissent_explain": {
+    "en": "9ddcf216",
+    "state": "draft"
+  },
+  "common_finding_scheme_dissent_title": {
+    "en": "dc731216",
+    "state": "draft"
+  },
+  "common_finding_scheme_unsure_explain": {
+    "en": "6e72b2dc",
+    "state": "draft"
+  },
+  "common_finding_scheme_unsure_title": {
+    "en": "443b1b75",
+    "state": "draft"
+  },
+  "common_finding_schemes_differ_explain": {
+    "en": "1eaa45be",
+    "state": "draft"
+  },
+  "common_finding_schemes_differ_title": {
+    "en": "ddb4b214",
+    "state": "draft"
+  },
   "common_finding_scripture_left_out_explain": {
     "en": "ec8c9da7",
     "state": "draft"

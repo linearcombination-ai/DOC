@@ -69,7 +69,7 @@ Flags of the verse layer (register ids in `data/doc-stet-passages-requirements/r
 
 | Python | Generated Rust | Used by |
 |---|---|---|
-| `backend/doc/domain/bible_books.py` `BOOK_CHAPTER_VERSES` (66 books, English verse count of every chapter; strings in Python, numbers here) | `crates/doc-verse/src/book_chapter_verses_gen.rs`, `BOOK_CHAPTER_VERSES: [(&str, &[u16]); 66]` | `doc_verse::english_verse_count`, `cross_chapter_keys` (Passages' cross-chapter range) |
+| `backend/doc/domain/bible_books.py` `BOOK_CHAPTER_VERSES` (66 books, English verse count of every chapter; strings in Python, numbers here) | `crates/doc-verse/src/book_chapter_verses_gen.rs`, `BOOK_CHAPTER_VERSES: [(&str, &[u16]); 66]` | `doc_verse::last_verse(book, chapter, compat, scheme)` and `cross_chapter_keys` (Passages' cross-chapter range): with the flag `scheme_counts` (product default) the last verse is the Bible's own scheme's (kitchen's `canon`, through `doc-scheme`; `eng` when none is known), without it (`as_built`, `python-parity` builds only) this table; `english_verse_count` and the generated file exist only under `python-parity` |
 | `backend/doc/domain/constants.py` `PREFERRED_RESOURCES` (`fr` to `f10`, `id` to `tbi`) | `crates/doc-lookup/src/preferred_resources_gen.rs`, `doc_lookup::preferred_resource(lang)` | resource-type choice of both apps (stage 2, 5) |
 
 The check was shown to fail on a stale file (one verse count changed by hand: exit 1) and to pass on the generated one. The generator refuses a chapter list that is not `1..n` in order.

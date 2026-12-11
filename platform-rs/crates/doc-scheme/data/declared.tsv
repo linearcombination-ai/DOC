@@ -1,0 +1,10 @@
+# The schemes declared for resources whose numbering cannot be read from the repository's own manifest (every real manifest says `versification: ufw`, which is the English
+# ULB's value and not what six of the seven follow). Format: crates/doc-scheme/src/declared.rs. Keyed by the resource (language, Bible type), never by language alone.
+# lang	resource_type	scheme	basis	evidence
+en	ulb	ulb	sniffed-evidence	en_ulb at af23abef: sniff Decided, 250 votes, ulb 250-0 (eng 249-1); the only real Bible that numbers Acts 19 with 40 verses and 2 Corinthians 13 with 13
+es-419	ulb	eng	sniffed-evidence	es-419_ulb at c54e36d1: sniff Decided, 250 votes, eng 250-0
+pt-br	ulb	eng	sniffed-evidence	pt-br_ulb at f63e8b13: sniff Decided, 250 votes, eng 250-0
+sw	ulb	eng	sniffed-evidence	sw_ulb at 8455be38: sniff Decided, 250 votes, eng 250-0
+tpi	ulb	eng	sniffed-evidence	tpi_ulb at 6764cf20: sniff Decided, 250 votes, eng 250-0
+fr	f10	eng	sniffed-evidence	fr_f10 at 6836494e: sniff Decided, 251 votes, eng 249-2; dissent 3Jn.14:15 and Rev.12:17-13.1a (the French 3 John has 14 verses and Revelation 12 has 17): no built-in scheme has them, eng is the best of the seven
+zh	cuv	eng	sniffed-evidence	zh_cuv at f0ae3692: sniff Decided, 250 votes, eng 250-0

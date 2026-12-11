@@ -24,6 +24,7 @@ use doc_jobs::model::{JobError, Progress};
 use doc_jobs::output::{write_atomic, Dirs};
 use doc_jobs::pipeline::{find_usfm, UsfmFound};
 use doc_jobs::runner::{Handler, JobCtx};
+use doc_jobs::scheme_findings;
 use doc_jobs::seam::validate_docx_file;
 use doc_jobs::store::JobStore;
 use doc_lookup::locator::{self, RepoRef};
@@ -148,6 +149,8 @@ fn parse_wanted(wanted: &[(String, String, RepoRef)], readers: &HashMap<String, 
 struct Language {
     usfm_type: String,
     books: Vec<BookVerses>,
+    /// The numbering scheme of the language's Bible (sniffed from all of its books, or declared), when one is known: a cross-chapter range ends a chapter at its last verse.
+    scheme: Option<doc_verse::SchemeId>,
 }
 
 impl<C: Catalog, A: Acquirer, S: JobStore> PassagesHandler<C, A, S> {
@@ -266,7 +269,7 @@ impl<C: Catalog, A: Acquirer, S: JobStore> PassagesHandler<C, A, S> {
         progress(Progress::ParsingAssetFiles).await;
         let mut loaded: HashMap<String, Language> = HashMap::new();
         for (lang, plan) in &plans {
-            loaded.insert(lang.clone(), Language { usfm_type: plan.usfm_type.clone(), books: Vec::new() });
+            loaded.insert(lang.clone(), Language { usfm_type: plan.usfm_type.clone(), books: Vec::new(), scheme: None });
         }
         for (lang, book) in parse_wanted(&wanted, &readers, compat, &mut findings)? {
             if let Some(l) = loaded.get_mut(&lang) {
@@ -274,6 +277,11 @@ impl<C: Catalog, A: Acquirer, S: JobStore> PassagesHandler<C, A, S> {
             }
         }
 
+        // where each language's Bible is read from (the repositories of its chosen type): the numbering of the Bible is sniffed from all of its books
+        let mut sources: scheme_findings::Sources = HashMap::new();
+        for lang in &langs {
+            sources.insert(lang.clone(), (wanted.iter().filter(|(l, ..)| l == lang).cloned().collect(), readers.clone()));
+        }
         // a type whose requested books have no verse text at all gives way to the next type the language offers (`usfm_candidates`); a type with text is kept as it is
         for (lang, plan) in &plans {
             if let Some(l) = loaded.get_mut(lang) {
@@ -307,6 +315,7 @@ impl<C: Catalog, A: Acquirer, S: JobStore> PassagesHandler<C, A, S> {
                             // the first attempt's reasons (no repository, no USFM file) are about a type no longer used
                             findings.retain(|f| !(f["lang"] == lang.as_str() && matches!(f["code"].as_str(), Some("resource_not_in_catalog" | "usfm_not_found"))));
                             findings.extend(next_findings);
+                            sources.insert(lang.clone(), (wanted_next.clone(), readers_next.clone()));
                             chosen = Chosen { usfm_type: next.clone(), how: "fell_back_no_verse_text" };
                             l.usfm_type = next.clone();
                             l.books = books_next;
@@ -324,11 +333,38 @@ impl<C: Catalog, A: Acquirer, S: JobStore> PassagesHandler<C, A, S> {
             }
         }
 
+        // the numbering scheme of each Bible, sniffed from all of its books and read against the declared table (`doc_jobs::scheme_findings`): the findings, and the scheme the
+        // cross-chapter ranges read their last verses from. No cell changes. Skipped when neither is wanted (the flag off and no findings file).
+        if compat.scheme_verse_counts || self.cfg.findings {
+            let mut bibles = Vec::new();
+            for lang in &langs {
+                let Some(l) = loaded.get_mut(lang) else { continue };
+                if l.usfm_type.is_empty() {
+                    continue;
+                }
+                let Some((w, r)) = sources.get(lang) else { continue };
+                let repos = scheme_findings::bible_repos(lang, &l.usfm_type, w, r);
+                if repos.repos.is_empty() {
+                    continue;
+                }
+                match scheme_findings::standing_blocking(repos).await {
+                    Ok(b) => {
+                        l.scheme = b.0.scheme;
+                        bibles.push(b);
+                    }
+                    Err(e) => tracing::warn!(lang = %lang, "the numbering of the Bible could not be sniffed: {e}"),
+                }
+            }
+            if self.cfg.findings {
+                findings.extend(scheme_findings::findings(&bibles));
+            }
+        }
+
         progress(Progress::AssemblingContent).await;
-        let empty = Language { usfm_type: String::new(), books: Vec::new() };
+        let empty = Language { usfm_type: String::new(), books: Vec::new(), scheme: None };
         let l0 = loaded.get(&req.lang0_code).unwrap_or(&empty);
         let l1 = lang1_code.as_ref().and_then(|c| loaded.get(c)).unwrap_or(&empty);
-        let built = build(&req, &LangInput { usfm_type: &l0.usfm_type, books: &l0.books }, &LangInput { usfm_type: &l1.usfm_type, books: &l1.books }, compat).map_err(|e| JobError::permanent("invalid_request", format!("{e:?}")))?;
+        let built = build(&req, &LangInput { usfm_type: &l0.usfm_type, books: &l0.books, scheme: l0.scheme }, &LangInput { usfm_type: &l1.usfm_type, books: &l1.books, scheme: l1.scheme }, compat).map_err(|e| JobError::permanent("invalid_request", format!("{e:?}")))?;
         findings.extend(built.findings.iter().map(finding_json));
         let (year, month, day, hour, minute, second) = self.cfg.clock.parts();
         let mut job = build_job_with(&self.cfg.labeler, &req, &built, &NowParts { year, month, day, hour, minute, second }, compat);

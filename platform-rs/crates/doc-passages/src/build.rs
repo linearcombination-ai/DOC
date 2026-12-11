@@ -105,6 +105,9 @@ pub struct LangInput<'a> {
     /// The resource type code chosen for the language (empty when it has no USFM resource).
     pub usfm_type: &'a str,
     pub books: &'a [BookVerses],
+    /// The numbering scheme of the language's Bible (sniffed or declared by `doc-scheme`), which the last verse of a chapter in a cross-chapter range is read from; `None` when none
+    /// could be established (the verse counts of `eng` then).
+    pub scheme: Option<doc_verse::SchemeId>,
 }
 
 /// How a requested verse number was resolved.
@@ -245,20 +248,20 @@ impl<'a> Collector<'a> {
 }
 
 /// `verse_text_html(bible_reference, usfm_book)`: the verses a reference covers, in order.
-fn verses_of<'a>(r: &BibleReference, book: Option<&'a BookVerses>, compat: &'a Compat) -> Result<Collector<'a>, PyError> {
+fn verses_of<'a>(r: &BibleReference, book: Option<&'a BookVerses>, compat: &'a Compat, scheme: Option<doc_verse::SchemeId>) -> Result<Collector<'a>, PyError> {
     let mut c = Collector { book, compat, verses: Vec::new(), missing: Vec::new(), hidden: Vec::new(), empty: Vec::new(), missing_chapters: Vec::new(), between: Vec::new() };
     let end_verse = r.end_chapter_verse_ref.as_deref().filter(|v| !v.is_empty());
     match (r.end_chapter.filter(|e| *e > 0), end_verse) {
         (Some(end_chapter), Some(end_verse)) => {
             // cross-chapter: the tail of the start chapter, the head of the end chapter, and (`middle_chapters`) the chapters between
             let start_chapter = u32::try_from(r.start_chapter).map_err(|_| PyError("KeyError"))?;
-            doc_verse::english_verse_count(&r.book_code, start_chapter).map_err(|_| PyError("KeyError"))?;
+            doc_verse::last_verse(&r.book_code, start_chapter, &compat.verse(), scheme).map_err(|_| PyError("KeyError"))?;
             let lo = py_int(&r.start_chapter_verse_ref).ok_or(PyError("ValueError"))?;
             let hi = py_int(end_verse).ok_or(PyError("ValueError"))?;
             let end_chapter_u = u32::try_from(end_chapter).map_err(|_| PyError("KeyError"))?;
             // (a hostile end chapter must not build a huge list: the finding names at most 150)
             c.between = (start_chapter.saturating_add(1)..end_chapter_u).take(150).collect();
-            let keys = doc_verse::cross_chapter_keys(&r.book_code, start_chapter, &lo.max(0).to_string(), end_chapter_u, &hi.max(0).to_string(), &compat.verse()).map_err(|e| match e {
+            let keys = doc_verse::cross_chapter_keys(&r.book_code, start_chapter, &lo.max(0).to_string(), end_chapter_u, &hi.max(0).to_string(), &compat.verse(), scheme).map_err(|e| match e {
                 doc_verse::RangeError::NotANumber(_) => PyError("ValueError"),
                 _ => PyError("KeyError"),
             })?;
@@ -289,7 +292,7 @@ pub fn get_passages(lang: &str, refs: &[BibleReferenceWithAvailability], input: 
         let localized = format!("{} {}", reference.book_name, reference_suffix(reference));
         let book = find_book(input.books, &reference.book_code);
         let verses = if book.is_some() || !input.usfm_type.is_empty() || !r.is_available {
-            let c = verses_of(reference, book, compat)?;
+            let c = verses_of(reference, book, compat, input.scheme)?;
             if r.is_available {
                 for (marker, a, b) in &c.hidden {
                     findings.push(Finding::new("bridged_verse_empty", Severity::Warning, format!("verse {marker} is part of the bridge {a}-{b} in {lang}'s text and prints nothing (the bridge rule is off)")).for_reference(lang, &localized));

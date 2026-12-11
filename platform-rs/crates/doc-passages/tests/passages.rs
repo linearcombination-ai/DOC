@@ -78,7 +78,7 @@ fn run(c: &Case, books: &HashMap<BookKey, BookVerses>, compat: &Compat) -> Built
         Some(l) => (plan_language(l, &refs_for(l), &types(l)).usfm_type, lang_books(l)),
         None => (String::new(), Vec::new()),
     };
-    let out = build(&c.req, &LangInput { usfm_type: &p0.usfm_type, books: &b0 }, &LangInput { usfm_type: &t1, books: &b1 }, compat);
+    let out = build(&c.req, &LangInput { usfm_type: &p0.usfm_type, books: &b0, scheme: None }, &LangInput { usfm_type: &t1, books: &b1, scheme: None }, compat);
     Built { out }
 }
 

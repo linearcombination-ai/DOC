@@ -232,6 +232,8 @@ impl Compat {
             spaced_flat_text: self.spaced_flat_text,
             tight_word_markup: self.tight_word_markup,
             tight_notes: self.tight_notes,
+            // STET reads no verse counts (it has no cross-chapter range)
+            scheme_counts: false,
         }
     }
 

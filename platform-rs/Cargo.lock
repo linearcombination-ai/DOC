@@ -678,6 +678,7 @@ dependencies = [
  "base64",
  "doc-acquire",
  "doc-app",
+ "doc-books",
  "doc-canon",
  "doc-catalog",
  "doc-contract",
@@ -691,7 +692,9 @@ dependencies = [
  "doc-model",
  "doc-ports",
  "doc-request",
+ "doc-scheme",
  "doc-shell",
+ "doc-usfm",
  "futures",
  "nix",
  "rand",
@@ -894,6 +897,15 @@ dependencies = [
 ]
 
 [[package]]
+name = "doc-scheme"
+version = "0.0.4"
+dependencies = [
+ "canon",
+ "doc-books",
+ "doc-usfm",
+]
+
+[[package]]
 name = "doc-shell"
 version = "0.0.4"
 dependencies = [
@@ -1015,6 +1027,7 @@ dependencies = [
  "doc-canon",
  "doc-contract",
  "doc-lookup",
+ "doc-scheme",
  "doc-usfm",
  "doc-verse",
  "flate2",

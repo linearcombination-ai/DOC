@@ -30,6 +30,7 @@ use doc_jobs::model::{JobError, Progress};
 use doc_jobs::output::{write_atomic, Dirs};
 use doc_jobs::pipeline::{find_usfm, UsfmFound};
 use doc_jobs::runner::{Handler, JobCtx};
+use doc_jobs::scheme_findings;
 use doc_jobs::seam::validate_docx_file;
 use doc_jobs::store::JobStore;
 use doc_lookup::booklist;
@@ -302,6 +303,11 @@ impl<C: Catalog, A: Acquirer, S: JobStore> StetHandler<C, A, S> {
             }
         }
 
+        // where each language's Bible is read from (the repositories of its chosen type): the numbering of the Bible is sniffed from all of its books (findings only)
+        let mut sources: scheme_findings::Sources = HashMap::new();
+        for lang in [&req.lang0_code, &req.lang1_code] {
+            sources.insert(lang.clone(), (wanted.iter().filter(|(l, ..)| l == lang).cloned().collect(), readers.clone()));
+        }
         // a type whose requested books have no verse text at all gives way to the next type the language offers (`usfm_candidates`); a type with text is kept as it is
         let mut lang0_type = acquisition.lang0_type.clone();
         let mut lang1_type = acquisition.lang1_type.clone();
@@ -345,6 +351,7 @@ impl<C: Catalog, A: Acquirer, S: JobStore> StetHandler<C, A, S> {
                         // the first attempt's reasons (no repository, no USFM file, a book not read) are about a type no longer used
                         findings.retain(|f| !(f["lang"] == lang.as_str() && matches!(f["code"].as_str(), Some("resource_not_in_catalog" | "usfm_not_found"))));
                         findings.extend(next_findings);
+                        sources.insert(lang.clone(), (wanted_next.clone(), readers_next.clone()));
                         if is_source {
                             source_books = books_next;
                             lang0_type = next.clone();
@@ -363,6 +370,28 @@ impl<C: Catalog, A: Acquirer, S: JobStore> StetHandler<C, A, S> {
                 _ => "the next type the language offers that has verse text; the type DOC would pick has none for these books",
             };
             findings.push(json!({"code": "resource_type_chosen", "severity": "info", "lang": lang, "message": doc_l10n::fmt("finding_resource_type_chosen", &[("lang", lang.as_str().into()), ("resource_type", chosen.as_str().into()), ("how", how.into())])}));
+        }
+
+        // the numbering scheme of each Bible, sniffed from all of its books and read against the declared table: findings only, no cell changes (`doc_jobs::scheme_findings`)
+        if self.cfg.findings {
+            let mut bibles = Vec::new();
+            let mut done: Vec<(String, String)> = Vec::new();
+            for (lang, usfm_type) in [(&req.lang0_code, &lang0_type), (&req.lang1_code, &lang1_type)] {
+                if usfm_type.is_empty() || done.contains(&(lang.clone(), usfm_type.clone())) {
+                    continue;
+                }
+                done.push((lang.clone(), usfm_type.clone()));
+                let Some((w, r)) = sources.get(lang) else { continue };
+                let repos = scheme_findings::bible_repos(lang, usfm_type, w, r);
+                if repos.repos.is_empty() {
+                    continue;
+                }
+                match scheme_findings::standing_blocking(repos).await {
+                    Ok(b) => bibles.push(b),
+                    Err(e) => tracing::warn!(lang = %lang, "the numbering of the Bible could not be sniffed: {e}"),
+                }
+            }
+            findings.extend(scheme_findings::findings(&bibles));
         }
 
         progress(Progress::AssemblingContent).await;

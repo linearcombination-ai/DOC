@@ -90,7 +90,7 @@ fn sample_documents_for_the_captains_word_check() {
         let p0 = plan_language("en", &refs_for("en"), &types("en"));
         let p1 = plan_language("es-419", &refs_for("es-419"), &types("es-419"));
         let empty: Vec<BookVerses> = Vec::new();
-        let built = build(&req, &LangInput { usfm_type: &p0.usfm_type, books: books.get("en").unwrap_or(&empty) }, &LangInput { usfm_type: &p1.usfm_type, books: books.get("es-419").unwrap_or(&empty) }, &compat).unwrap();
+        let built = build(&req, &LangInput { usfm_type: &p0.usfm_type, books: books.get("en").unwrap_or(&empty), scheme: None }, &LangInput { usfm_type: &p1.usfm_type, books: books.get("es-419").unwrap_or(&empty), scheme: None }, &compat).unwrap();
         let job = build_job(&req, &built, &now, &compat);
         let docx = passages_docx(&job).unwrap();
         for (n, bytes) in doc_docx::package::read_parts(&docx).unwrap() {

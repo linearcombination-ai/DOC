@@ -1,0 +1,16 @@
+[package]
+name = "doc-scheme"
+description = "Versification for DOC, STET and Passages: the one crate that names kitchen's versification types (canon's schemes, map, pairs, sniff). Our own Scheme id, Mapping and pair units, the sniff of a Bible built from the product's parsed USFM, the declared-scheme table."
+version.workspace = true
+edition.workspace = true
+rust-version.workspace = true
+publish.workspace = true
+[lints]
+workspace = true
+
+# kitchen's `canon` (the read-only clone at the tag pinned in scripts/fetch-kitchen.sh; `canon` depends on `mise` only) and the USFM model the sniff reads its facts from.
+# No workspace dependency but the book table and the model: no shell, no interleaver, no app (ci/check_deps.py).
+[dependencies]
+canon = { path = "../../_exp/kitchen/canon" }
+doc-books.workspace = true
+doc-usfm = { path = "../doc-usfm" }

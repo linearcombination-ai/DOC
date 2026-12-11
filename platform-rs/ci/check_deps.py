@@ -42,8 +42,16 @@ WORDTABLE_ALLOWED = ("doc-docx", "doc-look", "doc-l10n")
 # the 66 books (code, English name, chapters, number) read from kitchen's `canon`: the one place the core, DOC's own path and the apps share kitchen's data. It
 # is a leaf: it names no other crate of the workspace (so no adapter, no interleaver, no shell, no app can come in through it), and nothing of kitchen but `canon`.
 BOOKS_CRATE = "doc-books"
+# the numbering schemes of the Bible's verses (versification) read from kitchen's `canon`: the one place that names kitchen's versification types (its own scheme id, the
+# mapping of a verse, the pairing of two schemes, the sniff of a Bible, the table of declared schemes). It is shared (DOC's own path may use it, for verse interleaving later; the
+# apps reach it through doc-verse and the shells through doc-jobs), so it sits below the shells, the apps and DOC's interleaver, and it needs nothing but the book table, the
+# USFM model it reads verses from and what that model needs.
+SCHEME_CRATE = "doc-scheme"
+SCHEME_ALLOWED = ("doc-books", "doc-usfm", "doc-model", "doc-l10n")
+# the crates that name kitchen's `canon` directly (the others reach it through one of these)
+CANON_DIRECT = ("doc-books", "doc-canon", "doc-kitchen", "doc-scheme")
 # the lower crates of the new code: no shell, no DOC interleaver, no app
-LOWER = ("doc-usfm", "doc-verse", "doc-wordread")
+LOWER = ("doc-usfm", "doc-verse", "doc-wordread", "doc-scheme")
 
 Graph = dict[str, set[str]]
 
@@ -109,6 +117,16 @@ def violations(graph: Graph) -> list[str]:
             out.append(f"{BOOKS_CRATE} depends (transitively) on {d}: the book table is a leaf, it names no other crate of the workspace")
     for crate in LOWER:
         need_none(crate, (*SHELLS, *APPS, "doc-interleave", "doc-md", "doc-docx"), "the lower crates of the new code stay below the shells, the apps and DOC's interleaver")
+    if SCHEME_CRATE in graph:
+        for d in sorted(closure(graph, SCHEME_CRATE)):
+            if d not in SCHEME_ALLOWED:
+                out.append(f"{SCHEME_CRATE} depends (transitively) on {d}, which is not in the allowed set {SCHEME_ALLOWED}: the scheme crate reads kitchen's canon and the USFM model, nothing of the shells, apps or DOC's interleaver")
+        need_none(SCHEME_CRATE, ("doc-canon", "doc-kitchen", "doc-lookup"), "the scheme crate does not go through DOC's kitchen adapters")
+    # guard rail 5 of the interleave scout: the interleaver is kitchen-free; what it needs of the numbering arrives as plain data (a plan the shell resolves), not as an import
+    need_none("doc-interleave", (SCHEME_CRATE,), "the interleaver stays free of kitchen: the verse pairing reaches it as data, not through the scheme crate")
+    for crate, deps in sorted(graph.items()):
+        if "canon" in deps and crate not in CANON_DIRECT:
+            out.append(f"{crate} names kitchen's `canon` directly: only {CANON_DIRECT} do (verse numbering goes through {SCHEME_CRATE}, the book table through doc-books)")
     if WORDTABLE in graph:
         for d in sorted(closure(graph, WORDTABLE)):
             if d not in WORDTABLE_ALLOWED:
@@ -123,7 +141,8 @@ def self_test() -> int:
         "doc-books": set(),
         "doc-model": {"doc-books"},
         "doc-usfm": {"doc-model"},
-        "doc-verse": {"doc-usfm", "doc-contract"},
+        "doc-verse": {"doc-usfm", "doc-contract", "doc-scheme"},
+        "doc-scheme": {"doc-books", "doc-usfm"},
         "doc-contract": set(),
         "doc-passages": {"doc-verse", "doc-model"},
         "doc-stet": {"doc-verse", "doc-model"},
@@ -156,6 +175,14 @@ def self_test() -> int:
         "DOC's docx writer on the table writer": {**ok, "doc-docx": {"doc-look", "doc-wordtable"}},
         "the book table on the model": {**ok, "doc-books": {"doc-model"}},
         "the book table on the interleaver": {**ok, "doc-books": {"doc-interleave"}},
+        "the scheme crate on a shell": {**ok, "doc-shell": set(), "doc-scheme": {"doc-books", "doc-usfm", "doc-shell"}},
+        "the scheme crate on the interleaver": {**ok, "doc-scheme": {"doc-books", "doc-usfm", "doc-interleave"}},
+        "the scheme crate on an app": {**ok, "doc-scheme": {"doc-books", "doc-usfm", "doc-passages"}},
+        "the scheme crate on DOC's kitchen adapter": {**ok, "doc-scheme": {"doc-books", "doc-usfm", "doc-canon"}},
+        "the interleaver on the scheme crate": {**ok, "doc-interleave": {"doc-model", "doc-scheme"}},
+        "an app naming canon directly": {**ok, "doc-passages": {"doc-verse", "doc-model", "canon"}},
+        "the verse layer naming canon directly": {**ok, "doc-verse": {"doc-usfm", "doc-scheme", "canon"}},
+        "the interleaver naming canon directly": {**ok, "doc-interleave": {"doc-model", "canon"}},
     }
     bad = 0
     for label, graph in cases.items():
