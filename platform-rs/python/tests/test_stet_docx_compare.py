@@ -5,6 +5,7 @@ clean, no typing.Any."""
 from __future__ import annotations
 
 import sys
+import xml.etree.ElementTree as ET
 import zipfile
 from pathlib import Path
 
@@ -159,3 +160,16 @@ def test_the_text_allowances_explain_the_product_defaults_text_and_nothing_else(
     # changed text is never explained
     diffs, _ = pair(tmp_path, "gamma", "alpha", allow=with_text)
     assert diffs
+
+
+def test_the_fence_of_an_occurrence_badge_is_dropped_before_the_bidi_markup_it_reads(tmp_path: Path) -> None:
+    """The `rtl-paren-fence` allowance reads `w:bidi`, so it has to run before `rtl-markup` drops it: a badge run (`w:rtl`, a mark on each side of ` (1/3)`) in a bidi paragraph then compares as Python's `(1/3)`."""
+    mark = "‏"
+    body = (
+        f'<w:body {NS}><w:p><w:pPr><w:bidi/></w:pPr><w:r><w:rPr><w:b/></w:rPr><w:t>Romans 8:15</w:t></w:r>'
+        f'<w:r><w:rPr><w:b/><w:i/><w:rtl/></w:rPr><w:t xml:space="preserve">{mark} (1/3){mark}</w:t></w:r></w:p></w:body>'
+    )
+    allow = frozenset({pdc.RTL_MARKUP.name, pdc.RTL_PAREN_FENCE.name})
+    part = sdc.prepare_body(pdc.from_et(ET.fromstring(body)), allow)
+    text = "".join(t for p in (e for e in pdc.walk(part) if e.tag == "p") for _, t in pdc.atoms(p))
+    assert mark not in text and text.endswith("(1/3)"), text
