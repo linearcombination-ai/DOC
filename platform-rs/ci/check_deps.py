@@ -32,13 +32,16 @@ SHELLS = ("doc-shell", "doc-app", "doc-jobd", "doc-jobs", "doc-e2e", *SVC, *HAND
 # what the apps' logic crates (and the verse layer) must not reach for: DOC's interleaver, markdown engine, kitchen adapter and docx writer
 NOT_FOR_APPS = ("doc-interleave", "doc-md", "doc-canon", "doc-docx")
 # what a logic crate of an app may depend on (everything else in the workspace is refused)
-APP_ALLOWED = ("doc-l10n", "doc-model", "doc-contract", "doc-request", "doc-lookup", "doc-ports", "doc-usfm", "doc-verse", "doc-wordread", "doc-look")
+APP_ALLOWED = ("doc-books", "doc-l10n", "doc-model", "doc-contract", "doc-request", "doc-lookup", "doc-ports", "doc-usfm", "doc-verse", "doc-wordread", "doc-look")
 # doc-l10n (the catalog of the document words, docs/L10N.md) has no workspace dependency and sits below every crate that writes a word into a document.
 # the table-document writer (docs/WORDTABLE-HELPERS.md): the container and escaping of doc-docx and the look (styles table, page) of doc-look, nothing else of the
 # workspace. The apps do not
 # depend on it either (doc-wordtable reaches doc-docx, which the apps may not): the shell crates map a job to a document and call it.
 WORDTABLE = "doc-wordtable"
 WORDTABLE_ALLOWED = ("doc-docx", "doc-look", "doc-l10n")
+# the 66 books (code, English name, chapters, number) read from kitchen's `canon`: the one place the core, DOC's own path and the apps share kitchen's data. It
+# is a leaf: it names no other crate of the workspace (so no adapter, no interleaver, no shell, no app can come in through it), and nothing of kitchen but `canon`.
+BOOKS_CRATE = "doc-books"
 # the lower crates of the new code: no shell, no DOC interleaver, no app
 LOWER = ("doc-usfm", "doc-verse", "doc-wordread")
 
@@ -101,6 +104,9 @@ def violations(graph: Graph) -> list[str]:
     for svc in SVC:
         other_svc = tuple(s for s in SVC if s != svc)
         need_none(svc, other_svc, "the two service crates must not depend on each other")
+    if BOOKS_CRATE in graph:
+        for d in sorted(closure(graph, BOOKS_CRATE)):
+            out.append(f"{BOOKS_CRATE} depends (transitively) on {d}: the book table is a leaf, it names no other crate of the workspace")
     for crate in LOWER:
         need_none(crate, (*SHELLS, *APPS, "doc-interleave", "doc-md", "doc-docx"), "the lower crates of the new code stay below the shells, the apps and DOC's interleaver")
     if WORDTABLE in graph:
@@ -114,7 +120,8 @@ def violations(graph: Graph) -> list[str]:
 
 def self_test() -> int:
     ok = {
-        "doc-model": set(),
+        "doc-books": set(),
+        "doc-model": {"doc-books"},
         "doc-usfm": {"doc-model"},
         "doc-verse": {"doc-usfm", "doc-contract"},
         "doc-contract": set(),
@@ -147,6 +154,8 @@ def self_test() -> int:
         "table writer on the markdown engine": {**ok, "doc-md": set(), "doc-wordtable": {"doc-docx", "doc-look", "doc-md"}},
         "DOC's look on the table writer": {**ok, "doc-look": {"doc-wordtable"}},
         "DOC's docx writer on the table writer": {**ok, "doc-docx": {"doc-look", "doc-wordtable"}},
+        "the book table on the model": {**ok, "doc-books": {"doc-model"}},
+        "the book table on the interleaver": {**ok, "doc-books": {"doc-interleave"}},
     }
     bad = 0
     for label, graph in cases.items():

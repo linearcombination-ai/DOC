@@ -48,7 +48,7 @@ fn aliases() -> Vec<Alias> {
             out.push(Alias { chars: text.chars().collect(), code, full });
         }
     };
-    for (code, name, _) in BOOKS {
+    for (code, name, _) in BOOKS.iter() {
         push(&name.to_lowercase(), code, true);
         push(code, code, false);
     }

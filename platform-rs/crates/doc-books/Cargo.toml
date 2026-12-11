@@ -1,0 +1,16 @@
+[package]
+name = "doc-books"
+description = "The 66 books (code, English name, chapter count, book number, canonical order) from scripture-kitchen's canon; nothing else of DOC."
+version.workspace = true
+edition.workspace = true
+rust-version.workspace = true
+publish.workspace = true
+[lints]
+workspace = true
+
+# One dependency: kitchen's `canon` (which itself depends on `mise` only and builds for wasm), the read-only clone made by
+# scripts/fetch-kitchen.sh at the tag pinned there. This crate and `doc-kitchen`/`doc-canon` are the only ones that name it;
+# `doc-books` has no workspace dependency, so the wasm-clean core (doc-model, doc-md, doc-interleave) and the apps may use it
+# (ci/check_deps.py keeps that so).
+[dependencies]
+canon = { path = "../../_exp/kitchen/canon" }

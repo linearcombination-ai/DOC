@@ -1,6 +1,6 @@
 //! doc-interleave: the interleavers (C12) and the Translation Words matcher (C13), plus the
 //! request-to-parts entry point [`run_json`]. Depends on `doc-model` and `doc-request` only:
-//! no regex engine, no markdown engine, no kitchen. Builds for `wasm32-unknown-unknown`.
+//! no regex engine, no markdown engine, no kitchen adapter (the 66 books come from kitchen's `canon` through `doc-books`, which builds for wasm too). Builds for `wasm32-unknown-unknown`.
 
 pub mod interleave;
 pub mod look;

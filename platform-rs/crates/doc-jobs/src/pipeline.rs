@@ -679,7 +679,7 @@ fn own_names_for(dtos: &[Dto], book_names: &[(String, String, String)], kitchen:
         if d.lang_code == "en" || d.lang_code.starts_with("en-") {
             continue;
         }
-        for (code, english, _) in doc_model::tables::BOOKS {
+        for (code, english, _) in doc_model::tables::BOOKS.iter() {
             let key = (d.lang_code.clone(), (*code).to_string());
             if out.contains_key(&key) {
                 continue;

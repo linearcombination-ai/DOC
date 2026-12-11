@@ -31,7 +31,7 @@ impl BookCode {
     pub fn english_name(self) -> &'static str {
         tables::BOOKS[usize::from(self.0)].1
     }
-    /// DOC's static chapter count (`BOOK_CHAPTERS`).
+    /// The chapter count of the book in kitchen's `ulb` numbering (the English one DOC's books follow), from `doc_books`.
     pub fn chapter_count(self) -> u32 {
         tables::BOOKS[usize::from(self.0)].2
     }
@@ -376,7 +376,7 @@ pub enum FindingCode {
     NotesNeverMatched,
     /// Notes (TN/TNC/TQ) have a chapter that USFM lacks, in a verse strategy.
     NotesChapterWithoutScripture,
-    /// A source chapter number beyond the static `BOOK_CHAPTERS` table.
+    /// A source chapter number beyond the book's chapter count (`BookCode::chapter_count`).
     ChapterBeyondTable,
     /// `national_book_name` equals the English name for a non-English language.
     BookNameLooksEnglish,

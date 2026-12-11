@@ -555,6 +555,13 @@ dependencies = [
 ]
 
 [[package]]
+name = "doc-books"
+version = "0.0.4"
+dependencies = [
+ "canon",
+]
+
+[[package]]
 name = "doc-canon"
 version = "0.0.4"
 dependencies = [
@@ -778,6 +785,7 @@ dependencies = [
 name = "doc-model"
 version = "0.0.4"
 dependencies = [
+ "doc-books",
  "doc-l10n",
  "serde",
  "serde_json",

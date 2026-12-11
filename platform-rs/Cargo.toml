@@ -1,5 +1,6 @@
 # P4 (Rust shell) workspace. Layering, bottom to top:
 #   doc-contract   wire types, validators, error envelope, OpenAPI document (the single source of truth)
+#   doc-books      the 66 books (code, English name, chapters, number) read from kitchen's canon; no workspace dependency
 #   doc-model      P3b core crate (tables, Tree, name port), two methods added to Tree
 #   doc-lookup     pure core: catalog parsing, languages, locator, book list, resource types (as_built | fixed)
 #   doc-ports      the two ports the application needs (Catalog, Acquirer) and their error types
@@ -13,7 +14,7 @@
 resolver = "2"
 exclude = ["_exp", "scratch", "crates/doc-e2e"]
 members = [
-    "crates/doc-l10n", "crates/doc-contract", "crates/doc-model", "crates/doc-lookup", "crates/doc-ports",
+    "crates/doc-books", "crates/doc-l10n", "crates/doc-contract", "crates/doc-model", "crates/doc-lookup", "crates/doc-ports",
     "crates/doc-flight", "crates/doc-catalog", "crates/doc-acquire", "crates/doc-kitchen",
     "crates/doc-app", "crates/doc-shell",
     "crates/doc-request", "crates/doc-interleave", "crates/doc-md", "crates/doc-canon",
@@ -52,6 +53,7 @@ tower-http = { version = "0.7", features = ["trace"] }
 reqwest = { version = "0.13", default-features = false, features = ["rustls", "json", "gzip"] }
 sha2 = "0.11"
 rand = "0.10"
+doc-books = { path = "crates/doc-books" }
 doc-l10n = { path = "crates/doc-l10n" }
 doc-contract = { path = "crates/doc-contract" }
 doc-model = { path = "crates/doc-model" }
