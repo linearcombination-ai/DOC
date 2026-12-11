@@ -1164,15 +1164,15 @@ test.describe('the findings note on the result page', () => {
   const ZH: Record<string, string> = {
     common_language_name: '简体中文',
     common_language_english_name: 'Chinese (Simplified)',
-    doc_findings_note: '关于此文档的说明：{count}',
-    doc_findings_group_document: '关于您的文档',
-    doc_findings_group_source: '关于源资源',
-    doc_findings_technical: '技术细节',
-    doc_findings_severity_warning: '警告',
-    doc_findings_source_origin: '这来自源资源，而不是来自 DOC。DOC 按资源原样打印了文本。',
-    doc_finding_src_glued_title: '源文本中的节号与第一个词连在一起',
-    doc_finding_no_verse_text_title: '此语言没有圣经文本',
-    doc_finding_repo_unavailable_title: '源资源库不可用'
+    common_findings_note: '关于此文档的说明：{count}',
+    common_findings_group_document: '关于您的文档',
+    common_findings_group_source: '关于源资源',
+    common_findings_technical: '技术细节',
+    common_findings_severity_warning: '警告',
+    common_findings_source_origin: '这来自源资源，而不是来自 DOC。DOC 按资源原样打印了文本。',
+    common_finding_src_glued_title: '源文本中的节号与第一个词连在一起',
+    common_finding_no_verse_text_title: '此语言没有圣经文本',
+    common_finding_repo_unavailable_title: '源资源库不可用'
   }
   const FINDINGS = [
     { code: 'no_verse_text_notice', severity: 'info', lang: 'gu', message: 'No Bible text is available for gu in the source catalog; the document says so in a note near its top' },

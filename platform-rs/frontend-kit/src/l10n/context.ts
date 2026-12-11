@@ -7,8 +7,8 @@ import common from '$catalog/common/en.json'
 import { translator } from './messages'
 import type { Translate } from './messages'
 
-/** The ids of the words the kit's components use. */
-export type KitId = 'common_back' | 'common_next' | 'common_close' | 'common_loading'
+/** The ids of the words the kit's components use: every message of the `common` area (the words the apps share, the findings note among them). */
+export type KitId = keyof typeof common & string
 
 const KEY = Symbol('doc-l10n')
 const english = readable<Translate<KitId>>(translator(common as Record<KitId, string>, null, 'en'))

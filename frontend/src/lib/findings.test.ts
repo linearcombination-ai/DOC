@@ -1,13 +1,12 @@
-// The findings of a generated document: the file's shape, the grouping by who can act, the severity order, the plain-language message of each code, and the silent
+// DOC's tests of the shared findings logic (`$kit/findings`, the kit's copy; the original is platform-rs/frontend-kit/src/findings.ts). The findings of a generated document: the file's shape, the grouping by who can act, the severity order, the plain-language message of each code, and the silent
 // degradation (the Python stack writes no findings file: a missing file, a failed request and a broken body all mean "nothing to show", never an error).
 import { describe, expect, it, vi } from 'vitest'
-import doc from '$catalog/doc/en.json'
+import doc from '$catalog/common/en.json'
 import {
   FINDING_MESSAGES,
   OTHER_MESSAGE,
   bySeverity,
   displayedSeverity,
-  fetchFindings,
   fixHintSetting,
   groupFindings,
   groupOf,
@@ -20,7 +19,8 @@ import {
   subjectOf,
   worstSeverity,
   type DocFinding
-} from './findings'
+} from '$kit/findings'
+import { fetchFindings } from '$kit/findingsLoad'
 
 const english = doc as Record<string, string>
 
@@ -295,7 +295,7 @@ describe('the plain-language messages of the codes', () => {
       used.add(m.title)
       used.add(m.explain)
     }
-    const finding = Object.keys(english).filter((id) => id.startsWith('doc_finding_'))
+    const finding = Object.keys(english).filter((id) => id.startsWith('common_finding_'))
     expect(finding.filter((id) => !used.has(id))).toEqual([])
   })
 
@@ -536,24 +536,24 @@ describe('the pointer sentence setting (DOC_SOURCE_FIX_HINT)', () => {
   })
 
   it('the neutral wording names no tool', () => {
-    for (const id of ['doc_findings_source_origin', 'doc_findings_source_fix_hint'])
+    for (const id of ['common_findings_source_origin', 'common_findings_source_fix_hint'])
       expect(english[id], id).not.toMatch(
         /kitchen|onion|sefer|usfm|scripture-kitchen|doc-usfm|github|git\b/i
       )
-    expect(english['doc_findings_source_origin']).toBe(
+    expect(english['common_findings_source_origin']).toBe(
       'This comes from the source resource, not from DOC. DOC printed the text as the resource has it.'
     )
-    expect(english['doc_findings_source_fix_hint']).toBe(
+    expect(english['common_findings_source_fix_hint']).toBe(
       'Source text problems like this are normally corrected in the source resource itself, by the team that maintains it. The details below say where to look.'
     )
   })
 
   it('the unclosed note is explained as the document prints it: the text after it is in the note, not in the verse', () => {
-    expect(messageIds(parseFindings([{ code: 'unclosed-note', origin: 'source', severity: 'warning' }])[0]).explain).toBe('doc_finding_src_note_explain')
-    expect(english['doc_finding_src_note_explain']).toBe(
+    expect(messageIds(parseFindings([{ code: 'unclosed-note', origin: 'source', severity: 'warning' }])[0]).explain).toBe('common_finding_src_note_explain')
+    expect(english['common_finding_src_note_explain']).toBe(
       'A note starts but is not closed, so the text after it is printed in the note, not in the verse.'
     )
-    expect(english['doc_finding_src_note_explain']).not.toMatch(/\b(never|lost|may)\b/i)
+    expect(english['common_finding_src_note_explain']).not.toMatch(/\b(never|lost|may)\b/i)
   })
 
   it('the capital-case book name note is an info record about the source with its own plain words, and no user-facing message says "never"', () => {
@@ -563,8 +563,8 @@ describe('the pointer sentence setting (DOC_SOURCE_FIX_HINT)', () => {
     expect(f.severity).toBe('info')
     expect(groupOf(f)).toBe('source')
     expect(messageIds(f).known).toBe(true)
-    expect(messageIds(f).title).toBe('doc_finding_book_name_toc_title')
-    for (const id of ['doc_finding_book_name_toc_title', 'doc_finding_book_name_toc_explain']) {
+    expect(messageIds(f).title).toBe('common_finding_book_name_toc_title')
+    for (const id of ['common_finding_book_name_toc_title', 'common_finding_book_name_toc_explain']) {
       expect(english[id]).not.toMatch(/\bnever\b/i)
     }
   })

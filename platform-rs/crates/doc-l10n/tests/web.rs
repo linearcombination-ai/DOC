@@ -424,7 +424,7 @@ fn the_copies_of_the_kit_and_the_english_catalogs_in_docs_own_frontend_are_the_o
     let mut kit = Vec::new();
     files_below(&kit_copy, &mut kit, "");
     kit.sort();
-    assert_eq!(kit, ["LanguagePicker.svelte", "l10n/createL10n.ts", "l10n/filterLanguages.ts", "l10n/messages.ts", "l10n/taskStates.ts"], "the files DOC's frontend takes from the kit");
+    assert_eq!(kit, ["DocumentFindings.svelte", "FindingItem.svelte", "LanguagePicker.svelte", "findings.ts", "findingsLoad.ts", "l10n/context.ts", "l10n/createL10n.ts", "l10n/filterLanguages.ts", "l10n/messages.ts", "l10n/taskStates.ts"], "the files DOC's frontend takes from the kit");
     for rel in &kit {
         let (copy, original) = (fs::read(kit_copy.join(rel)).unwrap(), fs::read(root().join("frontend-kit/src").join(rel)).unwrap());
         assert!(copy == original, "frontend/src/lib/kit/{rel} differs from platform-rs/frontend-kit/src/{rel}: copy it again (cp), do not edit the copy");
@@ -560,10 +560,10 @@ fn finding_code_variants(path: &str) -> BTreeSet<String> {
     body.lines().map(str::trim).filter(|l| !l.starts_with("//") && !l.starts_with("pub enum")).filter_map(|l| l.strip_suffix(',')).filter(|v| !v.is_empty() && v.chars().all(|c| c.is_ascii_alphanumeric())).map(snake).collect()
 }
 
-/// The codes the page's table (`frontend/src/lib/findings.ts`, `FINDING_MESSAGES`) knows, with the group and the ids of their title and explanation. The entries are
+/// The codes the page's table (`frontend-kit/src/findings.ts`, `FINDING_MESSAGES`: one table for DOC, STET and Passages) knows, with the group and the ids of their title and explanation. The entries are
 /// `code: M('group', 'title_id', 'explain_id')`, however the formatter wraps them.
 fn findings_table() -> BTreeMap<String, (String, String, String)> {
-    let src = fs::read_to_string(root().join("../frontend/src/lib/findings.ts")).unwrap();
+    let src = fs::read_to_string(root().join("frontend-kit/src/findings.ts")).unwrap();
     let flat = src.split_whitespace().collect::<Vec<_>>().join(" ");
     let mut table = BTreeMap::new();
     let mut rest = flat.as_str();
@@ -634,7 +634,7 @@ fn every_finding_code_of_the_platform_has_a_group_and_a_message_in_the_page_tabl
     let table = findings_table();
     let en = english();
     let missing: Vec<&String> = codes.iter().filter(|c| !table.contains_key(*c)).collect();
-    assert!(missing.is_empty(), "finding codes with no entry in frontend/src/lib/findings.ts (add a group and a message): {missing:?}");
+    assert!(missing.is_empty(), "finding codes with no entry in frontend-kit/src/findings.ts (add a group and a message): {missing:?}");
     let unknown: Vec<&String> = table.keys().filter(|c| !codes.contains(*c)).collect();
     assert!(unknown.is_empty(), "the page's table names codes the platform does not write: {unknown:?}");
     for (code, (group, title, explain)) in &table {
@@ -653,48 +653,48 @@ fn every_finding_code_of_the_platform_has_a_group_and_a_message_in_the_page_tabl
     }
 }
 
-/// The messages of the findings note (`doc_finding_*` for the codes, `doc_findings_*` for the note, its groups and its severities) exist in English, every drafted language has every
+/// The messages of the findings note (`common_finding_*` for the codes, `common_findings_*` for the note, its groups and its severities) exist in English, every drafted language has every
 /// one of them, with the placeholders the English has, and the plain-language messages are one line.
 #[test]
 fn the_findings_messages_are_in_english_and_in_every_drafted_language() {
     let en = english();
-    let ids: Vec<&String> = en.keys().filter(|i| i.starts_with("doc_finding_") || i.starts_with("doc_findings_")).collect();
+    let ids: Vec<&String> = en.keys().filter(|i| i.starts_with("common_finding_") || i.starts_with("common_findings_")).collect();
     assert_eq!(ids.len(), 101, "the findings messages: 11 for the note and 45 codes' worth (pairs) of title and explanation: {ids:?}");
-    // the table names a title and an explanation that exist, and every `doc_finding_*_title` has its `_explain`
+    // the table names a title and an explanation that exist, and every `common_finding_*_title` has its `_explain`
     for id in &ids {
-        if let Some(stem) = id.strip_suffix("_title").filter(|_| id.starts_with("doc_finding_")) {
+        if let Some(stem) = id.strip_suffix("_title").filter(|_| id.starts_with("common_finding_")) {
             assert!(en.contains_key(&format!("{stem}_explain")), "`{id}` has an explanation");
         }
         assert!(!en[*id].contains('\n'), "`{id}` is one line");
     }
     let table = findings_table();
     let used: BTreeSet<&String> = table.values().flat_map(|(_, t, e)| [t, e]).collect();
-    for id in ids.iter().filter(|i| i.starts_with("doc_finding_")) {
+    for id in ids.iter().filter(|i| i.starts_with("common_finding_")) {
         assert!(used.contains(id), "`{id}` is used by a code of the page's table");
     }
     let languages = draft_languages();
     assert!(languages.len() >= 37, "the drafted languages: {}", languages.len());
     let mut checked = 0;
     for (area, lang, messages, _) in web_drafts() {
-        if area != "doc" {
+        if area != "common" {
             continue;
         }
         let messages = flat(messages);
         for id in &ids {
-            let text = messages.get(*id).unwrap_or_else(|| panic!("doc/{lang}: `{id}` is drafted"));
-            assert!(!text.trim().is_empty(), "doc/{lang}: `{id}` is not empty");
-            assert!(!text.contains('\n'), "doc/{lang}: `{id}` is one line");
+            let text = messages.get(*id).unwrap_or_else(|| panic!("common/{lang}: `{id}` is drafted"));
+            assert!(!text.trim().is_empty(), "common/{lang}: `{id}` is not empty");
+            assert!(!text.contains('\n'), "common/{lang}: `{id}` is one line");
             let want: BTreeSet<String> = Message::new(en[*id].clone()).placeholders().unwrap().into_iter().collect();
-            let got: BTreeSet<String> = Message::new(text.clone()).placeholders().unwrap_or_else(|e| panic!("doc/{lang}: `{id}` does not parse: {e}")).into_iter().collect();
-            assert_eq!(got, want, "doc/{lang}: `{id}` has the placeholders of the English");
+            let got: BTreeSet<String> = Message::new(text.clone()).placeholders().unwrap_or_else(|e| panic!("common/{lang}: `{id}` does not parse: {e}")).into_iter().collect();
+            assert_eq!(got, want, "common/{lang}: `{id}` has the placeholders of the English");
         }
         // the note takes a count: it formats for every count (an ICU plural has its `other` branch) and the number shows where the form is the general one (a form may spell
         // "one note" out, as Arabic does)
-        let note = Message::new(messages["doc_findings_note"].clone());
+        let note = Message::new(messages["common_findings_note"].clone());
         for n in [0, 1, 2, 3, 5, 11, 21, 100] {
-            note.format("en", &[("count", Arg::Int(n))]).unwrap_or_else(|e| panic!("doc/{lang}: the note formats for {n}: {e}"));
+            note.format("en", &[("count", Arg::Int(n))]).unwrap_or_else(|e| panic!("common/{lang}: the note formats for {n}: {e}"));
         }
-        assert!(note.format("en", &[("count", Arg::Int(3))]).unwrap().contains('3'), "doc/{lang}: the count shows in the note");
+        assert!(note.format("en", &[("count", Arg::Int(3))]).unwrap().contains('3'), "common/{lang}: the count shows in the note");
         checked += 1;
     }
     assert_eq!(checked, languages.len(), "every drafted language was read");

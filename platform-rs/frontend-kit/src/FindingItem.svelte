@@ -1,12 +1,14 @@
 <script lang="ts">
-  import { t } from '$lib/l10n'
+  import { getT } from './l10n/context'
   import {
     messageIds,
     placesLine,
     severityMessageId,
     subjectOf,
     type DocFinding
-  } from '$lib/findings'
+  } from './findings'
+
+  const t = getT()
 
   export let finding: DocFinding
 
@@ -32,7 +34,7 @@
     <!-- the places (book chapter:verse) are Latin text and stay left to right; the count phrase is the page's own language -->
     <p class="finding-places" data-testid="finding-places">
       <bdi dir="ltr">{places}</bdi>{#if finding.count !== undefined && finding.count > 1}{' · '}{$t(
-          'doc_findings_in_book',
+          'common_findings_in_book',
           {
             count: finding.count
           }
@@ -43,7 +45,7 @@
     <p class="finding-subject" dir="ltr">{subject.join(' · ')}</p>
   {/if}
   <details class="finding-technical">
-    <summary>{$t('doc_findings_technical')}</summary>
+    <summary>{$t('common_findings_technical')}</summary>
     <p dir="ltr" lang="en"><code>{finding.code}</code>{finding.text ? ` — ${finding.text}` : ''}</p>
   </details>
 </li>

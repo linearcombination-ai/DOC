@@ -3,7 +3,11 @@
   import { onMount } from 'svelte'
   import { env } from '$env/dynamic/public'
   import LanguagePicker from '$kit/LanguagePicker.svelte'
-  import { t, language, languages, setLanguage, initL10n } from '$lib/l10n'
+  import { setL10n } from '$kit/l10n/context'
+  import { l10n, t, language, languages, setLanguage, initL10n } from '$lib/l10n'
+
+  // the kit's own components (the findings note) read their words from here
+  setL10n(l10n)
 
   // after the first paint (the page is English until a language is chosen, as before): the stored choice, else the browser's language; sets <html lang dir>
   onMount(() => {

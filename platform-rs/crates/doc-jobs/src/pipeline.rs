@@ -775,7 +775,7 @@ fn header_book_names_with(
 }
 
 /// The warning `name_fell_back_to_english` for each (language, book) of [`header_book_names_with`]: the header and the title show the English name of the book. The text is
-/// plain; the web panel shows its own message for the code (`doc_finding_name_english_*`).
+/// plain; the web panel shows its own message for the code (`common_finding_name_english_*`).
 fn name_fallback_findings(fell_back: &[(String, String)]) -> Vec<Value> {
     fell_back
         .iter()
