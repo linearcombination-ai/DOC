@@ -183,6 +183,9 @@ def relax_white_space(root: El) -> None:
 def prepare_body(root: El, allow: frozenset[str]) -> El:
     part = copy.deepcopy(root)
     drop_relationship_ids(part)
+    # the fence first of the right-to-left allowances: it reads `w:bidi` and the badge run's `w:rtl`, which `rtl-markup` and `script-fonts` drop (as `passages_docx_compare.prepare` orders them)
+    if pdc.RTL_PAREN_FENCE.name in allow:
+        pdc.drop_rtl_paren_fence(part)
     if "page-setup" in allow:
         drop_page_setup(part)
     if "table-placement" in allow:
@@ -195,9 +198,6 @@ def prepare_body(root: El, allow: frozenset[str]) -> El:
         drop_script_fonts(part)
     if "column-widths" in allow:
         drop_widths(part)
-    # the fence first: it reads `w:bidi`, which the markup allowance then drops (as `passages_docx_compare.prepare` orders them)
-    if pdc.RTL_PAREN_FENCE.name in allow:
-        pdc.drop_rtl_paren_fence(part)
     if pdc.RTL_MARKUP.name in allow:
         pdc.drop_rtl_markup(part)
     if "no-text-line" in allow:
@@ -225,10 +225,9 @@ def prepare_chrome(root: El, allow: frozenset[str]) -> El:
     part = copy.deepcopy(root)
     if "header-footer-look" in allow:
         return text_only(part)
-    drop_script_fonts(part)
-    # the fence first: it reads `w:bidi`, which the markup allowance then drops (as `passages_docx_compare.prepare` orders them)
     if pdc.RTL_PAREN_FENCE.name in allow:
         pdc.drop_rtl_paren_fence(part)
+    drop_script_fonts(part)
     if pdc.RTL_MARKUP.name in allow:
         pdc.drop_rtl_markup(part)
     canon_ppr(part)
