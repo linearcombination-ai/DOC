@@ -25,7 +25,6 @@ use doc_lookup::reader::{RepoReader, Workspace};
 use doc_scheme::{differing_units, resolve, BibleFacts, Confidence, PairUnit, SchemeId, Standing, VerseRef};
 use serde_json::{json, Value};
 
-use crate::model::JobError;
 use crate::pipeline::{find_usfm, UsfmFound};
 
 /// The repositories one Bible is read from: a language's resource of one type. A whole-Bible repository is one; a Writer Bible is one per book.
@@ -58,13 +57,13 @@ pub fn bible_repos(lang: &str, resource_type: &str, wanted: &[(String, String, R
 }
 
 /// The text of a book as the jobs parse it (the Writer chunks stitched, `\cl` and characters XML cannot hold removed), or `None` when it is not there.
-fn book_text(ws: &Workspace, reader: &dyn RepoReader, segment: &str, book: &str) -> Result<Option<String>, JobError> {
-    let text = match find_usfm(ws, reader, segment, book)? {
+fn book_text(ws: &Workspace, reader: &dyn RepoReader, segment: &str, book: &str) -> Result<Option<String>, String> {
+    let text = match find_usfm(ws, reader, segment, book).map_err(|e| e.to_string())? {
         UsfmFound::None => return Ok(None),
         UsfmFound::Single(path) => match ws.read(&path) {
             Ok(Some(s)) => s,
             Ok(None) => return Ok(None),
-            Err(e) => return Err(JobError::permanent("usfm_unreadable", format!("{path}: {e}"))),
+            Err(e) => return Err(format!("{path}: {e}")),
         },
         UsfmFound::Writer(files) => doc_canon::stitch::stitch_writer_book(&files, book, ""),
     };
@@ -74,7 +73,7 @@ fn book_text(ws: &Workspace, reader: &dyn RepoReader, segment: &str, book: &str)
 
 /// The facts of every book the repositories hold. A repository of `.usfm` files is read whole (the Bible's other books are what let the sniff vote: the books a job asks for are
 /// often a handful); a Writer repository holds the one book the job asked of it.
-pub fn bible_facts(bible: &BibleRepos) -> Result<BibleFacts, JobError> {
+pub fn bible_facts(bible: &BibleRepos) -> Result<BibleFacts, String> {
     let mut facts = BibleFacts::new();
     for (repo, reader, asked) in &bible.repos {
         let ws = Workspace::new(vec![(repo.segment.clone(), reader.clone())]);
@@ -84,7 +83,7 @@ pub fn bible_facts(bible: &BibleRepos) -> Result<BibleFacts, JobError> {
                 let text = match ws.read(path) {
                     Ok(Some(s)) => s,
                     Ok(None) => continue,
-                    Err(e) => return Err(JobError::permanent("usfm_unreadable", format!("{path}: {e}"))),
+                    Err(e) => return Err(format!("{path}: {e}")),
                 };
                 let text = doc_canon::chapter_labels::remove_chapter_labels(&doc_lookup::pytext::remove_xml_incompatible_chars(&text));
                 let model = doc_usfm::usfm::parse_book(&text);
@@ -104,12 +103,12 @@ pub fn bible_facts(bible: &BibleRepos) -> Result<BibleFacts, JobError> {
 }
 
 /// [`standing`] on a blocking thread: a whole Bible is parsed, which takes seconds in a debug build and a good part of one in a release build, and must not hold an async worker.
-pub async fn standing_blocking(bible: BibleRepos) -> Result<(Standing, BibleFacts), JobError> {
-    tokio::task::spawn_blocking(move || standing(&bible)).await.map_err(|e| JobError::transient("scheme_sniff_failed", e.to_string()))?
+pub async fn standing_blocking(bible: BibleRepos) -> Result<(Standing, BibleFacts), String> {
+    tokio::task::spawn_blocking(move || standing(&bible)).await.map_err(|e| e.to_string())?
 }
 
 /// What is known of one Bible's numbering: its facts, sniffed, and the table's word.
-pub fn standing(bible: &BibleRepos) -> Result<(Standing, BibleFacts), JobError> {
+pub fn standing(bible: &BibleRepos) -> Result<(Standing, BibleFacts), String> {
     let facts = bible_facts(bible)?;
     Ok((resolve(&bible.lang, &bible.resource_type, &facts), facts))
 }

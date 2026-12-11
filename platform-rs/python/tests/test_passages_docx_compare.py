@@ -319,3 +319,21 @@ def test_the_no_text_line_of_an_empty_cell_is_an_allowed_difference_and_nothing_
     # another sentence, another colour, or text where Python has none: still differences
     for body in (ref + line("Something else."), ref + line(pdc.NO_TEXT_LINE, "FF0000")):
         assert pdc.compare(pdc.load_docx(docx(tmp_path / "x.docx", table(body))), p, pdc.ALLOWANCE_NAMES)
+
+
+def test_a_number_whose_text_starts_with_a_parenthesis_keeps_its_closing_mark_for_the_verse_number_check(tmp_path: Path) -> None:
+    """The `rtl-paren-fence` allowance drops a mark in front of `(`; it is not allowed to drop the closing mark of a verse number that is followed by a run starting with `(` (f7_nt_survey)."""
+    mark = "‏"
+    style = '<w:rStyle w:val="VerseNumber"/>'
+
+    def doc(num: str) -> pdc.Doc:
+        body = table(f'<w:p><w:pPr><w:bidi/></w:pPr><w:r><w:rPr>{style}<w:rtl/></w:rPr><w:t>{num}</w:t></w:r><w:r><w:t>(Alkitab)</w:t></w:r></w:p>')
+        return pdc.load_docx(docx(tmp_path / f"n{len(num)}.docx", body))
+
+    allow = frozenset({pdc.RTL_PAREN_FENCE.name})
+
+    def problems(d: pdc.Doc) -> list[str]:
+        return [m for part in (d.body, d.header, d.footer) for m in pdc.rtl_verse_number_problems(pdc.unfenced(part, allow))]
+
+    assert problems(doc(f"{mark}6{mark}")) == []
+    assert problems(doc(f"{mark}6")) != [], "a number that really lacks its closing mark is still a problem"

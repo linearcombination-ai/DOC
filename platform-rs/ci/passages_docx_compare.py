@@ -440,9 +440,10 @@ def drop_rtl_paren_fence(part: El) -> None:
                 t.text = re.sub(RLM + r"(?=\()", "", t.text)
                 t.text = re.sub(r"(?<=\))" + RLM, "", t.text)
         for i in range(len(runs) - 1):
-            if texts[i] and texts[i + 1] and texts[i][-1].text.endswith(RLM) and texts[i + 1][0].text.startswith("("):
+            # (the marks of a verse-number run are the `rtl-verse-number` allowance's, not this one's: a number whose text is followed by a run that starts with `(` keeps its closing mark)
+            if texts[i] and texts[i + 1] and not is_verse_run(runs[i]) and texts[i][-1].text.endswith(RLM) and texts[i + 1][0].text.startswith("("):
                 texts[i][-1].text = texts[i][-1].text.removesuffix(RLM)
-            if texts[i] and texts[i + 1] and texts[i][-1].text.endswith(")") and texts[i + 1][0].text.startswith(RLM):
+            if texts[i] and texts[i + 1] and not is_verse_run(runs[i + 1]) and texts[i][-1].text.endswith(")") and texts[i + 1][0].text.startswith(RLM):
                 texts[i + 1][0].text = texts[i + 1][0].text.removeprefix(RLM)
 
 
