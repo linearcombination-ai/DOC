@@ -13,7 +13,7 @@
 ARG CHEF_IMAGE=lukemathwalker/cargo-chef:latest-rust-1.100.0-bookworm
 ARG RUNTIME_IMAGE=debian:bookworm-slim
 ARG KITCHEN_REPO=https://github.com/WycliffeAssociates/scripture-kitchen
-ARG KITCHEN_REF=v0.1.24
+ARG KITCHEN_REF=v0.1.29
 
 # hadolint ignore=DL3006
 FROM ${CHEF_IMAGE} AS chef

@@ -42,7 +42,7 @@ env:
   # part by part afterwards (platform-rs/ci/docx_compare.py).
   # The compose file's test-round default for the translation drafts is `draft`; every CI job compares documents with DOC's (English, byte for byte), so CI runs `required`.
   DOC_L10N_APPROVAL: required
-  KITCHEN_REF: v0.1.24
+  KITCHEN_REF: v0.1.29
   KITCHEN_REPO: https://github.com/WycliffeAssociates/scripture-kitchen
 
 jobs:
@@ -2275,7 +2275,7 @@ jobs:
           if cargo metadata --format-version 1 --locked > /dev/null 2> "$RUNNER_TEMP/no-kitchen.err"; then echo "expected the workspace to need _exp/kitchen"; exit 1; fi
           head -5 "$RUNNER_TEMP/no-kitchen.err"
           bash scripts/fetch-kitchen.sh
-          git -C _exp/kitchen rev-parse HEAD | grep -q 0090c0beb19cfbd8e08b963a48ae2caeeb339821
+          git -C _exp/kitchen rev-parse HEAD | grep -q c1e0125053cd4aadbffc6ae023901dc8a6b1b5a2
       - name: cargo check --workspace --all-targets --locked on the pinned (minimum) toolchain
         run: cargo check --workspace --all-targets --locked
       - name: The same check one release older fails (so 1.95 is a minimum, not a guess)

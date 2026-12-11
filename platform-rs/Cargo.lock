@@ -183,7 +183,7 @@ checksum = "ac07cdecf99051d9a5238b80f35af32cdeba5b336e55d957b318b50137e18da5"
 
 [[package]]
 name = "bento"
-version = "0.1.24"
+version = "0.1.29"
 dependencies = [
  "canon",
  "mise",
@@ -239,7 +239,7 @@ checksum = "dc0b364ead1874514c8c2855ab558056ebfeb775653e7ae45ff72f28f8f3166c"
 
 [[package]]
 name = "bttwriter"
-version = "0.1.24"
+version = "0.1.29"
 dependencies = [
  "bento",
  "canon",
@@ -279,7 +279,7 @@ dependencies = [
 
 [[package]]
 name = "canon"
-version = "0.1.24"
+version = "0.1.29"
 dependencies = [
  "mise",
 ]
@@ -2263,7 +2263,7 @@ dependencies = [
 
 [[package]]
 name = "mise"
-version = "0.1.24"
+version = "0.1.29"
 
 [[package]]
 name = "multiversion_no_op"
@@ -3234,7 +3234,7 @@ dependencies = [
 
 [[package]]
 name = "ticket"
-version = "0.1.24"
+version = "0.1.29"
 
 [[package]]
 name = "tinystr"
@@ -3522,7 +3522,7 @@ dependencies = [
 
 [[package]]
 name = "usfm_onion"
-version = "0.1.24"
+version = "0.1.29"
 dependencies = [
  "memchr",
  "mise",

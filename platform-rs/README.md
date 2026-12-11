@@ -50,7 +50,7 @@ docker compose down -v                            # when you are done
 **The whole workspace** (the shell, core and job runner: `cargo build`, `cargo test`, `cargo clippy --workspace`) also needs the scripture-kitchen checkout the Docker build clones. One line:
 
 ```bash
-bash scripts/fetch-kitchen.sh                     # clones scripture-kitchen v0.1.24 (0090c0be) into _exp/kitchen (gitignored); re-run is safe
+bash scripts/fetch-kitchen.sh                     # clones scripture-kitchen v0.1.29 (c1e01250) into _exp/kitchen (gitignored); re-run is safe
 cargo check --workspace --all-targets --locked    # then any cargo command of docs/RUNBOOK.md
 ```
 

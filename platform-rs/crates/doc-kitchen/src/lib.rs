@@ -12,7 +12,7 @@ pub struct KitchenCanon;
 
 impl KitchenCanon {
     /// The kitchen version the adapter was written against (logged at startup).
-    pub const KITCHEN_VERSION: &'static str = "v0.1.24 (0090c0beb19cfbd8e08b963a48ae2caeeb339821)";
+    pub const KITCHEN_VERSION: &'static str = "v0.1.29 (c1e0125053cd4aadbffc6ae023901dc8a6b1b5a2)";
 
     /// The canon locale a DOC language code resolves to, if kitchen holds names for it.
     pub fn locale_for(lang: &str) -> Option<&'static str> {

@@ -2,7 +2,7 @@
 //!
 //! The text of a book reaches the parser as the source has it. Three kinds of observation are kept, each with its place (book, chapter, verse, line):
 //!
-//! * **kitchen's lint** (`usfm_onion::lint`, scripture-kitchen v0.1.24): every observation carries a token index that `Toc::locate` turns into chapter and verse;
+//! * **kitchen's lint** (`usfm_onion::lint`, scripture-kitchen v0.1.29): every observation carries a token index that `Toc::locate` turns into chapter and verse;
 //!   `usfm.rs` keeps the located observations of the codes in [`SHIPPED`] in `UsfmModel::lint_hits`, with kitchen's own code name, severity and English sentence
 //!   (its template, filled in). Nothing is invented: a code that is not in the list is only counted (`UsfmModel::lint`), and a code that is silent by decision
 //!   (the missing-verse and versification checks) is in [`NOT_SHIPPED`] with its reason.
@@ -22,7 +22,7 @@ use crate::usfm::UsfmModel;
 
 /// The tool whose lint produced the kitchen observations (the pin of `scripts/fetch-kitchen.sh`; a test keeps the two equal).
 pub const KITCHEN_TOOL: &str = "scripture-kitchen";
-pub const KITCHEN_VERSION: &str = "v0.1.24";
+pub const KITCHEN_VERSION: &str = "v0.1.29";
 /// `producer` of a record made from kitchen's lint, and of one made by DOC's own detectors.
 pub const KITCHEN_PRODUCER: &str = "kitchen/onion";
 pub const DOC_PRODUCER: &str = "doc/usfm";

@@ -73,7 +73,7 @@ fn a_defective_book_is_reported_with_the_right_place_and_its_text_is_not_changed
     assert_eq!(um["samples"][1]["message"], "\\v3 is not a known marker");
     assert_eq!(um["samples"][0]["text"], "\\2 Second verse.");
     assert_eq!(um["producer"], "kitchen/onion");
-    assert_eq!(um["tool"], serde_json::json!({"name": "scripture-kitchen", "version": "v0.1.24"}));
+    assert_eq!(um["tool"], serde_json::json!({"name": "scripture-kitchen", "version": "v0.1.29"}));
     assert_eq!(um["message"], "unknown-marker \u{b7} JUD 1:1 \u{b7} \\2 is not a known marker \u{b7} 2 in this book");
 
     // chapter 2: a verse twice, then out of order

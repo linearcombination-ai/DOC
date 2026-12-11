@@ -1,7 +1,7 @@
 //! KITCHEN-GAP ADAPTER (P3b, captain 2026-11-25: "no issues to the kitchen team yet; a thin adapter in
 //! DOC to address those we can until fixes land").
 //!
-//! Everything in this file is a **workaround for a gap in scripture-kitchen v0.1.24**. Each one is
+//! Everything in this file is a **workaround for a gap in scripture-kitchen v0.1.29**. Each one is
 //! marked `KITCHEN-GAP[Gn]`, has a switch in [`Gaps`], a test in `harness/tests/p3b.rs`, and a
 //! removal note saying what kitchen change makes it unnecessary. Deleting the whole file (and the
 //! four call sites, which `grep KITCHEN-GAP` finds) is the intended end state.

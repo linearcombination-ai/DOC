@@ -8,7 +8,7 @@ publish.workspace = true
 [lints.rust]
 unsafe_code = "forbid"
 
-# Same read-only kitchen clone as doc-canon (tag v0.1.24); see doc-canon/Cargo.toml.
+# Same read-only kitchen clone as doc-canon (tag v0.1.29); see doc-canon/Cargo.toml.
 [dependencies]
 doc-model = { path = "../doc-model" }
 serde_json = "1"

@@ -46,7 +46,7 @@ export const SOURCE_FINDINGS = [
     samples: [{ chapter: 1, verse: 7, line: 44, message: 'a footnote is opened and never closed', text: '\\f + \\ft some note' }],
     message: 'unclosed-note · JUD 1:7 · a footnote is opened and never closed',
     detail: 'unclosed-note · JUD 1:7 · a footnote is opened and never closed',
-    tool: { name: 'scripture-kitchen', version: 'v0.1.24' }
+    tool: { name: 'scripture-kitchen', version: 'v0.1.29' }
   },
   {
     code: 'chapter-gap',
@@ -64,7 +64,7 @@ export const SOURCE_FINDINGS = [
     samples: [{ chapter: 3, line: 90, message: 'chapter 3 follows chapter 1', text: '\\c 3' }],
     message: 'chapter-gap · JUD 3 · chapter 3 follows chapter 1',
     detail: 'chapter-gap · JUD 3 · chapter 3 follows chapter 1',
-    tool: { name: 'scripture-kitchen', version: 'v0.1.24' }
+    tool: { name: 'scripture-kitchen', version: 'v0.1.29' }
   }
 ]
 
