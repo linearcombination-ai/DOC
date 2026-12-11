@@ -13,9 +13,12 @@ const UI = process.env.UI_BASE ?? 'http://localhost:8001'
 const API = process.env.API_BASE ?? 'http://localhost:5005'
 const KEY = 'findings_common_fixture_key'
 
+/** The same rows as no_bible_web_test.ts: one heart language (xyz) so both tabs of the picker have rows. */
 const ROWS = [
   ['en', 'English', true],
-  ['vi', 'Tiếng Việt (Vietnamese)', true]
+  ['vi', 'Tiếng Việt (Vietnamese)', true],
+  ['pmy', 'Papuan Malay', true],
+  ['xyz', 'Xyz heart', false]
 ]
 
 /** What the API's summary looks like for a STET document: input problems, missing verses with a count and places, a source defect, and an entry the page hides. */
@@ -57,8 +60,8 @@ async function stubCommon(page: Page) {
 /** Through the STET wizard to the Generate page, generate (stubbed), wait until the page is complete. `findings` answers the summary. */
 async function generateStet(page: Page, findings: Parameters<Page['route']>[1]) {
   await stubCommon(page)
-  await page.route(/:5005\/stet\/source_languages/, (route) => route.fulfill({ json: [ROWS[0]] }))
-  await page.route(/:5005\/stet\/target_languages\//, (route) => route.fulfill({ json: [ROWS[1]] }))
+  await page.route(/:5005\/stet\/source_languages/, (route) => route.fulfill({ json: [ROWS[0], ROWS[3]] }))
+  await page.route(/:5005\/stet\/target_languages\//, (route) => route.fulfill({ json: ROWS.slice(1) }))
   await page.route(/:5005\/stet\/documents_docx$/, (route) => route.fulfill({ json: { task_id: 'stet-findings-task' } }))
   await page.route(/:5005\/stet\/task_status\/stet-findings-task/, (route) => route.fulfill({ json: { state: 'SUCCESS', result: KEY } }))
   await page.route(`**/stet/findings/${KEY}`, findings)
