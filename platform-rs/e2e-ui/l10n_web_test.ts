@@ -1310,7 +1310,7 @@ test.describe('the findings note on the result page', () => {
     await note(page).locator('summary').first().click()
     await expect(note(page).locator('li')).toHaveCount(2)
     await expect(note(page).locator('li').first()).toContainText('Note') // the severity word of an info finding
-    await expect(note(page).locator('li[data-code=cross_chapter_middle_included]')).toContainText('The chapters between the two ends are shown in full')
+    await expect(note(page).locator('li[data-code=english_book_name_in_source]')).toContainText('English book names in the source text')
     expect(seen).toEqual([])
   })
 

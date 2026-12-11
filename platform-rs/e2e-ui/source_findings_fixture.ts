@@ -71,5 +71,5 @@ export const SOURCE_FINDINGS = [
 /** A record of DOC's own, info only: a document with this alone has no note (details only). */
 export const INFO_ONLY = [
   { code: 'no_verse_text_notice', severity: 'info', lang: 'gu', message: 'No Bible text is available for gu in the source catalog; the document says so in a note near its top' },
-  { code: 'cross_chapter_middle_included', severity: 'info', lang: 'en', book: 'jhn', message: 'the range crosses chapters: chapter(s) 4 lie between its ends and are shown whole in en\'s cell' }
+  { code: 'english_book_name_in_source', severity: 'info', lang: 'es-419', resource: 'tn', book: 'rom', count: 4, samples: ['Rom 12:18'], message: '4 reference(s) in the tn source text of es-419 are written with an English book name' }
 ]
