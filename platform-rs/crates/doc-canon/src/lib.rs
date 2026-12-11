@@ -88,6 +88,14 @@ impl NameProvider for KitchenCanon {
     fn chapter_count(&self, book: BookCode) -> Option<u32> {
         canon::scheme("ulb")?.chapters(key(book)?).map(u32::from)
     }
+
+    fn read_manifest(&self, file_name: &str, text: &str) -> doc_model::names::ManifestReading {
+        doc_kitchen::read_manifest(file_name, text)
+    }
+
+    fn writer_title_lines(&self, text: &str) -> Option<Vec<String>> {
+        Some(doc_kitchen::writer_title_lines(text))
+    }
 }
 
 /// kitchen's name fold (case, diacritics, spacing), exposed so measurement tools never name `canon`.

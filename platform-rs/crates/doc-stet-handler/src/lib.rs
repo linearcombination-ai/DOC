@@ -138,7 +138,7 @@ fn read_book(item: &(String, String, RepoRef), readers: &HashMap<String, Arc<dyn
     let text = doc_lookup::pytext::remove_xml_incompatible_chars(&text);
     let text = doc_canon::chapter_labels::remove_chapter_labels(&text);
     // the name the language gives the book (DOC's usfm_book_content): its markers, the manifest, front/title.txt, else the English name
-    let (national, name_findings) = booklist::usfm_book_name(&ws, repo, lang, book, &text, python_names(compat));
+    let (national, name_findings) = booklist::usfm_book_name(&ws, repo, lang, book, &text, python_names(compat), &doc_canon::KitchenCanon::new());
     findings.extend(name_findings.iter().map(|f| serde_json::to_value(f).unwrap_or(Value::Null)));
     let national_book_name = if national.is_empty() { booklist::english_name(book).unwrap_or(book).to_string() } else { national };
     let text = doc_verse::source::for_compat(&text, &compat.verse()).into_owned();

@@ -9,7 +9,7 @@ publish.workspace = true
 workspace = true
 [features]
 # TEST AND CI ONLY (see doc-contract): compiles the Python-parity (`as_built`) code of this crate and of the crates it forwards to. No product build enables it.
-python-parity = ["doc-contract/python-parity"]
+python-parity = ["doc-contract/python-parity", "dep:yaml-rust2"]
 [dependencies]
 doc-l10n.workspace = true
 doc-contract.workspace = true
@@ -17,10 +17,11 @@ doc-model.workspace = true
 serde.workspace = true
 serde_json.workspace = true
 fancy-regex.workspace = true
-yaml-rust2.workspace = true
+yaml-rust2 = { workspace = true, optional = true }  # only the Python-parity reader of a manifest (PyYAML's results and exceptions); a product build reads manifests with kitchen's bento
 url = "2"
 caseless = "0.2"  # Unicode full case folding for the capital-case book name rule (already in the build through comrak; MIT, pure Rust)
 unicode-normalization = "0.1"
 unicode-general-category = "1"
 [dev-dependencies]
+doc-kitchen = { path = "../doc-kitchen" }  # the tests read manifests and Writer titles with the product's adapter
 doc-lookup = { path = ".", features = ["python-parity"] }  # the as_built code is compared with DOC's Python in this crate's tests

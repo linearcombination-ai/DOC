@@ -508,7 +508,7 @@ pub fn parse(p: &Prepared, infos: &[RepoInfo], readers_by_segment: &HashMap<Stri
                 })
                 .collect();
             // DOC's name for the book in the title: its own markers, the manifest, `front/title.txt`; else the English name of the book code
-            let (localized, name_findings, from_toc) = booklist::usfm_book_name_choice(&ws, &ref_, &req.lang_code, book, &source, false);
+            let (localized, name_findings, from_toc) = booklist::usfm_book_name_choice(&ws, &ref_, &req.lang_code, book, &source, false, &doc_canon::KitchenCanon::new());
             for f in name_findings {
                 findings.push(serde_json::to_value(f).unwrap_or(Value::Null));
             }

@@ -12,7 +12,7 @@ use std::collections::HashMap;
 
 use doc_contract::wire::BookEntry;
 use doc_contract::{Finding, FindingCode, Mode, Severity};
-use doc_model::names::NameProvider;
+use doc_model::names::{ManifestReading, NameProvider};
 use doc_model::tree::{path_name, path_stem};
 
 use crate::locator::RepoRef;
@@ -64,13 +64,16 @@ pub fn find_usfm_files(ws: &Workspace, dir: &str) -> Vec<String> {
 }
 
 /// A manifest value that is not a string is kept so the failure happens where DOC's does: when
-/// the value is used.
+/// the value is used. Only the Python-parity reader makes `NotText`; kitchen's `bento` (the reader of a product build) reads a number
+/// written for a title as the text it is.
 #[derive(Clone, Debug, PartialEq, Eq)]
 enum Title {
     Text(String),
+    #[cfg(feature = "python-parity")]
     NotText(&'static str),
 }
 
+#[cfg(feature = "python-parity")]
 fn yaml_kind(y: &yaml_rust2::Yaml) -> &'static str {
     use yaml_rust2::Yaml;
     match y {
@@ -86,8 +89,8 @@ fn yaml_kind(y: &yaml_rust2::Yaml) -> &'static str {
     }
 }
 
-/// `book_codes_and_names_from_manifest`: errors are what DOC's code would raise.
-fn manifest_names(ws: &Workspace, dir: &str, mode: Mode, repo: &str, findings: &mut Vec<Finding>) -> Result<Vec<(String, Title)>, Abort> {
+/// The manifest of a repository: the file DOC's `book_codes_and_names_from_manifest` picks (`manifest.yaml`, else `manifest.json`, the shallowest first), or none.
+fn manifest_candidate(ws: &Workspace, dir: &str) -> Option<String> {
     let mut candidates = ws.glob(&format!("{dir}/**/manifest.yaml"));
     if candidates.is_empty() {
         candidates = ws.glob(&format!("{dir}/manifest.yaml"));
@@ -98,23 +101,47 @@ fn manifest_names(ws: &Workspace, dir: &str, mode: Mode, repo: &str, findings: &
     if candidates.is_empty() {
         candidates = ws.glob(&format!("{dir}/manifest.json"));
     }
-    let Some(candidate) = candidates.first() else {
+    candidates.into_iter().next()
+}
+
+/// `book_codes_and_names_from_manifest`. `AsBuilt` (a Python-parity build only) reproduces what DOC's code raises. `Fixed` hands the file to the
+/// provider (kitchen's `bento`, through [`NameProvider::read_manifest`]) and makes a finding of what could not be read.
+fn manifest_names(ws: &Workspace, dir: &str, mode: Mode, repo: &str, findings: &mut Vec<Finding>, names: &dyn NameProvider) -> Result<Vec<(String, Title)>, Abort> {
+    #[cfg(feature = "python-parity")]
+    if mode == Mode::AsBuilt {
+        return manifest_names_as_built(ws, dir);
+    }
+    let _ = mode;
+    let Some(candidate) = manifest_candidate(ws, dir) else {
         return Ok(Vec::new());
     };
-    let fail = |msg: String, findings: &mut Vec<Finding>| -> Result<Vec<(String, Title)>, Abort> {
-        match mode {
-            #[cfg(feature = "python-parity")]
-            Mode::AsBuilt => Err(Abort(format!("manifest {candidate}: {msg}"))),
-            Mode::Fixed => {
-                findings.push(Finding::new(FindingCode::ManifestUnreadable, Severity::Warning, format!("{candidate}: {msg}")).repo(repo));
-                Ok(Vec::new())
-            }
-        }
+    let mut unreadable = |msg: String| {
+        findings.push(Finding::new(FindingCode::ManifestUnreadable, Severity::Warning, format!("{candidate}: {msg}")).repo(repo));
+        Ok(Vec::new())
     };
-    let text = match ws.read(candidate) {
+    let text = match ws.read(&candidate) {
         Ok(Some(t)) => t,
-        Ok(None) => return fail("file vanished".into(), findings),
-        Err(e) => return fail(e.to_string(), findings),
+        Ok(None) => return unreadable("file vanished".into()),
+        Err(e) => return unreadable(e.to_string()),
+    };
+    match names.read_manifest(&candidate, &text) {
+        ManifestReading::Unavailable => Ok(Vec::new()),
+        ManifestReading::Unreadable(why) => unreadable(why),
+        ManifestReading::Books(books) => Ok(books.into_iter().map(|(code, title)| (code, Title::Text(title))).collect()),
+    }
+}
+
+/// The reader of DOC's Python: PyYAML's and `json.load`'s results and exceptions, kept for the comparison of a parity build with Python.
+#[cfg(feature = "python-parity")]
+fn manifest_names_as_built(ws: &Workspace, dir: &str) -> Result<Vec<(String, Title)>, Abort> {
+    let Some(candidate) = manifest_candidate(ws, dir) else {
+        return Ok(Vec::new());
+    };
+    let fail = |msg: String| -> Result<Vec<(String, Title)>, Abort> { Err(Abort(format!("manifest {candidate}: {msg}"))) };
+    let text = match ws.read(&candidate) {
+        Ok(Some(t)) => t,
+        Ok(None) => return fail("file vanished".into()),
+        Err(e) => return fail(e.to_string()),
     };
     let mut out: Vec<(String, Title)> = Vec::new();
     if candidate.ends_with(".yaml") {
@@ -122,29 +149,22 @@ fn manifest_names(ws: &Workspace, dir: &str, mode: Mode, repo: &str, findings: &
         // PyYAML's scanner skips a byte order mark at the start of the stream; yaml-rust2 does not
         let docs = match YamlLoader::load_from_str(text.strip_prefix('\u{feff}').unwrap_or(&text)) {
             Ok(d) => d,
-            Err(e) => return fail(format!("YAML error: {e}"), findings),
+            Err(e) => return fail(format!("YAML error: {e}")),
         };
         if docs.len() != 1 {
-            return fail(format!("{} YAML documents (safe_load needs exactly one)", docs.len()), findings);
+            return fail(format!("{} YAML documents (safe_load needs exactly one)", docs.len()));
         }
         let projects = match &docs[0] {
             Yaml::Hash(_) => &docs[0]["projects"],
-            other => return fail(format!("top level is {} (TypeError)", yaml_kind(other)), findings),
+            other => return fail(format!("top level is {} (TypeError)", yaml_kind(other))),
         };
         let Yaml::Array(items) = projects else {
-            return fail(format!("projects is {}", yaml_kind(projects)), findings);
+            return fail(format!("projects is {}", yaml_kind(projects)));
         };
         for book in items {
             let (ident, title) = (&book["identifier"], &book["title"]);
             if !matches!(book, Yaml::Hash(_)) || matches!(ident, Yaml::BadValue) || matches!(title, Yaml::BadValue) {
-                match mode {
-                    #[cfg(feature = "python-parity")]
-                    Mode::AsBuilt => return Err(Abort(format!("manifest {candidate}: project without identifier/title (KeyError)"))),
-                    Mode::Fixed => {
-                        findings.push(Finding::new(FindingCode::ManifestUnreadable, Severity::Warning, format!("{candidate}: project entry without identifier/title")).repo(repo));
-                        continue;
-                    }
-                }
+                return Err(Abort(format!("manifest {candidate}: project without identifier/title (KeyError)")));
             }
             let key = match ident {
                 Yaml::String(s) => s.clone(),
@@ -160,21 +180,21 @@ fn manifest_names(ws: &Workspace, dir: &str, mode: Mode, repo: &str, findings: &
     } else {
         let json: serde_json::Value = match serde_json::from_str(&text) {
             Ok(j) => j,
-            Err(e) => return fail(format!("JSON error: {e}"), findings),
+            Err(e) => return fail(format!("JSON error: {e}")),
         };
         let project = &json["project"];
         let (id, name) = (project.get("id"), project.get("name"));
         match (id, name) {
             (Some(serde_json::Value::String(id)), Some(serde_json::Value::String(name))) => out.push((id.clone(), Title::Text(name.clone()))),
             (Some(serde_json::Value::String(id)), Some(_)) => out.push((id.clone(), Title::NotText("non-string"))),
-            _ => return fail("project.id / project.name missing".into(), findings),
+            _ => return fail("project.id / project.name missing".into()),
         }
     }
     Ok(out)
 }
 
 /// `get_book_name_from_title_file`.
-fn title_file_name(ws: &Workspace, dir: &str, mode: Mode, repo: &str, findings: &mut Vec<Finding>) -> Result<String, Abort> {
+fn title_file_name(ws: &Workspace, dir: &str, mode: Mode, repo: &str, findings: &mut Vec<Finding>, names: &dyn NameProvider) -> Result<String, Abort> {
     let path = format!("{dir}/front/title.txt");
     if !ws.exists(&path) {
         return Ok(String::new());
@@ -197,17 +217,17 @@ fn title_file_name(ws: &Workspace, dir: &str, mode: Mode, repo: &str, findings: 
         // the entire file, stripped
         #[cfg(feature = "python-parity")]
         Mode::AsBuilt => Ok(py_strip(&remove_xml_incompatible_chars(&raw)).to_string()),
-        // kitchen's rule (bttwriter stitch): the first non-empty line
+        // kitchen's rule (bttwriter stitch, through the provider): the first non-empty line, each line trimmed
         Mode::Fixed => {
             let cleaned = remove_xml_incompatible_chars(&raw);
-            let lines: Vec<&str> = cleaned.lines().map(py_strip).filter(|l| !l.is_empty()).collect();
+            let lines = names.writer_title_lines(&cleaned).unwrap_or_default();
             if lines.len() > 1 {
                 findings.push(
                     Finding::new(FindingCode::TitleFileMultiline, Severity::Info, format!("{} non-empty lines; the first is used", lines.len()))
                         .repo(repo),
                 );
             }
-            Ok(lines.first().map(|l| (*l).to_string()).unwrap_or_default())
+            Ok(lines.into_iter().next().unwrap_or_default())
         }
     }
 }
@@ -216,8 +236,8 @@ fn title_file_name(ws: &Workspace, dir: &str, mode: Mode, repo: &str, findings: 
 /// book's own markers (`source` is its USFM, stitched for a Writer repository), else the repository's manifest, else `front/title.txt` of a
 /// repository whose name has more than two parts. Empty when none gives a name; the caller then uses the English name of the book code.
 /// The name is as the source writes it (captain, 2026-12-08, K5): DOC's normalisation, which made `IMAMAT` into `1 Mamat`, is not applied (unless `python_names`, which only a Python-parity build honours); what could not be read comes back as findings.
-pub fn usfm_book_name(ws: &Workspace, repo: &RepoRef, lang: &str, book: &str, source: &str, python_names: bool) -> (String, Vec<Finding>) {
-    let (name, mut findings, choice) = usfm_book_name_choice(ws, repo, lang, book, source, python_names);
+pub fn usfm_book_name(ws: &Workspace, repo: &RepoRef, lang: &str, book: &str, source: &str, python_names: bool, names: &dyn NameProvider) -> (String, Vec<Finding>) {
+    let (name, mut findings, choice) = usfm_book_name_choice(ws, repo, lang, book, source, python_names, names);
     if let Some(c) = choice {
         findings.push(toc_finding(lang, &repo.url, book, &c, &name));
     }
@@ -234,7 +254,7 @@ pub fn toc_finding(lang: &str, repo: &str, book: &str, c: &TocChoice, shown: &st
 
 /// [`usfm_book_name`] with the capital-case rule's choice (`\h` all capitals, `\toc1`/`\toc2` the same word in capital case) apart, for a caller that writes its own record of it.
 /// The findings returned here are the ones about reading the name; the capital-case finding is the caller's.
-pub fn usfm_book_name_choice(ws: &Workspace, repo: &RepoRef, lang: &str, book: &str, source: &str, python_names: bool) -> (String, Vec<Finding>, Option<TocChoice>) {
+pub fn usfm_book_name_choice(ws: &Workspace, repo: &RepoRef, lang: &str, book: &str, source: &str, python_names: bool, names: &dyn NameProvider) -> (String, Vec<Finding>, Option<TocChoice>) {
     let mut findings = Vec::new();
     // `python_names`: DOC's Python names (its normaliser, no capital-case rule) for the comparison of a parity build with Python; a product build has no such names
     #[cfg(not(feature = "python-parity"))]
@@ -247,13 +267,13 @@ pub fn usfm_book_name_choice(ws: &Workspace, repo: &RepoRef, lang: &str, book: &
     let mut from_toc = found.from_toc;
     if name.is_empty() {
         from_toc = None;
-        if let Ok(list) = manifest_names(ws, &repo.segment, Mode::Fixed, &repo.url, &mut findings) {
+        if let Ok(list) = manifest_names(ws, &repo.segment, Mode::Fixed, &repo.url, &mut findings, names) {
             if let Some((_, Title::Text(t))) = list.iter().find(|(c, _)| c == book) {
                 name = t.clone();
             }
         }
         if name.is_empty() && repo.segment.split('_').count() > 2 && USFM_RESOURCE_TYPES.contains(&repo.resource_type.as_str()) {
-            if let Ok(t) = title_file_name(ws, &repo.segment, Mode::Fixed, &repo.url, &mut findings) {
+            if let Ok(t) = title_file_name(ws, &repo.segment, Mode::Fixed, &repo.url, &mut findings, names) {
                 name = t;
             }
         }
@@ -389,7 +409,7 @@ pub fn book_codes_for_lang(
         let usfm = is_usfm_type(&repo.resource_type);
         if USE_LOCALIZED_BOOK_NAME && repo.components.len() == 2 && usfm {
             let meta = usfm_metadata_names(ws, repo, lang, mode, normalize, &mut findings)?;
-            let manifest = manifest_names(ws, &repo.segment, mode, &repo.url, &mut findings)?;
+            let manifest = manifest_names(ws, &repo.segment, mode, &repo.url, &mut findings, names)?;
             for (code, name) in meta {
                 let manifest_name = manifest.iter().rev().find(|(c, _)| *c == code).map(|(_, t)| t.clone());
                 let chosen: String = if !name.is_empty() {
@@ -398,8 +418,8 @@ pub fn book_codes_for_lang(
                     match manifest_name {
                         None => String::new(),
                         Some(Title::Text(t)) => t,
+                        #[cfg(feature = "python-parity")]
                         Some(Title::NotText(kind)) => match mode {
-                            #[cfg(feature = "python-parity")]
                             Mode::AsBuilt => return Err(Abort(format!("manifest title for {code} is {kind} (AttributeError)"))),
                             Mode::Fixed => {
                                 findings.push(Finding::new(FindingCode::ManifestUnreadable, Severity::Warning, format!("title of {code} is {kind}")).repo(&repo.url).book(&code));
@@ -420,7 +440,7 @@ pub fn book_codes_for_lang(
                 localized.push((code, final_name));
             }
         } else if USE_LOCALIZED_BOOK_NAME && repo.components.len() > 2 && usfm {
-            let title = title_file_name(ws, &repo.segment, mode, &repo.url, &mut findings)?;
+            let title = title_file_name(ws, &repo.segment, mode, &repo.url, &mut findings, names)?;
             let code = repo.components[1].clone();
             let final_name = match mode {
                 #[cfg(feature = "python-parity")]
@@ -544,8 +564,27 @@ mod tests {
     use crate::locator::repos_to_clone;
     use crate::catalog::{Language, RepoEntry};
     use crate::reader::{MemRepo, RepoReader};
-    use doc_model::names::NoNames;
+    use doc_model::model::BookCode;
+    use doc_model::names::{ManifestReading, NoNames, ProvidedName};
     use std::sync::Arc;
+
+    /// No national names; the two readings of files are kitchen's, the ones the product's adapter gives (`doc_kitchen`), so the Fixed paths below read a manifest and a
+    /// Writer title as a product does.
+    struct Files;
+    impl NameProvider for Files {
+        fn national_name(&self, _lang: &str, _book: BookCode) -> Option<ProvidedName> {
+            None
+        }
+        fn chapter_count(&self, _book: BookCode) -> Option<u32> {
+            None
+        }
+        fn read_manifest(&self, file_name: &str, text: &str) -> ManifestReading {
+            doc_kitchen::read_manifest(file_name, text)
+        }
+        fn writer_title_lines(&self, text: &str) -> Option<Vec<String>> {
+            Some(doc_kitchen::writer_title_lines(text))
+        }
+    }
 
     fn entry(url: &str, rt: &str, lang: &str) -> RepoEntry {
         RepoEntry {
@@ -570,7 +609,7 @@ mod tests {
             .with("41-MAT.usfm", "\\id MAT\n\\h MATEO\n\\toc1 x\n\\c 1\n\\v 1 t")
             .with("42-MRK.usfm", "\\id MRK\n\\toc2 marcos\n\\c 1");
         let (refs, ws) = setup(vec![("https://h/WA-Catalog/es-419_ulb", "ulb", repo)], "es-419", Mode::AsBuilt);
-        let out = book_codes_for_lang("es-419", &refs, &ws, false, Mode::AsBuilt, &NoNames, NameRule::Written).unwrap();
+        let out = book_codes_for_lang("es-419", &refs, &ws, false, Mode::AsBuilt, &Files, NameRule::Written).unwrap();
         assert_eq!(out.value, vec![BookEntry("mat".into(), "Mateo".into()), BookEntry("mrk".into(), "Marcos".into())]);
     }
 
@@ -583,10 +622,10 @@ mod tests {
             ("https://h/DCS-Mirror/faustin-azaza_ln_mat_text_reg", "reg", prefixed.clone()),
         ];
         let (refs, ws) = setup(entries.clone(), "ln", Mode::AsBuilt);
-        let err = book_codes_for_lang("ln", &refs, &ws, false, Mode::AsBuilt, &NoNames, NameRule::Written).unwrap_err();
+        let err = book_codes_for_lang("ln", &refs, &ws, false, Mode::AsBuilt, &Files, NameRule::Written).unwrap_err();
         assert!(err.0.contains("KeyError"), "{err:?}");
         let (refs, ws) = setup(entries, "ln", Mode::Fixed);
-        let out = book_codes_for_lang("ln", &refs, &ws, false, Mode::Fixed, &NoNames, NameRule::Written).unwrap();
+        let out = book_codes_for_lang("ln", &refs, &ws, false, Mode::Fixed, &Files, NameRule::Written).unwrap();
         assert_eq!(out.value, vec![BookEntry("mat".into(), "Matayo".into()), BookEntry("luk".into(), "Luka".into())]);
     }
 
@@ -595,25 +634,52 @@ mod tests {
         let manifest = "\u{feff}---\n\ndublin_core:\n  conformsto: 'rc0.2'\nprojects:\n  - identifier: 'mat'\n    title: 'Matthieu'\n";
         let repo = MemRepo::new().with("manifest.yaml", manifest).with("41-MAT.usfm", "\\id MAT\n\\c 1\n");
         let (refs, ws) = setup(vec![("https://h/WA-Catalog/fr_ulb", "ulb", repo)], "fr", Mode::AsBuilt);
-        let out = book_codes_for_lang("fr", &refs, &ws, true, Mode::AsBuilt, &NoNames, NameRule::Written).unwrap();
+        let out = book_codes_for_lang("fr", &refs, &ws, true, Mode::AsBuilt, &Files, NameRule::Written).unwrap();
         assert_eq!(out.value, vec![BookEntry("mat".into(), "Matthieu".into())]);
+    }
+
+    /// `Fixed` reads a manifest with the provider (kitchen's `bento`): a Resource Container (a BOM, a number written for a title and a project of another canon are
+    /// read the way kitchen reads them), a BTT Writer project, and a file that cannot be read is a finding and no names.
+    #[test]
+    fn fixed_reads_manifests_with_the_provider() {
+        let titles = |manifest: &str, file: &str| {
+            let (refs, ws) = setup(vec![("https://h/WA-Catalog/fr_ulb", "ulb", MemRepo::new().with(file, manifest))], "fr", Mode::Fixed);
+            let mut findings = Vec::new();
+            let got = manifest_names(&ws, &refs[0].segment, Mode::Fixed, &refs[0].url, &mut findings, &Files).unwrap();
+            (got, findings)
+        };
+        let rc = "\u{feff}---\ndublin_core:\n  identifier: ulb\nprojects:\n  - identifier: 'MAT'\n    title: 'Matthieu'\n    path: ./41-MAT.usfm\n  - identifier: 'zzz'\n    title: 'Nope'\n    path: ./x.usfm\n  - identifier: 'mrk'\n    title: 2\n    path: ./42-MRK.usfm\n";
+        let (got, findings) = titles(rc, "manifest.yaml");
+        assert_eq!(got, vec![("mat".to_string(), Title::Text("Matthieu".into())), ("mrk".to_string(), Title::Text("2".into()))]);
+        assert!(findings.is_empty());
+        let (got, _) = titles("{\"project\": {\"id\": \"gen\", \"name\": \"Genese\"}}", "manifest.json");
+        assert_eq!(got, vec![("gen".to_string(), Title::Text("Genese".into()))]);
+        let (got, findings) = titles("{not json", "manifest.json");
+        assert!(got.is_empty());
+        assert_eq!(findings.len(), 1);
+        assert_eq!(findings[0].code, FindingCode::ManifestUnreadable);
+        // a provider that cannot read manifests: no names, no finding
+        let (refs, ws) = setup(vec![("https://h/WA-Catalog/fr_ulb", "ulb", MemRepo::new().with("manifest.yaml", rc))], "fr", Mode::Fixed);
+        let mut findings = Vec::new();
+        assert!(manifest_names(&ws, &refs[0].segment, Mode::Fixed, &refs[0].url, &mut findings, &NoNames).unwrap().is_empty());
+        assert!(findings.is_empty());
     }
 
     #[test]
     fn fixed_keeps_names_as_written() {
         let repo = MemRepo::new().with("front/title.txt", "Wimbo Wa Sulemani\nsecond line");
         let (refs, ws) = setup(vec![("https://h/o/sw_sng_text_reg", "reg", repo)], "sw", Mode::Fixed);
-        let fixed = book_codes_for_lang("sw", &refs, &ws, false, Mode::Fixed, &NoNames, NameRule::Written).unwrap();
+        let fixed = book_codes_for_lang("sw", &refs, &ws, false, Mode::Fixed, &Files, NameRule::Written).unwrap();
         assert_eq!(fixed.value, vec![BookEntry("sng".into(), "Wimbo Wa Sulemani".into())]);
         assert!(fixed.findings.iter().any(|f| f.code == FindingCode::NameNormalisationWouldChange));
         let (refs, ws) = setup(vec![("https://h/o/sw_sng_text_reg", "reg", MemRepo::new().with("front/title.txt", "Wimbo Wa Sulemani"))], "sw", Mode::AsBuilt);
-        let built = book_codes_for_lang("sw", &refs, &ws, false, Mode::AsBuilt, &NoNames, NameRule::Written).unwrap();
+        let built = book_codes_for_lang("sw", &refs, &ws, false, Mode::AsBuilt, &Files, NameRule::Written).unwrap();
         assert_eq!(built.value, vec![BookEntry("sng".into(), "Wimbo wa sulemani".into())]);
     }
 
     fn usfm_name(lang: &str, source: &str) -> String {
         let (refs, ws) = setup(vec![("https://h/o/id_ayt", "ulb", MemRepo::new())], lang, Mode::Fixed);
-        usfm_book_name(&ws, &refs[0], lang, "gen", source, false).0
+        usfm_book_name(&ws, &refs[0], lang, "gen", source, false, &Files).0
     }
 
     /// Book names appear in a document exactly as the source writes them (captain, 2026-12-08, K5): DOC's normaliser turned the all-capitals `IMAMAT` into `1 Mamat`,
@@ -632,9 +698,9 @@ mod tests {
             let usfm = format!("\\id GEN\n\\h {written}\n\\c 1\n\\v 1 x");
             let repo = MemRepo::new().with("01-GEN.usfm", &usfm);
             let (refs, ws) = setup(vec![("https://h/o/xx_ulb", "ulb", repo)], "xx", Mode::Fixed);
-            let list = book_codes_for_lang("xx", &refs, &ws, false, Mode::Fixed, &NoNames, NameRule::Written).unwrap();
+            let list = book_codes_for_lang("xx", &refs, &ws, false, Mode::Fixed, &Files, NameRule::Written).unwrap();
             assert_eq!(list.value, vec![BookEntry("gen".into(), written.into())]);
-            assert_eq!(usfm_book_name(&ws, &refs[0], "xx", "gen", &usfm, false).0, written);
+            assert_eq!(usfm_book_name(&ws, &refs[0], "xx", "gen", &usfm, false, &Files).0, written);
         }
     }
 
@@ -644,9 +710,9 @@ mod tests {
     fn the_doc_rule_normalises_and_reports_what_was_written() {
         let repo = MemRepo::new().with("front/title.txt", "2ኛ ቆሮንቶስ");
         let (refs, ws) = setup(vec![("https://h/o/am_2co_text_reg", "reg", repo)], "am", Mode::Fixed);
-        let written = book_codes_for_lang("am", &refs, &ws, false, Mode::Fixed, &NoNames, NameRule::Written).unwrap();
+        let written = book_codes_for_lang("am", &refs, &ws, false, Mode::Fixed, &Files, NameRule::Written).unwrap();
         assert_eq!(written.value, vec![BookEntry("2co".into(), "2ኛ ቆሮንቶስ".into())]);
-        let doc = book_codes_for_lang("am", &refs, &ws, false, Mode::Fixed, &NoNames, NameRule::Doc).unwrap();
+        let doc = book_codes_for_lang("am", &refs, &ws, false, Mode::Fixed, &Files, NameRule::Doc).unwrap();
         assert_eq!(doc.value, vec![BookEntry("2co".into(), "2 ኛ ቆሮንቶስ".into())]);
         assert!(doc.findings.iter().any(|f| f.code == FindingCode::NameNormalisationWouldChange && f.detail.contains("DOC's rule changed")));
     }

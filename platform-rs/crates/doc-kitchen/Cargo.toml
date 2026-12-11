@@ -13,4 +13,7 @@ workspace = true
 # The pinned forms DOC would use are a git tag or a vendored subtree (the fork seam).
 [dependencies]
 canon = { path = "../../_exp/kitchen/canon" }
+# bento reads a repository's manifest and bttwriter holds the Writer title rule (H3); both are already in the build through doc-usfm/doc-canon
+bento = { path = "../../_exp/kitchen/bento" }
+bttwriter = { path = "../../_exp/kitchen/bttwriter" }
 doc-model.workspace = true

@@ -568,6 +568,7 @@ dependencies = [
  "bttwriter",
  "canon",
  "doc-interleave",
+ "doc-kitchen",
  "doc-l10n",
  "doc-model",
  "doc-usfm",
@@ -711,6 +712,8 @@ dependencies = [
 name = "doc-kitchen"
 version = "0.0.4"
 dependencies = [
+ "bento",
+ "bttwriter",
  "canon",
  "doc-model",
 ]
@@ -757,6 +760,7 @@ version = "0.0.4"
 dependencies = [
  "caseless",
  "doc-contract",
+ "doc-kitchen",
  "doc-l10n",
  "doc-lookup",
  "doc-model",
