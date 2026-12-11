@@ -243,7 +243,7 @@ impl<C: Catalog, A: Acquirer, S: JobStore> StetHandler<C, A, S> {
         let rows = self.app.catalog_rows(Deadline::after(self.cfg.locate)).await.map_err(|e| JobError::transient("catalog_unavailable", e.to_string()))?;
         let lang0_books = self.book_list(&req.lang0_code, &mut findings).await?;
         let lang1_books = self.book_list(&req.lang1_code, &mut findings).await?;
-        let english: Vec<(String, String)> = doc_lookup::tables_gen::BOOK_NAMES.iter().map(|(c, n)| ((*c).to_string(), (*n).to_string())).collect();
+        let english: Vec<(String, String)> = doc_model::tables::english_names_read().into_iter().map(|(c, n)| (c.to_string(), n.to_string())).collect();
         let ctx = RefContext { lang0_code: &req.lang0_code, lang1_code: &req.lang1_code, lang0_books: &lang0_books, lang1_books: &lang1_books, english: &english };
         let source = read_source(&read.value, &ctx, compat);
         findings.extend(reader_findings(&read.value, &read.findings, compat, &req.lang0_code).iter().map(finding_json));

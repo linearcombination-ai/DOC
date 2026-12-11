@@ -660,8 +660,7 @@ fn heading_names_for(dtos: &[Dto], book_names: &[(String, String, String)]) -> B
         }
         let code = d.book_code.to_lowercase();
         let Some((_, _, name)) = book_names.iter().find(|(l, b, _)| *l == d.lang_code && *b == code) else { continue };
-        let english = doc_model::tables::BOOKS.iter().find(|(c, _, _)| c.eq_ignore_ascii_case(&code)).map(|(_, n, _)| *n);
-        if name.trim().is_empty() || english == Some(name.as_str()) {
+        if name.trim().is_empty() || doc_model::tables::is_english_name(&code, name) {
             continue;
         }
         out.insert((d.lang_code.clone(), code), readers::heading_book_name(name, d.lang_direction.is_rtl()));
@@ -679,7 +678,7 @@ fn own_names_for(dtos: &[Dto], book_names: &[(String, String, String)], kitchen:
         if d.lang_code == "en" || d.lang_code.starts_with("en-") {
             continue;
         }
-        for (code, english, _) in doc_model::tables::BOOKS.iter() {
+        for (code, _, _) in doc_model::tables::BOOKS.iter() {
             let key = (d.lang_code.clone(), (*code).to_string());
             if out.contains_key(&key) {
                 continue;
@@ -691,7 +690,7 @@ fn own_names_for(dtos: &[Dto], book_names: &[(String, String, String)], kitchen:
                     .filter(|p| !p.is_fallback && !p.text.trim().is_empty())
                     .map(|p| p.text)
             });
-            if let Some(n) = name.filter(|n| n != english) {
+            if let Some(n) = name.filter(|n| !doc_model::tables::is_english_name(code, n)) {
                 out.insert(key, n);
             }
         }
@@ -745,7 +744,7 @@ fn header_book_names_with(
         let english = r.lang_code == "en" || r.lang_code.starts_with("en-");
         // a USFM book whose repository gave no name was entered with the English one: kitchen may know better
         let known = out.iter().position(|(l, b, _)| *l == r.lang_code && *b == code);
-        if known.is_some_and(|i| english || out[i].2 != r.book.english_name()) {
+        if known.is_some_and(|i| english || !doc_model::tables::is_english_name(&code, &out[i].2)) {
             continue;
         }
         let provided = if english { None } else { names.national_name(&r.lang_code, r.book) };
@@ -1452,6 +1451,31 @@ mod header_name_tests {
         let usfm = vec![("ceb".to_string(), "luk".to_string(), "Luke".to_string())];
         let names = header_book_names(&[req("ceb", "ulb", ResourceKind::Usfm, "luk")], usfm, &Fake);
         assert_eq!(names, vec![("ceb".to_string(), "luk".to_string(), "Lucas".to_string())]);
+    }
+
+    /// The Song of Songs: the name a language with no name of its own gets is kitchen's (canon's) English one, `Song of Songs`; a USFM name written
+    /// `Song of Solomon` (the older English name, a canon alias) is still the English one, so kitchen's name takes its place.
+    #[test]
+    fn the_song_of_songs_falls_back_to_canons_name_and_song_of_solomon_still_reads_as_english() {
+        let none = HashSet::new();
+        let (names, fell) = header_book_names_with(&[req("zzz", "tn", ResourceKind::Tn, "sng")], Vec::new(), &none, &Fake);
+        assert_eq!(names, vec![("zzz".to_string(), "sng".to_string(), "Song of Songs".to_string())]);
+        assert_eq!(fell, vec![("zzz".to_string(), "sng".to_string())]);
+        for written in ["Song of Songs", "Song of Solomon"] {
+            let usfm = vec![("ceb".to_string(), "sng".to_string(), written.to_string())];
+            let (names, _) = header_book_names_with(&[req("ceb", "ulb", ResourceKind::Usfm, "sng")], usfm, &none, &Fake);
+            assert_eq!(names[0].2, "Song of Songs", "{written}: Fake gives the English fallback, so the English spelling is replaced by it, not kept");
+        }
+        let usfm = vec![("ceb".to_string(), "sng".to_string(), "Awit ng mga Awit".to_string())];
+        let (names, _) = header_book_names_with(&[req("ceb", "ulb", ResourceKind::Usfm, "sng")], usfm, &none, &Fake);
+        assert_eq!(names[0].2, "Awit ng mga Awit");
+        // the heading skip rule and the own-names list: a name that is either English spelling is not the language's own
+        let dto = Dto { lang_code: "ceb".into(), lang_name: String::new(), resource_type: "tn".into(), resource_type_name: String::new(), book_code: "SNG".into(), lang_direction: Default::default(), dir: "ceb_tn".into() };
+        for (written, kept) in [("Song of Songs", false), ("Song of Solomon", false), ("Awit ng mga Awit", true)] {
+            let book_names = vec![("ceb".to_string(), "sng".to_string(), written.to_string())];
+            assert_eq!(heading_names_for(std::slice::from_ref(&dto), &book_names).len(), usize::from(kept), "{written}");
+            assert_eq!(own_names_for(std::slice::from_ref(&dto), &book_names, &Fake).contains_key(&("ceb".to_string(), "sng".to_string())), kept, "{written}");
+        }
     }
 
     /// A language other than English whose book name is the English one because nothing names it raises one finding per language and book; a name from the language's scripture,

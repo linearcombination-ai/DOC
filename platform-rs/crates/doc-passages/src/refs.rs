@@ -4,7 +4,6 @@
 //! with the exception class name, because "raises `UnboundLocalError`" is part of the behaviour.
 
 use crate::pytext::{is_py_digit, py_int, py_split_whitespace};
-use doc_model::tables::BOOKS;
 
 use crate::model::BibleReference;
 
@@ -14,11 +13,11 @@ pub struct PyError(pub &'static str);
 
 /// `book_names` as a list of English names, canonical order.
 pub fn english_names() -> Vec<&'static str> {
-    BOOKS.iter().map(|(_, n, _)| *n).collect()
+    doc_model::tables::english_names_read().into_iter().map(|(_, n)| n).collect()
 }
 
 fn get_book_code(name: &str) -> Result<String, PyError> {
-    BOOKS.iter().find(|(_, n, _)| *n == name).map(|(c, _, _)| (*c).to_string()).ok_or(PyError("StopIteration"))
+    doc_model::tables::english_names_read().into_iter().find(|(_, n)| *n == name).map(|(c, _)| c.to_string()).ok_or(PyError("StopIteration"))
 }
 
 /// Python `word[0].isdigit()`.

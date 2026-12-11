@@ -52,6 +52,11 @@ fn aliases() -> Vec<Alias> {
         push(&name.to_lowercase(), code, true);
         push(code, code, false);
     }
+    for (code, name) in doc_model::tables::ALSO_ENGLISH {
+        if let Some((c, _, _)) = BOOKS.iter().find(|(c, _, _)| c == code) {
+            push(&name.to_lowercase(), c, true);
+        }
+    }
     for (abbr, code) in ABBREVIATIONS {
         if let Some((c, _, _)) = BOOKS.iter().find(|(c, _, _)| c == code) {
             push(abbr, c, false);

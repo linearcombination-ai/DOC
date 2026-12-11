@@ -4,7 +4,8 @@
 //! three letter codes, their English names and their chapter counts (the `ulb` scheme, the numbering DOC's books follow).
 //! What DOC keeps: the shape its code reads (a lower case code, because DOC's file names, request fields and JSON say `gen`,
 //! not `GEN`), the two digit book number DOC's file names and HTML ids use (the place among the 66: Matthew is `40`; the
-//! spec's file number for Matthew is `41`, which is *not* what DOC writes), and the one English wording below.
+//! spec's file number for Matthew is `41`, which is *not* what DOC writes), and the English spellings it still recognises as English
+//! ([`ALSO_ENGLISH`]; DOC prints canon's name, not these).
 //!
 //! The tables are built once, on first use, from canon's consts. The 66 lower case codes and the two digit numbers are
 //! leaked into `'static` strings in that one step (a few hundred bytes for the life of the process), so a row is the
@@ -19,21 +20,30 @@ use canon::{books, scheme, Canon};
 /// One book: (lower case code, English name, chapter count), in canonical order.
 pub type Row = (&'static str, &'static str, u32);
 
-/// DOC's English wording where it is not canon's own `english` name, as (canon code, the wording).
-///
-/// `SNG`: DOC has always written `Song of Solomon` (it is the name DOC's documents show when a language has no name of its own for the
-/// book, the name its `english_book_name_in_source` finding looks for first, and the name a language's own repository is compared
-/// with). Canon's `english` is `Song of Songs` and keeps `Song of Solomon` as an alias. Taking canon's name would change that
-/// text, so this row keeps it; [`tests`] prove the wording is one of canon's own aliases for the book, so the two cannot drift
-/// apart. Dropping the row is a captain's call (the fallback name of one book changes).
-const WORDING: &[(&str, &str)] = &[("SNG", "Song of Solomon")];
+/// The other spellings of a book's English name DOC still reads as English wherever a source text may write them, as (lower case code, the
+/// spelling). Each is one of canon's own aliases of the book (a test ties them), so canon stays the one list: `Song of Solomon` is the older
+/// English name of `SNG` (canon's `english` is `Song of Songs`). They are only ever *recognised*; DOC prints canon's name, never one of these.
+pub const ALSO_ENGLISH: &[(&str, &str)] = &[("sng", "Song of Solomon")];
+
+/// Whether `name` is the English name of the book `code` (lower case): canon's name or one of [`ALSO_ENGLISH`]. Exact, case sensitive.
+pub fn is_english_name(code: &str, name: &str) -> bool {
+    BOOKS.iter().any(|(c, n, _)| *c == code && *n == name) || ALSO_ENGLISH.iter().any(|(c, n)| *c == code && *n == name)
+}
+
+/// (code, English name) of every name DOC reads as English: [`BOOK_NAMES`] in canonical order, then the [`ALSO_ENGLISH`] spellings. For the parsers that
+/// look a book up by the name a text writes; nothing is printed from this list.
+pub fn english_names_read() -> Vec<(&'static str, &'static str)> {
+    BOOK_NAMES.iter().copied().chain(ALSO_ENGLISH.iter().copied()).collect()
+}
+
+/// [`is_english_name`] with ASCII letter case ignored (the comparison the interleaver makes).
+pub fn is_english_name_ignore_case(code: &str, name: &str) -> bool {
+    let code = code.to_ascii_lowercase();
+    BOOKS.iter().any(|(c, n, _)| *c == code && n.eq_ignore_ascii_case(name)) || ALSO_ENGLISH.iter().any(|(c, n)| *c == code && n.eq_ignore_ascii_case(name))
+}
 
 fn leak(text: String) -> &'static str {
     Box::leak(text.into_boxed_str())
-}
-
-fn english_of(code: &str, canon_english: &'static str) -> &'static str {
-    WORDING.iter().find(|(c, _)| *c == code).map_or(canon_english, |(_, w)| *w)
 }
 
 /// (code, English name, chapter count) of Genesis to Revelation in canonical order; index = the book's place minus one.
@@ -43,7 +53,7 @@ pub static BOOKS: LazyLock<Vec<Row>> = LazyLock::new(|| {
         .map(|book| {
             let upper = book.code.to_string();
             let chapters = ulb.and_then(|s| s.chapters(book.code)).map_or(0, u32::from);
-            (leak(upper.to_ascii_lowercase()), english_of(&upper, book.english), chapters)
+            (leak(upper.to_ascii_lowercase()), book.english, chapters)
         })
         .collect()
 });
@@ -121,15 +131,35 @@ mod tests {
     }
 
     #[test]
-    fn the_wording_rows_name_a_book_and_are_one_of_canons_own_names() {
-        for (code, wording) in WORDING {
-            let bytes: [u8; 3] = code.as_bytes().try_into().unwrap_or([0; 3]);
+    fn the_english_name_is_canons_and_the_also_english_spellings_are_canons_aliases() {
+        for (code, spelling) in ALSO_ENGLISH {
+            let upper = code.to_ascii_uppercase();
+            let bytes: [u8; 3] = upper.as_bytes().try_into().unwrap_or([0; 3]);
             let book = canon::book(canon::BookKey::new(bytes));
-            assert!(book.is_some(), "{code} is not a canon book");
-            assert!(book.is_some_and(|b| b.aliases.contains(wording)), "{wording} is not one of canon's aliases of {code}");
-            assert_ne!(book.map(|b| b.english), Some(*wording), "{code}: canon's own name is the same, the row is not needed");
+            assert!(book.is_some_and(|b| b.aliases.contains(spelling)), "{spelling} is not one of canon's aliases of {code}");
+            assert_ne!(book.map(|b| b.english), Some(*spelling), "{code}: canon's own name, the row is not needed");
         }
-        assert_eq!(BOOKS.iter().find(|b| b.0 == "sng").map(|b| b.1), Some("Song of Solomon"));
-        assert_eq!(BOOKS.iter().find(|b| b.0 == "sng").map(|b| b.1), Some(english_of("SNG", "Song of Songs")));
+        for (code, name, _) in BOOKS.iter() {
+            let upper = code.to_ascii_uppercase();
+            let bytes: [u8; 3] = upper.as_bytes().try_into().unwrap_or([0; 3]);
+            assert_eq!(canon::book(canon::BookKey::new(bytes)).map(|b| b.english), Some(*name), "{code}: DOC's name is canon's, unchanged");
+        }
+        assert_eq!(BOOKS.iter().find(|b| b.0 == "sng").map(|b| b.1), Some("Song of Songs"));
+    }
+
+    #[test]
+    fn song_of_solomon_and_song_of_songs_are_both_english() {
+        assert!(is_english_name("sng", "Song of Songs"));
+        assert!(is_english_name("sng", "Song of Solomon"));
+        assert!(!is_english_name("sng", "song of solomon"));
+        assert!(is_english_name_ignore_case("SNG", "song of solomon"));
+        assert!(is_english_name_ignore_case("sng", "SONG OF SONGS"));
+        assert!(!is_english_name("sng", "Wimbo Ulio Bora"));
+        assert!(!is_english_name("ecc", "Song of Solomon"));
+        assert!(is_english_name("gen", "Genesis"));
+        let read = english_names_read();
+        assert_eq!(read.len(), 67);
+        assert_eq!(read.iter().filter(|(c, _)| *c == "sng").map(|(_, n)| *n).collect::<Vec<_>>(), ["Song of Songs", "Song of Solomon"]);
+        assert_eq!(&read[..66], BOOK_NAMES.as_slice());
     }
 }

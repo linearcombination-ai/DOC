@@ -564,7 +564,7 @@ impl<'a> Ctx<'a> {
                 );
             }
         }
-        if book.lang_code != "en" && book.national_book_name.trim().eq_ignore_ascii_case(book.book_code.english_name()) {
+        if book.lang_code != "en" && doc_model::tables::is_english_name_ignore_case(book.book_code.as_str(), book.national_book_name.trim()) {
             self.findings.push(
                 Finding::new(FindingCode::BookNameLooksEnglish, Severity::Info)
                     .lang(&book.lang_code)

@@ -27,6 +27,9 @@ fn full_names_abbreviations_and_codes_followed_by_chapter_and_verse_are_found() 
     assert_eq!(refs("<p>MAT 5:3 and Matt 5:3 and Matthew 5:3</p>"), ["MAT 5:3", "Matt 5:3", "Matthew 5:3"]);
     assert_eq!(refs("<p>Psalm 23:1, Ps 23:1, Psalms 23:1</p>"), ["Psalm 23:1", "Ps 23:1", "Psalms 23:1"]);
     assert_eq!(refs("<p>Song of Solomon 2:1</p>"), ["Song of Solomon 2:1"]);
+    assert_eq!(refs("<p>Song of Songs 2:1 and song of solomon. 2:1</p>"), ["Song of Songs 2:1", "song of solomon. 2:1"]);
+    let r = find_english_refs("<p>Song of Solomon. 2:1</p>");
+    assert_eq!((r[0].code, r[0].written.as_str()), ("sng", "Song of Solomon"), "both names are full names: the full stop is not part of the name");
     let r = find_english_refs("<p>Rom. 12:18</p>");
     assert_eq!((r[0].code, r[0].written.as_str()), ("rom", "Rom"), "the full stop of an abbreviation is not part of the name written");
 }

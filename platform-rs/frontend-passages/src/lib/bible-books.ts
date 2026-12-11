@@ -20,7 +20,7 @@ export const booksMap: { [key: string]: string } = {
   psa: 'Psalms',
   pro: 'Proverbs',
   ecc: 'Ecclesiastes',
-  sng: 'Song of Solomon',
+  sng: 'Song of Songs',
   isa: 'Isaiah',
   jer: 'Jeremiah',
   lam: 'Lamentations',

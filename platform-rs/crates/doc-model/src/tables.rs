@@ -9,6 +9,8 @@ pub use doc_books::BOOKS;
 pub use doc_books::BOOK_NAMES;
 /// `(code, two digit book number)`: the place among the 66, `01` to `66`.
 pub use doc_books::BOOK_NUMBERS;
+/// Whether a name is a book's English name (canon's, or a spelling canon lists as an alias that DOC still reads as English).
+pub use doc_books::{is_english_name, is_english_name_ignore_case, english_names_read, ALSO_ENGLISH};
 
 /// `USFM_RESOURCE_TYPES` (constants.py).
 pub const USFM_TYPES: &[&str] = &[

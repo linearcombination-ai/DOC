@@ -103,7 +103,7 @@ pub fn localize_with(
                 }
             }
         }
-        if lang != "en" && national == en {
+        if lang != "en" && tables::is_english_name(book, national) {
             findings.push(NameFinding { code: NameFindingCode::NameLooksEnglish, lang: lang.clone(), book: book.clone(), name: Some(national.clone()) });
         }
     }

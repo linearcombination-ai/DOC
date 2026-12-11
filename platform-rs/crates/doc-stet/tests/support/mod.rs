@@ -26,7 +26,7 @@ pub fn pairs(v: &Value) -> Vec<(String, String)> {
 }
 
 pub fn english() -> Vec<(String, String)> {
-    doc_lookup::tables_gen::BOOK_NAMES.iter().map(|(c, n)| ((*c).to_string(), (*n).to_string())).collect()
+    doc_model::tables::english_names_read().into_iter().map(|(c, n)| (c.to_string(), n.to_string())).collect()
 }
 
 /// The bundled source file of a language (`backend/stet/data/stet_<lang>.docx`).
