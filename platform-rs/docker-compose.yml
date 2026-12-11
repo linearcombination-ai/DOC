@@ -254,6 +254,8 @@ services:
       PUBLIC_BACKEND_API_URL: ${PUBLIC_BACKEND_API_URL:-http://localhost:5005}
       PUBLIC_FILE_SERVER_URL: ${PUBLIC_FILE_SERVER_URL:-http://localhost:8089}
       # no PUBLIC_DOC_VERSION / PUBLIC_DOC_BUILD_TIMESTAMP here: the version and date baked into the image are what the footer shows (see the `frontend` service)
+      # the findings note under the download link is the kit's, the same as DOC's: its pointer sentence under a source text problem follows the same deployment setting
+      PUBLIC_SOURCE_FIX_HINT: ${DOC_SOURCE_FIX_HINT:-neutral}
     depends_on:
       gateway:
         condition: service_healthy
@@ -283,6 +285,8 @@ services:
       PUBLIC_BACKEND_API_URL: ${PUBLIC_BACKEND_API_URL:-http://localhost:5005}
       PUBLIC_FILE_SERVER_URL: ${PUBLIC_FILE_SERVER_URL:-http://localhost:8089}
       # no PUBLIC_DOC_VERSION / PUBLIC_DOC_BUILD_TIMESTAMP here: the version and date baked into the image are what the footer shows (see the `frontend` service)
+      # the findings note under the download link is the kit's, the same as DOC's: its pointer sentence under a source text problem follows the same deployment setting
+      PUBLIC_SOURCE_FIX_HINT: ${DOC_SOURCE_FIX_HINT:-neutral}
     depends_on:
       gateway:
         condition: service_healthy

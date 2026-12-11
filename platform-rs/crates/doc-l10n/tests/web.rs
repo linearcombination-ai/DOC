@@ -577,8 +577,97 @@ fn findings_table() -> BTreeMap<String, (String, String, String)> {
         table.insert(code, (args[0].to_string(), args[1].to_string(), args[2].to_string()));
         rest = &after[end..];
     }
+    // a message several codes share is a named constant: `const FILE_LOST = M(...)` and `no_table: FILE_TABLE`
+    let mut shared: BTreeMap<String, (String, String, String)> = BTreeMap::new();
+    let mut rest = flat.as_str();
+    while let Some(at) = rest.find("const ") {
+        rest = &rest[at + 6..];
+        let name: String = rest.chars().take_while(|c| c.is_ascii_uppercase() || *c == '_').collect();
+        let tail = &rest[name.len()..];
+        if !name.is_empty() && tail.starts_with(" = M('") {
+            let end = tail.find(')').expect("a closed M(...)");
+            let args: Vec<&str> = tail[..end].split('\'').enumerate().filter(|(i, _)| i % 2 == 1).map(|(_, a)| a).collect();
+            assert_eq!(args.len(), 3, "a shared message of findings.ts: {name} {args:?}");
+            shared.insert(name, (args[0].to_string(), args[1].to_string(), args[2].to_string()));
+        }
+    }
+    assert!(shared.len() >= 5, "the shared messages of findings.ts were read: {}", shared.len());
+    // `code: NAME,` or `code: NAME }` (an upper-case name, not an M(...) call)
+    for word in flat.split(|c: char| c == ',' || c == '{' || c == '}').map(str::trim) {
+        // (a comment line before the entry is flattened into the same word: the code is the last token before the colon)
+        if let Some((code, value)) = word.rsplit_once(": ") {
+            if let Some(entry) = shared.get(value.trim()) {
+                let code = code.split_whitespace().last().unwrap_or("").trim_matches('\'');
+                if !code.is_empty() && code.chars().all(|c| c.is_ascii_lowercase() || c.is_ascii_digit() || c == '_' || c == '-') {
+                    table.insert(code.to_string(), entry.clone());
+                }
+            }
+        }
+    }
     assert!(table.len() >= 40, "the table of findings.ts was read: {}", table.len());
     table
+}
+
+/// Every `.rs` file below a crate's `src` (not its `tests`, which hold fixtures with made-up codes), as text.
+fn crate_sources(crate_name: &str) -> Vec<String> {
+    fn walk(dir: &Path, out: &mut Vec<String>) {
+        for e in fs::read_dir(dir).unwrap().flatten() {
+            let p = e.path();
+            if p.is_dir() {
+                walk(&p, out);
+            } else if p.extension().is_some_and(|x| x == "rs") {
+                out.push(fs::read_to_string(&p).unwrap());
+            }
+        }
+    }
+    let mut out = Vec::new();
+    walk(&root().join("crates").join(crate_name).join("src"), &mut out);
+    out
+}
+
+/// The string literal right after each occurrence of `marker` (whitespace allowed between them): `Finding::new("code"` and the like.
+fn literals_after(src: &str, marker: &str) -> Vec<String> {
+    let mut out = Vec::new();
+    let mut rest = src;
+    while let Some(at) = rest.find(marker) {
+        rest = &rest[at + marker.len()..];
+        if let Some(lit) = rest.trim_start().strip_prefix('"') {
+            let code: String = lit.chars().take_while(|c| c.is_ascii_lowercase() || c.is_ascii_digit() || *c == '_').collect();
+            if !code.is_empty() && lit[code.len()..].starts_with('"') {
+                out.push(code);
+            }
+        }
+    }
+    out
+}
+
+/// The codes the STET and Passages sources can write (their cores, the Word reader the STET core uses and the two handlers); the frontend test
+/// (`frontend-kit/src/findings.test.ts`) reads the same sources to decide each code is shown or hidden.
+fn app_codes() -> BTreeSet<String> {
+    let mut codes = BTreeSet::new();
+    for krate in ["doc-stet", "doc-passages", "doc-wordread"] {
+        for src in crate_sources(krate) {
+            codes.extend(literals_after(&src, "Finding::new("));
+            // a code chosen by a match: `None => ("verse_missing", format!(..))` (the two codes chosen by an `if` are listed by name in the test below)
+            codes.extend(literals_after(&src, "=> ("));
+        }
+    }
+    for krate in ["doc-stet-handler", "doc-passages-handler"] {
+        for src in crate_sources(krate) {
+            codes.extend(literals_after(&src, "\"code\": "));
+            codes.extend(literals_after(&src, "info_finding("));
+        }
+    }
+    codes
+}
+
+/// The codes the page hides on purpose (`HIDDEN_CODES` of `frontend-kit/src/findings.ts`).
+fn hidden_codes() -> BTreeSet<String> {
+    let src = fs::read_to_string(root().join("frontend-kit/src/findings.ts")).unwrap();
+    let start = src.find("export const HIDDEN_CODES").expect("HIDDEN_CODES");
+    let body = &src[start..];
+    let body = &body[body.find("new Set([").unwrap()..body.find("])").unwrap()];
+    body.split('\'').enumerate().filter(|(i, _)| i % 2 == 1).map(|(_, c)| c.to_string()).collect()
 }
 
 /// Every finding code has a place in the page's table (a group, a title, an explanation), and the table names no code that does not exist: a code added to the platform makes
@@ -629,16 +718,25 @@ fn every_finding_code_of_the_platform_has_a_group_and_a_message_in_the_page_tabl
             codes.insert((*code).to_string());
         }
     }
+    // the codes of the STET and Passages sources, which share this table (one table for the three apps)
+    let app = app_codes();
+    assert!(app.len() >= 50 && app.contains("verse_missing") && app.contains("source_row_empty") && app.contains("compat_flags"), "the STET and Passages codes were read: {app:?}");
+    codes.extend(app);
     assert!(codes.len() >= 40, "the inventory found the codes: {}", codes.len());
 
     let table = findings_table();
+    let hidden = hidden_codes();
+    assert!(hidden.len() >= 10, "the hidden codes were read: {hidden:?}");
     let en = english();
-    let missing: Vec<&String> = codes.iter().filter(|c| !table.contains_key(*c)).collect();
-    assert!(missing.is_empty(), "finding codes with no entry in frontend-kit/src/findings.ts (add a group and a message): {missing:?}");
+    assert!(hidden.iter().all(|c| !table.contains_key(c)), "a code is either shown or hidden: {:?}", hidden.iter().filter(|c| table.contains_key(*c)).collect::<Vec<_>>());
+    let not_written: Vec<&String> = hidden.iter().filter(|c| !codes.contains(*c)).collect();
+    assert!(not_written.is_empty(), "the hidden codes name codes the platform does not write: {not_written:?}");
+    let missing: Vec<&String> = codes.iter().filter(|c| !table.contains_key(*c) && !hidden.contains(*c)).collect();
+    assert!(missing.is_empty(), "finding codes with no entry in frontend-kit/src/findings.ts (add a group and a message, or hide it on purpose in HIDDEN_CODES): {missing:?}");
     let unknown: Vec<&String> = table.keys().filter(|c| !codes.contains(*c)).collect();
     assert!(unknown.is_empty(), "the page's table names codes the platform does not write: {unknown:?}");
     for (code, (group, title, explain)) in &table {
-        assert!(group == "document" || group == "source", "{code}: group `{group}`");
+        assert!(["document", "input", "text", "source"].contains(&group.as_str()), "{code}: group `{group}`");
         for id in [title, explain] {
             assert!(en.get(id).is_some_and(|t| !t.trim().is_empty()), "{code}: `{id}` is in the English catalog");
         }
@@ -659,7 +757,7 @@ fn every_finding_code_of_the_platform_has_a_group_and_a_message_in_the_page_tabl
 fn the_findings_messages_are_in_english_and_in_every_drafted_language() {
     let en = english();
     let ids: Vec<&String> = en.keys().filter(|i| i.starts_with("common_finding_") || i.starts_with("common_findings_")).collect();
-    assert_eq!(ids.len(), 101, "the findings messages: 11 for the note and 45 codes' worth (pairs) of title and explanation: {ids:?}");
+    assert_eq!(ids.len(), 138, "the findings messages: 14 for the note and 62 pairs of title and explanation: {ids:?}");
     // the table names a title and an explanation that exist, and every `common_finding_*_title` has its `_explain`
     for id in &ids {
         if let Some(stem) = id.strip_suffix("_title").filter(|_| id.starts_with("common_finding_")) {

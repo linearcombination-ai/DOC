@@ -2,6 +2,7 @@
   import { t } from '$lib/l10n'
   import { env } from '$env/dynamic/public'
   import DownloadButton from './DownloadButton.svelte'
+  import Findings from '$lib/stet/Findings.svelte'
   import { documentReadyStore, errorStore, failureStore } from '$lib/stet/stores/NotificationStore'
   import {
     lang0CodeAndNameStore,
@@ -210,6 +211,8 @@
         <div class="m-auto mt-4">
           <DownloadButton buttonText={$t('common_download_docx')} url={docxDownloadUrl} />
         </div>
+        <!-- what could not be read or found, in plain words (the kit's note, the same as DOC's); nothing when the document has no findings -->
+        <div class="mt-2 text-[#33445C]"><Findings key={$documentRequestKeyStore} /></div>
         <div class="mt-4 text-[#33445C]">
           <p>
             {$t('common_missing_fonts_intro')}

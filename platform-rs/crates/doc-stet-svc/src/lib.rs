@@ -6,6 +6,7 @@
 //! | `GET /stet/source_languages` | the languages that have a source Word file (`stet_<code>.docx`); on the production domain (header `x-is-production: true`, which the browser sets when its host is the production domain) only `en`, `es-419` and `pt-br`, and only those whose file has a fourth column |
 //! | `GET /stet/target_languages/{lang0_code}` | every language with USFM except the source language |
 //! | `GET /stet/languages_without_bible` | the codes of the languages the catalog lists with no USFM resource type (no Bible text): a STET document cannot be made with one (`no_usfm_resource`); the page asks once and warns at selection. Not part of DOC's Python API, and not in the OpenAPI document (a plain `{"lang_codes": [...]}`) |
+//! | `GET /stet/findings/{key}` | the summary of the document's findings file (`<key>.findings.json`): one entry per code and language with a count and a few examples, for the note under the download link; `404` when there is no file (`DOC_FINDINGS` off). Not in the OpenAPI document (a plain list, one function for STET and Passages: `doc_jobs::api::findings_summary`) |
 //! | `POST /stet/documents_docx` | validates the request like DOC's pydantic model, queues the job `stet.docx`, answers `{"task_id"}` |
 //! | `GET /stet/task_status/{task_id}` | the job's state (`PENDING`, the progress strings, `SUCCESS` with the key as `result`, `FAILURE`), as DOC's task status |
 //!
@@ -177,6 +178,14 @@ async fn languages_without_bible<C: Catalog, A: Acquirer, S: JobStore>(State(svc
     }
 }
 
+// ------------------------------------------------------------------ GET /stet/findings/{key}
+
+/// The summary of a document's findings, for the page's note: the same list the file holds with the per-occurrence records merged into one entry per code and language (a count
+/// and up to ten places). One implementation for STET and Passages: `doc_jobs::api::findings_summary`.
+async fn findings<C: Catalog, A: Acquirer, S: JobStore>(State(svc): State<Arc<StetSvc<C, A, S>>>, Path(key): Path<String>) -> Response {
+    doc_jobs::api::findings_summary(&svc.cfg.output_dir, &key).await
+}
+
 // ------------------------------------------------------------------ GET /stet/target_languages/{lang0_code}
 
 /// The target languages for a source language.
@@ -290,6 +299,7 @@ pub fn routes<C: Catalog, A: Acquirer, S: JobStore>(svc: Arc<StetSvc<C, A, S>>) 
         .route("/stet/source_languages", get(source_languages::<C, A, S>))
         .route("/stet/target_languages/{lang0_code}", get(target_languages::<C, A, S>))
         .route("/stet/languages_without_bible", get(languages_without_bible::<C, A, S>))
+        .route("/stet/findings/{key}", get(findings::<C, A, S>))
         .route("/stet/documents_docx", axum::routing::post(documents_docx::<C, A, S>).layer(DefaultBodyLimit::max(MAX_BODY_BYTES)))
         .route("/stet/task_status/{task_id}", get(task_status::<C, A, S>))
         .route("/stet/openapi.json", get(move || {

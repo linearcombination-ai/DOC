@@ -1155,6 +1155,14 @@ jobs:
           code=${PIPESTATUS[0]}
           echo "no-bible warning web tests, exit=$code" | tee -a "$GITHUB_STEP_SUMMARY"
           exit "$code"
+      - name: The findings note under the download link on a STET page and a Passages page (the kit's component, one summary route each), and the two routes (platform-rs/e2e-ui/findings_common_web_test.ts)
+        run: |
+          set +e
+          docker run --rm --network host --ipc host -e CI=true -e PLAYWRIGHT_JUNIT_OUTPUT_NAME=/results/junit-findings-common.xml -v "$PWD/e2e-results:/results" -v "$PWD/platform-rs/e2e-ui:/app/tests/rs:ro" wycliffeassociates/doc-ui-tests:local \
+            sh -c 'exec npx playwright test --reporter=list,junit findings_common_web_test' 2>&1 | tee ci-out/playwright-findings-common.txt
+          code=${PIPESTATUS[0]}
+          echo "findings note web tests (STET, Passages), exit=$code" | tee -a "$GITHUB_STEP_SUMMARY"
+          exit "$code"
       - name: Translation Words definitions, the choice on the settings page, a right-to-left page and a real include request (platform-rs/e2e-ui/tw_definitions_web_test.ts)
         run: |
           set +e

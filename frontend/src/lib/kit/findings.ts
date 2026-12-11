@@ -10,8 +10,12 @@
 
 export type Severity = 'error' | 'warning' | 'info'
 
-/** Who can act on a finding: the requester (their document, their request) or the maintainers and content teams (the source resources). */
-export type Group = 'document' | 'source'
+/**
+ * Who can act on a finding, and what it is about. Four headings exist: the requester's own document (labels, email, no Bible text for a language), what the person provided
+ * (STET's Word file, Passages' choices), the Bible text the catalog has or lacks for the chosen language, books and verses, and the maintainers' source resources. DOC fills
+ * `document` and `source` only (what it shows is unchanged); STET and Passages fill `input` and `text` as well.
+ */
+export type Group = 'document' | 'input' | 'text' | 'source'
 
 /** One entry of the file, as far as the page cares: the machine fields, and the English text the backend wrote (`message`, or `detail` in the entries of the core). */
 export interface DocFinding {
@@ -29,6 +33,8 @@ export interface DocFinding {
   /** How many times the defect occurs in this book (source records), and up to three places where. */
   count?: number
   samples: Place[]
+  /** The places of a summary entry of STET and Passages (`Luke 3:16`, `table 1, row 7`): up to ten, with `count` for how many there were in all. `undefined` for any other record. */
+  examples?: string[]
   /** The backend's own English text for this finding: book, chapter, verse, counts and samples; shown as written, in the technical detail. */
   text: string
 }
@@ -137,10 +143,6 @@ type FindingId =
   | 'common_finding_src_html_explain'
   | 'common_finding_src_merge_title'
   | 'common_finding_src_merge_explain'
-  | 'common_finding_chapters_between_title'
-  | 'common_finding_chapters_between_explain'
-  | 'common_finding_chapters_between_skipped_title'
-  | 'common_finding_chapters_between_skipped_explain'
   | 'common_finding_chapter_not_found_title'
   | 'common_finding_chapter_not_found_explain'
   | 'common_finding_range_verses_title'
@@ -149,8 +151,55 @@ type FindingId =
   | 'common_finding_verse_ref_explain'
   | 'common_finding_book_name_toc_title'
   | 'common_finding_book_name_toc_explain'
+  | 'common_finding_row_empty_title'
+  | 'common_finding_row_empty_explain'
+  | 'common_finding_header_row_title'
+  | 'common_finding_header_row_explain'
+  | 'common_finding_ref_unparsed_title'
+  | 'common_finding_ref_unparsed_explain'
+  | 'common_finding_part_dropped_title'
+  | 'common_finding_part_dropped_explain'
+  | 'common_finding_book_name_unresolved_title'
+  | 'common_finding_book_name_unresolved_explain'
+  | 'common_finding_tail_kept_title'
+  | 'common_finding_tail_kept_explain'
+  | 'common_finding_markdown_title'
+  | 'common_finding_markdown_explain'
+  | 'common_finding_file_lost_title'
+  | 'common_finding_file_lost_explain'
+  | 'common_finding_file_table_title'
+  | 'common_finding_file_table_explain'
+  | 'common_finding_file_format_title'
+  | 'common_finding_file_format_explain'
+  | 'common_finding_unpaired_title'
+  | 'common_finding_unpaired_explain'
+  | 'common_finding_language_dropped_title'
+  | 'common_finding_language_dropped_explain'
+  | 'common_finding_second_unused_title'
+  | 'common_finding_second_unused_explain'
+  | 'common_finding_book_missing_title'
+  | 'common_finding_book_missing_explain'
+  | 'common_finding_verses_missing_title'
+  | 'common_finding_verses_missing_explain'
+  | 'common_finding_verse_bridge_title'
+  | 'common_finding_verse_bridge_explain'
+  | 'common_finding_target_name_title'
+  | 'common_finding_target_name_explain'
+  | 'common_finding_book_list_title'
+  | 'common_finding_book_list_explain'
+  | 'common_finding_version_chosen_title'
+  | 'common_finding_version_chosen_explain'
   | 'common_finding_other_title'
   | 'common_finding_other_explain'
+
+// the messages several codes share (they mean the same to the reader)
+const FILE_LOST = M('input', 'common_finding_file_lost_title', 'common_finding_file_lost_explain')
+const FILE_TABLE = M('input', 'common_finding_file_table_title', 'common_finding_file_table_explain')
+const FILE_FORMAT = M('input', 'common_finding_file_format_title', 'common_finding_file_format_explain')
+const BOOK_MISSING = M('text', 'common_finding_book_missing_title', 'common_finding_book_missing_explain')
+const CHAPTER_MISSING = M('text', 'common_finding_chapter_not_found_title', 'common_finding_chapter_not_found_explain')
+const VERSES_MISSING = M('text', 'common_finding_verses_missing_title', 'common_finding_verses_missing_explain')
+const VERSE_BRIDGE = M('text', 'common_finding_verse_bridge_title', 'common_finding_verse_bridge_explain')
 
 export const FINDING_MESSAGES: Record<string, FindingMessage> = {
   // ── About your document: what the requester sees in the document or can act on ──
@@ -367,32 +416,56 @@ export const FINDING_MESSAGES: Record<string, FindingMessage> = {
     'common_finding_src_merge_title',
     'common_finding_src_merge_explain'
   ),
-  // ── Conditions of DOC's own (the Passages and STET pages write them) ──
-  cross_chapter_middle_included: M(
-    'document',
-    'common_finding_chapters_between_title',
-    'common_finding_chapters_between_explain'
-  ),
-  cross_chapter_middle_skipped: M(
-    'document',
-    'common_finding_chapters_between_skipped_title',
-    'common_finding_chapters_between_skipped_explain'
-  ),
-  chapter_not_found: M(
-    'document',
-    'common_finding_chapter_not_found_title',
-    'common_finding_chapter_not_found_explain'
-  ),
-  range_verses_not_found: M(
-    'document',
-    'common_finding_range_verses_title',
-    'common_finding_range_verses_explain'
-  ),
-  verse_reference_not_understood: M(
-    'document',
-    'common_finding_verse_ref_title',
-    'common_finding_verse_ref_explain'
-  ),
+  // ── What the person provided, and the Bible text it was matched against (the STET and Passages handlers write these) ──
+  // the STET input file: what could not be read or was skipped
+  source_row_empty: M('input', 'common_finding_row_empty_title', 'common_finding_row_empty_explain'),
+  source_header_row: M('input', 'common_finding_header_row_title', 'common_finding_header_row_explain'),
+  reference_unparsed: M('input', 'common_finding_ref_unparsed_title', 'common_finding_ref_unparsed_explain'),
+  verse_part_dropped: M('input', 'common_finding_part_dropped_title', 'common_finding_part_dropped_explain'),
+  verse_reference_not_understood: M('input', 'common_finding_verse_ref_title', 'common_finding_verse_ref_explain'),
+  book_name_unresolved: M('input', 'common_finding_book_name_unresolved_title', 'common_finding_book_name_unresolved_explain'),
+  reference_tail_not_localized: M('input', 'common_finding_tail_kept_title', 'common_finding_tail_kept_explain'),
+  definition_markdown_unsupported: M('input', 'common_finding_markdown_title', 'common_finding_markdown_explain'),
+  // the Word file: content that was not read, the table that is not the expected shape, formatting that could not be read
+  text_outside_runs: FILE_LOST,
+  body_text_outside_table: FILE_LOST,
+  body_element_not_read: FILE_LOST,
+  nested_table_not_read: FILE_LOST,
+  table_not_read: FILE_LOST,
+  cell_content_control_not_read: FILE_LOST,
+  content_control_not_read: FILE_LOST,
+  merged_cell_unresolved: FILE_LOST,
+  column4_marked_no_block: FILE_LOST,
+  column4_unmatched_text: FILE_LOST,
+  column4_mixed_shapes: FILE_LOST,
+  no_table: FILE_TABLE,
+  several_tables: FILE_TABLE,
+  row_cell_count: FILE_TABLE,
+  merged_cells: FILE_TABLE,
+  no_body: FILE_TABLE,
+  no_paragraphs: FILE_TABLE,
+  no_styles_part: FILE_FORMAT,
+  no_default_paragraph_style: FILE_FORMAT,
+  style_flag_unreadable: FILE_FORMAT,
+  unknown_break_type: FILE_FORMAT,
+  // Passages: the passages the person chose
+  passage_unpaired: M('input', 'common_finding_unpaired_title', 'common_finding_unpaired_explain'),
+  reference_language_dropped: M('input', 'common_finding_language_dropped_title', 'common_finding_language_dropped_explain'),
+  second_language_unused: M('input', 'common_finding_second_unused_title', 'common_finding_second_unused_explain'),
+  // the Bible text: no text for the language (the same message as DOC's "no Bible text"; `visibleFindings` shows one of the two), books, chapters and verses that are not in it
+  no_usfm_resource: M('document', 'common_finding_no_verse_text_title', 'common_finding_no_verse_text_explain'),
+  book_list_empty: M('text', 'common_finding_book_list_title', 'common_finding_book_list_explain'),
+  book_not_loaded: BOOK_MISSING,
+  book_not_available: BOOK_MISSING,
+  chapter_missing: CHAPTER_MISSING,
+  chapter_not_found: CHAPTER_MISSING,
+  verse_missing: VERSES_MISSING,
+  verse_not_found: VERSES_MISSING,
+  range_verses_not_found: M('text', 'common_finding_range_verses_title', 'common_finding_range_verses_explain'),
+  verse_inside_bridge: VERSE_BRIDGE,
+  bridged_verse_empty: VERSE_BRIDGE,
+  target_book_name_missing: M('text', 'common_finding_target_name_title', 'common_finding_target_name_explain'),
+  resource_type_chosen: M('text', 'common_finding_version_chosen_title', 'common_finding_version_chosen_explain'),
   // codes for the maintainers that have no message of their own (rare, and the English detail says all there is): the source group with the generic message
   owner_prefix_stripped: M('source', 'common_finding_other_title', 'common_finding_other_explain'),
   title_file_multiline: M('source', 'common_finding_other_title', 'common_finding_other_explain'),
@@ -412,6 +485,44 @@ export const OTHER_MESSAGE = {
   title: 'common_finding_other_title',
   explain: 'common_finding_other_explain'
 } as const
+
+/**
+ * The codes the page deliberately does not show: they stay in the findings file for whoever reads it, but would only make noise on the page. A test reads every code the Rust
+ * sources can write and fails if one is neither in `FINDING_MESSAGES` nor here, so a new code has to be decided. Why each is hidden:
+ * `compat_flags` is in every STET and Passages file (showing it would give every document a note); `resource_type_order_dependent` is about a Python set; the cross-chapter
+ * pair, `bridge_text_under_member` and `verse_from_bridge` are said by the note in the cell itself; `verse_text_empty` and `verse_without_text` by the cell's own quiet line;
+ * `source_row_suspect`, `style_id_not_found`, `table_of_contents_not_read`, the two `definition_style_read_as_*` and `column4_shapes` are information about how the file was read,
+ * with nothing for the person to do; `range_text_overwritten` is raised only in the Python-parity setting.
+ */
+export const HIDDEN_CODES: ReadonlySet<string> = new Set([
+  'compat_flags',
+  'resource_type_order_dependent',
+  'cross_chapter_middle_included',
+  'cross_chapter_middle_skipped',
+  'bridge_text_under_member',
+  'verse_from_bridge',
+  'verse_text_empty',
+  'verse_without_text',
+  'source_row_suspect',
+  'style_id_not_found',
+  'table_of_contents_not_read',
+  'definition_style_read_as_bullet',
+  'definition_style_read_as_plain',
+  'column4_shapes',
+  'range_text_overwritten'
+])
+
+/**
+ * What the page shows of a list: the hidden codes are left out, and the quiet "no Bible text for this language" note (info, `no_verse_text_notice`) is left out of a language
+ * for which the file also has the warning that says the same (`no_usfm_resource`, which Passages writes), so the person reads it once.
+ */
+export function visibleFindings(list: DocFinding[]): DocFinding[] {
+  const noBible = new Set(list.filter((f) => f.code === 'no_usfm_resource').map((f) => f.lang ?? ''))
+  return list.filter(
+    (f) =>
+      !HIDDEN_CODES.has(f.code) && !(f.code === 'no_verse_text_notice' && noBible.has(f.lang ?? ''))
+  )
+}
 
 /** How the severities are ordered, worst first. */
 const RANK: Record<Severity, number> = { error: 0, warning: 1, info: 2 }
@@ -455,6 +566,19 @@ function placesOfRaw(v: unknown): Place[] {
 /** How many places the page names for one finding. */
 export const MAX_PLACES = 3
 
+/** How many places a summary entry names at most, and how long one may be. */
+export const MAX_EXAMPLES = 10
+const MAX_EXAMPLE_LENGTH = 200
+
+/** The places of a summary entry (`examples`: a list of short texts); `undefined` when the record has none (it is not a summary). */
+function examplesOf(v: unknown): string[] | undefined {
+  if (!Array.isArray(v)) return undefined
+  return v
+    .filter((e): e is string => typeof e === 'string' && e.trim() !== '')
+    .map((e) => (e.length > MAX_EXAMPLE_LENGTH ? `${e.slice(0, MAX_EXAMPLE_LENGTH)}…` : e))
+    .slice(0, MAX_EXAMPLES)
+}
+
 function textOf(raw: Record<string, unknown>): string {
   for (const key of ['detail', 'message']) {
     const v = raw[key]
@@ -490,6 +614,7 @@ export function parseFindings(data: unknown): DocFinding[] {
     }
     out.push({
       code,
+      examples: examplesOf(raw.examples),
       severity: displayedSeverity(severityOf(raw.severity), origin),
       origin,
       verse,
@@ -550,6 +675,11 @@ export function placesLine(f: DocFinding): string {
   return f.book ? `${f.book.toUpperCase()} ${places}` : places
 }
 
+/** The places of a summary entry, `Luke 3:16 · Luke 3:18`, or `''` for a record that is not a summary or names none. */
+export function examplesLine(f: DocFinding): string {
+  return (f.examples ?? []).join(' · ')
+}
+
 /** The message ids for a finding: its own, or the generic ones for a code the table does not know. */
 export function messageIds(f: DocFinding): {
   title: FindingId
@@ -573,14 +703,18 @@ export function bySeverity(list: DocFinding[]): DocFinding[] {
 
 export interface Grouped {
   document: DocFinding[]
+  input: DocFinding[]
+  text: DocFinding[]
   source: DocFinding[]
 }
 
-/** The findings split by who can act, each group worst first. */
+/** The findings split by who can act and what they are about, each group worst first. */
 export function groupFindings(list: DocFinding[]): Grouped {
   const sorted = bySeverity(list)
   return {
     document: sorted.filter((f) => groupOf(f) === 'document'),
+    input: sorted.filter((f) => groupOf(f) === 'input'),
+    text: sorted.filter((f) => groupOf(f) === 'text'),
     source: sorted.filter((f) => groupOf(f) === 'source')
   }
 }

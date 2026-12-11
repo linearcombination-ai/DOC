@@ -238,3 +238,29 @@ async fn the_served_document_is_the_contract_file_and_lists_exactly_the_routes()
     let on_disk: Value = serde_json::from_str(&std::fs::read_to_string(&file_path).expect("platform-rs/contract/stet-openapi.json")).unwrap();
     assert_eq!(on_disk, served, "contract/stet-openapi.json is stale: regenerate it with `doc-jobd print-stet-openapi`");
 }
+
+#[tokio::test]
+async fn the_findings_of_a_document_are_summarised_per_code_and_language_and_a_missing_file_is_a_404() {
+    let s = serve().await;
+    // no file: the setting is off, the document is gone or the key is not ours: nothing for the page to show
+    for key in ["en_es-419_stet_0123456789abcdef", "..%2Fx", "a..b"] {
+        assert_eq!(get(&s, &format!("/stet/findings/{key}"), false).await.status(), 404, "{key}");
+    }
+    // 60 verses missing in gu, one in en, a glued number of the source text and an empty-row note
+    let mut list: Vec<Value> = (1..=60).map(|v| json!({"code": "verse_missing", "severity": "warning", "message": format!("Luke 3:{v} is not in the book"), "lang": "gu", "location": format!("Luke 3:{v}")})).collect();
+    list.push(json!({"code": "verse_missing", "severity": "warning", "message": "Luke 9:1 is not in the book", "lang": "en", "location": "Luke 9:1"}));
+    list.push(json!({"code": "verse-number-glued", "severity": "warning", "origin": "source", "count": 2, "book": "jud", "message": "m", "samples": []}));
+    std::fs::write(s._dir.path().join("en_es-419_stet_0123456789abcdef.findings.json"), serde_json::to_vec(&list).unwrap()).unwrap();
+    let r = get(&s, "/stet/findings/en_es-419_stet_0123456789abcdef", false).await;
+    assert_eq!(r.status(), 200);
+    assert_eq!(r.headers().get("cache-control").and_then(|v| v.to_str().ok()), Some("no-store"));
+    let v: Value = r.json().await.unwrap();
+    let v = v.as_array().unwrap();
+    assert_eq!(v.len(), 3, "62 records become one entry per code and language, and the source record goes through: {v:?}");
+    assert_eq!((v[0]["lang"].as_str(), v[0]["count"].as_u64(), v[0]["examples"].as_array().unwrap().len()), (Some("gu"), Some(60), 10));
+    assert!(v[1].get("count").is_none() && v[1]["lang"] == "en", "a code that happened once goes through as it is: {v:?}");
+    assert_eq!(v[2]["code"], "verse-number-glued");
+    // a file that is not JSON is not a finding either
+    std::fs::write(s._dir.path().join("broken.findings.json"), b"<html>").unwrap();
+    assert_eq!(get(&s, "/stet/findings/broken", false).await.status(), 404);
+}

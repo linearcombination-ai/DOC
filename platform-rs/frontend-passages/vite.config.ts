@@ -10,6 +10,6 @@ export default defineConfig({
     fs: { allow: ['..'] } // the kit lives beside this package
   },
   test: {
-    include: ['src/**/*.{test,spec}.{js,ts}']
+    include: ['src/**/*.{test,spec}.{js,ts}', '../frontend-kit/src/**/*.{test,spec}.{js,ts}']
   }
 })

@@ -4,46 +4,60 @@
     groupFindings,
     hasNote,
     isSourceText,
+    visibleFindings,
     worstSeverity,
     type DocFinding,
     type FixHint
   } from './findings'
   import FindingItem from './FindingItem.svelte'
 
+  // the headings that are open when the note is open, in the order the person reads them (the source resources follow, folded)
+  const OPEN_GROUPS = [
+    { key: 'document', title: 'common_findings_group_document' },
+    { key: 'input', title: 'common_findings_group_input' },
+    { key: 'text', title: 'common_findings_group_text' }
+  ] as const
+
   // The note under the download link, one component for DOC, STET and Passages. Presentational: the app fetches the findings (`findingsLoad.ts`) and hands over the list and
   // the deployment's source-fix-hint setting; the words come from the app's l10n through the kit's context.
   const t = getT()
+  /** The findings of the document as the file or the API gave them: the codes the page hides are left out here (`visibleFindings`). */
   export let findings: DocFinding[] = []
   export let fixHint: FixHint = 'neutral'
+  $: shown = visibleFindings(findings)
 
-  $: grouped = groupFindings(findings)
-  $: worst = worstSeverity(findings)
+  $: grouped = groupFindings(shown)
+  $: worst = worstSeverity(shown)
   // the note under the download link only for a warning or a problem; an info-only document has its findings in the details, behind a quiet link
-  $: note = hasNote(findings)
+  $: note = hasNote(shown)
   $: hasSourceText = grouped.source.some(isSourceText)
+  // the groups that are open: the source group opens by itself only when there is nothing else
+  $: openCount = grouped.document.length + grouped.input.length + grouped.text.length
 </script>
 
 <!-- Nothing at all when the document has no findings, when the file is not there (DOC's own stack writes none) or cannot be read: see `fetchFindings`. -->
-{#if findings.length > 0}
+{#if shown.length > 0}
   <details class="findings-note" data-testid="doc-findings" data-worst={worst} data-note={note}>
     <summary class="findings-summary findings-summary-{note ? worst : 'details'}"
       >{note
-        ? $t('common_findings_note', { count: findings.length })
+        ? $t('common_findings_note', { count: shown.length })
         : $t('common_findings_details_link')}</summary
     >
     <div class="findings-body">
-      {#if grouped.document.length > 0}
-        <section data-group="document">
-          <h4 class="findings-group-title">{$t('common_findings_group_document')}</h4>
-          <ul>
-            {#each grouped.document as finding}
-              <FindingItem {finding} />
-            {/each}
-          </ul>
-        </section>
-      {/if}
+      {#each OPEN_GROUPS as group (group.key)}
+        {#if grouped[group.key].length > 0}
+          <section data-group={group.key}>
+            <h4 class="findings-group-title">{$t(group.title)}</h4>
+            <ul>
+              {#each grouped[group.key] as finding}
+                <FindingItem {finding} />
+              {/each}
+            </ul>
+          </section>
+        {/if}
+      {/each}
       {#if grouped.source.length > 0}
-        <details class="findings-source" data-group="source" open={grouped.document.length === 0}>
+        <details class="findings-source" data-group="source" open={openCount === 0}>
           <summary class="findings-group-title"
             >{$t('common_findings_group_source')} ({grouped.source.length})</summary
           >

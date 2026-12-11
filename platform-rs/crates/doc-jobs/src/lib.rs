@@ -4,10 +4,11 @@
 //! * [`store`], [`redis_store`], [`mem_store`]: the queue and job state, on Redis Streams or in memory.
 //! * [`runner`]: claim, lease, retry with jittered backoff, stall recovery, graceful drain.
 //! * [`pipeline`]: DOC's docx job as stages; [`seam`]: the docx writer's job and the process helpers; [`output`]: atomic placement.
-//! * [`api`]: the HTTP routes.
+//! * [`api`]: the HTTP routes. [`findings_summary`]: the summary of a findings file the STET and Passages pages read.
 
 pub mod api;
 pub mod direction;
+pub mod findings_summary;
 pub mod dispatch;
 pub mod mem_store;
 pub mod model;

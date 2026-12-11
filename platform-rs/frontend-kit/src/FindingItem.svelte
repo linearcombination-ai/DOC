@@ -1,6 +1,7 @@
 <script lang="ts">
   import { getT } from './l10n/context'
   import {
+    examplesLine,
     messageIds,
     placesLine,
     severityMessageId,
@@ -16,6 +17,8 @@
   $: subject = subjectOf(finding)
   $: severityId = severityMessageId(finding.severity)
   $: places = placesLine(finding)
+  // a summary entry of STET and Passages: how many times in the document and where (`Luke 3:16 · Luke 3:18`)
+  $: examples = examplesLine(finding)
 </script>
 
 <!-- One finding: the plain-language title and one line in the page language; the machine fields (language, book, chapter, resource, repository) and the backend's own English
@@ -39,6 +42,14 @@
             count: finding.count
           }
         )}{/if}
+    </p>
+  {/if}
+  {#if finding.examples !== undefined && finding.count !== undefined}
+    <!-- the places are references and file rows (Latin text): left to right; the count phrase is the page's own language -->
+    <p class="finding-places" data-testid="finding-examples">
+      {#if examples !== ''}<bdi dir="ltr">{examples}</bdi>{' · '}{/if}{$t('common_findings_in_document', {
+        count: finding.count
+      })}
     </p>
   {/if}
   {#if subject.length > 0}

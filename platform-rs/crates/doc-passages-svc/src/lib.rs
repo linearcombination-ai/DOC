@@ -8,6 +8,7 @@
 //! | `GET /nt_survey_rg_passages/{lang_code}`, `GET /ot_survey_rg{1..4}_passages/{lang_code}` | the Reviewer's Guide passages with the language's book names |
 //! | `GET /passages/stet_verse_list/{lang_code}` | the exhaustive verse list, localised |
 //! | `GET /passages/languages_without_bible` | the codes of the languages the catalog lists with no Bible text, for the page's early warning (not in the OpenAPI contract, like STET's; one function for both: `doc_jobs::api::languages_without_bible`) |
+//! | `GET /passages/findings/{key}` | the summary of the document's findings file (`<key>.findings.json`): one entry per code and language (not per passage) with a count and a few examples, for the note under the download link; `404` when there is no file (`DOC_FINDINGS` off). Not in the OpenAPI contract; one function for STET and Passages (`doc_jobs::api::findings_summary`) |
 //!
 //! The language list, the book list for a language and the chapter counts the Passages page uses are DOC's own read routes (`doc-shell`); this service does not
 //! repeat them. The five survey routes and the verse list are fast reads: the bundled files are parsed once (and again when they change), no clone and no worker.
@@ -311,6 +312,12 @@ async fn languages_without_bible<C: Catalog, A: Acquirer, S: JobStore>(State(svc
     }
 }
 
+/// The summary of a document's findings, for the page's note: the list the file holds with the per-occurrence records merged into one entry per code and language (not per passage),
+/// each with a count and up to ten places. One implementation for STET and Passages: `doc_jobs::api::findings_summary`. Not in the OpenAPI contract.
+async fn findings<C: Catalog, A: Acquirer, S: JobStore>(State(svc): State<Arc<PassagesSvc<C, A, S>>>, Path(key): Path<String>) -> Response {
+    doc_jobs::api::findings_summary(&svc.cfg.output_dir, &key).await
+}
+
 /// The exhaustive verse list (the STET passages), with the language's book names.
 #[utoipa::path(get, path = "/passages/stet_verse_list/{lang_code}", tag = "passages",
     params(("lang_code" = String, Path, description = "language code")),
@@ -372,6 +379,7 @@ pub fn routes<C: Catalog, A: Acquirer, S: JobStore>(svc: Arc<PassagesSvc<C, A, S
         .route("/passages/task_status/{task_id}", get(task_status::<C, A, S>))
         .route("/passages/stet_verse_list/{lang_code}", get(stet_verse_list::<C, A, S>))
         .route("/passages/languages_without_bible", get(languages_without_bible::<C, A, S>))
+        .route("/passages/findings/{key}", get(findings::<C, A, S>))
         .route("/nt_survey_rg_passages/{lang_code}", get(nt_survey_rg_passages::<C, A, S>))
         .route("/ot_survey_rg1_passages/{lang_code}", get(ot_survey_rg1_passages::<C, A, S>))
         .route("/ot_survey_rg2_passages/{lang_code}", get(ot_survey_rg2_passages::<C, A, S>))

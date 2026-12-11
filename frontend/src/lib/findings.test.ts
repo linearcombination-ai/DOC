@@ -92,10 +92,20 @@ describe('reading the file', () => {
         message: 'No name for this book in this language was found, so the English name is used.'
       }
     ])
-    expect(f).toMatchObject({ code: 'name_fell_back_to_english', severity: 'warning', lang: 'id', book: 'luk' })
+    expect(f).toMatchObject({
+      code: 'name_fell_back_to_english',
+      severity: 'warning',
+      lang: 'id',
+      book: 'luk'
+    })
     expect(FINDING_MESSAGES.name_fell_back_to_english.group).toBe('document')
     // plain words, no internal terms, and not "never"
-    const shown = [FINDING_MESSAGES.name_fell_back_to_english.title, FINDING_MESSAGES.name_fell_back_to_english.explain].map((id) => english[id]).join(' ')
+    const shown = [
+      FINDING_MESSAGES.name_fell_back_to_english.title,
+      FINDING_MESSAGES.name_fell_back_to_english.explain
+    ]
+      .map((id) => english[id])
+      .join(' ')
     expect(shown).not.toMatch(/kitchen|book list|never/i)
     expect(shown).toMatch(/English name is used/)
   })
@@ -438,7 +448,7 @@ describe('the source text findings (origin: source)', () => {
     expect(groupFindings(list).document).toHaveLength(0)
   })
 
-  it('has a message and the source group for each of the 15 codes, and DOC-condition codes for the five of the Passages and STET pages', () => {
+  it('has a message and the source group for each of the 15 codes, and the Passages and STET codes in their own groups', () => {
     const source = [
       'unknown-marker',
       'designator-malformed',
@@ -457,14 +467,13 @@ describe('the source text findings (origin: source)', () => {
       'merge-conflict-marker'
     ]
     for (const code of source) expect(FINDING_MESSAGES[code]?.group, code).toBe('source')
-    const docConditions = [
-      'cross_chapter_middle_included',
-      'cross_chapter_middle_skipped',
-      'chapter_not_found',
-      'range_verses_not_found',
-      'verse_reference_not_understood'
-    ]
-    for (const code of docConditions) expect(FINDING_MESSAGES[code]?.group, code).toBe('document')
+    // the codes only the Passages and STET cores write (DOC's page never gets them): since the findings note became the kit's they are in the groups of those pages
+    // (what you provided / the Bible text), and the two cross-chapter notes are hidden on purpose
+    expect(FINDING_MESSAGES.chapter_not_found?.group).toBe('text')
+    expect(FINDING_MESSAGES.range_verses_not_found?.group).toBe('text')
+    expect(FINDING_MESSAGES.verse_reference_not_understood?.group).toBe('input')
+    expect(FINDING_MESSAGES.cross_chapter_middle_included).toBeUndefined()
+    expect(FINDING_MESSAGES.cross_chapter_middle_skipped).toBeUndefined()
   })
 
   it('writes the located items compactly: book, places, up to three', () => {
@@ -549,7 +558,11 @@ describe('the pointer sentence setting (DOC_SOURCE_FIX_HINT)', () => {
   })
 
   it('the unclosed note is explained as the document prints it: the text after it is in the note, not in the verse', () => {
-    expect(messageIds(parseFindings([{ code: 'unclosed-note', origin: 'source', severity: 'warning' }])[0]).explain).toBe('common_finding_src_note_explain')
+    expect(
+      messageIds(
+        parseFindings([{ code: 'unclosed-note', origin: 'source', severity: 'warning' }])[0]
+      ).explain
+    ).toBe('common_finding_src_note_explain')
     expect(english['common_finding_src_note_explain']).toBe(
       'A note starts but is not closed, so the text after it is printed in the note, not in the verse.'
     )
@@ -558,13 +571,27 @@ describe('the pointer sentence setting (DOC_SOURCE_FIX_HINT)', () => {
 
   it('the capital-case book name note is an info record about the source with its own plain words, and no user-facing message says "never"', () => {
     const [f] = parseFindings([
-      { code: 'book_name_from_toc', severity: 'info', origin: 'source', lang: 'id', resource: 'ayt', book: 'gen', h: 'KEJADIAN', shown: 'Kejadian', marker: 'toc1', detail: 'text' }
+      {
+        code: 'book_name_from_toc',
+        severity: 'info',
+        origin: 'source',
+        lang: 'id',
+        resource: 'ayt',
+        book: 'gen',
+        h: 'KEJADIAN',
+        shown: 'Kejadian',
+        marker: 'toc1',
+        detail: 'text'
+      }
     ])
     expect(f.severity).toBe('info')
     expect(groupOf(f)).toBe('source')
     expect(messageIds(f).known).toBe(true)
     expect(messageIds(f).title).toBe('common_finding_book_name_toc_title')
-    for (const id of ['common_finding_book_name_toc_title', 'common_finding_book_name_toc_explain']) {
+    for (const id of [
+      'common_finding_book_name_toc_title',
+      'common_finding_book_name_toc_explain'
+    ]) {
       expect(english[id]).not.toMatch(/\bnever\b/i)
     }
   })

@@ -54,6 +54,12 @@ pub async fn languages_without_bible<C: Catalog, A: Acquirer>(app: &App<C, A>) -
     Ok(r)
 }
 
+/// `GET /stet/findings/{key}` and `GET /passages/findings/{key}`, one function for both services: the summary of the document's findings file, one entry per code and language with a
+/// count and a few examples (`findings_summary`). `404` when there is no file, so the page shows nothing.
+pub async fn findings_summary(output_dir: &std::path::Path, key: &str) -> Response {
+    crate::findings_summary::findings_summary(output_dir, key).await
+}
+
 pub fn new_task_id() -> String {
     let mut b: [u8; 16] = rand::rng().random();
     b[6] = (b[6] & 0x0f) | 0x40;
