@@ -56,9 +56,14 @@ pub struct Compat {
     pub bridge_printed_once: bool,
     /// D4: a verse the other column prints and this Bible does not have shows its number and a quiet note in the label language (`3 not in this Bible`); as built nothing marks the gap.
     pub missing_verse_note: bool,
+    /// Captain, 2026-12-12: a note that sits inside one language's column is written in the language of that column: the notes of the source column (the bridge note, the quiet note of a missing
+    /// verse, the line of a cell with no text) in the source language, those of the target column in the target language, and the notice for a language with no verse text in the language it
+    /// names; the order is the column's own language, its parent, its approved related gateway, the first language (the source), English (`doc_l10n::Labeler::note_words`). As built every note is
+    /// in the source language's words. The header, footer and column titles stay in the source language either way.
+    pub note_language_in_context: bool,
 }
 
-pub const FLAG_NAMES: [&str; 17] = [
+pub const FLAG_NAMES: [&str; 18] = [
     "accumulate_verses",
     "badge_counts_references",
     "bridge_aware_lookup",
@@ -76,11 +81,12 @@ pub const FLAG_NAMES: [&str; 17] = [
     "segments_together",
     "bridge_printed_once",
     "missing_verse_note",
+    "note_language_in_context",
 ];
 
 #[derive(Clone, Debug, PartialEq, Eq, thiserror::Error)]
 pub enum CompatError {
-    #[error("unknown compat flag `{0}` (known: accumulate_verses, badge_counts_references, bridge_aware_lookup, lenient_verse_grammar, localize_any_tail, bullet_styles, skip_suspect_rows, heading_separator, headings_apart, spaced_flat_text, tight_word_markup, tight_notes, verse_numbers_shown, verse_label_as_written, segments_together, bridge_printed_once, missing_verse_note)")]
+    #[error("unknown compat flag `{0}` (known: accumulate_verses, badge_counts_references, bridge_aware_lookup, lenient_verse_grammar, localize_any_tail, bullet_styles, skip_suspect_rows, heading_separator, headings_apart, spaced_flat_text, tight_word_markup, tight_notes, verse_numbers_shown, verse_label_as_written, segments_together, bridge_printed_once, missing_verse_note, note_language_in_context)")]
     UnknownFlag(String),
     #[error("unknown mode `{0}` (known: fixed; `as_built` exists only in a build with the Cargo feature `python-parity`)")]
     UnknownMode(String),
@@ -109,6 +115,7 @@ impl Compat {
             segments_together: false,
             bridge_printed_once: false,
             missing_verse_note: false,
+            note_language_in_context: false,
         }
     }
     /// Whether the text of DOC's Python is what this set produces (every text flag off: `as_built()`, `parity()`): the comparison with Python then also reads the book names its way.
@@ -154,6 +161,7 @@ impl Compat {
         c.segments_together = true;
         c.bridge_printed_once = true;
         c.missing_verse_note = true;
+        c.note_language_in_context = true;
         c
     }
     pub const fn fixed() -> Compat {
@@ -175,6 +183,7 @@ impl Compat {
             segments_together: true,
             bridge_printed_once: true,
             missing_verse_note: true,
+            note_language_in_context: true,
         }
     }
     pub const fn from_mode(mode: Mode) -> Compat {
@@ -185,7 +194,7 @@ impl Compat {
         }
     }
 
-    fn flags(&self) -> [bool; 17] {
+    fn flags(&self) -> [bool; 18] {
         [
             self.accumulate_verses,
             self.badge_counts_references,
@@ -204,6 +213,7 @@ impl Compat {
             self.segments_together,
             self.bridge_printed_once,
             self.missing_verse_note,
+            self.note_language_in_context,
         ]
     }
 
@@ -238,6 +248,7 @@ impl Compat {
                 "segments_together" => self.segments_together = on,
                 "bridge_printed_once" => self.bridge_printed_once = on,
                 "missing_verse_note" => self.missing_verse_note = on,
+                "note_language_in_context" => self.note_language_in_context = on,
                 other => return Err(CompatError::UnknownFlag(other.to_string())),
             }
         }

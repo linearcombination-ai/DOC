@@ -14,7 +14,7 @@ use std::fmt::Write as _;
 use doc_stet::{build_entries, build_job_named, BuildInput, Compat, LoadedBook, PassageRefDto, StetDocJob, StetRequest, WordEntryDto};
 use fixtures::{cases, lang, rtl_cases, Case, Lang};
 
-const NEW_FLAGS: &str = "-verse_numbers_shown,-verse_label_as_written,-segments_together,-bridge_printed_once,-missing_verse_note";
+const NEW_FLAGS: &str = "-verse_numbers_shown,-verse_label_as_written,-segments_together,-bridge_printed_once,-missing_verse_note,-note_language_in_context";
 
 fn before() -> Compat {
     Compat::product().with_overrides(NEW_FLAGS).unwrap()

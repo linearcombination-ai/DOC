@@ -234,6 +234,11 @@ impl<C: Catalog, A: Acquirer, S: JobStore> StetHandler<C, A, S> {
         // the labels fell back (to a parent, a gateway or English): an info finding names the language and the step
         // (and, with the approval switch on `draft`, that some of its words are machine drafts)
         findings.extend(labels.set.findings(doc_l10n::Group::Stet));
+        // each note is in the language of its column (`note_language_in_context`): the notes that are machine drafts say so, once per language, as a label set's draft does
+        if compat.note_language_in_context {
+            let said: Vec<&str> = labels.set.draft.then_some(labels.set.language.as_str()).into_iter().collect();
+            findings.extend(doc_stet::document_notes(&self.cfg.labeler, &req).findings(&said));
+        }
 
         // the source file
         let file = self.cfg.stet_dir.join(format!("stet_{}.docx", req.lang0_code));

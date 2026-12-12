@@ -319,3 +319,25 @@ def test_a_bridge_printed_once_instead_of_under_each_member_is_the_bridge_once_a
     # text the Python cell has and the Rust cell lacks, that is not a copy of text the Rust cell has, is not this allowance
     diffs, counts = check(tmp_path, rust, [row(para("Juan 5:5-6"), para("5 Un hombre enfermo. Jesús lo vio. Texto que falta."))], ta.TEXT_ALLOWANCE_NAMES - {ta.HEADINGS.name})
     assert diffs and ta.BRIDGE_ONCE.name not in counts.cells
+
+
+def test_the_note_of_a_bridge_in_the_words_of_its_columns_language_is_the_note_language_allowance(tmp_path: Path) -> None:
+    # a STET document of a Spanish source and an English target: Python writes the Spanish words in both columns, the Rust target column the English ones (`note_language_in_context`)
+    rust = [row(para("John 5:5"), para("5-6 One man was ill."), para("Text of the bridge 5-6."))]
+    python = [row(para("John 5:5"), para("5-6 One man was ill."), para("Texto de los versículos unidos 5-6."))]
+    diffs, counts = check(tmp_path, rust, python, PASSAGES)
+    assert diffs == [] and counts.cells[ta.NOTE_LANGUAGE.name] == 1
+    # without the allowance the difference stays
+    diffs, _ = check(tmp_path, rust, python, PASSAGES - {ta.NOTE_LANGUAGE.name})
+    assert diffs
+    # the label is Python's: another bridge is not the same note
+    diffs, _ = check(tmp_path, [row(para("John 5:5"), para("5-6 One man was ill."), para("Text of the bridge 5-7."))], python, PASSAGES)
+    assert diffs
+    # words that are not a wording of the catalog are not explained
+    diffs, _ = check(tmp_path, [row(para("John 5:5"), para("5-6 One man was ill."), para("A note of my own 5-6."))], python, PASSAGES)
+    assert diffs
+    # text that differs besides the wording is still a difference
+    diffs, _ = check(tmp_path, [row(para("John 5:5"), para("5-6 Another man was ill."), para("Text of the bridge 5-6."))], python, PASSAGES)
+    assert diffs
+    names = {n for n in ta.bridge_notes("Textofthebridge5-6.Textodelosversículosunidos8,9.")}
+    assert names == {"Textofthebridge5-6.", "Textodelosversículosunidos8,9."}, "English and the drafted languages' wordings are read from the catalog"

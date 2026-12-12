@@ -167,6 +167,12 @@ pub fn cell_paragraphs_with(p: &Passage, labels: &doc_l10n::LabelSet) -> Vec<Job
 /// [`cell_paragraphs_with`] under `compat`: a verse prints its number (the found verse's label, with the chapter in front of a new chapter's first verse), a bridge's note stands on a line
 /// of its own after the text when `notes_own_line` is on, and a verse the other language has and this Bible does not is its number and a quiet note on a line of its own.
 pub fn cell_paragraphs_for(p: &Passage, labels: &doc_l10n::LabelSet, compat: &Compat) -> Vec<JobParagraph> {
+    cell_paragraphs_noted(p, labels, None, compat)
+}
+
+/// [`cell_paragraphs_for`] with the notes of the cell's column resolved in that column's language (`note_language_in_context`: [`DocLabels::notes_of`]); `None` reads them as built (the bridge
+/// note from `labels`, the note of a missing verse in the language of `labels`).
+pub fn cell_paragraphs_noted(p: &Passage, labels: &doc_l10n::LabelSet, notes: Option<&doc_l10n::ColumnNotes>, compat: &Compat) -> Vec<JobParagraph> {
     let mut out: Vec<JobParagraph> = Vec::new();
     let mut cur = JobParagraph { runs: Vec::new() };
     for v in &p.verses {
@@ -174,7 +180,7 @@ pub fn cell_paragraphs_for(p: &Passage, labels: &doc_l10n::LabelSet, compat: &Co
             if !cur.is_empty() {
                 out.push(std::mem::replace(&mut cur, JobParagraph { runs: Vec::new() }));
             }
-            out.push(JobParagraph { runs: vec![Run::Marker(v.number()), Run::Note(format!(" {}", doc_l10n::verse_missing_note(&labels.language)))] });
+            out.push(JobParagraph { runs: vec![Run::Marker(v.number()), Run::Note(format!(" {}", notes.map_or_else(|| doc_l10n::verse_missing_note(&labels.language), doc_l10n::ColumnNotes::verse_missing_text)))] });
             continue;
         }
         cur.runs.push(Run::Marker(v.number()));
@@ -186,7 +192,10 @@ pub fn cell_paragraphs_for(p: &Passage, labels: &doc_l10n::LabelSet, compat: &Co
             }
         }
         if let Some((a, b)) = v.bridge {
-            let note = bridge_note_with(labels, a, b);
+            let note = match notes {
+                Some(n) => format!(" {}", n.bridge_note(&format!("{a}-{b}"))),
+                None => bridge_note_with(labels, a, b),
+            };
             if compat.notes_own_line {
                 out.push(std::mem::replace(&mut cur, JobParagraph { runs: Vec::new() }));
                 cur.runs.push(Run::Note(note.trim_start().to_string()));
@@ -202,10 +211,10 @@ pub fn cell_paragraphs_for(p: &Passage, labels: &doc_l10n::LabelSet, compat: &Co
     out
 }
 
-fn job_cell(p: &Passage, labels: &doc_l10n::LabelSet, compat: &Compat) -> JobCell {
-    let paragraphs = if p.is_available { cell_paragraphs_for(p, labels, compat) } else { Vec::new() };
+fn job_cell(p: &Passage, labels: &doc_l10n::LabelSet, notes: Option<&doc_l10n::ColumnNotes>, compat: &Compat) -> JobCell {
+    let paragraphs = if p.is_available { cell_paragraphs_noted(p, labels, notes, compat) } else { Vec::new() };
     // an available passage with nothing to show says so under its reference; one that is not available is already marked (its reference is light grey italic)
-    let no_text_note = (p.is_available && !paragraphs.iter().any(|q| q.runs.iter().any(|r| matches!(r, Run::Text(t) if !t.trim().is_empty())))).then(|| doc_l10n::no_passage_text_note(&labels.language));
+    let no_text_note = (p.is_available && !paragraphs.iter().any(|q| q.runs.iter().any(|r| matches!(r, Run::Text(t) if !t.trim().is_empty())))).then(|| notes.map_or_else(|| doc_l10n::no_passage_text_note(&labels.language), doc_l10n::ColumnNotes::no_passage_text));
     JobCell { reference_text: p.localized_reference.clone(), is_available: p.is_available, paragraphs, no_text_note }
 }
 
@@ -215,12 +224,12 @@ pub fn build_job(req: &PassagesRequest, built: &Built, now: &NowParts, compat: &
 
 /// [`build_job`] with the labeler that resolves the label languages (the document's words follow the request's languages: see [`crate::labels`]).
 pub fn build_job_with(labeler: &doc_l10n::Labeler, req: &PassagesRequest, built: &Built, now: &NowParts, compat: &Compat) -> PassagesDocJob {
-    build_job_labeled(Page::DOC_LOOK, &DocLabels::resolve(labeler, req), req, built, now, compat)
+    build_job_labeled(Page::DOC_LOOK, &DocLabels::resolve_with(labeler, req, compat), req, built, now, compat)
 }
 
 /// [`build_job`] planned on `page` (the Python oracle's decisions are those of [`Page::PYTHON`]).
 pub fn build_job_on(page: Page, req: &PassagesRequest, built: &Built, now: &NowParts, compat: &Compat) -> PassagesDocJob {
-    build_job_labeled(page, &DocLabels::resolve(&doc_l10n::Labeler::shipped(), req), req, built, now, compat)
+    build_job_labeled(page, &DocLabels::resolve_with(&doc_l10n::Labeler::shipped(), req, compat), req, built, now, compat)
 }
 
 /// [`build_job_on`] with the label sets of the request resolved.
@@ -231,9 +240,9 @@ pub fn build_job_labeled(page: Page, labels: &DocLabels, req: &PassagesRequest, 
         .iter()
         .enumerate()
         .map(|(i, Row { lang0, lang1 })| {
-            let mut cells = vec![lang0.as_ref().map(|p| job_cell(p, labels.column(0), compat))];
+            let mut cells = vec![lang0.as_ref().map(|p| job_cell(p, labels.column(0), labels.notes_of(0), compat))];
             if built.has_lang1 {
-                cells.push(lang1.as_ref().map(|p| job_cell(p, labels.column(1), compat)));
+                cells.push(lang1.as_ref().map(|p| job_cell(p, labels.column(1), labels.notes_of(1), compat)));
             }
             // the lengths the planner sees: the reference line, then the passage's paragraphs
             let lengths: Vec<(usize, Vec<usize>)> = cells
@@ -264,7 +273,11 @@ pub fn build_job_labeled(page: Page, labels: &DocLabels, req: &PassagesRequest, 
         let (code, name, set) = if col == 0 { (req.lang0_code.as_str(), Some(req.lang0_name.as_str()), &labels.first) } else { (req.lang1_code.as_deref().unwrap_or(""), req.lang1_name.as_deref(), labels.second.as_ref().unwrap_or(&labels.first)) };
         if !empty_verse_languages.iter().any(|c| c == code) {
             empty_verse_languages.push(code.to_string());
-            verse_notices.push(doc_l10n::no_verse_text_notice(&set.language, &doc_l10n::language_shown(name, code)));
+            let shown = doc_l10n::language_shown(name, code);
+            verse_notices.push(match labels.notes_of(col) {
+                Some(n) => n.no_verse_text(&shown),
+                None => doc_l10n::no_verse_text_notice(&set.language, &shown),
+            });
         }
     }
     PassagesDocJob {

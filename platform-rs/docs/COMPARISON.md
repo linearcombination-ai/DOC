@@ -284,8 +284,8 @@ and Python's text is reachable only in the CI comparison image (`DOC_PASSAGES_MO
 
 | App | Default (nothing set) | Still off |
 |---|---|---|
-| Passages | `middle_chapters`, `headings_apart`, `tight_word_markup`, `tight_notes`, `numeric_verse_sort`, `bridge_text_under_each_member`, and since 2026-12-12 `verse_label_as_written`, `segments_together`, `bridge_printed_once`, `cross_chapter_number`, `missing_verse_note`, `notes_own_line` | nothing |
-| STET | `accumulate_verses`, `spaced_flat_text`, `headings_apart`, `tight_word_markup`, `tight_notes`, `lenient_verse_grammar`, `bridge_aware_lookup`, `bullet_styles`, and since 2026-12-10 `badge_counts_references`, `heading_separator`, `localize_any_tail`, `skip_suspect_rows` (K2), and since 2026-12-12 `verse_numbers_shown`, `verse_label_as_written`, `segments_together`, `bridge_printed_once`, `missing_verse_note` | nothing |
+| Passages | `middle_chapters`, `headings_apart`, `tight_word_markup`, `tight_notes`, `numeric_verse_sort`, `bridge_text_under_each_member`, and since 2026-12-12 `verse_label_as_written`, `segments_together`, `bridge_printed_once`, `cross_chapter_number`, `missing_verse_note`, `notes_own_line`, and `note_language_in_context` | nothing |
+| STET | `accumulate_verses`, `spaced_flat_text`, `headings_apart`, `tight_word_markup`, `tight_notes`, `lenient_verse_grammar`, `bridge_aware_lookup`, `bullet_styles`, and since 2026-12-10 `badge_counts_references`, `heading_separator`, `localize_any_tail`, `skip_suspect_rows` (K2), and since 2026-12-12 `verse_numbers_shown`, `verse_label_as_written`, `segments_together`, `bridge_printed_once`, `missing_verse_note`, `note_language_in_context` | nothing |
 
 The STET job reads each language's book list in the fixed mode: one repository or book code that cannot be used is a finding (`repo_*`, `unknown_book_code`, ...) and the
 language still gets its list, instead of an empty list and the source language's book names in every reference.
@@ -293,7 +293,7 @@ language still gets its list, instead of an empty list and the source language's
 **Two kinds of comparison with Python.** The jobs that need Python's text (`passages-lc`, `stet-lc`, the L-C runs) run on the parity image and pin the as_built set: `DOC_PASSAGES_MODE=as_built` with
 `DOC_PASSAGES_COMPAT=-bridge_text_under_each_member`, `DOC_STET_MODE=as_built`; they allow no text difference. A second run of each, `--product-default`, compares the product
 default with Python and allows exactly the **named text allowances** of `ci/text_allowances.py`, each with its reason, each counted in cells (`text-white-space`,
-`text-headings-apart`, `text-middle-chapters`, `text-bridge-under-member`, `text-more-verses` (STET), `text-row-planning`; and, STET only, the four reading allowances `stet-badge-counts-references`, `stet-note-marker-book-name`, `stet-heading-words`, `stet-empty-row-skipped`; and, in both runs, the verse number allowances `verse-number-shown`, `verse-missing-note`, `verse-bridge-printed-once`, `docs/VERSE-NUMBERS.md`) and, for the verse list, `verse-list-numeric-order`
+`text-headings-apart`, `text-middle-chapters`, `text-bridge-under-member`, `text-more-verses` (STET), `text-row-planning`; and, STET only, the four reading allowances `stet-badge-counts-references`, `stet-note-marker-book-name`, `stet-heading-words`, `stet-empty-row-skipped`; and, in both runs, the verse number allowances `verse-number-shown`, `verse-missing-note`, `verse-bridge-printed-once`, `docs/VERSE-NUMBERS.md`; and `note-language-in-context`, `docs/L10N.md`) and, for the verse list, `verse-list-numeric-order`
 (`ci/passages_lc.py`). A cell with any other difference (text the Rust side changed, text it added that no allowance explains) fails the run. The counts are in the job summary.
 
 **Nothing is silent.** Where source text cannot be used in full the document's findings file says so: Passages `cross_chapter_middle_included` (info) and

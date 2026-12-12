@@ -119,6 +119,34 @@ impl Layout {
         p
     }
 
+    /// A paragraph of a note, in the document's own words as built (`col` is `None`: [`Layout::label`]); when each note is in the language of its column (`col` is the column's layout) a note in
+    /// that column's right-to-left language is right to left and in the column's language, and any other note is as built.
+    fn note(&self, col: Option<Col>, p: w::Paragraph) -> w::Paragraph {
+        match col {
+            Some(c) if c.lang.is_some() && starts_rtl(&p) => {
+                let mut p = self.content(c, p);
+                p.bidi = true;
+                p
+            }
+            _ => self.label(p),
+        }
+    }
+
+    /// Whether the text of a note is set upright rather than italic (Arabic-script text has no italic): as built, in a right-to-left label language; in the language of its column, also in that
+    /// column's right-to-left language.
+    fn note_upright(&self, col: Option<Col>, text: &str) -> bool {
+        self.upright(text) || col.is_some_and(|c| c.lang.is_some()) && script::starts_rtl(text)
+    }
+
+    /// The column a language's text is in: the source column for the source language, else the target's.
+    fn column_of(&self, job: &StetDocJob, lang: &str) -> Col {
+        if lang == job.lang0_code {
+            self.source
+        } else {
+            self.target
+        }
+    }
+
     /// A paragraph of a language's own text (a cell of its column, the word's heading and definition): right to left when the column is, whatever its first letter.
     fn content(&self, col: Col, mut p: w::Paragraph) -> w::Paragraph {
         p.bidi = col.rtl;
@@ -355,7 +383,7 @@ fn quiet() -> w::RunProps {
 
 /// The pieces of a cell from its verses: each verse is its number and its text (`text_of` makes the runs of the paragraphs); a verse that is a bridge's has the note under it; a verse
 /// the Bible does not have is its number and the quiet note on a line of its own.
-fn verse_pieces(cells: &[VerseCell], rtl: bool, bridge_note: &str, missing_note: &str, lay: &Layout, text_of: &dyn Fn(&[String]) -> Vec<w::Inline>) -> Vec<Piece> {
+fn verse_pieces(cells: &[VerseCell], rtl: bool, bridge_note: &str, missing_note: &str, lay: &Layout, note_col: Option<Col>, text_of: &dyn Fn(&[String]) -> Vec<w::Inline>) -> Vec<Piece> {
     let mut pieces: Vec<Piece> = Vec::new();
     let mut cur: Vec<w::Inline> = Vec::new();
     let flush = |cur: &mut Vec<w::Inline>, pieces: &mut Vec<Piece>| {
@@ -376,7 +404,7 @@ fn verse_pieces(cells: &[VerseCell], rtl: bool, bridge_note: &str, missing_note:
         cur.extend(text_of(&c.paragraphs));
         if let Some(b) = &c.bridge {
             flush(&mut cur, &mut pieces);
-            if let Some(note) = bridge_note_paragraph(bridge_note, std::slice::from_ref(b), lay) {
+            if let Some(note) = bridge_note_paragraph(bridge_note, std::slice::from_ref(b), lay, note_col) {
                 pieces.push(Piece::Note(note));
             }
         }
@@ -456,12 +484,12 @@ fn reference_cell(reference: &str, badge: Option<String>, width: u32, lay: &Layo
 
 /// The note a cell carries when its text is a bridge's: "Text of the bridge 19-20." in the source language's words, quiet (9 pt, grey, upright, not bold: round 12), on a paragraph of its
 /// own under the text (round 10). Several bridges (a reference of several verses) are named together, separated by commas.
-fn bridge_note_paragraph(template: &str, labels: &[String], lay: &Layout) -> Option<w::Paragraph> {
+fn bridge_note_paragraph(template: &str, labels: &[String], lay: &Layout, col: Option<Col>) -> Option<w::Paragraph> {
     if labels.is_empty() {
         return None;
     }
     let note = template.replace("{}", &labels.join(", "));
-    Some(lay.label(para(vec![run(&note, w::RunProps { bold: Some(false), color: Some(doc_wordtable::BRIDGE_NOTE_COLOR.to_string()), size_half_points: Some(doc_wordtable::BRIDGE_NOTE_HALF_POINTS), ..w::RunProps::default() })])))
+    Some(lay.note(col, para(vec![run(&note, w::RunProps { bold: Some(false), color: Some(doc_wordtable::BRIDGE_NOTE_COLOR.to_string()), size_half_points: Some(doc_wordtable::BRIDGE_NOTE_HALF_POINTS), ..w::RunProps::default() })])))
 }
 
 fn text_cell(inlines: Vec<w::Inline>, note: Option<w::Paragraph>, width: u32, double: bool, lay: &Layout, col: Col) -> w::Cell {
@@ -492,6 +520,12 @@ fn table(job: &StetDocJob, entry: &JobEntry, lay: &Layout) -> w::Table {
     let spaced = job.compat.iter().any(|f| f == "spaced_flat_text");
     // the quiet note after the number of a verse the Bible does not have (the job carries it only when the set prints it)
     let missing_note = job.missing_note.as_deref().unwrap_or("");
+    // with `note_language_in_context` (the job carries the target column's notes) each column's notes are in its own language and direction; as built every note is in the source language's words
+    let target = job.target_notes.as_ref();
+    let target_bridge = target.map_or(job.bridge_note.as_str(), |t| t.bridge_note.as_str());
+    let target_missing = target.map_or(missing_note, |t| t.missing_note.as_deref().unwrap_or(""));
+    let target_no_text = target.map_or(&job.no_text_note, |t| &t.no_text_note);
+    let (source_col, target_col) = if target.is_some() { (Some(lay.source), Some(lay.target)) } else { (None, None) };
     let mut rows = vec![w::Row { cells: vec![bold_cell(&job.column_headers[0], wa, None, lay), bold_cell(&job.column_headers[1], wb, None, lay), bold_cell(&job.column_headers[2], wc, Some(Align::Center), lay)], header: true, cant_split: false }];
     for p in &entry.entry.passage_entries {
         let badge = (p.occurrence_total > 1).then(|| format!(" ({}/{})", p.occurrence_index, p.occurrence_total));
@@ -499,25 +533,25 @@ fn table(job: &StetDocJob, entry: &JobEntry, lay: &Layout) -> w::Table {
         let checkbox = w::Cell { width: wc, centered: true, paragraphs: vec![w::Paragraph { align: Some(Align::Center), inlines: vec![run("\u{2610}", w::RunProps::default())], ..w::Paragraph::default() }] };
         // a cell with no text holds one quiet line instead of an empty paragraph (only when the job carries the line: a document with text in every cell has none)
         // (the paragraph keeps the cell's line spacing, so the cell is the one Python's empty cell is but for the line's words)
-        let no_text = |text: &Option<String>, has: bool, width: u32| -> Option<w::Cell> {
+        let no_text = |text: &Option<String>, has: bool, width: u32, col: Option<Col>| -> Option<w::Cell> {
             let spacing = if job.use_increased_line_spacing { Spacing { line: Some((480, LineRule::Auto)), ..Spacing::default() } } else { Spacing::default() };
-            text.as_deref().filter(|_| !has).map(|t| w::Cell { width, centered: false, paragraphs: vec![w::Paragraph { spacing, ..verse_notice_paragraph(t, lay) }] })
+            text.as_deref().filter(|_| !has).map(|t| w::Cell { width, centered: false, paragraphs: vec![w::Paragraph { spacing, ..verse_notice_paragraph(t, lay, col) }] })
         };
         rows.push(w::Row {
             cells: vec![
-                no_text(&job.no_text_note, doc_stet::source_has_text(p), wa).unwrap_or_else(|| {
+                no_text(&job.no_text_note, doc_stet::source_has_text(p), wa, source_col).unwrap_or_else(|| {
                     if p.source_verses.is_empty() {
-                        text_cell(source_runs(entry, p), bridge_note_paragraph(&job.bridge_note, &p.source_bridges, lay), wa, job.use_increased_line_spacing, lay, lay.source)
+                        text_cell(source_runs(entry, p), bridge_note_paragraph(&job.bridge_note, &p.source_bridges, lay, source_col), wa, job.use_increased_line_spacing, lay, lay.source)
                     } else {
-                        let pieces = verse_pieces(&p.source_verses, lay.source.rtl, &job.bridge_note, missing_note, lay, &|paragraphs| source_text_runs(entry, paragraphs));
+                        let pieces = verse_pieces(&p.source_verses, lay.source.rtl, &job.bridge_note, missing_note, lay, source_col, &|paragraphs| source_text_runs(entry, paragraphs));
                         verse_cell(pieces, wa, job.use_increased_line_spacing, lay, lay.source)
                     }
                 }),
-                no_text(&job.no_text_note, doc_stet::target_has_text(p), wb).unwrap_or_else(|| {
+                no_text(target_no_text, doc_stet::target_has_text(p), wb, target_col).unwrap_or_else(|| {
                     if p.target_verses.is_empty() {
-                        text_cell(target_runs(p, spaced), bridge_note_paragraph(&job.bridge_note, &p.target_bridges, lay), wb, job.use_increased_line_spacing, lay, lay.target)
+                        text_cell(target_runs(p, spaced), bridge_note_paragraph(target_bridge, &p.target_bridges, lay, target_col), wb, job.use_increased_line_spacing, lay, lay.target)
                     } else {
-                        let pieces = verse_pieces(&p.target_verses, lay.target.rtl, &job.bridge_note, missing_note, lay, &|paragraphs| target_text_runs(paragraphs, spaced));
+                        let pieces = verse_pieces(&p.target_verses, lay.target.rtl, target_bridge, target_missing, lay, target_col, &|paragraphs| target_text_runs(paragraphs, spaced));
                         verse_cell(pieces, wb, job.use_increased_line_spacing, lay, lay.target)
                     }
                 }),
@@ -532,11 +566,11 @@ fn table(job: &StetDocJob, entry: &JobEntry, lay: &Layout) -> w::Table {
 
 /// The notice under the header for a language with no verse text: the bridge note's quiet look (9 pt, grey) in italic, one paragraph, before the first word. In a
 /// right-to-left label language it is upright (Arabic script has no italic: decision of the captain, the plan `doc-rs-rtl-zh-plan`) and right to left.
-fn verse_notice_paragraph(text: &str, lay: &Layout) -> w::Paragraph {
-    let italic = !lay.upright(text);
+fn verse_notice_paragraph(text: &str, lay: &Layout, col: Option<Col>) -> w::Paragraph {
+    let italic = !lay.note_upright(col, text);
     let fenced;
     let text = if !italic { fenced = doc_wordtable::fence_ltr_parenthesized(text); fenced.as_str() } else { text };
-    lay.label(para(vec![run(text, w::RunProps { bold: Some(false), italic, color: Some(doc_wordtable::BRIDGE_NOTE_COLOR.to_string()), size_half_points: Some(doc_wordtable::BRIDGE_NOTE_HALF_POINTS), ..w::RunProps::default() })]))
+    lay.note(col, para(vec![run(text, w::RunProps { bold: Some(false), italic, color: Some(doc_wordtable::BRIDGE_NOTE_COLOR.to_string()), size_half_points: Some(doc_wordtable::BRIDGE_NOTE_HALF_POINTS), ..w::RunProps::default() })]))
 }
 
 /// The ruled page: one paragraph of tab lines (a right stop at the margin with a line leader), `num_lines - 1` tabs with a break between each.
@@ -581,7 +615,12 @@ pub fn stet_document(job: &StetDocJob) -> StetDocument {
     })];
     let mut body: Vec<w::Block> = Vec::new();
     // nothing for a document with verse text in both columns: its body starts at the first word, as it always did
-    body.extend(job.verse_notices.iter().map(|n| w::Block::Paragraph(verse_notice_paragraph(n, &lay))));
+    // (in the language of the column it names when the notes are in the language of their column)
+    let in_context = job.target_notes.is_some();
+    body.extend(job.verse_notices.iter().enumerate().map(|(i, n)| {
+        let col = in_context.then(|| job.empty_verse_languages.get(i).map_or(lay.source, |l| lay.column_of(job, l)));
+        w::Block::Paragraph(verse_notice_paragraph(n, &lay, col))
+    }));
     for entry in &job.entries {
         body.push(w::Block::Paragraph(lay.content(lay.source, w::Paragraph { style: Some(HEADING_STYLE.into()), spacing: Spacing { before: Some(HEADING_BEFORE), ..Spacing::default() }, inlines: vec![run(&entry.heading, w::RunProps::default())], ..w::Paragraph::default() })));
         body.extend(definition(&entry.definition_blocks, &lay).into_iter().map(w::Block::Paragraph));

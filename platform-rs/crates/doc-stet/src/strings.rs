@@ -100,6 +100,24 @@ pub fn label_language(req: &crate::model::StetRequest) -> &str {
     &req.lang0_code
 }
 
+/// The bridge note the twelve languages have always had ([`BRIDGE_NOTES`]), as an ICU message with `{label}`, for the language `lang` (lower case): what the shared note resolver
+/// ([`doc_l10n::Labeler::note_words`]) reads after a language's approved text and before a machine draft. None of the notes holds an apostrophe or a brace but its `{}`.
+pub fn bridge_legacy(lang: &str) -> Option<String> {
+    BRIDGE_NOTES.iter().find(|(l, _)| *l == lang).map(|(_, t)| t.replace("{}", "{label}"))
+}
+
+/// The notes of a STET document, each in the language of the column it sits in (`note_language_in_context`): the source column's in the source language, the target column's in the
+/// target language, by the order of [`doc_l10n::Labeler::note_words`] with the document's first language ([`label_language`], the source) and English after the column's own.
+///
+/// **The bridge note of the source column** keeps the wording the twelve languages have always had ([`bridge_legacy`], today's bytes: read after approved text and before a draft). The
+/// target column does not read that table: its wording is a draft in the catalog's own words ("still a draft ... nothing includes"), so it is read, like every unapproved text, only under the
+/// approval switch `draft` (from the catalog's draft) and not as the source column's old words under `required`.
+pub fn document_notes(labeler: &Labeler, req: &crate::model::StetRequest) -> doc_l10n::DocumentNotes {
+    let first = label_language(req);
+    let legacy = |lang: &str| bridge_legacy(lang);
+    doc_l10n::DocumentNotes { columns: vec![labeler.column_notes(&req.lang0_code, first, Some(&legacy)), labeler.column_notes(&req.lang1_code, first, None)] }
+}
+
 /// The words of a STET document in `lang`: the header, footer and column titles of the set the labeler resolves (all approved, all of one language), and the
 /// bridge note. A language that has no approved set and is not English is a `StringsError`, as it always was (DOC's `KeyError`): STET needs a source Word file
 /// for it too.

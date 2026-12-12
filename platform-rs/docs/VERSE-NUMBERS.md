@@ -24,8 +24,8 @@ already its own paragraph). The mapping of verse numbers between two numberings 
 
 Every decision is a flag named for the behaviour it turns on, off in `as_built` (Python-compatible, `python-parity` builds only) and on in the product default.
 
-* Passages (`doc-passages/src/compat.rs`, 13 flags now): `verse_label_as_written`, `segments_together`, `bridge_printed_once`, `cross_chapter_number`, `missing_verse_note`, `notes_own_line`.
-* STET (`doc-stet/src/compat.rs`, 17 flags now): `verse_numbers_shown`, `verse_label_as_written`, `segments_together`, `bridge_printed_once`, `missing_verse_note`.
+* Passages (`doc-passages/src/compat.rs`, 14 flags now, the last is `note_language_in_context`): `verse_label_as_written`, `segments_together`, `bridge_printed_once`, `cross_chapter_number`, `missing_verse_note`, `notes_own_line`.
+* STET (`doc-stet/src/compat.rs`, 18 flags now, the last is `note_language_in_context`): `verse_numbers_shown`, `verse_label_as_written`, `segments_together`, `bridge_printed_once`, `missing_verse_note`.
 * `doc-verse` (`Compat`, 9 flags): `label_as_written`, `segments_together` (the two the model needs).
 * `DOC_PASSAGES_COMPAT` and `DOC_STET_COMPAT` accept the new names (`-verse_numbers_shown` turns one off).
 

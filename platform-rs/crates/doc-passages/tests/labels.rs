@@ -103,7 +103,10 @@ fn the_key_has_one_suffix_part_per_distinct_non_english_label_set_and_moves_with
     assert_eq!(passages_key_with(&l, &r, &compat), format!("{}_l{}", python_key(&r), v(COMPLETE)));
     // the flag suffix comes first, then the labels
     let fixed = passages_key_with(&l, &r, &Compat::fixed());
-    assert!(fixed.starts_with(&python_key(&r)) && fixed.ends_with(&format!("_l{}", v(COMPLETE))) && fixed.contains("_c"), "{fixed}");
+    // (the product default reads each note in its column's language, so the key also holds the notes: `_n<8 hex>`, here qaa's approved bridge note and the others)
+    assert!(fixed.starts_with(&python_key(&r)) && fixed.contains(&format!("_l{}_n", v(COMPLETE))) && fixed.contains("_c"), "{fixed}");
+    let off = passages_key_with(&l, &r, &Compat::fixed().with_overrides("-note_language_in_context").unwrap());
+    assert!(off.ends_with(&format!("_l{}", v(COMPLETE))) && !off.contains("_n"), "{off}: with the flag off the key follows the label set only");
     // two languages, two label sets: two parts, in request order; the same words (a gateway answered by qaa) once
     let two = request(COMPLETE, Some(DOC_INCOMPLETE));
     assert_eq!(passages_key_with(&l, &two, &compat), format!("{}_l{}_l{}", python_key(&two), v(COMPLETE), v(DOC_INCOMPLETE)));

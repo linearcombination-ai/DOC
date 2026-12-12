@@ -40,6 +40,10 @@ pub fn stet_key_with(labeler: &doc_l10n::Labeler, req: &StetRequest, compat: &Co
         key.push_str(&format!("_c{}", &hex(&digest)[..MODE_HASH_HEX_LENGTH]));
     }
     key.push_str(&doc_l10n::key_suffix([&labeler.resolve(doc_l10n::Group::Stet, crate::strings::label_language(req))]));
+    // with `note_language_in_context` the key also follows the language and words of each note of each column (`_n<8 hex>`, nothing when every note is English)
+    if compat.note_language_in_context {
+        key.push_str(&crate::strings::document_notes(labeler, req).key_suffix());
+    }
     key
 }
 

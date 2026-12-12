@@ -103,11 +103,28 @@ pub struct StetDocJob {
     /// out of the JSON) for a document in which every verse cell has text, which is then the document it always was.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub no_text_note: Option<String>,
+    /// With `note_language_in_context` (the product default): the notes of the **target** column, in the target language's words (the fields above are then the **source** column's, in
+    /// the source language's); the notice of a language with no verse text is in the language it names. `None` (and left out of the JSON) as built: every note in the source language.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub target_notes: Option<TargetNotes>,
     /// The flags that were on when the job was made (the findings file says too).
     pub compat: Vec<String>,
     /// Right to left: set by the shell after the job is built; absent from the JSON for a document that has none.
     #[serde(default, skip_serializing_if = "RtlLayout::is_none")]
     pub rtl: RtlLayout,
+}
+
+/// The notes of the target column of a document that writes each note in the language of its column ([`StetDocJob::target_notes`]).
+#[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize)]
+pub struct TargetNotes {
+    /// The note of a bridged cell, `{}` for the bridge's label.
+    pub bridge_note: String,
+    /// The quiet note after the number of a verse the other column has and this Bible does not; `None` unless the set prints missing-verse notes.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub missing_note: Option<String>,
+    /// The line of a target cell with no text; `None` for a document in which every cell has text.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub no_text_note: Option<String>,
 }
 
 fn default_bridge_note() -> String {
@@ -180,7 +197,14 @@ pub fn build_job_named(labeler: &doc_l10n::Labeler, req: &StetRequest, built: Bu
     let empty = empty_verse_columns(&entries, &req.lang0_code, &req.lang1_code);
     // a verse cell with no text says so (the whole column's notice is above the table; a cell of a column that has text elsewhere has only this line)
     let any_cell_without_text = entries.iter().flat_map(|e| e.entry.passage_entries.iter()).any(|p| !source_has_text(p) || !target_has_text(p));
-    let no_text_note = any_cell_without_text.then(|| s.no_passage_note.clone());
+    // with `note_language_in_context` each note is in the language of its column: the source column's in the source language, the target column's in the target language, and the notice
+    // of a language with no verse text in the language it names (the shared resolver, `doc_l10n::Labeler::note_words`); the header, footer and column titles stay in the source language
+    let notes = compat.note_language_in_context.then(|| crate::strings::document_notes(labeler, req));
+    let (source_notes, target_notes) = match &notes {
+        Some(n) => (n.columns.first(), n.columns.get(1)),
+        None => (None, None),
+    };
+    let no_text_note = any_cell_without_text.then(|| source_notes.map_or_else(|| s.no_passage_note.clone(), doc_l10n::ColumnNotes::no_passage_text));
     let verse_notices = empty
         .iter()
         .map(|(lang, _)| {
@@ -188,7 +212,10 @@ pub fn build_job_named(labeler: &doc_l10n::Labeler, req: &StetRequest, built: Bu
                 Some(n) if !n.is_empty() && n != *lang => format!("{n} ({lang})"),
                 _ => lang.clone(),
             };
-            s.no_verse_note.replace("{}", &shown)
+            match (source_notes, target_notes) {
+                (Some(src), Some(tgt)) => (if *lang == req.lang0_code { src } else { tgt }).no_verse_text(&shown),
+                _ => s.no_verse_note.replace("{}", &shown),
+            }
         })
         .collect();
     Ok(StetDocJob {
@@ -201,12 +228,17 @@ pub fn build_job_named(labeler: &doc_l10n::Labeler, req: &StetRequest, built: Bu
         footer_phrase: s.footer.clone(),
         now: *now,
         column_headers: s.columns.clone(),
-        bridge_note: s.bridge_note.clone(),
-        missing_note: compat.missing_verse_note.then(|| s.missing_note.clone()),
+        bridge_note: source_notes.map_or_else(|| s.bridge_note.clone(), doc_l10n::ColumnNotes::bridge_template),
+        missing_note: compat.missing_verse_note.then(|| source_notes.map_or_else(|| s.missing_note.clone(), doc_l10n::ColumnNotes::verse_missing_text)),
         entries,
         empty_verse_languages: empty.into_iter().map(|(l, _)| l).collect(),
         verse_notices,
         no_text_note,
+        target_notes: target_notes.map(|t| TargetNotes {
+            bridge_note: t.bridge_template(),
+            missing_note: compat.missing_verse_note.then(|| t.verse_missing_text()),
+            no_text_note: any_cell_without_text.then(|| t.no_passage_text()),
+        }),
         compat: compat.on().into_iter().map(str::to_string).collect(),
         rtl: RtlLayout::default(),
     })

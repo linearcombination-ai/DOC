@@ -44,6 +44,12 @@ The **verse number** flags (captain 2026-12-12: `verse_numbers_shown` of STET, `
 and the note of a bridge or a missing verse moved to its own line (`notes_own_line`) changes only the paragraphs of the cell, so the cell's text is Python's once white space is set
 aside (`text-white-space`).
 
+The **note language** flag (captain 2026-12-12: `note_language_in_context`, Passages and STET; on in the product default, off in Python) has one named allowance, `note-language-in-context`: the
+Rust cell has the note of a bridge in the words of the language of its column where Python's cell has the words of the source language in both columns of a STET document (Python writes
+`Texto de los versículos unidos 5-6.` in an English target column of a Spanish source). The sentence is a known wording of the catalog's `common_bridge_note` (English and every drafted
+language) on both sides and its label (`5-6`) is the same; everything else in the cell is compared as before. The other notes of the flag (the line of a passage with no text, the notice for
+a language with no verse text, the note of a missing verse) are English or the allowances above's own text in a run of the comparison (`DOC_L10N_APPROVAL=required`), and are not in Python.
+
 A cell is explained by these or it is not: a cell with a difference that is not one of them (text the Rust side changed, a missing paragraph kind, a different cell count) stays
 a difference and fails the run. Nothing but the text of a cell is replaced (its paragraphs, by Python's), and only in a cell with an explanation; the table, the rows, the
 cells' properties and every other cell are compared as before. mypy --strict clean, no typing.Any.
@@ -113,6 +119,11 @@ BRIDGE_ONCE = TextAllowance(
     "Python's cell has a bridge's text more than once, under each member verse asked, and the Rust cell has it once under the bridge's own label (flag bridge_printed_once, captain 2026-12-12, D2): "
     "the text Python has and the Rust cell lacks is a copy of text the Rust cell has",
 )
+NOTE_LANGUAGE = TextAllowance(
+    "note-language-in-context",
+    "the Rust cell has the note of a bridge in the words of the language of its column (flag note_language_in_context, captain 2026-12-12) where Python writes the source language's words in both "
+    "columns: the sentence is a known wording of the catalog's `common_bridge_note` on both sides and its label is the same, everything else in the cell is Python's",
+)
 VERSE_NUMBERS: tuple[TextAllowance, ...] = (VERSE_NUMBER, MISSING_NOTE, BRIDGE_ONCE)
 ROW_PLANNING = TextAllowance(
     "text-row-planning",
@@ -141,7 +152,7 @@ EMPTY_ROW = TextAllowance(
 )
 STET_READING: tuple[TextAllowance, ...] = (BADGE, NOTE_MARKER, HEADING_WORDS, EMPTY_ROW)
 STET_READING_NAMES = frozenset(a.name for a in STET_READING)
-TEXT_ALLOWANCES: tuple[TextAllowance, ...] = (WHITE_SPACE, HEADINGS, MIDDLE, BRIDGE, MORE_VERSES, BOOK_NAME, *STET_READING, *VERSE_NUMBERS, ROW_PLANNING)
+TEXT_ALLOWANCES: tuple[TextAllowance, ...] = (WHITE_SPACE, HEADINGS, MIDDLE, BRIDGE, MORE_VERSES, BOOK_NAME, *STET_READING, *VERSE_NUMBERS, NOTE_LANGUAGE, ROW_PLANNING)
 TEXT_ALLOWANCE_NAMES = frozenset(a.name for a in TEXT_ALLOWANCES)
 
 # a verse label as it is printed: digits, with a letter, a dash, a comma or a colon in it (`16`, `4a`, `5-6`, `8,9`, `4:1`, the `4:` of a new chapter); a glued word (`7The`) moves text and is
@@ -164,6 +175,40 @@ def missing_notes() -> frozenset[str]:
         if isinstance(value, str) and value.strip():
             found.add(WHITE.sub("", value))
     return frozenset(found)
+
+
+# a bridge's label as the note prints it: `5-6`, `19-20`, `8,9`, with a letter after a number (`4a-5`)
+BRIDGE_NOTE_LABEL = r"\d+[a-z]?(?:[-–,]\d+[a-z]?)*"
+BRIDGE_TOKEN = "\x00bridge\x00"
+
+
+def bridge_note_patterns() -> tuple[re.Pattern[str], ...]:
+    """The wording of the note of a bridge in English and in every drafted language, as patterns over text with its white space removed, the label a group: read from the catalog."""
+    found: list[re.Pattern[str]] = []
+    for path in [CATALOG / "en.json", *sorted((CATALOG / "draft").glob("*.json"))]:
+        if path.name.endswith(".states.json"):
+            continue
+        value = json.loads(path.read_text(encoding="utf-8")).get("common_bridge_note")
+        if not isinstance(value, str) or "{label}" not in value:
+            continue
+        before, _, after = value.partition("{label}")
+        found.append(re.compile(re.escape(WHITE.sub("", before)) + f"({BRIDGE_NOTE_LABEL})" + re.escape(WHITE.sub("", after))))
+    return tuple(found)
+
+
+def bridge_notes(text: str) -> list[str]:
+    """The notes of a bridge in `text` (white space removed), each as its wording with the label in it, in the order they stand."""
+    hits: list[tuple[int, str]] = []
+    for pattern in bridge_note_patterns():
+        hits += [(m.start(), m.group(0)) for m in pattern.finditer(text)]
+    return [note for _, note in sorted(hits)]
+
+
+def without_bridge_wording(text: str) -> str:
+    """`text` (white space removed) with each note of a bridge reduced to its label, so the same note in two languages reads the same."""
+    for pattern in sorted(bridge_note_patterns(), key=lambda q: -len(q.pattern)):
+        text = pattern.sub(lambda m: BRIDGE_TOKEN + m.group(1) + BRIDGE_TOKEN, text)
+    return text
 
 
 def is_copy(chunk: str, other: str) -> bool:
@@ -293,6 +338,13 @@ def explain(rust_text: str, python_text: str, reference_line: str, allow: frozen
     r, p = squash(rust_text), squash(python_text)
     if r == p:
         return [WHITE_SPACE.name] if WHITE_SPACE.name in allow else None
+    note_language = False
+    if NOTE_LANGUAGE.name in allow and bridge_notes(r) != bridge_notes(p):
+        # the note of a bridge in another language's words: with the wording taken out on both sides (the label stays), the cell is compared as before
+        r, p = without_bridge_wording(r), without_bridge_wording(p)
+        note_language = True
+        if r == p:
+            return [NOTE_LANGUAGE.name]
     if BOOK_NAME.name in allow and (r.casefold() == p.casefold() or squash(numerals_as_digits(rust_text)).casefold() == squash(numerals_as_digits(python_text)).casefold()):
         return [BOOK_NAME.name]
     if allow & STET_READING_NAMES:
@@ -320,6 +372,8 @@ def explain(rust_text: str, python_text: str, reference_line: str, allow: frozen
             names.add(MORE_VERSES.name)
         else:
             return None
+    if note_language:
+        names.add(NOTE_LANGUAGE.name)
     return sorted(names)
 
 

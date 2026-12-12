@@ -15,7 +15,7 @@ use doc_passages::{BibleReference, BibleReferenceWithAvailability, Compat, LangI
 use doc_verse::BookVerses;
 use fixtures::{cases, lang, rtl_cases, Case, Lang};
 
-const NEW_FLAGS: &str = "-verse_label_as_written,-segments_together,-bridge_printed_once,-cross_chapter_number,-missing_verse_note,-notes_own_line";
+const NEW_FLAGS: &str = "-verse_label_as_written,-segments_together,-bridge_printed_once,-cross_chapter_number,-missing_verse_note,-notes_own_line,-note_language_in_context";
 
 /// The product's set with the six flags of this change off: the document as it was before.
 fn before() -> Compat {

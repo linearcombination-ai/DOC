@@ -45,9 +45,14 @@ pub struct Compat {
     /// R2, R3: the note of a bridge, like the note of a missing verse, stands on a line of its own after the verse text (as built it follows the text in the same line, which a right-to-left
     /// cell draws on the wrong side).
     pub notes_own_line: bool,
+    /// Captain, 2026-12-12: a note that sits inside one language's column is written in the language of that column (the bridge note, the quiet note of a missing verse, the line of a passage with no
+    /// text, the notice for a language with no verse text): the column's own language, its parent, its approved related gateway, the document's first language, English (`doc_l10n::Labeler::note_words`).
+    /// As built every note is in the label language of the first column's set (the notice and the notes read outside the label group) or of its own column's set (the bridge note). The
+    /// document-wide words (title, header, footer) stay in the first language's labels either way.
+    pub note_language_in_context: bool,
 }
 
-pub const FLAG_NAMES: [&str; 13] = [
+pub const FLAG_NAMES: [&str; 14] = [
     "middle_chapters",
     "headings_apart",
     "tight_word_markup",
@@ -61,11 +66,12 @@ pub const FLAG_NAMES: [&str; 13] = [
     "cross_chapter_number",
     "missing_verse_note",
     "notes_own_line",
+    "note_language_in_context",
 ];
 
 #[derive(Clone, Debug, PartialEq, Eq, thiserror::Error)]
 pub enum CompatError {
-    #[error("unknown compat flag `{0}` (known: middle_chapters, headings_apart, tight_word_markup, tight_notes, numeric_verse_sort, bridge_text_under_each_member, scheme_verse_counts, verse_label_as_written, segments_together, bridge_printed_once, cross_chapter_number, missing_verse_note, notes_own_line)")]
+    #[error("unknown compat flag `{0}` (known: middle_chapters, headings_apart, tight_word_markup, tight_notes, numeric_verse_sort, bridge_text_under_each_member, scheme_verse_counts, verse_label_as_written, segments_together, bridge_printed_once, cross_chapter_number, missing_verse_note, notes_own_line, note_language_in_context)")]
     UnknownFlag(String),
     #[error("unknown mode `{0}` (known: fixed; `as_built` exists only in a build with the Cargo feature `python-parity`)")]
     UnknownMode(String),
@@ -76,7 +82,7 @@ pub enum CompatError {
 impl Compat {
     /// DOC's Python (but for the two decisions made in both modes): the reference a set is described against (the cache key hashes the difference). Not a mode.
     pub(crate) const fn baseline() -> Compat {
-        Compat { middle_chapters: false, headings_apart: false, tight_word_markup: false, tight_notes: false, numeric_verse_sort: false, bridge_text_under_each_member: true, scheme_verse_counts: false, verse_label_as_written: false, segments_together: false, bridge_printed_once: false, cross_chapter_number: false, missing_verse_note: false, notes_own_line: false }
+        Compat { middle_chapters: false, headings_apart: false, tight_word_markup: false, tight_notes: false, numeric_verse_sort: false, bridge_text_under_each_member: true, scheme_verse_counts: false, verse_label_as_written: false, segments_together: false, bridge_printed_once: false, cross_chapter_number: false, missing_verse_note: false, notes_own_line: false, note_language_in_context: false }
     }
     /// DOC's Python: the comparison with it in CI and the tests (feature `python-parity`; a product build has no such set).
     #[cfg(feature = "python-parity")]
@@ -84,7 +90,7 @@ impl Compat {
         Compat::baseline()
     }
     pub const fn fixed() -> Compat {
-        Compat { middle_chapters: true, headings_apart: true, tight_word_markup: true, tight_notes: true, numeric_verse_sort: true, bridge_text_under_each_member: true, scheme_verse_counts: true, verse_label_as_written: true, segments_together: true, bridge_printed_once: true, cross_chapter_number: true, missing_verse_note: true, notes_own_line: true }
+        Compat { middle_chapters: true, headings_apart: true, tight_word_markup: true, tight_notes: true, numeric_verse_sort: true, bridge_text_under_each_member: true, scheme_verse_counts: true, verse_label_as_written: true, segments_together: true, bridge_printed_once: true, cross_chapter_number: true, missing_verse_note: true, notes_own_line: true, note_language_in_context: true }
     }
     pub const fn from_mode(mode: Mode) -> Compat {
         match mode {
@@ -94,7 +100,7 @@ impl Compat {
         }
     }
 
-    fn flags(&self) -> [bool; 13] {
+    fn flags(&self) -> [bool; 14] {
         [
             self.middle_chapters,
             self.headings_apart,
@@ -109,6 +115,7 @@ impl Compat {
             self.cross_chapter_number,
             self.missing_verse_note,
             self.notes_own_line,
+            self.note_language_in_context,
         ]
     }
 
@@ -139,6 +146,7 @@ impl Compat {
                 "cross_chapter_number" => self.cross_chapter_number = on,
                 "missing_verse_note" => self.missing_verse_note = on,
                 "notes_own_line" => self.notes_own_line = on,
+                "note_language_in_context" => self.note_language_in_context = on,
                 other => return Err(CompatError::UnknownFlag(other.to_string())),
             }
         }
@@ -223,7 +231,8 @@ mod tests {
                 "+bridge_printed_once",
                 "+cross_chapter_number",
                 "+missing_verse_note",
-                "+notes_own_line"
+                "+notes_own_line",
+                "+note_language_in_context"
             ]
         );
         let c = Compat::as_built().with_overrides("middle_chapters, -bridge_text_under_each_member").unwrap();
@@ -235,12 +244,12 @@ mod tests {
     #[test]
     fn every_text_flag_is_on_in_the_product_default() {
         let c = Compat::from_values(None, None).unwrap();
-        assert!(c.middle_chapters && c.headings_apart && c.tight_word_markup && c.tight_notes && c.numeric_verse_sort && c.bridge_text_under_each_member && c.scheme_verse_counts && c.verse_label_as_written && c.segments_together && c.bridge_printed_once && c.cross_chapter_number && c.missing_verse_note && c.notes_own_line);
+        assert!(c.middle_chapters && c.headings_apart && c.tight_word_markup && c.tight_notes && c.numeric_verse_sort && c.bridge_text_under_each_member && c.scheme_verse_counts && c.verse_label_as_written && c.segments_together && c.bridge_printed_once && c.cross_chapter_number && c.missing_verse_note && c.notes_own_line && c.note_language_in_context);
         let v = c.verse();
         assert!(v.middle_chapters && v.headings_apart && v.tight_word_markup && v.tight_notes && v.bridge_aware_lookup && v.scheme_counts);
         for flag in ["middle_chapters", "headings_apart", "tight_word_markup", "tight_notes", "numeric_verse_sort", "scheme_verse_counts"] {
             let off = Compat::from_values(None, Some(format!("-{flag}").as_str())).unwrap();
-            assert_eq!(off.differences_from_as_built().len(), 11, "-{flag}: only that flag is off");
+            assert_eq!(off.differences_from_as_built().len(), 12, "-{flag}: only that flag is off");
             assert!(!off.on().contains(&flag));
         }
     }

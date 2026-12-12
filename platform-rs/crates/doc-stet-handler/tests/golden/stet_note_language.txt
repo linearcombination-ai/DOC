@@ -1,0 +1,83 @@
+=== draft: English source + es-419 target
+  header: Spiritual Terms Evaluation Tool (STET) | footer: Generated on 2026-12-12 09:00:00 | columns: Source Reference / Target Reference / Status / OK
+  | *John 5:5* || *Juan 5:5*
+      source: [5-6]One *man* there had been an invalid for thirty-eight years. When Jesus saw him he spoke to him.
+      source: {Text of the bridge 5-6.}
+      target: [5-6]Había allí un hombre que llevaba treinta y ocho años enfermo. Jesús lo vio y le habló.
+      target: {Texto de los versículos unidos 5-6.}
+  | *John 9:2-4* || *Juan 9:2-4*
+      source: [2]The *word* of verse two. [3]The *word* of verse three. [4]The *word* of verse four.
+      target: [2]La palabra del versículo dos.
+      target: [3]{ no está en esta Biblia}
+      target: [4]La palabra del versículo cuatro.
+  | *John 6:4* || *Juan 6:4*
+      source: [4-5]The *Passover* was near, and a great crowd was following him.
+      source: {Text of the bridge 4-5.}
+      target: [4]La Pascua estaba cerca, y una gran multitud lo seguía.
+  | *Psalms 3:1-2* || *Salmos 3:1-2*
+      source: [1]*Lord*, how many are my foes, how many rise up against me. [2]Many are saying of me, there is no help for him.
+      target: {No hay texto disponible para este pasaje.}
+
+=== draft: es-419 source + English target
+  header: Herramienta de evaluación de términos espirituales (STET) | footer: Generado el 2026-12-12 09:00:00 | columns: Referencia de origen / Referencia de destino / Estado / OK
+  | *Juan 5:5* || *John 5:5*
+      source: [5-6]Había allí un *hombre* que llevaba treinta y ocho años enfermo. Jesús lo vio y le habló.
+      source: {Texto de los versículos unidos 5-6.}
+      target: [5-6]One man there had been an invalid for thirty-eight years. When Jesus saw him he spoke to him.
+      target: {Text of the bridge 5-6.}
+  | *Juan 9:2-4* || *John 9:2-4*
+      source: [2]La *palabra* del versículo dos.
+      source: [3]{ no está en esta Biblia}
+      source: [4]La *palabra* del versículo cuatro.
+      target: [2]The word of verse two. [3]The word of verse three. [4]The word of verse four.
+  | *Juan 6:4* || *John 6:4*
+      source: [4]La *Pascua* estaba cerca, y una gran multitud lo seguía.
+      target: [4-5]The Passover was near, and a great crowd was following him.
+      target: {Text of the bridge 4-5.}
+  | *Salmos 3:1-2* || *Psalms 3:1-2*
+      source: {No hay texto disponible para este pasaje.}
+      target: [1]Lord, how many are my foes, how many rise up against me. [2]Many are saying of me, there is no help for him.
+
+=== required: English source + es-419 target (no approved text of a note: English, as before)
+  header: Spiritual Terms Evaluation Tool (STET) | footer: Generated on 2026-12-12 09:00:00 | columns: Source Reference / Target Reference / Status / OK
+  | *John 5:5* || *Juan 5:5*
+      source: [5-6]One *man* there had been an invalid for thirty-eight years. When Jesus saw him he spoke to him.
+      source: {Text of the bridge 5-6.}
+      target: [5-6]Había allí un hombre que llevaba treinta y ocho años enfermo. Jesús lo vio y le habló.
+      target: {Text of the bridge 5-6.}
+  | *John 9:2-4* || *Juan 9:2-4*
+      source: [2]The *word* of verse two. [3]The *word* of verse three. [4]The *word* of verse four.
+      target: [2]La palabra del versículo dos.
+      target: [3]{ not in this Bible}
+      target: [4]La palabra del versículo cuatro.
+  | *John 6:4* || *Juan 6:4*
+      source: [4-5]The *Passover* was near, and a great crowd was following him.
+      source: {Text of the bridge 4-5.}
+      target: [4]La Pascua estaba cerca, y una gran multitud lo seguía.
+  | *Psalms 3:1-2* || *Salmos 3:1-2*
+      source: [1]*Lord*, how many are my foes, how many rise up against me. [2]Many are saying of me, there is no help for him.
+      target: {No text is available for this passage.}
+
+=== draft: English source + Arabic target (right to left target)
+  header: Spiritual Terms Evaluation Tool (STET) | footer: Generated on 2026-12-12 09:00:00 | columns: Source Reference / Target Reference / Status / OK
+  | *John 3:16-18* || <rtl> *يوحنا 3:16-18*
+      source: [16]For *God* so loved the world that he gave his only Son. [17]*God* did not send his Son into the world to condemn it. [18]Whoever believes is not condemned.
+      target: <rtl> [‏16‏]لأنه هكذا أحب الله العالم حتى بذل ابنه الوحيد.
+      target: <rtl> [‏17‏]{ غير موجودة في هذا الكتاب المقدس}
+      target: <rtl> [‏18‏]الذي يؤمن به لا يدان.
+  | *John 5:5* || <rtl> *يوحنا 5:5*
+      source: [5-6]One *man* there had been an invalid for thirty-eight years. When Jesus saw him he spoke to him.
+      source: {Text of the bridge 5-6.}
+      target: <rtl> [‏5-6‏]رجل كان هناك مريضا منذ ثمان وثلاثين سنة.
+      target: <rtl> {نص الآيات المدمجة 5-6.}
+  | *John 6:4* || <rtl> *يوحنا 6:4*
+      source: [4-5]The *Passover* was near, and a great crowd was following him.
+      source: {Text of the bridge 4-5.}
+      target: <rtl> [‏4‏]الآية الرابعة كاملة.
+  | *Psalms 3:1-2* || <rtl> *المزامير 3:1-2*
+      source: [1]*Lord*, how many are my foes, how many rise up against me. [2]Many are saying of me, there is no help for him.
+      target: <rtl> {لا يتوفر نص لهذا المقطع.}
+  | *Jude 1:3-4* || <rtl> *يهوذا 1:3-4*
+      source: {No text is available for this passage.}
+      target: <rtl> [‏3‏]الآية الثالثة من رسالة يهوذا. [‏4‏]الآية الرابعة من رسالة يهوذا.
+

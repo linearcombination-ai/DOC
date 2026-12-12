@@ -49,6 +49,7 @@ fn job(lang0: &str, lang1: &str, rtl: RtlLayout, notices: Vec<String>) -> StetDo
         empty_verse_languages: Vec::new(),
         verse_notices: notices,
         no_text_note: None,
+        target_notes: None,
         compat: Vec::new(),
         rtl,
     }

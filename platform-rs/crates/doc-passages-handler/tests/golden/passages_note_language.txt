@@ -1,0 +1,128 @@
+=== draft: English + es-419
+  header: Passages: en/es-419 | footer: Generated on 2026-12-12 09:00:00
+  | [N1] John 5:5
+      [5-6]One man there had been an invalid for thirty-eight years. When Jesus saw him he spoke to him.
+      {Text of the bridge 5-6.}
+  || Juan 5:5
+      [5-6]Había allí un hombre que llevaba treinta y ocho años enfermo. Jesús lo vio y le habló.
+      {Texto de los versículos unidos 5-6.}
+  | [N2] John 9:2-4
+      [2]The word of verse two.[3]The word of verse three.[4]The word of verse four.
+  || Juan 9:2-4
+      [2]La palabra del versículo dos.
+      [3]{ no está en esta Biblia}
+      [4]La palabra del versículo cuatro.
+  | [N3] John 6:4
+      [4-5]The Passover was near, and a great crowd was following him.
+      {Text of the bridge 4-5.}
+  || Juan 6:4
+      [4]La Pascua estaba cerca, y una gran multitud lo seguía.
+  | [N4] Psalms 3:1-2
+      [1]Lord, how many are my foes, how many rise up against me.[2]Many are saying of me, there is no help for him.
+  || Salmos 3:1-2
+      (No hay texto disponible para este pasaje.)
+
+=== draft: es-419 + English
+  header: Pasajes: es-419/en | footer: Generado el 2026-12-12 09:00:00
+  | [N1] Juan 5:5
+      [5-6]Había allí un hombre que llevaba treinta y ocho años enfermo. Jesús lo vio y le habló.
+      {Texto de los versículos unidos 5-6.}
+  || John 5:5
+      [5-6]One man there had been an invalid for thirty-eight years. When Jesus saw him he spoke to him.
+      {Text of the bridge 5-6.}
+  | [N2] Juan 9:2-4
+      [2]La palabra del versículo dos.
+      [3]{ no está en esta Biblia}
+      [4]La palabra del versículo cuatro.
+  || John 9:2-4
+      [2]The word of verse two.[3]The word of verse three.[4]The word of verse four.
+  | [N3] Juan 6:4
+      [4]La Pascua estaba cerca, y una gran multitud lo seguía.
+  || John 6:4
+      [4-5]The Passover was near, and a great crowd was following him.
+      {Text of the bridge 4-5.}
+  | [N4] Salmos 3:1-2
+      (No hay texto disponible para este pasaje.)
+  || Psalms 3:1-2
+      [1]Lord, how many are my foes, how many rise up against me.[2]Many are saying of me, there is no help for him.
+
+=== required: English + es-419 (no approved text of a note: English, as before)
+  header: Passages: en/es-419 | footer: Generated on 2026-12-12 09:00:00
+  | [N1] John 5:5
+      [5-6]One man there had been an invalid for thirty-eight years. When Jesus saw him he spoke to him.
+      {Text of the bridge 5-6.}
+  || Juan 5:5
+      [5-6]Había allí un hombre que llevaba treinta y ocho años enfermo. Jesús lo vio y le habló.
+      {Text of the bridge 5-6.}
+  | [N2] John 9:2-4
+      [2]The word of verse two.[3]The word of verse three.[4]The word of verse four.
+  || Juan 9:2-4
+      [2]La palabra del versículo dos.
+      [3]{ not in this Bible}
+      [4]La palabra del versículo cuatro.
+  | [N3] John 6:4
+      [4-5]The Passover was near, and a great crowd was following him.
+      {Text of the bridge 4-5.}
+  || Juan 6:4
+      [4]La Pascua estaba cerca, y una gran multitud lo seguía.
+  | [N4] Psalms 3:1-2
+      [1]Lord, how many are my foes, how many rise up against me.[2]Many are saying of me, there is no help for him.
+  || Salmos 3:1-2
+      (No text is available for this passage.)
+
+=== draft: Arabic + English (right to left first)
+  header: المقاطع: arb/en | footer: تاريخ الإنشاء: 2026-12-12 09:00:00
+  | [N5] يوحنا 3:16-18
+      [16]لأنه هكذا أحب الله العالم حتى بذل ابنه الوحيد.
+      [17]{ غير موجودة في هذا الكتاب المقدس}
+      [18]الذي يؤمن به لا يدان.
+  || John 3:16-18
+      [16]For God so loved the world that he gave his only Son.[17]God did not send his Son into the world to condemn it.[18]Whoever believes is not condemned.
+  | [N6] يوحنا 5:5
+      [5-6]رجل كان هناك مريضا منذ ثمان وثلاثين سنة.
+      {نص الآيات المدمجة 5-6.}
+  || John 5:5
+      [5-6]One man there had been an invalid for thirty-eight years. When Jesus saw him he spoke to him.
+      {Text of the bridge 5-6.}
+  | [N7] يوحنا 6:4
+      [4]الآية الرابعة كاملة.
+  || John 6:4
+      [4-5]The Passover was near, and a great crowd was following him.
+      {Text of the bridge 4-5.}
+  | [N8] المزامير 3:1-2
+      (لا يتوفر نص لهذا المقطع.)
+  || Psalms 3:1-2
+      [1]Lord, how many are my foes, how many rise up against me.[2]Many are saying of me, there is no help for him.
+  | [N9] يهوذا 1:3-4
+      [3]الآية الثالثة من رسالة يهوذا.[4]الآية الرابعة من رسالة يهوذا.
+  || Jude 1:3-4
+      (No text is available for this passage.)
+
+=== draft: English + Arabic (right to left second)
+  header: Passages: en/arb | footer: Generated on 2026-12-12 09:00:00
+  | [N5] John 3:16-18
+      [16]For God so loved the world that he gave his only Son.[17]God did not send his Son into the world to condemn it.[18]Whoever believes is not condemned.
+  || يوحنا 3:16-18
+      [16]لأنه هكذا أحب الله العالم حتى بذل ابنه الوحيد.
+      [17]{ غير موجودة في هذا الكتاب المقدس}
+      [18]الذي يؤمن به لا يدان.
+  | [N6] John 5:5
+      [5-6]One man there had been an invalid for thirty-eight years. When Jesus saw him he spoke to him.
+      {Text of the bridge 5-6.}
+  || يوحنا 5:5
+      [5-6]رجل كان هناك مريضا منذ ثمان وثلاثين سنة.
+      {نص الآيات المدمجة 5-6.}
+  | [N7] John 6:4
+      [4-5]The Passover was near, and a great crowd was following him.
+      {Text of the bridge 4-5.}
+  || يوحنا 6:4
+      [4]الآية الرابعة كاملة.
+  | [N8] Psalms 3:1-2
+      [1]Lord, how many are my foes, how many rise up against me.[2]Many are saying of me, there is no help for him.
+  || المزامير 3:1-2
+      (لا يتوفر نص لهذا المقطع.)
+  | [N9] Jude 1:3-4
+      (No text is available for this passage.)
+  || يهوذا 1:3-4
+      [3]الآية الثالثة من رسالة يهوذا.[4]الآية الرابعة من رسالة يهوذا.
+

@@ -219,7 +219,7 @@ impl<C: Catalog, A: Acquirer, S: JobStore> PassagesHandler<C, A, S> {
         langs.extend(lang1_code.iter().cloned());
         let mut findings: Vec<Value> = vec![info_finding("compat_flags", doc_l10n::fmt("finding_compat_flags_passages", &[("flags", compat.differences_from_as_built().join(", ").as_str().into())]), None)];
         // the labels of a language fell back (to a parent, a gateway or English): an info finding names the language and the step
-        findings.extend(doc_passages::DocLabels::resolve(&self.cfg.labeler, &req).findings());
+        findings.extend(doc_passages::DocLabels::resolve_with(&self.cfg.labeler, &req, compat).findings());
         // per language: the type decision, then the repository of each of its books
         let mut plans = Vec::new();
         let mut candidates_by_lang: HashMap<String, Vec<String>> = HashMap::new();
