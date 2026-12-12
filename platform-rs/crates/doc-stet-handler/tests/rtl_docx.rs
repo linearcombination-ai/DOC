@@ -25,6 +25,8 @@ fn job(lang0: &str, lang1: &str, rtl: RtlLayout, notices: Vec<String>) -> StetDo
         occurrence_total: 1,
         source_bridges: vec!["19-20".into()],
         target_bridges: Vec::new(),
+        source_verses: Vec::new(),
+        target_verses: Vec::new(),
     };
     let entry = WordEntry { words: vec![WORD.into()], strongs_numbers: String::new(), definition: String::new(), passage_entries: vec![passage], bolded_phrases: Vec::new() };
     StetDocJob {
@@ -38,6 +40,7 @@ fn job(lang0: &str, lang1: &str, rtl: RtlLayout, notices: Vec<String>) -> StetDo
         now: NowParts { year: 2026, month: 12, day: 6, hour: 12, minute: 0, second: 0 },
         column_headers: [WORD.into(), "Target Reference".into(), "Status".into(), "OK".into()],
         bridge_note: format!("{WORD} {{}}."),
+        missing_note: None,
         entries: vec![JobEntry {
             heading: WORD.into(),
             definition_blocks: vec![Block::Paragraph { inlines: vec![Md::Text(SENTENCE.into())] }, Block::List { loose: false, items: vec![vec![Md::Text(WORD.into())]] }],

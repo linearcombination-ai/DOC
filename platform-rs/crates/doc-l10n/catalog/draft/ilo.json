@@ -9,6 +9,7 @@
   "common_source_note_verses_irregular": "Dadduma a bersikulo iti daytoy a kapitulo ket nawaw, naulit wenno saan a naurnos iti gubuayan a teksto.",
   "common_stet_no_verse_text": "Awan ti teksto ti Biblia a magun-od para iti {language} iti gubuayan a katalogo, isu a awan ti laman dagiti selda ti bersikulona.",
   "common_tw_link_out": "Saan a naimprenta iti daytoy a dokumento dagiti Balikas iti Patarus para iti {language}. Magun-od dagitoy iti online: {url}",
+  "common_verse_missing_note": "awan iti daytoy a Biblia",
   "doc_chapter_label": "Kapitulo {number}",
   "doc_generated_on": "Naaramid idi {timestamp}",
   "doc_page_footer": "Panid {page} iti {pages}",

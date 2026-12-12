@@ -144,6 +144,8 @@
   "common_finding_unpaired_title": "Ang usa ka tudling anaa sa usa lang sa duha ka pinulongan",
   "common_finding_verse_bridge_explain": "Niini nga teksto sa Bibliya ang duha o labaw pa nga bersikulo gisulat isip usa ka gihiusa nga bersikulo, busa ang usa niini walay kaugalingong teksto.",
   "common_finding_verse_bridge_title": "Ang usa ka bersikulo bahin sa gihiusa nga grupo sa mga bersikulo",
+  "common_finding_verse_label_explain": "Sa teksto, ang usa ka bersikulo gi-numeroan nga adunay letra, lista o pulong nga gidugtong sa numero niini, pananglitan 4a, 8,9 o 7The. Ang tibuok label giimprenta sa gipataas nga numero, sama sa gisulat sa tinubdan.",
+  "common_finding_verse_label_title": "Ang numero sa bersikulo dili yano nga numero",
   "common_finding_verse_number_glued_explain": "Sa gigikanan, ang numero sa bersikulo gisulat nga dugtong sa unang pulong. Gibulag kini sa DOC; susiha kung husto ang pagbasa sa bersikulo.",
   "common_finding_verse_number_glued_title": "Ang numero sa bersikulo gidikit sa teksto",
   "common_finding_verse_ref_explain": "Walay bersikulo nga mabasa gikan sa reperensya, busa nagpabilin nga walay sulod ang selda niini.",

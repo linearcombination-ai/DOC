@@ -144,6 +144,8 @@
   "common_finding_unpaired_title": "مقطع موجود في إحدى اللغتين فقط",
   "common_finding_verse_bridge_explain": "في نص الكتاب المقدس هذا كُتبت آيتان أو أكثر كآية واحدة مدموجة، لذلك ليس لإحداها نص خاص بها.",
   "common_finding_verse_bridge_title": "آية جزء من مجموعة آيات مدموجة",
+  "common_finding_verse_label_explain": "رُقّمت آية في النص بحرف أو بقائمة أو بكلمة ملتصقة برقمها، مثل 4a أو 8,9 أو 7The. تُطبع التسمية كاملة في الرقم المرتفع كما كتبها المصدر.",
+  "common_finding_verse_label_title": "رقم الآية ليس رقمًا عاديًا",
   "common_finding_verse_number_glued_explain": "في المصدر، رقم الآية مكتوب ملتصقًا بالكلمة الأولى. وقد فصل DOC بينهما؛ تأكد من أن الآية تُقرأ بشكل صحيح.",
   "common_finding_verse_number_glued_title": "رقم الآية ملتصق بالنص",
   "common_finding_verse_ref_explain": "تعذّر قراءة أي آية من المرجع، لذا تبقى خليته فارغة.",

@@ -144,6 +144,8 @@
   "common_finding_unpaired_title": "Un pasaje está solo en uno de los dos idiomas",
   "common_finding_verse_bridge_explain": "En este texto bíblico dos o más versículos están escritos como un solo versículo unido, así que uno de ellos no tiene texto propio.",
   "common_finding_verse_bridge_title": "Un versículo forma parte de un grupo de versículos unidos",
+  "common_finding_verse_label_explain": "En el texto, un versículo está numerado con una letra, una lista o una palabra unida a su número, por ejemplo 4a, 8,9 o 7The. La etiqueta completa se imprime en el número elevado, tal como la escribe la fuente.",
+  "common_finding_verse_label_title": "El número de un versículo no es un número simple",
   "common_finding_verse_number_glued_explain": "En el origen, un número de versículo está escrito pegado a la primera palabra. DOC los separó; revisa que el versículo se lea bien.",
   "common_finding_verse_number_glued_title": "Número de versículo pegado al texto",
   "common_finding_verse_ref_explain": "No se pudo leer ningún versículo de la referencia, así que su celda queda vacía.",

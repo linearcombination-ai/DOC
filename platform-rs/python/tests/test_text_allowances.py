@@ -268,3 +268,54 @@ def test_a_name_in_another_letter_case_with_a_badge_that_differs_is_both_allowan
     assert diffs == [] and counts.cells[ta.BOOK_NAME.name] == 1 and counts.cells[ta.BADGE.name] == 1
     diffs, _ = check(tmp_path, [row2("Pierre Youa agnou klô 1:6(1/2)")], [row2("Pierre youê agnou klô 1:6")], ta.TEXT_ALLOWANCE_NAMES)
     assert diffs, "a changed letter is not the case of a letter"
+
+
+# --- the verse numbers (captain 2026-12-12): three named allowances, in a STET run and in a Passages run ---------------------------------------------------------------
+
+
+def test_a_verse_number_the_rust_cell_shows_and_python_does_not_is_the_verse_number_allowance(tmp_path: Path) -> None:
+    rust = [row(para("John 3:16-17"), para("16 For God so loved. 17 God did not send."))]
+    python = [row(para("John 3:16-17"), para("For God so loved. God did not send."))]
+    diffs, counts = check(tmp_path, rust, python, ta.TEXT_ALLOWANCE_NAMES)
+    assert diffs == [] and counts.cells[ta.VERSE_NUMBER.name] == 1
+    rust = [row(para("John 3:35-4:2"), para("36 Whoever believes."), para("4:1 Now Jesus learned. 2 It was not."))]
+    python = [row(para("John 3:35-4:2"), para("36 Whoever believes."), para("1 Now Jesus learned. 2 It was not."))]
+    diffs, counts = check(tmp_path, rust, python, PASSAGES)
+    assert diffs == [] and counts.cells[ta.VERSE_NUMBER.name] == 1
+
+
+def test_a_label_with_letters_a_list_or_a_glued_word_is_a_label_and_other_text_is_not(tmp_path: Path) -> None:
+    for label in ("4a", "5-6", "8,9", "07", "4:1"):
+        diffs, _ = check(tmp_path, [row(para("John 6:4"), para(f"{label} The text."))], [row(para("John 6:4"), para("The text."))], PASSAGES)
+        assert diffs == [], label
+    diffs, _ = check(tmp_path, [row(para("John 6:4"), para("Invented The text."))], [row(para("John 6:4"), para("The text."))], PASSAGES)
+    assert diffs, "words are not a label"
+
+
+def test_both_segments_of_a_verse_are_the_verse_number_allowance_in_a_passages_run_too(tmp_path: Path) -> None:
+    rust = [row(para("John 6:4"), para("4a The first part. 4b The second part."))]
+    python = [row(para("John 6:4"), para("The first part."))]
+    diffs, counts = check(tmp_path, rust, python, PASSAGES)
+    assert diffs == [] and counts.cells[ta.VERSE_NUMBER.name] == 1
+    diffs, _ = check(tmp_path, [row(para("John 6:4"), para("The first part. The second part."))], python, PASSAGES)
+    assert diffs, "a second part with no label of its own is not explained"
+
+
+def test_the_note_of_a_verse_that_is_not_in_this_bible_is_the_missing_note_allowance(tmp_path: Path) -> None:
+    rust = [row(para("Juan 9:2-4"), para("2 La palabra. 3 not in this Bible 4 La palabra cuatro."))]
+    python = [row(para("Juan 9:2-4"), para("La palabra. La palabra cuatro."))]
+    diffs, counts = check(tmp_path, rust, python, PASSAGES)
+    assert diffs == [] and counts.cells[ta.MISSING_NOTE.name] == 1
+    diffs, _ = check(tmp_path, [row(para("Juan 9:2-4"), para("2 La palabra. 3 nothing here 4 La palabra cuatro."))], python, PASSAGES)
+    assert diffs, "a note that is not the catalog's is not explained"
+    assert "notinthisBible" in ta.missing_notes() and len(ta.missing_notes()) > 30, "the English note and the drafted languages' are read from the catalog"
+
+
+def test_a_bridge_printed_once_instead_of_under_each_member_is_the_bridge_once_allowance(tmp_path: Path) -> None:
+    rust = [row(para("Juan 5:5-6"), para("5-6 Un hombre enfermo. Jesús lo vio."))]
+    python = [row(para("Juan 5:5-6"), para("5 Un hombre enfermo. Jesús lo vio."), para("6 Un hombre enfermo. Jesús lo vio."))]
+    diffs, counts = check(tmp_path, rust, python, PASSAGES)
+    assert diffs == [] and counts.cells[ta.BRIDGE_ONCE.name] == 1
+    # text the Python cell has and the Rust cell lacks, that is not a copy of text the Rust cell has, is not this allowance
+    diffs, counts = check(tmp_path, rust, [row(para("Juan 5:5-6"), para("5 Un hombre enfermo. Jesús lo vio. Texto que falta."))], ta.TEXT_ALLOWANCE_NAMES - {ta.HEADINGS.name})
+    assert diffs and ta.BRIDGE_ONCE.name not in counts.cells

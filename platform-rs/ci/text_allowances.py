@@ -30,6 +30,20 @@ The four **reading** flags of STET (`badge_counts_references`, `localize_any_tai
 * `stet-empty-row-skipped` (S7): the heading with no word and the table with only its header row that Python makes of a completely empty row of the source table are not in the Rust
   document (the row is skipped and the findings file says so); a Rust document that has such a heading itself explains nothing.
 
+The **verse number** flags (captain 2026-12-12: `verse_numbers_shown` of STET, `verse_label_as_written`, `segments_together`, `bridge_printed_once`, `cross_chapter_number`, `missing_verse_note`,
+`notes_own_line`; on in the product default, off in Python) have three named allowances, which apply in a STET run and in a Passages run:
+
+* `verse-number-shown`: the Rust cell has, between the passage's words, a verse number Python's lacks (a STET cell has the number of each verse it prints: `16`, `4a`, `5-6`; a Passages
+  cell has `4:1` at the first verse of a new chapter) or a segment's text Python's cell did not have (`segments_together`: `4a` and `4b` both; Python prints one of them);
+  only text that is a label (digits, with letters, a dash, a comma or a colon in it) counts as inserted here, and the text of a segment only in a cell that prints both (`4a` and `4b`);
+* `verse-missing-note`: the Rust cell has, in place of the verse Python's cell lacks, the quiet note of the reader's language (`not in this Bible`, the catalog's
+  `common_verse_missing_note` in English and in the drafted languages);
+* `verse-bridge-printed-once`: Python's cell has a bridge's text more than once (under each member verse asked) and the Rust cell prints it once under the bridge's own label
+  (`bridge_printed_once`): the characters Python has and the Rust cell lacks are a copy of text the Rust cell has;
+
+and the note of a bridge or a missing verse moved to its own line (`notes_own_line`) changes only the paragraphs of the cell, so the cell's text is Python's once white space is set
+aside (`text-white-space`).
+
 A cell is explained by these or it is not: a cell with a difference that is not one of them (text the Rust side changed, a missing paragraph kind, a different cell count) stays
 a difference and fails the run. Nothing but the text of a cell is replaced (its paragraphs, by Python's), and only in a cell with an explanation; the table, the rows, the
 cells' properties and every other cell are compared as before. mypy --strict clean, no typing.Any.
@@ -39,8 +53,10 @@ from __future__ import annotations
 
 import copy
 import difflib
+import json
 import re
 from dataclasses import dataclass, field
+from pathlib import Path
 from typing import TYPE_CHECKING
 
 if TYPE_CHECKING:
@@ -81,6 +97,23 @@ BOOK_NAME = TextAllowance(
     "a cell whose text is Python's once letter case and white space are set aside: a book name is shown exactly as the source writes it (captain, 2026-12-08, K5), where Python's normalisation "
     "writes the first letter upper case and the rest lower case (`Youê` against `youê`, `1Peter` against `1 Peter`, a roman numeral `I Juan` against Python's `1 Juan`). Only the letters' case, the white space or that numeral differ; a changed letter is never explained",
 )
+VERSE_NUMBER = TextAllowance(
+    "verse-number-shown",
+    "the Rust cell has a verse number Python's lacks (flags verse_numbers_shown of STET and cross_chapter_number of Passages, captain 2026-12-12: a STET cell shows the number of each verse, with the "
+    "source's own letters, `4a`, `5-6`; the first verse of a new chapter in a Passages cell shows `4:1`), or both segments of a verse (flag segments_together: `4a` and `4b`; Python prints one). "
+    "The text inserted is a label (digits with letters, a dash, a comma or a colon) or, in a cell with both segments of a verse (`4a` and `4b`), the segment's text, never other text",
+)
+MISSING_NOTE = TextAllowance(
+    "verse-missing-note",
+    "the Rust cell has the quiet note of the reader's language where a verse is not in this Bible (flag missing_verse_note, captain 2026-12-12, D4: the number of the verse and `not in this Bible`; "
+    "the words are the catalog's `common_verse_missing_note`, in English and in each drafted language). Python's cell has nothing there",
+)
+BRIDGE_ONCE = TextAllowance(
+    "verse-bridge-printed-once",
+    "Python's cell has a bridge's text more than once, under each member verse asked, and the Rust cell has it once under the bridge's own label (flag bridge_printed_once, captain 2026-12-12, D2): "
+    "the text Python has and the Rust cell lacks is a copy of text the Rust cell has",
+)
+VERSE_NUMBERS: tuple[TextAllowance, ...] = (VERSE_NUMBER, MISSING_NOTE, BRIDGE_ONCE)
 ROW_PLANNING = TextAllowance(
     "text-row-planning",
     "a row that has a cell differing by one of the allowances above is kept together or broken before a page on its own text: its `cantSplit` and `pageBreakBefore` are Python's",
@@ -108,8 +141,48 @@ EMPTY_ROW = TextAllowance(
 )
 STET_READING: tuple[TextAllowance, ...] = (BADGE, NOTE_MARKER, HEADING_WORDS, EMPTY_ROW)
 STET_READING_NAMES = frozenset(a.name for a in STET_READING)
-TEXT_ALLOWANCES: tuple[TextAllowance, ...] = (WHITE_SPACE, HEADINGS, MIDDLE, BRIDGE, MORE_VERSES, BOOK_NAME, *STET_READING, ROW_PLANNING)
+TEXT_ALLOWANCES: tuple[TextAllowance, ...] = (WHITE_SPACE, HEADINGS, MIDDLE, BRIDGE, MORE_VERSES, BOOK_NAME, *STET_READING, *VERSE_NUMBERS, ROW_PLANNING)
 TEXT_ALLOWANCE_NAMES = frozenset(a.name for a in TEXT_ALLOWANCES)
+
+# a verse label as it is printed: digits, with a letter, a dash, a comma or a colon in it (`16`, `4a`, `5-6`, `8,9`, `4:1`, the `4:` of a new chapter); a glued word (`7The`) moves text and is
+# the white space allowance's, not this one's
+LABEL = re.compile(r"(?:\d+:)?\d+[a-z]?(?:[-–,]\d+[a-z]?)*|\d+:|[-–,]\d*[a-z]?")
+CATALOG = Path(__file__).resolve().parents[1] / "crates" / "doc-l10n" / "catalog"
+
+
+# both segments of a verse in one cell (`4a` ... `4b`): `segments_together` prints each with its label, where Python prints one of them
+SEGMENTS = re.compile(r"\d+a.*\d+b")
+
+
+def missing_notes() -> frozenset[str]:
+    """The quiet note of a verse that is not in a Bible, in English and in every drafted language (white space removed), read from the catalog."""
+    found: set[str] = set()
+    for path in [CATALOG / "en.json", *sorted((CATALOG / "draft").glob("*.json"))]:
+        if path.name.endswith(".states.json"):
+            continue
+        value = json.loads(path.read_text(encoding="utf-8")).get("common_verse_missing_note")
+        if isinstance(value, str) and value.strip():
+            found.add(WHITE.sub("", value))
+    return frozenset(found)
+
+
+def is_copy(chunk: str, other: str) -> bool:
+    """Whether `chunk` (white space removed), set aside its verse numbers at the edges, is a copy of text in `other`: a bridge's text printed once instead of under each member."""
+    core = chunk.strip("0123456789,-–:")
+    return len(core) >= 8 and core in other
+
+
+def without_notes(chunk: str) -> str:
+    """`chunk` (white space removed) with every note of a missing verse taken out."""
+    for note in sorted(missing_notes(), key=len, reverse=True):
+        chunk = chunk.replace(note, "")
+    return chunk
+
+
+def is_label_or_note(chunk: str) -> bool:
+    """Whether `chunk` (white space removed) is made only of verse labels, with nothing but notes of a missing verse between them."""
+    return re.fullmatch(f"(?:{LABEL.pattern})*", without_notes(chunk)) is not None
+
 
 CROSS_CHAPTER = re.compile(r"\d+\s*:\s*\d+\s*[-–—]\s*\d+\s*:\s*\d+")
 BRIDGE_LABEL = re.compile(r"\d+\s*[-–]\s*\d+")
@@ -228,11 +301,17 @@ def explain(rust_text: str, python_text: str, reference_line: str, allow: frozen
         if ref is not None:
             return ref
     names: set[str] = set()
-    for tag, _i1, _i2, j1, j2 in difflib.SequenceMatcher(None, p, r, autojunk=False).get_opcodes():
+    for tag, i1, i2, j1, j2 in difflib.SequenceMatcher(None, p, r, autojunk=False).get_opcodes():
         if tag == "equal":
             continue
-        if tag == "delete" and HEADINGS.name in allow:
+        if tag in ("delete", "replace") and BRIDGE_ONCE.name in allow and is_copy(p[i1:i2], r) and (tag == "delete" or is_label_or_note(r[j1:j2])):
+            names.add(BRIDGE_ONCE.name)
+        elif tag == "delete" and HEADINGS.name in allow:
             names.add(HEADINGS.name)
+        elif tag == "insert" and MISSING_NOTE.name in allow and without_notes(r[j1:j2]) != r[j1:j2] and is_label_or_note(r[j1:j2]):
+            names.add(MISSING_NOTE.name)
+        elif tag == "insert" and VERSE_NUMBER.name in allow and (is_label_or_note(r[j1:j2]) or SEGMENTS.search(r) is not None):
+            names.add(VERSE_NUMBER.name)
         elif tag == "insert" and CROSS_CHAPTER.search(reference_line) and MIDDLE.name in allow:
             names.add(MIDDLE.name)
         elif tag == "insert" and BRIDGE_LABEL.search(r[j1:j2]) and BRIDGE.name in allow:

@@ -31,14 +31,19 @@ pub struct Compat {
     /// As built the last verse comes from DOC's English table `BOOK_CHAPTER_VERSES`, which is neither `eng` (Revelation 12 has 17 verses in it, 18 in `eng` and in every real Bible) nor
     /// `ulb` (Acts 19 has 41 and 2 Corinthians 13 has 14 in it, 40 and 13 in the English ULB), and is the same for every Bible.
     pub scheme_counts: bool,
+    /// D1, D7 (captain 2026-12-12): a verse's number is the label **as the source wrote it** (`4a`, `7The`, `05`, `8,9`), the whole designator, and the text starts after it. As built the
+    /// label is the leading number or range and the rest (a segment letter, the first word of a verse written without a space, a list's tail) is moved into the text: `[`VerseText::label`]`.
+    pub label_as_written: bool,
+    /// D6: a reference to `4` finds every verse the source writes with that number (`4a` and `4b`), each printed with its own label. As built the later one shadows the earlier.
+    pub segments_together: bool,
 }
 
 /// The flag names, in declaration order, for the environment list and for reports.
-pub const FLAG_NAMES: [&str; 7] = ["bridge_aware_lookup", "middle_chapters", "headings_apart", "spaced_flat_text", "tight_word_markup", "tight_notes", "scheme_counts"];
+pub const FLAG_NAMES: [&str; 9] = ["bridge_aware_lookup", "middle_chapters", "headings_apart", "spaced_flat_text", "tight_word_markup", "tight_notes", "scheme_counts", "label_as_written", "segments_together"];
 
 #[derive(Clone, Debug, PartialEq, Eq, thiserror::Error)]
 pub enum CompatError {
-    #[error("unknown compat flag `{0}` (known: bridge_aware_lookup, middle_chapters, headings_apart, spaced_flat_text, tight_word_markup, tight_notes, scheme_counts)")]
+    #[error("unknown compat flag `{0}` (known: bridge_aware_lookup, middle_chapters, headings_apart, spaced_flat_text, tight_word_markup, tight_notes, scheme_counts, label_as_written, segments_together)")]
     UnknownFlag(String),
     #[error("`-{0}` switches a correction off, which is Python's behaviour: only a build with the Cargo feature `python-parity` (CI and tests) can do that")]
     OffNeedsPythonParity(String),
@@ -47,10 +52,10 @@ pub enum CompatError {
 impl Compat {
     #[cfg(feature = "python-parity")]
     pub const fn as_built() -> Compat {
-        Compat { bridge_aware_lookup: false, middle_chapters: false, headings_apart: false, spaced_flat_text: false, tight_word_markup: false, tight_notes: false, scheme_counts: false }
+        Compat { bridge_aware_lookup: false, middle_chapters: false, headings_apart: false, spaced_flat_text: false, tight_word_markup: false, tight_notes: false, scheme_counts: false, label_as_written: false, segments_together: false }
     }
     pub const fn fixed() -> Compat {
-        Compat { bridge_aware_lookup: true, middle_chapters: true, headings_apart: true, spaced_flat_text: true, tight_word_markup: true, tight_notes: true, scheme_counts: true }
+        Compat { bridge_aware_lookup: true, middle_chapters: true, headings_apart: true, spaced_flat_text: true, tight_word_markup: true, tight_notes: true, scheme_counts: true, label_as_written: true, segments_together: true }
     }
     pub const fn from_mode(mode: Mode) -> Compat {
         match mode {
@@ -82,6 +87,8 @@ impl Compat {
                 "tight_word_markup" => self.tight_word_markup = on,
                 "tight_notes" => self.tight_notes = on,
                 "scheme_counts" => self.scheme_counts = on,
+                "label_as_written" => self.label_as_written = on,
+                "segments_together" => self.segments_together = on,
                 other => return Err(CompatError::UnknownFlag(other.to_string())),
             }
         }
@@ -100,7 +107,7 @@ impl Compat {
 
     /// The flags that are on, for the findings file of a document and for the cache key of a mixed set.
     pub fn on(&self) -> Vec<&'static str> {
-        let v = [self.bridge_aware_lookup, self.middle_chapters, self.headings_apart, self.spaced_flat_text, self.tight_word_markup, self.tight_notes, self.scheme_counts];
+        let v = [self.bridge_aware_lookup, self.middle_chapters, self.headings_apart, self.spaced_flat_text, self.tight_word_markup, self.tight_notes, self.scheme_counts, self.label_as_written, self.segments_together];
         FLAG_NAMES.iter().zip(v).filter(|(_, on)| *on).map(|(n, _)| *n).collect()
     }
 }

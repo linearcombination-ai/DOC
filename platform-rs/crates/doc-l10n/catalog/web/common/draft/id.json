@@ -144,6 +144,8 @@
   "common_finding_unpaired_title": "Sebuah nas hanya ada di salah satu dari dua bahasa",
   "common_finding_verse_bridge_explain": "Dalam teks Alkitab ini dua ayat atau lebih ditulis sebagai satu ayat gabungan, sehingga salah satunya tidak memiliki teks sendiri.",
   "common_finding_verse_bridge_title": "Sebuah ayat menjadi bagian dari gabungan ayat",
+  "common_finding_verse_label_explain": "Dalam teks, sebuah ayat bernomor dengan huruf, daftar, atau kata yang menempel pada nomornya, misalnya 4a, 8,9 atau 7The. Seluruh labelnya dicetak dalam nomor yang dinaikkan, seperti yang ditulis sumbernya.",
+  "common_finding_verse_label_title": "Nomor ayat bukan angka biasa",
   "common_finding_verse_number_glued_explain": "Di sumbernya, nomor ayat ditulis menempel pada kata pertama. DOC memisahkannya; periksa apakah ayat terbaca dengan benar.",
   "common_finding_verse_number_glued_title": "Nomor ayat menyatu dengan teks",
   "common_finding_verse_ref_explain": "Tidak ada ayat yang dapat dibaca dari rujukan itu, sehingga selnya dibiarkan kosong.",

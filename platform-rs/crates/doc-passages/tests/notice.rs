@@ -29,7 +29,7 @@ fn passage(text: &str, available: bool) -> Passage {
         reference: BibleReference { lang_code: None, book_code: "jud".into(), book_name: "Jude".into(), start_chapter: 1, start_chapter_verse_ref: "3".into(), end_chapter: None, end_chapter_verse_ref: None },
         localized_reference: "Jude 1:3".into(),
         is_available: available,
-        verses: vec![PassageVerse { marker: "3".into(), paragraphs, bridge: None }],
+        verses: vec![PassageVerse::asked("3", paragraphs, None)],
     }
 }
 

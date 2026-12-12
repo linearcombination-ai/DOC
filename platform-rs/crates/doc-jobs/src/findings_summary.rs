@@ -153,6 +153,16 @@ mod tests {
     }
 
     #[test]
+    fn a_label_that_is_not_a_plain_number_is_one_entry_per_language_with_its_places() {
+        let one = |reference: &str, label: &str, lang: &str| json!({"code": "verse_label_not_plain", "severity": "info", "message": format!("In the {lang} text the verse number {label} is printed as the source writes it"), "lang": lang, "reference": reference});
+        let s = summarize(&json!([one("John 6:4", "4a", "en"), one("John 6:4", "4b", "en"), one("John 7:7", "7The", "en"), one("Juan 7:7", "7El", "es-419")]));
+        assert_eq!(s.len(), 2, "{s:?}");
+        assert_eq!((s[0]["code"].as_str(), s[0]["severity"].as_str(), s[0]["count"].as_u64()), (Some("verse_label_not_plain"), Some("info"), Some(3)));
+        assert_eq!(s[0]["examples"], json!(["John 6:4", "John 7:7"]), "the same place is named once");
+        assert!(s[1].get("count").is_none(), "a label that happened once goes through as it is: {s:?}");
+    }
+
+    #[test]
     fn a_repeat_with_no_place_has_a_count_and_no_examples_and_the_same_place_is_named_once() {
         let bare = json!({"code": "email_in_doubt", "severity": "warning", "message": "m"});
         let s = summarize(&json!([bare, bare, bare]));

@@ -125,8 +125,9 @@ fn inlines(p: &JobParagraph, rtl: bool) -> Vec<Inline> {
                         prev.push(' ');
                     }
                 }
+                // the one fence of the three documents (`doc_look::verse_number`)
+                let text = doc_wordtable::verse_number::fenced(t, rtl);
                 let rtl = rtl && !t.trim().is_empty();
-                let text = if rtl { doc_wordtable::fence_verse_number(t) } else { t.clone() };
                 out.push(Inline::Text(text, run_props(|p| {
                     p.style = Some(VERSE_NUMBER.to_string());
                     p.rtl = rtl;

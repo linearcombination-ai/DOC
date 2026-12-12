@@ -9,6 +9,7 @@
   "common_source_note_verses_irregular": "Một số câu của chương này bị thiếu, bị lặp lại hoặc sai thứ tự trong văn bản nguồn.",
   "common_stet_no_verse_text": "Không có văn bản Kinh Thánh cho {language} trong danh mục nguồn, nên các ô câu Kinh Thánh của ngôn ngữ này để trống.",
   "common_tw_link_out": "Các Từ ngữ dịch thuật của {language} không được in trong tài liệu này. Chúng có sẵn trực tuyến: {url}",
+  "common_verse_missing_note": "không có trong bản Kinh Thánh này",
   "doc_chapter_label": "Chương {number}",
   "doc_generated_on": "Được tạo vào {timestamp}",
   "doc_page_footer": "Trang {page} trên {pages}",

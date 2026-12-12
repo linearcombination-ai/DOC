@@ -9,6 +9,7 @@
   "common_source_note_verses_irregular": "ಈ ಅಧ್ಯಾಯದ ಕೆಲವು ವಚನಗಳು ಮೂಲ ಪಠ್ಯದಲ್ಲಿ ಇಲ್ಲ, ಪುನರಾವರ್ತಿತವಾಗಿವೆ ಅಥವಾ ಕ್ರಮ ತಪ್ಪಿವೆ.",
   "common_stet_no_verse_text": "ಮೂಲ ಪಟ್ಟಿಯಲ್ಲಿ {language} ಭಾಷೆಗೆ ಬೈಬಲ್ ಪಠ್ಯ ಲಭ್ಯವಿಲ್ಲ, ಆದ್ದರಿಂದ ಅದರ ವಚನದ ಕೋಶಗಳು ಖಾಲಿಯಾಗಿವೆ.",
   "common_tw_link_out": "{language} ಭಾಷೆಯ ಭಾಷಾಂತರ ಪದಗಳನ್ನು ಈ ದಾಖಲೆಯಲ್ಲಿ ಮುದ್ರಿಸಿಲ್ಲ. ಅವು ಆನ್ಲೈನ್ನಲ್ಲಿ ಲಭ್ಯವಿವೆ: {url}",
+  "common_verse_missing_note": "ಈ ಬೈಬಲ್‌ನಲ್ಲಿ ಇಲ್ಲ",
   "doc_chapter_label": "ಅಧ್ಯಾಯ {number}",
   "doc_generated_on": "{timestamp} ರಂದು ರಚಿಸಲಾಗಿದೆ",
   "doc_page_footer": "ಪುಟ {page} / {pages}",

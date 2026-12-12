@@ -292,6 +292,8 @@ fn passage(src_ref: &str, src: &str, tgt_ref: &str, tgt: &str) -> PassageEntry {
         occurrence_total: 1,
         source_bridges: Vec::new(),
         target_bridges: Vec::new(),
+        source_verses: Vec::new(),
+        target_verses: Vec::new(),
     }
 }
 

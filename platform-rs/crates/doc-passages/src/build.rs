@@ -26,13 +26,38 @@ pub fn bridge_note_with(labels: &doc_l10n::LabelSet, first: u32, last: u32) -> S
     format!(" {}", labels.fmt("common_bridge_note", &[("label", format!("{first}-{last}").as_str().into())]))
 }
 
-/// One verse of a passage: the marker as the reference asked for it, the verse's paragraphs, and, when the text is a bridge's, the bridge.
+/// One verse of a passage: the marker as the reference asked for it, the label the verse's number prints, the verse's paragraphs, and, when the text is a bridge's, the bridge.
+///
+/// The number a verse prints is `label` (with `chapter_prefix` in front of it for the first verse of a new chapter): the **found** verse's own label as the source wrote it
+/// (`verse_label_as_written`), or, as built, the marker that was asked for. `marker` is the key the reference looked the verse up by and nothing prints it but that default (D9).
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub struct PassageVerse {
     pub marker: String,
+    /// The text of the verse's number before any chapter prefix: the found verse's label as written, or the marker as built.
+    pub label: String,
+    /// The chapter the verse is in (0 for a verse built by hand).
+    pub chapter: u32,
+    /// A verse the other language's cell prints and this Bible does not have: its number and a quiet note, no text (`missing_verse_note`).
+    pub missing: bool,
+    /// The chapter shown in front of the number (`4:1`): the first verse of a new chapter in a cell that crosses chapters (`cross_chapter_number`).
+    pub chapter_prefix: Option<u32>,
     pub paragraphs: Vec<String>,
     /// `(first, last)` of the bridge whose text this is (the marker is one of its members).
     pub bridge: Option<(u32, u32)>,
+    /// The verse that was found, `(key, written label)`: two entries with the same one are one verse printed twice (a bridge asked by each of its members).
+    pub found: Option<(String, String)>,
+}
+
+impl PassageVerse {
+    /// A verse as built by hand: printed under the marker, in chapter 0.
+    pub fn asked(marker: &str, paragraphs: Vec<String>, bridge: Option<(u32, u32)>) -> PassageVerse {
+        PassageVerse { marker: marker.to_string(), label: marker.to_string(), chapter: 0, missing: false, chapter_prefix: None, paragraphs, bridge, found: None }
+    }
+
+    /// The text of the number this verse prints: its label, with the chapter in front when it opens a new chapter ([`doc_look::verse_number::text`]).
+    pub fn number(&self) -> String {
+        doc_look::verse_number::text(&self.label, self.chapter_prefix)
+    }
 }
 
 /// A reference with its verse text for one language.
@@ -112,7 +137,8 @@ pub struct LangInput<'a> {
 
 /// How a requested verse number was resolved.
 enum Resolved<'a> {
-    Found(&'a VerseText, Option<(u32, u32)>),
+    /// The verses the reference finds, each with the bridge it is the text of: one, or (`segments_together`) every segment the source writes with that number.
+    Found(Vec<(&'a VerseText, Option<(u32, u32)>)>),
     /// The verse is inside a bridge but the bridge rule is off: Python's empty cell.
     HiddenInBridge(u32, u32),
     Missing,
@@ -120,9 +146,17 @@ enum Resolved<'a> {
 
 fn resolve<'a>(ch: &'a ChapterVerses, label: &str, compat: &Compat) -> Resolved<'a> {
     let vc = compat.verse();
-    if let Some(v) = ch.lookup(label, &vc) {
-        let bridged = v.label != label && v.first != v.last;
-        return Resolved::Found(v, bridged.then_some((u32::from(v.first), u32::from(v.last))));
+    let found = ch.lookup_all(label, &vc);
+    if !found.is_empty() {
+        return Resolved::Found(
+            found
+                .into_iter()
+                .map(|v| {
+                    let bridged = v.label != label && v.first != v.last;
+                    (v, bridged.then_some((u32::from(v.first), u32::from(v.last))))
+                })
+                .collect(),
+        );
     }
     // the bridge rule is off: say that the verse is there, inside a bridge, and prints nothing
     if let Ok(n) = label.trim().parse::<u16>() {
@@ -167,6 +201,8 @@ struct Collector<'a> {
     empty: Vec<String>,
     /// chapters the reference asks for that the book does not have, in order, once each
     missing_chapters: Vec<i64>,
+    /// the chapter the verses being collected are in
+    cur_chapter: u32,
     /// the chapters strictly between the ends of a cross-chapter range (`John 3:35-5:2` has 4); empty for any other reference
     between: Vec<u32>,
 }
@@ -174,13 +210,18 @@ struct Collector<'a> {
 impl<'a> Collector<'a> {
     fn push(&mut self, marker: &str, found: Resolved<'_>) {
         match found {
-            Resolved::Found(v, bridge) => {
-                let paragraphs: Vec<String> = v.paragraphs(&self.compat.verse());
-                if paragraphs.is_empty() {
-                    // `_make_verse_span` returns "" for a verse with no text: it is left out
-                    self.empty.push(marker.to_string());
-                } else {
-                    self.verses.push(PassageVerse { marker: marker.to_string(), paragraphs, bridge });
+            Resolved::Found(found) => {
+                let vc = self.compat.verse();
+                for (v, bridge) in found {
+                    let paragraphs: Vec<String> = v.paragraphs(&vc);
+                    if paragraphs.is_empty() {
+                        // `_make_verse_span` returns "" for a verse with no text: it is left out
+                        self.empty.push(marker.to_string());
+                    } else {
+                        // the number is the found verse's own label (as built: the marker asked for)
+                        let label = if self.compat.verse_label_as_written { v.written.clone() } else { marker.to_string() };
+                        self.verses.push(PassageVerse { marker: marker.to_string(), label, chapter: self.cur_chapter, missing: false, chapter_prefix: None, paragraphs, bridge, found: Some((v.label.clone(), v.written.clone())) });
+                    }
                 }
             }
             Resolved::HiddenInBridge(a, b) => self.hidden.push((marker.to_string(), a, b)),
@@ -190,6 +231,9 @@ impl<'a> Collector<'a> {
 
     /// The chapter of the book; a chapter the book does not have is remembered (the finding `chapter_not_found` names it).
     fn chapter(&mut self, chapter: i64) -> Option<&'a ChapterVerses> {
+        if let Ok(c) = u32::try_from(chapter) {
+            self.cur_chapter = c;
+        }
         let found = u32::try_from(chapter).ok().and_then(|c| self.book.and_then(|b| b.chapter(c)));
         if found.is_none() && !self.missing_chapters.contains(&chapter) {
             self.missing_chapters.push(chapter);
@@ -249,7 +293,7 @@ impl<'a> Collector<'a> {
 
 /// `verse_text_html(bible_reference, usfm_book)`: the verses a reference covers, in order.
 fn verses_of<'a>(r: &BibleReference, book: Option<&'a BookVerses>, compat: &'a Compat, scheme: Option<doc_verse::SchemeId>) -> Result<Collector<'a>, PyError> {
-    let mut c = Collector { book, compat, verses: Vec::new(), missing: Vec::new(), hidden: Vec::new(), empty: Vec::new(), missing_chapters: Vec::new(), between: Vec::new() };
+    let mut c = Collector { book, compat, verses: Vec::new(), missing: Vec::new(), hidden: Vec::new(), empty: Vec::new(), missing_chapters: Vec::new(), cur_chapter: 0, between: Vec::new() };
     let end_verse = r.end_chapter_verse_ref.as_deref().filter(|v| !v.is_empty());
     match (r.end_chapter.filter(|e| *e > 0), end_verse) {
         (Some(end_chapter), Some(end_verse)) => {
@@ -299,6 +343,11 @@ pub fn get_passages(lang: &str, refs: &[BibleReferenceWithAvailability], input: 
                 }
                 for (marker, ..) in c.verses.iter().filter_map(|v| v.bridge.map(|b| (&v.marker, b))) {
                     findings.push(Finding::new("bridge_text_under_member", Severity::Info, format!("verse {marker} is part of a bridge in {lang}'s text; the bridge's text is shown under it with a note")).for_reference(lang, &localized));
+                }
+                if compat.verse_label_as_written {
+                    for v in c.verses.iter().filter(|v| !doc_look::verse_number::is_plain(&v.label)) {
+                        findings.push(Finding::new("verse_label_not_plain", Severity::Info, doc_look::verse_number::not_plain_message(lang, &v.label)).for_reference(lang, &localized));
+                    }
                 }
                 if !c.empty.is_empty() {
                     findings.push(Finding::new("verse_without_text", Severity::Info, format!("verse(s) {} have an empty text in {lang}'s text and are left out", c.empty.join(", "))).for_reference(lang, &localized));
@@ -384,6 +433,73 @@ pub fn pair(lang0: Vec<Passage>, lang1: Vec<Passage>, lang0_code: &str, lang1_co
     rows
 }
 
+/// Whether the reference crosses chapters (`John 3:35-4:2`).
+fn crosses_chapters(r: &BibleReference) -> bool {
+    r.end_chapter.filter(|e| *e > 0).is_some() && r.end_chapter_verse_ref.as_deref().is_some_and(|v| !v.is_empty())
+}
+
+/// The position of a verse among the others of a cell: its chapter, then its number (an asked marker that is not a number goes last).
+fn position(chapter: u32, marker: &str) -> (u32, u32) {
+    (chapter, marker.trim().parse::<u32>().unwrap_or(u32::MAX))
+}
+
+/// D4: the verses the other language's cell prints and this Bible does not have get a placeholder (their number and a quiet note) in their place, in the order of the cell. A cell with no
+/// verse at all (a book or chapter this Bible lacks) keeps the one line that says so: it gets no placeholders.
+fn fill_missing(this: &mut Vec<PassageVerse>, other: &[PassageVerse]) {
+    if this.is_empty() {
+        return;
+    }
+    let have: Vec<(u32, String)> = this.iter().map(|v| (v.chapter, v.marker.clone())).collect();
+    for ov in other.iter().filter(|v| !v.missing) {
+        if have.iter().any(|(c, m)| *c == ov.chapter && *m == ov.marker) || this.iter().any(|v| v.missing && v.chapter == ov.chapter && v.marker == ov.marker) {
+            continue;
+        }
+        let at = this.iter().position(|v| position(v.chapter, &v.marker) > position(ov.chapter, &ov.marker)).unwrap_or(this.len());
+        let mut placeholder = PassageVerse::asked(&ov.marker, Vec::new(), None);
+        placeholder.chapter = ov.chapter;
+        placeholder.missing = true;
+        this.insert(at, placeholder);
+    }
+}
+
+/// D2: a verse that was found once and asked for by several of its members (a bridge `5-6` asked as `5` and `6`, a list `8,9` asked as `8` and `9`) is printed once, at the first place, under
+/// its own label. The note that names the bridge stays when only some of the members were asked for and goes when every one was (nothing is then hidden).
+fn print_bridges_once(verses: &mut Vec<PassageVerse>) {
+    let same = |a: &PassageVerse, b: &PassageVerse| a.found.is_some() && a.chapter == b.chapter && a.found == b.found && a.marker != b.marker;
+    let mut out: Vec<PassageVerse> = Vec::with_capacity(verses.len());
+    let mut printed: Vec<usize> = Vec::new(); // indexes (in `verses`) of the verses already printed that another asked number found too
+    for (i, v) in verses.iter().enumerate() {
+        if printed.iter().any(|&k| same(&verses[k], v)) {
+            continue;
+        }
+        let mut kept = v.clone();
+        let also: Vec<&PassageVerse> = verses.iter().filter(|o| same(v, o)).collect();
+        if !also.is_empty() {
+            printed.push(i);
+            if let Some(bridge) = v.bridge.or_else(|| also.iter().find_map(|o| o.bridge)) {
+                let mut asked: Vec<&str> = also.iter().map(|o| o.marker.as_str()).chain(std::iter::once(v.marker.as_str())).collect();
+                asked.sort_unstable();
+                asked.dedup();
+                let members = v.found.as_ref().and_then(|(_, written)| doc_look::verse_number::member_count(written)).unwrap_or(bridge.1.saturating_sub(bridge.0) + 1);
+                kept.bridge = if asked.len() as u32 >= members { None } else { Some(bridge) };
+            }
+        }
+        out.push(kept);
+    }
+    *verses = out;
+}
+
+/// D3: in a cell whose reference crosses chapters, the first verse of every chapter after the first one printed carries its chapter (`4:1`).
+fn number_chapters(verses: &mut [PassageVerse]) {
+    let mut seen: Option<u32> = None;
+    for v in verses.iter_mut() {
+        if seen.is_some_and(|c| c != v.chapter) {
+            v.chapter_prefix = Some(v.chapter);
+        }
+        seen = Some(v.chapter);
+    }
+}
+
 /// `generate_docx_document` up to the call of `generate_docx`: the rows of the table.
 pub fn build(req: &PassagesRequest, lang0: &LangInput<'_>, lang1: &LangInput<'_>, compat: &Compat) -> Result<Built, BuildError> {
     let mut findings = Vec::new();
@@ -419,5 +535,31 @@ pub fn build(req: &PassagesRequest, lang0: &LangInput<'_>, lang1: &LangInput<'_>
     } else {
         l0.into_iter().map(|p| Row { lang0: Some(p), lang1: None }).collect()
     };
+    let mut rows = rows;
+    finish_rows(&mut rows, compat);
     Ok(Built { rows, has_lang1, findings })
+}
+
+/// What is decided only once both languages' cells are known: the placeholders of verses one language lacks (D4), a bridge printed once (D2) and the chapter in front of the first
+/// verse of a new chapter (D3). Each is behind its flag; with the flags off the cells are as they were found.
+fn finish_rows(rows: &mut [Row], compat: &Compat) {
+    if compat.missing_verse_note {
+        for r in rows.iter_mut() {
+            if let (Some(a), Some(b)) = (r.lang0.as_mut(), r.lang1.as_mut()) {
+                if a.is_available && b.is_available {
+                    let (av, bv) = (a.verses.clone(), b.verses.clone());
+                    fill_missing(&mut a.verses, &bv);
+                    fill_missing(&mut b.verses, &av);
+                }
+            }
+        }
+    }
+    for p in rows.iter_mut().flat_map(|r| [r.lang0.as_mut(), r.lang1.as_mut()]).flatten() {
+        if compat.bridge_printed_once {
+            print_bridges_once(&mut p.verses);
+        }
+        if compat.cross_chapter_number && crosses_chapters(&p.reference) {
+            number_chapters(&mut p.verses);
+        }
+    }
 }

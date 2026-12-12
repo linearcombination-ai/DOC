@@ -57,7 +57,7 @@ pub fn book_from_oracle(code: &str, chapters: &Value) -> BookVerses {
                 }
             };
             let lines = doc_verse::oracle::verse_paragraphs(html).into_iter().map(|text| Line { kind: LineKind::Prose, marker: String::new(), level: 0, text }).collect();
-            vs.push(VerseText { label, first, last, glued: false, lines, headings: Vec::new() });
+            vs.push(VerseText { written: label.clone(), label, first, last, glued: false, lines, bare_lines: None, headings: Vec::new() });
         }
         out.chapters.push(ChapterVerses { number: num.parse().unwrap_or(0), verses: vs });
     }

@@ -43,3 +43,8 @@ Passages' document key carries a hash of the flags that differ from `as_built` (
 ## What the later mapping slice needs
 
 Apply `map`/`pairs` to cells with the two notes; decide what the pair does when a scheme is Leaning (the scout's rule: pair by scheme only when both sniffs are Decided and without dissent, else by label plus the finding); the French 3 John and Revelation 12 numbering has no built-in scheme in kitchen (see the report's kitchen notes).
+
+## Verse numbers printed (slice B', `docs/VERSE-NUMBERS.md`)
+
+The printed number is the found verse's own label (`PassageVerse.found`, `VerseCell.found`), not the asked number, so applying `map`/`pairs` to cells later changes which verse is found and not how a
+number is printed. The mapping is not applied: no cell moves, no verse is renumbered.

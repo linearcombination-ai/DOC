@@ -85,7 +85,7 @@ fn line(text: &str) -> Line {
 }
 
 fn verse(n: u16, text: &str) -> VerseText {
-    VerseText { label: n.to_string(), first: n, last: n, glued: false, lines: vec![line(text)], headings: Vec::new() }
+    VerseText { label: n.to_string(), written: n.to_string(), first: n, last: n, glued: false, lines: vec![line(text)], bare_lines: None, headings: Vec::new() }
 }
 
 fn loaded(lang: &str, name: &str) -> LoadedBook {

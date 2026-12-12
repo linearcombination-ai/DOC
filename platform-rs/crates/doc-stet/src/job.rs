@@ -86,6 +86,10 @@ pub struct StetDocJob {
     /// The note of a bridged cell in the source language, `{}` for the bridge's label ("Text of the bridge {}.").
     #[serde(default = "default_bridge_note")]
     pub bridge_note: String,
+    /// The quiet note after the number of a verse the other column has and this Bible does not ("not in this Bible"), in the source language's words (`missing_verse_note`).
+    /// `None` (and left out of the JSON) unless the set prints missing-verse notes, which is then the job it always was.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub missing_note: Option<String>,
     pub entries: Vec<JobEntry>,
     /// The languages (codes, source first) whose verse column is empty in every passage of the document: no resource, a book that could not be read, or a text
     /// that is empty everywhere. Empty (and left out of the JSON) for a document with verse text in both columns.
@@ -198,6 +202,7 @@ pub fn build_job_named(labeler: &doc_l10n::Labeler, req: &StetRequest, built: Bu
         now: *now,
         column_headers: s.columns.clone(),
         bridge_note: s.bridge_note.clone(),
+        missing_note: compat.missing_verse_note.then(|| s.missing_note.clone()),
         entries,
         empty_verse_languages: empty.into_iter().map(|(l, _)| l).collect(),
         verse_notices,
@@ -231,6 +236,8 @@ mod tests {
             occurrence_total: 1,
             source_bridges: Vec::new(),
             target_bridges: Vec::new(),
+            source_verses: Vec::new(),
+            target_verses: Vec::new(),
         }
     }
 

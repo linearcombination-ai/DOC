@@ -144,6 +144,8 @@
   "common_finding_unpaired_title": "Một đoạn chỉ có trong một trong hai ngôn ngữ",
   "common_finding_verse_bridge_explain": "Trong văn bản Kinh Thánh này, hai hoặc nhiều câu được viết thành một câu nối liền, nên một trong số đó không có văn bản riêng.",
   "common_finding_verse_bridge_title": "Một câu thuộc một nhóm câu được nối liền",
+  "common_finding_verse_label_explain": "Trong văn bản, một câu được đánh số kèm chữ cái, danh sách hoặc một từ dính liền với số, ví dụ 4a, 8,9 hoặc 7The. Toàn bộ nhãn được in trong số viết cao, đúng như nguồn đã viết.",
+  "common_finding_verse_label_title": "Số câu không phải là số thông thường",
   "common_finding_verse_number_glued_explain": "Trong nguồn, số câu được viết dính liền với từ đầu tiên. DOC đã tách ra; hãy kiểm tra xem câu có đọc đúng không.",
   "common_finding_verse_number_glued_title": "Số câu dính liền với chữ",
   "common_finding_verse_ref_explain": "Không đọc được câu nào từ tham chiếu, nên ô của nó để trống.",

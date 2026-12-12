@@ -144,6 +144,8 @@
   "common_finding_unpaired_title": "ਇੱਕ ਅੰਸ਼ ਦੋ ਭਾਸ਼ਾਵਾਂ ਵਿੱਚੋਂ ਸਿਰਫ਼ ਇੱਕ ਵਿੱਚ ਹੈ",
   "common_finding_verse_bridge_explain": "ਇਸ ਬਾਈਬਲ ਪਾਠ ਵਿੱਚ ਦੋ ਜਾਂ ਵੱਧ ਆਇਤਾਂ ਇੱਕ ਜੁੜੀ ਹੋਈ ਆਇਤ ਵਜੋਂ ਲਿਖੀਆਂ ਹਨ, ਇਸ ਲਈ ਉਨ੍ਹਾਂ ਵਿੱਚੋਂ ਇੱਕ ਦਾ ਆਪਣਾ ਕੋਈ ਪਾਠ ਨਹੀਂ ਹੈ।",
   "common_finding_verse_bridge_title": "ਇੱਕ ਆਇਤ ਜੁੜੀਆਂ ਹੋਈਆਂ ਆਇਤਾਂ ਦੇ ਸਮੂਹ ਦਾ ਹਿੱਸਾ ਹੈ",
+  "common_finding_verse_label_explain": "ਪਾਠ ਵਿੱਚ ਇੱਕ ਆਇਤ ਦੇ ਨੰਬਰ ਨਾਲ ਅੱਖਰ, ਸੂਚੀ ਜਾਂ ਸ਼ਬਦ ਜੁੜਿਆ ਹੋਇਆ ਹੈ, ਜਿਵੇਂ 4a, 8,9 ਜਾਂ 7The। ਸਰੋਤ ਵਿੱਚ ਲਿਖੇ ਅਨੁਸਾਰ ਪੂਰਾ ਲੇਬਲ ਉੱਪਰ ਚੁੱਕੇ ਨੰਬਰ ਵਿੱਚ ਛਾਪਿਆ ਜਾਂਦਾ ਹੈ।",
+  "common_finding_verse_label_title": "ਆਇਤ ਦਾ ਨੰਬਰ ਸਾਦਾ ਨੰਬਰ ਨਹੀਂ ਹੈ",
   "common_finding_verse_number_glued_explain": "ਮੂਲ ਪਾਠ ਵਿੱਚ ਆਇਤ ਨੰਬਰ ਪਹਿਲੇ ਸ਼ਬਦ ਨਾਲ ਜੋੜ ਕੇ ਲਿਖਿਆ ਹੈ। DOC ਨੇ ਉਨ੍ਹਾਂ ਨੂੰ ਵੱਖ ਕਰ ਦਿੱਤਾ; ਵੇਖ ਲਓ ਕਿ ਆਇਤ ਠੀਕ ਪੜ੍ਹੀ ਜਾਂਦੀ ਹੈ।",
   "common_finding_verse_number_glued_title": "ਆਇਤ ਨੰਬਰ ਪਾਠ ਨਾਲ ਜੁੜਿਆ ਹੋਇਆ ਹੈ",
   "common_finding_verse_ref_explain": "ਹਵਾਲੇ ਤੋਂ ਕੋਈ ਆਇਤ ਪੜ੍ਹੀ ਨਹੀਂ ਜਾ ਸਕੀ, ਇਸ ਲਈ ਉਸ ਦਾ ਖਾਨਾ ਖਾਲੀ ਰਹਿੰਦਾ ਹੈ।",

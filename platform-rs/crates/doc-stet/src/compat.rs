@@ -43,9 +43,22 @@ pub struct Compat {
     pub tight_word_markup: bool,
     /// A note leaves no gap in the text (as built `Pai .`). A source transform (verse layer).
     pub tight_notes: bool,
+    /// D5 (captain 2026-12-12): every verse of a cell is printed with its number, a superscript run of DOC's `VerseNumber` style, in both columns, a cell of one verse included (as built the cell
+    /// is flat text with no number).
+    pub verse_numbers_shown: bool,
+    /// D1, D7, D9: the number is the found verse's own label as the source wrote it (`4a`, `7The`, `05`), the whole designator, and the text starts after it (as built the rest of the designator is the
+    /// start of the text). Looking a verse up by its number is the same either way. A verse-layer flag.
+    pub verse_label_as_written: bool,
+    /// D6: a reference to `4` prints every verse the source writes with that number (`4a`, `4b`), each with its label (as built `4b` shadows `4a`). A verse-layer flag.
+    pub segments_together: bool,
+    /// D2: a bridge asked for by each of its members is printed once under its own label, without the note (as built, with `accumulate_verses`, its text is printed once per member); a bridge of
+    /// which only some members were asked for is printed once with the note.
+    pub bridge_printed_once: bool,
+    /// D4: a verse the other column prints and this Bible does not have shows its number and a quiet note in the label language (`3 not in this Bible`); as built nothing marks the gap.
+    pub missing_verse_note: bool,
 }
 
-pub const FLAG_NAMES: [&str; 12] = [
+pub const FLAG_NAMES: [&str; 17] = [
     "accumulate_verses",
     "badge_counts_references",
     "bridge_aware_lookup",
@@ -58,11 +71,16 @@ pub const FLAG_NAMES: [&str; 12] = [
     "spaced_flat_text",
     "tight_word_markup",
     "tight_notes",
+    "verse_numbers_shown",
+    "verse_label_as_written",
+    "segments_together",
+    "bridge_printed_once",
+    "missing_verse_note",
 ];
 
 #[derive(Clone, Debug, PartialEq, Eq, thiserror::Error)]
 pub enum CompatError {
-    #[error("unknown compat flag `{0}` (known: accumulate_verses, badge_counts_references, bridge_aware_lookup, lenient_verse_grammar, localize_any_tail, bullet_styles, skip_suspect_rows, heading_separator, headings_apart, spaced_flat_text, tight_word_markup, tight_notes)")]
+    #[error("unknown compat flag `{0}` (known: accumulate_verses, badge_counts_references, bridge_aware_lookup, lenient_verse_grammar, localize_any_tail, bullet_styles, skip_suspect_rows, heading_separator, headings_apart, spaced_flat_text, tight_word_markup, tight_notes, verse_numbers_shown, verse_label_as_written, segments_together, bridge_printed_once, missing_verse_note)")]
     UnknownFlag(String),
     #[error("unknown mode `{0}` (known: fixed; `as_built` exists only in a build with the Cargo feature `python-parity`)")]
     UnknownMode(String),
@@ -86,6 +104,11 @@ impl Compat {
             spaced_flat_text: false,
             tight_word_markup: false,
             tight_notes: false,
+            verse_numbers_shown: false,
+            verse_label_as_written: false,
+            segments_together: false,
+            bridge_printed_once: false,
+            missing_verse_note: false,
         }
     }
     /// Whether the text of DOC's Python is what this set produces (every text flag off: `as_built()`, `parity()`): the comparison with Python then also reads the book names its way.
@@ -126,6 +149,11 @@ impl Compat {
         c.localize_any_tail = true;
         c.skip_suspect_rows = true;
         c.heading_separator = true;
+        c.verse_numbers_shown = true;
+        c.verse_label_as_written = true;
+        c.segments_together = true;
+        c.bridge_printed_once = true;
+        c.missing_verse_note = true;
         c
     }
     pub const fn fixed() -> Compat {
@@ -142,6 +170,11 @@ impl Compat {
             spaced_flat_text: true,
             tight_word_markup: true,
             tight_notes: true,
+            verse_numbers_shown: true,
+            verse_label_as_written: true,
+            segments_together: true,
+            bridge_printed_once: true,
+            missing_verse_note: true,
         }
     }
     pub const fn from_mode(mode: Mode) -> Compat {
@@ -152,7 +185,7 @@ impl Compat {
         }
     }
 
-    fn flags(&self) -> [bool; 12] {
+    fn flags(&self) -> [bool; 17] {
         [
             self.accumulate_verses,
             self.badge_counts_references,
@@ -166,6 +199,11 @@ impl Compat {
             self.spaced_flat_text,
             self.tight_word_markup,
             self.tight_notes,
+            self.verse_numbers_shown,
+            self.verse_label_as_written,
+            self.segments_together,
+            self.bridge_printed_once,
+            self.missing_verse_note,
         ]
     }
 
@@ -195,6 +233,11 @@ impl Compat {
                 "spaced_flat_text" => self.spaced_flat_text = on,
                 "tight_word_markup" => self.tight_word_markup = on,
                 "tight_notes" => self.tight_notes = on,
+                "verse_numbers_shown" => self.verse_numbers_shown = on,
+                "verse_label_as_written" => self.verse_label_as_written = on,
+                "segments_together" => self.segments_together = on,
+                "bridge_printed_once" => self.bridge_printed_once = on,
+                "missing_verse_note" => self.missing_verse_note = on,
                 other => return Err(CompatError::UnknownFlag(other.to_string())),
             }
         }
@@ -234,6 +277,8 @@ impl Compat {
             tight_notes: self.tight_notes,
             // STET reads no verse counts (it has no cross-chapter range)
             scheme_counts: false,
+            label_as_written: self.verse_label_as_written,
+            segments_together: self.segments_together,
         }
     }
 

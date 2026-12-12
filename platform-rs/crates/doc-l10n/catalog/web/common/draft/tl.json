@@ -144,6 +144,8 @@
   "common_finding_unpaired_title": "Ang isang talata ay nasa isa lang sa dalawang wika",
   "common_finding_verse_bridge_explain": "Sa tekstong Bibliyang ito, dalawa o higit pang talata ay nakasulat bilang isang pinagsamang talata, kaya walang sariling teksto ang isa sa mga ito.",
   "common_finding_verse_bridge_title": "Ang isang talata ay bahagi ng pinagsamang grupo ng mga talata",
+  "common_finding_verse_label_explain": "Sa teksto, ang isang talata ay binilang na may titik, listahan o salitang nakadikit sa numero nito, halimbawa 4a, 8,9 o 7The. Ang buong label ay iniimprenta sa nakataas na numero, ayon sa pagkakasulat ng pinagmulan.",
+  "common_finding_verse_label_title": "Ang numero ng talata ay hindi payak na numero",
   "common_finding_verse_number_glued_explain": "Sa source, nakadikit sa unang salita ang numero ng talata. Pinaghiwalay ito ng DOC; tingnan kung tama ang pagkakabasa ng talata.",
   "common_finding_verse_number_glued_title": "Nakadikit sa teksto ang numero ng talata",
   "common_finding_verse_ref_explain": "Walang talatang mabasa mula sa reperensya, kaya walang laman ang cell nito.",

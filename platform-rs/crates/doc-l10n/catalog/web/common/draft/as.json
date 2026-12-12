@@ -144,6 +144,8 @@
   "common_finding_unpaired_title": "এটা অংশ দুটা ভাষাৰ ভিতৰত মাত্ৰ এটাতে আছে",
   "common_finding_verse_bridge_explain": "এই বাইবেলৰ পাঠত দুটা বা তাতকৈ বেছি পদ এটা সংযুক্ত পদ হিচাপে লিখা আছে, গতিকে সিহঁতৰ এটাৰ নিজা কোনো পাঠ নাই।",
   "common_finding_verse_bridge_title": "এটা পদ সংযুক্ত পদৰ গোটৰ অংশ",
+  "common_finding_verse_label_explain": "পাঠত এটা পদৰ সংখ্যাৰ লগত আখৰ, তালিকা বা শব্দ লগ লাগি আছে, যেনে 4a, 8,9 বা 7The। সম্পূৰ্ণ লেবেলটো উৎসত যেনেকৈ লিখা আছে তেনেকৈয়ে ওপৰত উঠা সংখ্যাত ছপা হয়।",
+  "common_finding_verse_label_title": "পদৰ সংখ্যা সাধাৰণ সংখ্যা নহয়",
   "common_finding_verse_number_glued_explain": "উৎসত পদৰ নম্বৰ প্ৰথম শব্দৰ লগত লাগি লিখা আছে। DOC-এ সেইবোৰ পৃথক কৰিছে; পদটো শুদ্ধকৈ পঢ়িব পৰা হৈছেনে চাই লওক।",
   "common_finding_verse_number_glued_title": "পদৰ নম্বৰ পাঠৰ লগত লাগি আছে",
   "common_finding_verse_ref_explain": "প্ৰসংগৰ পৰা কোনো পদ পঢ়িব পৰা নগ'ল, গতিকে ইয়াৰ ঘৰটো খালী থাকে।",

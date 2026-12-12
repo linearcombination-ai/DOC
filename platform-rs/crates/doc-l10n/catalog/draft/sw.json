@@ -9,6 +9,7 @@
   "common_source_note_verses_irregular": "Baadhi ya mistari ya sura hii haipo, imerudiwa au haiko katika mpangilio katika maandishi chanzo.",
   "common_stet_no_verse_text": "Hakuna maandishi ya Biblia yanayopatikana kwa {language} katika katalogi chanzo, kwa hivyo visanduku vyake vya mistari ni tupu.",
   "common_tw_link_out": "Maneno ya Tafsiri ya {language} hayajachapishwa katika hati hii. Yanapatikana mtandaoni: {url}",
+  "common_verse_missing_note": "haimo katika Biblia hii",
   "doc_chapter_label": "Sura ya {number}",
   "doc_generated_on": "Imetolewa tarehe {timestamp}",
   "doc_page_footer": "Ukurasa wa {page} kati ya {pages}",

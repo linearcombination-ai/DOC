@@ -22,7 +22,7 @@
 use doc_stet::job::JobEntry;
 use doc_stet::markdown::{Block, Inline as Md};
 use doc_stet::pytext::{is_py_word, py_strip};
-use doc_stet::{PassageEntry, RtlColumn, RtlLayout, StetDocJob};
+use doc_stet::{PassageEntry, RtlColumn, RtlLayout, StetDocJob, VerseCell};
 use doc_wordtable::script::{self, LabelLang};
 use doc_wordtable::stet::{self as w, Align, Leader, LineRule, Section, Spacing, StetDocument, Tab};
 use doc_wordtable::{Look, Page, TabKind, WordTableError};
@@ -328,6 +328,86 @@ pub fn marked_up_runs(markup: &str) -> Vec<w::Inline> {
     out.into_iter().filter(|(t, _)| !t.is_empty()).map(|(t, b)| run(&decode_entities(&t), props(Some(b), false))).collect()
 }
 
+// --- the verses of a cell with their numbers (`verse_numbers_shown`) -------------------------------------------------------------------------
+
+/// The number of a verse: a run of DOC's `VerseNumber` character style (superscript), the text the shared function sets (`doc_look::verse_number`): in a right-to-left column its own
+/// right-to-left run with a mark on each side, as Passages and DOC set it (D8).
+fn number_run(number: &str, rtl: bool) -> w::Inline {
+    let mut p = w::RunProps { style: Some("VerseNumber".into()), ..w::RunProps::default() };
+    p.rtl = rtl && !number.trim().is_empty();
+    run(&doc_wordtable::verse_number::fenced(number, rtl), p)
+}
+
+/// A paragraph of a cell that prints its verses: the runs of verses that follow each other, or the note a bridge's text carries (on a line of its own under the verse).
+enum Piece {
+    Runs(Vec<w::Inline>),
+    Note(w::Paragraph),
+}
+
+fn ends_with_space(inlines: &[w::Inline]) -> bool {
+    matches!(inlines.last(), Some(w::Inline::Text(t, _)) if t.ends_with(char::is_whitespace))
+}
+
+/// The quiet look of a note (9 pt, grey, upright, not bold): the bridge's and the missing verse's.
+fn quiet() -> w::RunProps {
+    w::RunProps { bold: Some(false), color: Some(doc_wordtable::BRIDGE_NOTE_COLOR.to_string()), size_half_points: Some(doc_wordtable::BRIDGE_NOTE_HALF_POINTS), ..w::RunProps::default() }
+}
+
+/// The pieces of a cell from its verses: each verse is its number and its text (`text_of` makes the runs of the paragraphs); a verse that is a bridge's has the note under it; a verse
+/// the Bible does not have is its number and the quiet note on a line of its own.
+fn verse_pieces(cells: &[VerseCell], rtl: bool, bridge_note: &str, missing_note: &str, lay: &Layout, text_of: &dyn Fn(&[String]) -> Vec<w::Inline>) -> Vec<Piece> {
+    let mut pieces: Vec<Piece> = Vec::new();
+    let mut cur: Vec<w::Inline> = Vec::new();
+    let flush = |cur: &mut Vec<w::Inline>, pieces: &mut Vec<Piece>| {
+        if !cur.is_empty() {
+            pieces.push(Piece::Runs(std::mem::take(cur)));
+        }
+    };
+    for c in cells {
+        if c.missing {
+            flush(&mut cur, &mut pieces);
+            pieces.push(Piece::Runs(vec![number_run(&c.number, rtl), run(&format!(" {missing_note}"), quiet())]));
+            continue;
+        }
+        if !cur.is_empty() && !ends_with_space(&cur) {
+            cur.push(run(" ", w::RunProps::default()));
+        }
+        cur.push(number_run(&c.number, rtl));
+        cur.extend(text_of(&c.paragraphs));
+        if let Some(b) = &c.bridge {
+            flush(&mut cur, &mut pieces);
+            if let Some(note) = bridge_note_paragraph(bridge_note, std::slice::from_ref(b), lay) {
+                pieces.push(Piece::Note(note));
+            }
+        }
+    }
+    flush(&mut cur, &mut pieces);
+    pieces
+}
+
+/// The runs of a source verse's paragraphs: the white space `html4docx` leaves at their edges, the keywords bold.
+fn source_text_runs(entry: &JobEntry, paragraphs: &[String]) -> Vec<w::Inline> {
+    let keywords = if entry.entry.bolded_phrases.is_empty() { &entry.entry.words } else { &entry.entry.bolded_phrases };
+    let highlighter = Highlighter::new(keywords);
+    let mut out = Vec::new();
+    for text in source_paragraph_texts(paragraphs) {
+        match &highlighter {
+            Some(h) => out.extend(h.split(&text).into_iter().map(|(t, bold)| run(&t, props(bold.then_some(true), false)))),
+            None => out.push(run(&text, w::RunProps::default())),
+        }
+    }
+    out
+}
+
+/// The runs of a target verse's paragraphs: each stripped, its own run, nothing between them (as built) or a space (`spaced_flat_text`).
+fn target_text_runs(paragraphs: &[String], spaced: bool) -> Vec<w::Inline> {
+    let texts: Vec<&str> = paragraphs.iter().map(|t| py_strip(t)).filter(|t| !t.is_empty()).collect();
+    if spaced {
+        return if texts.is_empty() { Vec::new() } else { vec![run(&texts.join(" "), w::RunProps::default())] };
+    }
+    texts.into_iter().map(|t| run(t, w::RunProps::default())).collect()
+}
+
 fn source_runs(entry: &JobEntry, p: &PassageEntry) -> Vec<w::Inline> {
     if let Some(markup) = p.source_text_with_bolding.as_deref().filter(|m| !m.is_empty()) {
         return marked_up_runs(markup);
@@ -391,11 +471,27 @@ fn text_cell(inlines: Vec<w::Inline>, note: Option<w::Paragraph>, width: u32, do
     w::Cell { width, centered: false, paragraphs }
 }
 
+/// A cell that prints its verses with their numbers: one paragraph for the verses that follow each other, a paragraph of its own for the note under a bridge's text and for a verse the
+/// Bible does not have; every paragraph with the cell's line spacing.
+fn verse_cell(pieces: Vec<Piece>, width: u32, double: bool, lay: &Layout, col: Col) -> w::Cell {
+    let spacing = if double { Spacing { line: Some((480, LineRule::Auto)), ..Spacing::default() } } else { Spacing::default() };
+    let paragraphs = pieces
+        .into_iter()
+        .map(|piece| match piece {
+            Piece::Runs(inlines) => lay.content(col, w::Paragraph { spacing, inlines, ..w::Paragraph::default() }),
+            Piece::Note(p) => p,
+        })
+        .collect();
+    w::Cell { width, centered: false, paragraphs }
+}
+
 /// The table of a word. In a document whose source language reads right to left the table is `w:bidiVisual`: the source column stands at the right margin, the target
 /// next to it and the status column at the left (the grid and the cells are in the order of the columns, the first is the source).
 fn table(job: &StetDocJob, entry: &JobEntry, lay: &Layout) -> w::Table {
     let [wa, wb, wc] = job_column_widths(job);
     let spaced = job.compat.iter().any(|f| f == "spaced_flat_text");
+    // the quiet note after the number of a verse the Bible does not have (the job carries it only when the set prints it)
+    let missing_note = job.missing_note.as_deref().unwrap_or("");
     let mut rows = vec![w::Row { cells: vec![bold_cell(&job.column_headers[0], wa, None, lay), bold_cell(&job.column_headers[1], wb, None, lay), bold_cell(&job.column_headers[2], wc, Some(Align::Center), lay)], header: true, cant_split: false }];
     for p in &entry.entry.passage_entries {
         let badge = (p.occurrence_total > 1).then(|| format!(" ({}/{})", p.occurrence_index, p.occurrence_total));
@@ -409,8 +505,22 @@ fn table(job: &StetDocJob, entry: &JobEntry, lay: &Layout) -> w::Table {
         };
         rows.push(w::Row {
             cells: vec![
-                no_text(&job.no_text_note, doc_stet::source_has_text(p), wa).unwrap_or_else(|| text_cell(source_runs(entry, p), bridge_note_paragraph(&job.bridge_note, &p.source_bridges, lay), wa, job.use_increased_line_spacing, lay, lay.source)),
-                no_text(&job.no_text_note, doc_stet::target_has_text(p), wb).unwrap_or_else(|| text_cell(target_runs(p, spaced), bridge_note_paragraph(&job.bridge_note, &p.target_bridges, lay), wb, job.use_increased_line_spacing, lay, lay.target)),
+                no_text(&job.no_text_note, doc_stet::source_has_text(p), wa).unwrap_or_else(|| {
+                    if p.source_verses.is_empty() {
+                        text_cell(source_runs(entry, p), bridge_note_paragraph(&job.bridge_note, &p.source_bridges, lay), wa, job.use_increased_line_spacing, lay, lay.source)
+                    } else {
+                        let pieces = verse_pieces(&p.source_verses, lay.source.rtl, &job.bridge_note, missing_note, lay, &|paragraphs| source_text_runs(entry, paragraphs));
+                        verse_cell(pieces, wa, job.use_increased_line_spacing, lay, lay.source)
+                    }
+                }),
+                no_text(&job.no_text_note, doc_stet::target_has_text(p), wb).unwrap_or_else(|| {
+                    if p.target_verses.is_empty() {
+                        text_cell(target_runs(p, spaced), bridge_note_paragraph(&job.bridge_note, &p.target_bridges, lay), wb, job.use_increased_line_spacing, lay, lay.target)
+                    } else {
+                        let pieces = verse_pieces(&p.target_verses, lay.target.rtl, &job.bridge_note, missing_note, lay, &|paragraphs| target_text_runs(paragraphs, spaced));
+                        verse_cell(pieces, wb, job.use_increased_line_spacing, lay, lay.target)
+                    }
+                }),
                 checkbox,
             ],
             header: false,

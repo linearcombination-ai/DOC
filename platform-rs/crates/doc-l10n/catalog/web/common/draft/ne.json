@@ -144,6 +144,8 @@
   "common_finding_unpaired_title": "एउटा अंश दुई भाषामध्ये एउटामा मात्र छ",
   "common_finding_verse_bridge_explain": "यो बाइबलको पाठमा दुई वा बढी पद एउटै जोडिएको पदका रूपमा लेखिएका छन्, त्यसैले तिनमध्ये एउटाको आफ्नै पाठ छैन।",
   "common_finding_verse_bridge_title": "एउटा पद जोडिएका पदहरूको समूहको भाग हो",
+  "common_finding_verse_label_explain": "पाठमा कुनै पदको संख्यासँग अक्षर, सूची वा शब्द जोडिएको छ, जस्तै 4a, 8,9 वा 7The। पूरै लेबल स्रोतमा लेखिए अनुसार माथि उठेको संख्यामा छापिन्छ।",
+  "common_finding_verse_label_title": "पदको संख्या साधारण संख्या होइन",
   "common_finding_verse_number_glued_explain": "मूल पाठमा पदको नम्बर पहिलो शब्दसँग जोडेर लेखिएको छ। DOC ले ती छुट्याएको छ; पद ठीकसँग पढिन्छ कि जाँच गर्नुहोस्।",
   "common_finding_verse_number_glued_title": "पदको नम्बर पाठसँग टाँसिएको छ",
   "common_finding_verse_ref_explain": "सन्दर्भबाट कुनै पद पढ्न सकिएन, त्यसैले त्यसको खाना खाली रहन्छ।",

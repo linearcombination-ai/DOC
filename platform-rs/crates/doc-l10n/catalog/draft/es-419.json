@@ -9,6 +9,7 @@
   "common_source_note_verses_irregular": "Algunos versículos de este capítulo faltan, están repetidos o desordenados en el texto de origen.",
   "common_stet_no_verse_text": "No hay texto bíblico disponible para {language} en el catálogo de origen, por lo que sus celdas de versículos están vacías.",
   "common_tw_link_out": "Las palabras de traducción de {language} no se imprimen en este documento. Están disponibles en línea: {url}",
+  "common_verse_missing_note": "no está en esta Biblia",
   "doc_chapter_label": "Capítulo {number}",
   "doc_generated_on": "Generado el {timestamp}",
   "doc_page_footer": "Página {page} de {pages}",

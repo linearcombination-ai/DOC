@@ -144,6 +144,8 @@
   "common_finding_unpaired_title": "Un passage n'existe que dans l'une des deux langues",
   "common_finding_verse_bridge_explain": "Dans ce texte biblique, deux versets ou plus sont écrits comme un seul verset joint ; l'un d'eux n'a donc pas de texte propre.",
   "common_finding_verse_bridge_title": "Un verset fait partie d'un groupe de versets joints",
+  "common_finding_verse_label_explain": "Dans le texte, un verset est numéroté avec une lettre, une liste ou un mot collé à son numéro, par exemple 4a, 8,9 ou 7The. L'étiquette entière est imprimée dans le numéro en exposant, telle que la source l'écrit.",
+  "common_finding_verse_label_title": "Un numéro de verset n'est pas un nombre simple",
   "common_finding_verse_number_glued_explain": "Dans la source, un numéro de verset est collé au premier mot. DOC les a séparés ; vérifiez que le verset se lit correctement.",
   "common_finding_verse_number_glued_title": "Numéro de verset collé au texte",
   "common_finding_verse_ref_explain": "Aucun verset n'a pu être lu dans la référence ; sa cellule reste donc vide.",

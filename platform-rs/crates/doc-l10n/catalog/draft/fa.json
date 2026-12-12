@@ -9,6 +9,7 @@
   "common_source_note_verses_irregular": "برخی از آیه‌های این فصل در متن منبع جا افتاده، تکرار شده یا نابه‌جا آمده‌اند.",
   "common_stet_no_verse_text": "متن کتاب مقدس برای {language} در فهرست منبع موجود نیست، بنابراین سلول‌های آیات آن خالی است.",
   "common_tw_link_out": "واژگان ترجمه برای {language} در این سند چاپ نشده است. آن‌ها به‌صورت آنلاین در دسترس هستند: {url}",
+  "common_verse_missing_note": "در این کتاب مقدس نیست",
   "doc_chapter_label": "فصل {number}",
   "doc_generated_on": "تاریخ تولید: {timestamp}",
   "doc_page_footer": "صفحه {page} از {pages}",

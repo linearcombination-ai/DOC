@@ -9,6 +9,7 @@
   "common_source_note_verses_irregular": "ഈ അധ്യായത്തിലെ ചില വാക്യങ്ങൾ ഉറവിട പാഠത്തിൽ ഇല്ല, ആവർത്തിക്കുന്നു അല്ലെങ്കിൽ ക്രമം തെറ്റിയിരിക്കുന്നു.",
   "common_stet_no_verse_text": "ഉറവിട പട്ടികയിൽ {language} ഭാഷയ്ക്ക് ബൈബിൾ പാഠം ലഭ്യമല്ല, അതിനാൽ അതിന്റെ വാക്യ കോളങ്ങൾ ശൂന്യമാണ്.",
   "common_tw_link_out": "{language} ഭാഷയുടെ പരിഭാഷാ പദങ്ങൾ ഈ രേഖയിൽ അച്ചടിച്ചിട്ടില്ല. അവ ഓൺലൈനിൽ ലഭ്യമാണ്: {url}",
+  "common_verse_missing_note": "ഈ ബൈബിളിൽ ഇല്ല",
   "doc_chapter_label": "അധ്യായം {number}",
   "doc_generated_on": "{timestamp}-ന് സൃഷ്ടിച്ചത്",
   "doc_page_footer": "പേജ് {page} / {pages}",

@@ -144,6 +144,8 @@
   "common_finding_unpaired_title": "एक हिस्सा दो ज़बानों में से सिर्फ़ एक में है",
   "common_finding_verse_bridge_explain": "इस बाइबल मतन में दो या ज़्यादा आयात एक जुड़ी हुई आयत की तरह लिखी हैं, इसलिए उनमें से एक का अपना कोई मतन नहीं है।",
   "common_finding_verse_bridge_title": "एक आयत जुड़ी हुई आयात के गरोह का हिस्सा है",
+  "common_finding_verse_label_explain": "मतन में किसी आयत के नंबर के साथ हर्फ़, फ़ेहरिस्त या लफ़्ज़ जुड़ा हुआ है, जैसे 4a, 8,9 या 7The। पूरा लेबल, जैसा मआख़ज़ में लिखा है, ऊपर उठे हुए नंबर में छापा जाता है।",
+  "common_finding_verse_label_title": "आयत का नंबर साधारण नंबर नहीं है",
   "common_finding_verse_number_glued_explain": "माख़ज़ में आयत का नंबर पहले लफ़्ज़ से जोड़कर लिखा गया है। DOC ने उन्हें अलग कर दिया; देख लें कि आयत सही पढ़ी जाती है।",
   "common_finding_verse_number_glued_title": "आयत का नंबर मतन से जुड़ा हुआ",
   "common_finding_verse_ref_explain": "हवाले से कोई आयत नहीं पढ़ी जा सकी, इसलिए उसका ख़ाना ख़ाली रहता है।",

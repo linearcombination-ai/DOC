@@ -380,7 +380,7 @@ impl Body {
             // full stop, and before a verse that begins with Latin letters it would read after them. The marks are strong right-to-left and invisible; see `VERSE_NUMBER_MARK`
             // (a note's caller and the reference at its head are fenced the same way: they are digits too)
             let verse_rtl = self.part_rtl && (self.sup || self.note_ref) && !py_strip(&text).is_empty();
-            let run_text = if verse_rtl { doc_look::html::fence_verse_number(&text) } else { text.clone() };
+            let run_text = doc_look::verse_number::fenced(&text, verse_rtl);
             // text of a script the Latin face lacks (Gujarati, Arabic, ...) is a run that names a face Word has for it; Latin, Greek and Cyrillic text is one run as before
             for seg in script::segments_in(&run_text, self.label) {
                 if let Some(s) = seg.script {

@@ -20,6 +20,7 @@ doc-model = { path = "../doc-model" }
 doc-kitchen = { path = "../doc-kitchen" }  # the two file readings of H3 (bento, bttwriter) are written once, there
 doc-interleave = { path = "../doc-interleave" }
 doc-usfm = { path = "../doc-usfm" }
+doc-look = { path = "../doc-look" }
 serde_json = "1"
 fancy-regex = "0.14"
 unicode-general-category = "1"

@@ -47,10 +47,17 @@ pub struct VerseText {
     pub label: String,
     pub first: u16,
     pub last: u16,
+    /// The label **as the source wrote it** (`4a`, `8,9`, `7The`, `05`, `5-6`): what a verse number prints under [`Compat::label_as_written`] (captain D1, D7). Equal to `label` for an
+    /// ordinary verse. `label` stays the key a reference finds the verse by (the leading number or range); nothing about the printed number depends on what was asked (D9).
+    pub written: String,
     /// The verse number was glued to text in the source (`\v 14Ɖeka`): a finding is due.
     pub glued: bool,
-    /// Body lines in source order, empty lines dropped.
+    /// Body lines in source order, empty lines dropped. For a verse whose designator carried more than a number (`glued`) the remainder (`a`, `The`, `,9`) is the start of the first line, as
+    /// DOC's path has it.
     pub lines: Vec<Line>,
+    /// The same lines **without** the designator's remainder, for a `glued` verse (and `None` for every other): under [`Compat::label_as_written`] the remainder is part of the printed
+    /// label, not of the text.
+    pub bare_lines: Option<Vec<Line>>,
     /// Section headings that follow the verse in the source (`\s`, `\s1`..), before the next verse: not part of the verse.
     pub headings: Vec<String>,
 }
@@ -61,7 +68,7 @@ impl VerseText {
     pub fn paragraphs_with(&self, compat: &Compat, join: Join) -> Vec<String> {
         let mut out: Vec<String> = Vec::new();
         let mut prev_prose = false;
-        for l in self.lines.iter().filter(|l| !l.text.is_empty()) {
+        for l in self.lines_for(compat).iter().filter(|l| !l.text.is_empty()) {
             let prose = l.kind == LineKind::Prose;
             match (join, prose && prev_prose, out.last_mut()) {
                 (Join::MergeProse, true, Some(last)) => {
@@ -76,6 +83,23 @@ impl VerseText {
             out.extend(self.headings.iter().filter(|h| !h.is_empty()).cloned());
         }
         out
+    }
+
+    /// The lines of the verse's text under `compat`: without the designator's remainder when the label is printed as written.
+    pub fn lines_for(&self, compat: &Compat) -> &[Line] {
+        match (&self.bare_lines, compat.label_as_written) {
+            (Some(bare), true) => bare,
+            _ => &self.lines,
+        }
+    }
+
+    /// The text of the verse's number: the label as written under [`Compat::label_as_written`], else DOC's label (the number or range).
+    pub fn shown_label(&self, compat: &Compat) -> &str {
+        if compat.label_as_written {
+            &self.written
+        } else {
+            &self.label
+        }
     }
 
     pub fn paragraphs(&self, compat: &Compat) -> Vec<String> {
@@ -107,6 +131,25 @@ impl ChapterVerses {
             return self.verses.iter().rev().find(|v| v.first <= n && n <= v.last && (v.first != v.last));
         }
         None
+    }
+
+    /// Every verse a reference to `verse_ref` finds, in source order. As [`ChapterVerses::lookup`] unless [`Compat::segments_together`] is on and the chapter has several verses whose
+    /// label (the key) is `verse_ref` and which the source writes differently (`4a`, `4b` for `4`): then each of them, in the order of the source, one per written label (a later verse with
+    /// the same written label wins, as it always did). The number asked decides only which verses are found (captain D6, D9).
+    pub fn lookup_all(&self, verse_ref: &str, compat: &Compat) -> Vec<&VerseText> {
+        if compat.segments_together {
+            let mut kept: Vec<&VerseText> = Vec::new();
+            for v in self.verses.iter().filter(|v| v.label == verse_ref) {
+                match kept.iter().position(|k| k.written == v.written) {
+                    Some(at) => kept[at] = v,
+                    None => kept.push(v),
+                }
+            }
+            if !kept.is_empty() {
+                return kept;
+            }
+        }
+        self.lookup(verse_ref, compat).into_iter().collect()
     }
 }
 

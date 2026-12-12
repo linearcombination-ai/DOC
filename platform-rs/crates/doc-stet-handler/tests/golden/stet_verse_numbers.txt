@@ -1,0 +1,264 @@
+=== product: C01-C14, English and Spanish
+# God
+# C01: single verse
+  | *John 3:16* || *Juan 3:16*
+      source: [16]For *God* so loved the world that he gave his only Son.
+      target: [16]Porque Dios amó tanto al mundo que dio a su Hijo único.
+# God
+# C02: range in one chapter
+  | *John 3:16-17* || *Juan 3:16-17*
+      source: [16]For *God* so loved the world that he gave his only Son. [17]*God* did not send his Son into the world to condemn it.
+      target: [16]Porque Dios amó tanto al mundo que dio a su Hijo único. [17]Dios no envió a su Hijo al mundo para condenarlo.
+# believes
+# C03: list
+  | *John 3:16,18* || *Juan 3:16,18*
+      source: [16]For God so loved the world that he gave his only Son. [18]Whoever *believes* is not condemned.
+      target: [16]Porque Dios amó tanto al mundo que dio a su Hijo único. [18]El que cree no es condenado.
+# man
+# C04a: bridge in the source, member 5 asked
+  | *John 5:5* || *Juan 5:5*
+      source: [5-6]One *man* there had been an invalid for thirty-eight years. When Jesus saw him he spoke to him.
+      source: {Text of the bridge 5-6.}
+      target: [5]Un hombre estaba enfermo desde hacía treinta y ocho años.
+# Jesus
+# C04b: bridge in the source, member 6 asked
+  | *John 5:6* || *Juan 5:6*
+      source: [5-6]One man there had been an invalid for thirty-eight years. When *Jesus* saw him he spoke to him.
+      source: {Text of the bridge 5-6.}
+      target: [6]Jesús lo vio y le habló.
+# man
+# C04c: bridge in the source, whole bridge asked (5-6)
+  | *John 5:5-6* || *Juan 5:5-6*
+      source: [5-6]One *man* there had been an invalid for thirty-eight years. When Jesus saw him he spoke to him.
+      target: [5]Un hombre estaba enfermo desde hacía treinta y ocho años. [6]Jesús lo vio y le habló.
+# verse
+# C05: segments 4a and 4b, verse 4 asked
+  | *John 6:4* || *Juan 6:4*
+      source: [4a]The first part of *verse* four, and the Passover was near. [4b]The second part of *verse* four.
+      target: [4]El versículo cuatro entero, y la Pascua estaba cerca.
+# verse
+# C05b: segments, range 3-5 asked
+  | *John 6:3-5* || *Juan 6:3-5*
+      source: [3]*Verse* three of chapter six. [4a]The first part of *verse* four, and the Passover was near. [4b]The second part of *verse* four. [5]*Verse* five of chapter six.
+      target: [3]Versículo tres del capítulo seis. [4]El versículo cuatro entero, y la Pascua estaba cerca. [5]Versículo cinco del capítulo seis.
+# verse
+# C06: list in the source (8,9), range 7-10 asked
+  | *John 8:7-10* || *Juan 8:7-10*
+      source: [7]*Verse* seven of chapter eight. [8,9]A text that the translators wrote for the verses eight and nine together. [10]*Verse* ten of chapter eight.
+      target: [7]Versículo siete del capítulo ocho. [8]Versículo ocho. [9]Versículo nueve. [10]Versículo diez del capítulo ocho.
+# word
+# C07: verse 3 missing in the second language
+  | *John 9:2-4* || *Juan 9:2-4*
+      source: [2]The *word* of verse two. [3]The *word* of verse three, which the other language does not have. [4]The *word* of verse four.
+      target: [2]La palabra del versículo dos.
+      target: [3]{ not in this Bible}
+      target: [4]La palabra del versículo cuatro.
+# word
+# C08: second language writes 5-6 as a bridge, range 4-7 asked
+  | *John 9:4-7* || *Juan 9:4-7*
+      source: [4]The *word* of verse four. [5]The *word* of verse five, which the other language writes together with six. [6]The *word* of verse six. [7]The *word* of verse seven.
+      target: [4]La palabra del versículo cuatro. [5-6]La palabra de los versículos cinco y seis, escrita junta. [7]La palabra del versículo siete.
+# seventh
+# C09: glued designator: 7The
+  | *John 7:7** (1/2)* || *Juan 7:7** (1/2)*
+      source: [7The]*seventh* verse has its number written together with the first word.
+      target: [7]El versículo siete, con su número aparte.
+# The
+# C09h: glued designator, the headword is the glued word (The)
+  | *John 7:7** (2/2)* || *Juan 7:7** (2/2)*
+      source: [7The]seventh verse has its number written together with *the* first word.
+      target: [7]El versículo siete, con su número aparte.
+# Yahweh
+# C10: glued quote: 8" Yahweh
+  | *John 7:8* || *Juan 7:8*
+      source: [8"]*Yahweh* will save the tents of Judah first.
+      target: [8]Yahvé salvará primero las tiendas de Judá.
+# verse
+# C11: range over the glued verses 6-9
+  | *John 7:6-9* || *Juan 7:6-9*
+      source: [6]*Verse* six of chapter seven. [7The]seventh *verse* has its number written together with the first word. [8"]Yahweh will save the tents of Judah first. [9]*Verse* nine of chapter seven.
+      target: [6]Versículo seis del capítulo siete. [7]El versículo siete, con su número aparte. [8]Yahvé salvará primero las tiendas de Judá. [9]Versículo nueve del capítulo siete.
+# foes
+# C12: Psalm 3 (heading counted as verse 1 in the second language)
+  | *Psalms 3:1-3* || *Salmos 3:1-3*
+      source: [1]Lord, how many are my *foes*, how many rise up against me. [2]Many are saying of me, there is no help for him. [3]But you, Lord, are a shield around me.
+      target: [1]Salmo de David, cuando huía de su hijo Absalón. [2]Señor, cuántos son mis adversarios, cuántos se levantan contra mí. [3]Muchos dicen de mí: no hay para él salvación.
+# day
+# C13: Malachi 4 (English) = Malachi 3:19-24 (second language)
+  | *Malachi 4:1-2* || *Malaquías 4:1-2*
+      source: [1]Surely the *day* is coming, burning like a furnace. [2]But for you who revere my name, the sun of righteousness will rise.
+      target: {No text is available for this passage.}
+# day
+# C14: Malachi 3:19-20 (second language only)
+  | *Malachi 3:19-20* || *Malaquías 3:19-20*
+      source: {No text is available for this passage.}
+      target: [19]Porque he aquí que viene el día, ardiente como un horno. [20]Mas a vosotros los que teméis mi nombre, nacerá el sol de justicia.
+  finding verse_label_not_plain Info Some("John 6:4"): In the en text the verse number 4a is printed as the source writes it and is not a plain number: a letter, a list or a word is joined to the number. The whole label stands in the raised number.
+  finding verse_label_not_plain Info Some("John 6:4"): In the en text the verse number 4b is printed as the source writes it and is not a plain number: a letter, a list or a word is joined to the number. The whole label stands in the raised number.
+  finding verse_label_not_plain Info Some("John 6:3-5"): In the en text the verse number 4a is printed as the source writes it and is not a plain number: a letter, a list or a word is joined to the number. The whole label stands in the raised number.
+  finding verse_label_not_plain Info Some("John 6:3-5"): In the en text the verse number 4b is printed as the source writes it and is not a plain number: a letter, a list or a word is joined to the number. The whole label stands in the raised number.
+  finding verse_label_not_plain Info Some("John 8:7-10"): In the en text the verse number 8,9 is printed as the source writes it and is not a plain number: a letter, a list or a word is joined to the number. The whole label stands in the raised number.
+  finding verse_label_not_plain Info Some("John 8:7-10"): In the en text the verse number 8,9 is printed as the source writes it and is not a plain number: a letter, a list or a word is joined to the number. The whole label stands in the raised number.
+  finding verse_label_not_plain Info Some("John 7:7"): In the en text the verse number 7The is printed as the source writes it and is not a plain number: a letter, a list or a word is joined to the number. The whole label stands in the raised number.
+  finding verse_label_not_plain Info Some("John 7:7"): In the en text the verse number 7The is printed as the source writes it and is not a plain number: a letter, a list or a word is joined to the number. The whole label stands in the raised number.
+  finding verse_label_not_plain Info Some("John 7:8"): In the en text the verse number 8" is printed as the source writes it and is not a plain number: a letter, a list or a word is joined to the number. The whole label stands in the raised number.
+  finding verse_label_not_plain Info Some("John 7:6-9"): In the en text the verse number 7The is printed as the source writes it and is not a plain number: a letter, a list or a word is joined to the number. The whole label stands in the raised number.
+  finding verse_label_not_plain Info Some("John 7:6-9"): In the en text the verse number 8" is printed as the source writes it and is not a plain number: a letter, a list or a word is joined to the number. The whole label stands in the raised number.
+
+=== product: R1-R5, Arabic and English (right to left)
+# الله
+# R1: Arabic with a Latin-start verse 17
+  | *John 3:16-17* || *John 3:16-17*
+      source: [‏16‏]لأنه هكذا أحب *الله* العالم حتى بذل ابنه الوحيد. [‏17‏]Yahweh لم يرسل ابنه إلى العالم ليدين العالم.
+      target: [16]For God so loved the world that he gave his only Son. [17]God did not send his Son into the world to condemn it.
+# رجل
+# R2: bridge 5-6 in the Arabic source, 5 asked
+  | *John 5:5* || *John 5:5*
+      source: [‏5-6‏]*رجل* كان هناك مريضا منذ ثمان وثلاثين سنة.
+      source: {Texte des versets joints 5-6.}
+      target: [5]One man there had been an invalid for thirty-eight years.
+# الآية
+# R3: bridge 5-6 in the Arabic source, 4-7 asked
+  | *John 5:4-7* || *John 5:4-7*
+      source: [‏4‏]*الآية* الرابعة من الأصحاح الخامس. [‏5-6‏]رجل كان هناك مريضا منذ ثمان وثلاثين سنة. [‏7‏]أجابه المريض أنه ليس له أحد.
+      target: [4]Verse four of chapter five. [5]One man there had been an invalid for thirty-eight years. [6]When Jesus saw him he spoke to him. [7]The sick man answered that he had no one to help him.
+# الآية
+# R4: segments 4a 4b, verse 4 asked
+  | *John 6:4* || *John 6:4*
+      source: [‏4a‏]الجزء الأول من *الآية* الرابعة. [‏4b‏]الجزء الثاني من *الآية* الرابعة.
+      target: [4]The whole verse four.
+# الآية
+# R5: glued designator 7 + Arabic word
+  | *John 7:6-8* || *John 7:6-8*
+      source: [‏6‏]*الآية* السادسة. [‏7كانت‏]*الآية* السابعة مكتوبة مع رقمها. [‏8‏]*الآية* الثامنة.
+      target: [6]Verse six. [7]Verse seven. [8]Verse eight.
+  finding verse_label_not_plain Info Some("John 6:4"): In the ar text the verse number 4a is printed as the source writes it and is not a plain number: a letter, a list or a word is joined to the number. The whole label stands in the raised number.
+  finding verse_label_not_plain Info Some("John 6:4"): In the ar text the verse number 4b is printed as the source writes it and is not a plain number: a letter, a list or a word is joined to the number. The whole label stands in the raised number.
+  finding verse_label_not_plain Info Some("John 7:6-8"): In the ar text the verse number 7كانت is printed as the source writes it and is not a plain number: a letter, a list or a word is joined to the number. The whole label stands in the raised number.
+
+=== before: C01-C14, English and Spanish
+# God
+# C01: single verse
+  | *John 3:16* || *Juan 3:16*
+      source: For *God* so loved the world that he gave his only Son.
+      target: Porque Dios amó tanto al mundo que dio a su Hijo único.
+# God
+# C02: range in one chapter
+  | *John 3:16-17* || *Juan 3:16-17*
+      source: For *God* so loved the world that he gave his only Son.  *God* did not send his Son into the world to condemn it. 
+      target: Porque Dios amó tanto al mundo que dio a su Hijo único. Dios no envió a su Hijo al mundo para condenarlo.
+# believes
+# C03: list
+  | *John 3:16,18* || *Juan 3:16,18*
+      source: For God so loved the world that he gave his only Son.  Whoever *believes* is not condemned. 
+      target: Porque Dios amó tanto al mundo que dio a su Hijo único. El que cree no es condenado.
+# man
+# C04a: bridge in the source, member 5 asked
+  | *John 5:5* || *Juan 5:5*
+      source: One *man* there had been an invalid for thirty-eight years. When Jesus saw him he spoke to him.
+      source: {Text of the bridge 5-6.}
+      target: Un hombre estaba enfermo desde hacía treinta y ocho años.
+# Jesus
+# C04b: bridge in the source, member 6 asked
+  | *John 5:6* || *Juan 5:6*
+      source: One man there had been an invalid for thirty-eight years. When *Jesus* saw him he spoke to him.
+      source: {Text of the bridge 5-6.}
+      target: Jesús lo vio y le habló.
+# man
+# C04c: bridge in the source, whole bridge asked (5-6)
+  | *John 5:5-6* || *Juan 5:5-6*
+      source: One *man* there had been an invalid for thirty-eight years. When Jesus saw him he spoke to him.  One *man* there had been an invalid for thirty-eight years. When Jesus saw him he spoke to him. 
+      source: {Text of the bridge 5-6.}
+      target: Un hombre estaba enfermo desde hacía treinta y ocho años. Jesús lo vio y le habló.
+# verse
+# C05: segments 4a and 4b, verse 4 asked
+  | *John 6:4* || *Juan 6:4*
+      source: b The second part of *verse* four.
+      target: El versículo cuatro entero, y la Pascua estaba cerca.
+# verse
+# C05b: segments, range 3-5 asked
+  | *John 6:3-5* || *Juan 6:3-5*
+      source: *Verse* three of chapter six.  b The second part of *verse* four.  *Verse* five of chapter six. 
+      target: Versículo tres del capítulo seis. El versículo cuatro entero, y la Pascua estaba cerca. Versículo cinco del capítulo seis.
+# verse
+# C06: list in the source (8,9), range 7-10 asked
+  | *John 8:7-10* || *Juan 8:7-10*
+      source: *Verse* seven of chapter eight.  ,9 A text that the translators wrote for the verses eight and nine together.  ,9 A text that the translators wrote for the verses eight and nine together.  *Verse* ten of chapter eight. 
+      source: {Text of the bridge 8.}
+      target: Versículo siete del capítulo ocho. Versículo ocho. Versículo nueve. Versículo diez del capítulo ocho.
+# word
+# C07: verse 3 missing in the second language
+  | *John 9:2-4* || *Juan 9:2-4*
+      source: The *word* of verse two.  The *word* of verse three, which the other language does not have.  The *word* of verse four. 
+      target: La palabra del versículo dos. La palabra del versículo cuatro.
+# word
+# C08: second language writes 5-6 as a bridge, range 4-7 asked
+  | *John 9:4-7* || *Juan 9:4-7*
+      source: The *word* of verse four.  The *word* of verse five, which the other language writes together with six.  The *word* of verse six.  The *word* of verse seven. 
+      target: La palabra del versículo cuatro. La palabra de los versículos cinco y seis, escrita junta. La palabra de los versículos cinco y seis, escrita junta. La palabra del versículo siete.
+      target: {Text of the bridge 5-6.}
+# seventh
+# C09: glued designator: 7The
+  | *John 7:7** (1/2)* || *Juan 7:7** (1/2)*
+      source: The *seventh* verse has its number written together with the first word.
+      target: El versículo siete, con su número aparte.
+# The
+# C09h: glued designator, the headword is the glued word (The)
+  | *John 7:7** (2/2)* || *Juan 7:7** (2/2)*
+      source: *The* seventh verse has its number written together with *the* first word.
+      target: El versículo siete, con su número aparte.
+# Yahweh
+# C10: glued quote: 8" Yahweh
+  | *John 7:8* || *Juan 7:8*
+      source: " *Yahweh* will save the tents of Judah first.
+      target: Yahvé salvará primero las tiendas de Judá.
+# verse
+# C11: range over the glued verses 6-9
+  | *John 7:6-9* || *Juan 7:6-9*
+      source: *Verse* six of chapter seven.  The seventh *verse* has its number written together with the first word.  " Yahweh will save the tents of Judah first.  *Verse* nine of chapter seven. 
+      target: Versículo seis del capítulo siete. El versículo siete, con su número aparte. Yahvé salvará primero las tiendas de Judá. Versículo nueve del capítulo siete.
+# foes
+# C12: Psalm 3 (heading counted as verse 1 in the second language)
+  | *Psalms 3:1-3* || *Salmos 3:1-3*
+      source: Lord, how many are my *foes*, how many rise up against me.  Many are saying of me, there is no help for him.  But you, Lord, are a shield around me. 
+      target: Salmo de David, cuando huía de su hijo Absalón. Señor, cuántos son mis adversarios, cuántos se levantan contra mí. Muchos dicen de mí: no hay para él salvación.
+# day
+# C13: Malachi 4 (English) = Malachi 3:19-24 (second language)
+  | *Malachi 4:1-2* || *Malaquías 4:1-2*
+      source: Surely the *day* is coming, burning like a furnace.  But for you who revere my name, the sun of righteousness will rise. 
+      target: {No text is available for this passage.}
+# day
+# C14: Malachi 3:19-20 (second language only)
+  | *Malachi 3:19-20* || *Malaquías 3:19-20*
+      source: {No text is available for this passage.}
+      target: Porque he aquí que viene el día, ardiente como un horno. Mas a vosotros los que teméis mi nombre, nacerá el sol de justicia.
+
+=== before: R1-R5, Arabic and English (right to left)
+# الله
+# R1: Arabic with a Latin-start verse 17
+  | *John 3:16-17* || *John 3:16-17*
+      source: لأنه هكذا أحب *الله* العالم حتى بذل ابنه الوحيد.  Yahweh لم يرسل ابنه إلى العالم ليدين العالم. 
+      target: For God so loved the world that he gave his only Son. God did not send his Son into the world to condemn it.
+# رجل
+# R2: bridge 5-6 in the Arabic source, 5 asked
+  | *John 5:5* || *John 5:5*
+      source: *رجل* كان هناك مريضا منذ ثمان وثلاثين سنة.
+      source: {Texte des versets joints 5-6.}
+      target: One man there had been an invalid for thirty-eight years.
+# الآية
+# R3: bridge 5-6 in the Arabic source, 4-7 asked
+  | *John 5:4-7* || *John 5:4-7*
+      source: *الآية* الرابعة من الأصحاح الخامس.  رجل كان هناك مريضا منذ ثمان وثلاثين سنة.  رجل كان هناك مريضا منذ ثمان وثلاثين سنة.  أجابه المريض أنه ليس له أحد. 
+      source: {Texte des versets joints 5-6.}
+      target: Verse four of chapter five. One man there had been an invalid for thirty-eight years. When Jesus saw him he spoke to him. The sick man answered that he had no one to help him.
+# الآية
+# R4: segments 4a 4b, verse 4 asked
+  | *John 6:4* || *John 6:4*
+      source: b الجزء الثاني من *الآية* الرابعة.
+      target: The whole verse four.
+# الآية
+# R5: glued designator 7 + Arabic word
+  | *John 7:6-8* || *John 7:6-8*
+      source: *الآية* السادسة.  كانت *الآية* السابعة مكتوبة مع رقمها.  *الآية* الثامنة. 
+      target: Verse six. Verse seven. Verse eight.
+

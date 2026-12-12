@@ -159,12 +159,25 @@ pub fn cell_paragraphs(p: &Passage) -> Vec<JobParagraph> {
     cell_paragraphs_with(p, &doc_l10n::LabelSet::english(doc_l10n::Group::Passages))
 }
 
-/// [`cell_paragraphs`] with the label set of the cell's language: a bridge's note is in that language.
+/// [`cell_paragraphs`] with the label set of the cell's language: a bridge's note is in that language. The notes are where DOC's Python-compatible set puts them (after the text, in its line).
 pub fn cell_paragraphs_with(p: &Passage, labels: &doc_l10n::LabelSet) -> Vec<JobParagraph> {
+    cell_paragraphs_for(p, labels, &Compat::baseline())
+}
+
+/// [`cell_paragraphs_with`] under `compat`: a verse prints its number (the found verse's label, with the chapter in front of a new chapter's first verse), a bridge's note stands on a line
+/// of its own after the text when `notes_own_line` is on, and a verse the other language has and this Bible does not is its number and a quiet note on a line of its own.
+pub fn cell_paragraphs_for(p: &Passage, labels: &doc_l10n::LabelSet, compat: &Compat) -> Vec<JobParagraph> {
     let mut out: Vec<JobParagraph> = Vec::new();
     let mut cur = JobParagraph { runs: Vec::new() };
     for v in &p.verses {
-        cur.runs.push(Run::Marker(v.marker.clone()));
+        if v.missing {
+            if !cur.is_empty() {
+                out.push(std::mem::replace(&mut cur, JobParagraph { runs: Vec::new() }));
+            }
+            out.push(JobParagraph { runs: vec![Run::Marker(v.number()), Run::Note(format!(" {}", doc_l10n::verse_missing_note(&labels.language)))] });
+            continue;
+        }
+        cur.runs.push(Run::Marker(v.number()));
         for (i, text) in v.paragraphs.iter().enumerate() {
             if i == 0 {
                 cur.runs.push(Run::Text(text.clone()));
@@ -173,7 +186,14 @@ pub fn cell_paragraphs_with(p: &Passage, labels: &doc_l10n::LabelSet) -> Vec<Job
             }
         }
         if let Some((a, b)) = v.bridge {
-            cur.runs.push(Run::Note(bridge_note_with(labels, a, b)));
+            let note = bridge_note_with(labels, a, b);
+            if compat.notes_own_line {
+                out.push(std::mem::replace(&mut cur, JobParagraph { runs: Vec::new() }));
+                cur.runs.push(Run::Note(note.trim_start().to_string()));
+                out.push(std::mem::replace(&mut cur, JobParagraph { runs: Vec::new() }));
+            } else {
+                cur.runs.push(Run::Note(note));
+            }
         }
     }
     if !cur.is_empty() {
@@ -182,8 +202,8 @@ pub fn cell_paragraphs_with(p: &Passage, labels: &doc_l10n::LabelSet) -> Vec<Job
     out
 }
 
-fn job_cell(p: &Passage, labels: &doc_l10n::LabelSet) -> JobCell {
-    let paragraphs = if p.is_available { cell_paragraphs_with(p, labels) } else { Vec::new() };
+fn job_cell(p: &Passage, labels: &doc_l10n::LabelSet, compat: &Compat) -> JobCell {
+    let paragraphs = if p.is_available { cell_paragraphs_for(p, labels, compat) } else { Vec::new() };
     // an available passage with nothing to show says so under its reference; one that is not available is already marked (its reference is light grey italic)
     let no_text_note = (p.is_available && !paragraphs.iter().any(|q| q.runs.iter().any(|r| matches!(r, Run::Text(t) if !t.trim().is_empty())))).then(|| doc_l10n::no_passage_text_note(&labels.language));
     JobCell { reference_text: p.localized_reference.clone(), is_available: p.is_available, paragraphs, no_text_note }
@@ -211,9 +231,9 @@ pub fn build_job_labeled(page: Page, labels: &DocLabels, req: &PassagesRequest, 
         .iter()
         .enumerate()
         .map(|(i, Row { lang0, lang1 })| {
-            let mut cells = vec![lang0.as_ref().map(|p| job_cell(p, labels.column(0)))];
+            let mut cells = vec![lang0.as_ref().map(|p| job_cell(p, labels.column(0), compat))];
             if built.has_lang1 {
-                cells.push(lang1.as_ref().map(|p| job_cell(p, labels.column(1))));
+                cells.push(lang1.as_ref().map(|p| job_cell(p, labels.column(1), compat)));
             }
             // the lengths the planner sees: the reference line, then the passage's paragraphs
             let lengths: Vec<(usize, Vec<usize>)> = cells

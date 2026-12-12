@@ -28,7 +28,7 @@ pub use build::{build_entries, plan, resolve_resource_type, AcquisitionPlan, Bui
 pub use compat::{Compat, CompatError, FLAG_NAMES};
 pub use job::{build_job, build_job_named, build_job_with, empty_verse_columns, source_has_text, target_has_text, JobEntry, NowParts, RtlColumn, RtlLayout, StetDocJob};
 pub use keys::{python_key, stet_key, stet_key_with};
-pub use model::{Finding, PassageEntry, PassageRefDto, Severity, StetRequest, WordEntry, WordEntryDto};
+pub use model::{Finding, PassageEntry, PassageRefDto, Severity, StetRequest, VerseCell, WordEntry, WordEntryDto};
 pub use refs::{RefContext, MAX_RANGE_EXPANSION};
 pub use source::{read_source, reader_findings, ReadResult};
 pub use strings::{label_language, labels_for, languages as string_languages, strings_for, StetLabels, Strings, StringsError};

@@ -9,6 +9,7 @@
   "common_source_note_verses_irregular": "اس باب کی کچھ آیتیں ماخذ متن میں چھوٹی ہوئی ہیں، دہرائی گئی ہیں یا ترتیب سے باہر ہیں۔",
   "common_stet_no_verse_text": "ماخذ کیٹلاگ میں {language} کے لیے بائبل کا متن دستیاب نہیں، اس لیے اس کے آیات والے خانے خالی ہیں۔",
   "common_tw_link_out": "{language} کے ترجمے کے الفاظ اس دستاویز میں چھاپے نہیں گئے۔ یہ آن لائن دستیاب ہیں: {url}",
+  "common_verse_missing_note": "اس بائبل میں نہیں ہے",
   "doc_chapter_label": "باب {number}",
   "doc_generated_on": "{timestamp} کو تیار کیا گیا",
   "doc_page_footer": "صفحہ {page} از {pages}",

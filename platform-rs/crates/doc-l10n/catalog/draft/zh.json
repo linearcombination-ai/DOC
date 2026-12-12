@@ -9,6 +9,7 @@
   "common_source_note_verses_irregular": "本章有些经节在源文本中缺失、重复或顺序混乱。",
   "common_stet_no_verse_text": "源目录中没有{language}的圣经文本，因此其经文单元格为空。",
   "common_tw_link_out": "此文档中未印出{language}的翻译词汇。可在线获取：{url}",
+  "common_verse_missing_note": "此圣经中没有",
   "doc_chapter_label": "第{number}章",
   "doc_generated_on": "生成时间：{timestamp}",
   "doc_page_footer": "第{page}页，共{pages}页",

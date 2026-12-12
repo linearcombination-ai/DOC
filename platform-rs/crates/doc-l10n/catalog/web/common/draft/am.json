@@ -144,6 +144,8 @@
   "common_finding_unpaired_title": "አንድ ምንባብ ከሁለቱ ቋንቋዎች በአንዱ ብቻ ነው",
   "common_finding_verse_bridge_explain": "በዚህ የመጽሐፍ ቅዱስ ጽሑፍ ውስጥ ሁለት ወይም ከዚያ በላይ ቁጥሮች እንደ አንድ የተጣመረ ቁጥር ተጽፈዋል፤ ስለዚህ ከእነሱ አንዱ የራሱ ጽሑፍ የለውም።",
   "common_finding_verse_bridge_title": "አንድ ቁጥር የተጣመሩ የቁጥሮች ቡድን አካል ነው",
+  "common_finding_verse_label_explain": "በጽሑፉ ውስጥ አንድ ቁጥር ከፊደል፣ ከዝርዝር ወይም ከቃል ጋር ተያይዞ ተቆጥሯል፣ ለምሳሌ 4a፣ 8,9 ወይም 7The። ሙሉው ምልክት ምንጩ እንደጻፈው በከፍ ባለው ቁጥር ውስጥ ይታተማል።",
+  "common_finding_verse_label_title": "የቁጥር ምልክት ተራ ቁጥር አይደለም",
   "common_finding_verse_number_glued_explain": "በምንጩ ውስጥ የቁጥር ምልክት ከመጀመሪያው ቃል ጋር ተያይዞ ተጽፏል። DOC ለይቷቸዋል፤ ቁጥሩ በትክክል መነበቡን ያረጋግጡ።",
   "common_finding_verse_number_glued_title": "የቁጥር ምልክት ከጽሑፍ ጋር ተጣብቋል",
   "common_finding_verse_ref_explain": "ከማጣቀሻው ምንም ቁጥር ማንበብ አልተቻለም፤ ስለዚህ ክፍሉ ባዶ ይቀራል።",

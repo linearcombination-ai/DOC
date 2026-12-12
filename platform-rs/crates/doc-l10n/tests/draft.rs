@@ -42,7 +42,7 @@ fn never_drafted() -> BTreeSet<String> {
 fn wanted() -> BTreeSet<String> {
     let en = doc_l10n::store().english();
     let skip = never_drafted();
-    en.ids().filter(|id| !skip.contains(*id)).filter(|id| id.starts_with("doc_") || id.starts_with("passages_") || *id == "common_list_separator" || *id == "common_bridge_note" || *id == "common_stet_no_verse_text" || *id == "common_no_passage_text" || *id == "common_tw_link_out" || id.starts_with("common_source_note_")).map(str::to_string).collect()
+    en.ids().filter(|id| !skip.contains(*id)).filter(|id| id.starts_with("doc_") || id.starts_with("passages_") || *id == "common_list_separator" || *id == "common_bridge_note" || *id == "common_stet_no_verse_text" || *id == "common_no_passage_text" || *id == "common_verse_missing_note" || *id == "common_tw_link_out" || id.starts_with("common_source_note_")).map(str::to_string).collect()
 }
 
 #[test]
@@ -65,7 +65,7 @@ fn the_switch_reads_draft_and_nothing_else_is_draft() {
 #[test]
 fn every_draft_is_marked_draft_never_approved_and_passes_the_catalog_checks() {
     let want = wanted();
-    assert_eq!(want.len(), 33, "20 DOC ids (27 less the seven Bible version names; `doc_generated_on` is the 25th, `doc_tw_used_in` and `doc_tw_used_in_more` the 26th and 27th), 4 Passages ids, the bridge note, the notice, the passage line, the sentence of the Translation Words link page and the five sentences of the source notes: {want:?}");
+    assert_eq!(want.len(), 34, "20 DOC ids (27 less the seven Bible version names; `doc_generated_on` is the 25th, `doc_tw_used_in` and `doc_tw_used_in_more` the 26th and 27th), 4 Passages ids, the bridge note, the notice, the passage line, the missing verse note, the sentence of the Translation Words link page and the five sentences of the source notes: {want:?}");
     let store = shipped_store(Approval::Draft);
     assert_eq!(store.draft_languages(), langs().iter().map(String::as_str).collect::<Vec<_>>());
     assert!(langs().len() >= 6, "the six languages of the first round are still there: {:?}", langs());

@@ -23,6 +23,8 @@ use crate::WordTableError;
 /// `w:rPr` of a run. `bold: Some(false)` is an explicit `<w:b w:val="0"/>` (python-docx writes it for `run.bold = False`; the marked-up source column has it).
 #[derive(Clone, Debug, Default, PartialEq, Eq)]
 pub struct RunProps {
+    /// A character style id (`w:rStyle`), declared in the document's styles: DOC's `VerseNumber` for a verse number (superscript, the same style the Passages and DOC documents have).
+    pub style: Option<String>,
     pub bold: Option<bool>,
     pub italic: bool,
     /// `RRGGBB`.
@@ -203,6 +205,9 @@ pub struct StetDocument {
 fn rpr(p: &RunProps, script: Option<&ScriptInfo>) -> String {
     let complex = script.is_some_and(|s| s.slot == Slot::ComplexScript);
     let mut s = String::new();
+    if let Some(st) = &p.style {
+        s += &format!(r#"<w:rStyle w:val="{}"/>"#, escape_attr(st));
+    }
     if let Some(sc) = script {
         s += &match &p.forced_font {
             Some(f) => f.rfonts(sc),

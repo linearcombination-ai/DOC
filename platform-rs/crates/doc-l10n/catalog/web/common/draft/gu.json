@@ -144,6 +144,8 @@
   "common_finding_unpaired_title": "એક ભાગ બે ભાષાઓમાંથી માત્ર એકમાં છે",
   "common_finding_verse_bridge_explain": "આ બાઇબલ લખાણમાં બે કે વધુ કલમો એક જોડાયેલી કલમ તરીકે લખી છે, તેથી તેમાંની એકનું પોતાનું લખાણ નથી.",
   "common_finding_verse_bridge_title": "એક કલમ જોડાયેલી કલમોના સમૂહનો ભાગ છે",
+  "common_finding_verse_label_explain": "લખાણમાં કોઈ કલમ તેના નંબર સાથે અક્ષર, યાદી અથવા શબ્દ જોડીને ક્રમાંકિત છે, જેમ કે 4a, 8,9 અથવા 7The. સ્ત્રોતમાં લખ્યા પ્રમાણે આખું લેબલ ઉપર ઊંચા નંબરમાં છપાય છે.",
+  "common_finding_verse_label_title": "કલમનો નંબર સાદો નંબર નથી",
   "common_finding_verse_number_glued_explain": "સ્રોતમાં કલમ નંબર પહેલા શબ્દ સાથે જોડીને લખ્યો છે. DOC એ તેમને અલગ કર્યા છે; કલમ બરાબર વંચાય છે કે નહીં તે તપાસો.",
   "common_finding_verse_number_glued_title": "કલમ નંબર લખાણ સાથે જોડાયેલો છે",
   "common_finding_verse_ref_explain": "સંદર્ભમાંથી કોઈ કલમ વાંચી શકાઈ નથી, તેથી તેનો ખાનો ખાલી રહે છે.",

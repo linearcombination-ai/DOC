@@ -88,6 +88,8 @@ pub struct StetLabels {
     pub no_passage_note: String,
     /// The notice a document carries under its header for a language with no verse text, `{}` where the language's name goes.
     pub no_verse_note: String,
+    /// The quiet note after the number of a verse the other column has and this Bible does not ("not in this Bible"), in the label language.
+    pub missing_note: String,
     /// The label set the header, footer and columns were read from: the language that answered, the chain step, the catalog version.
     pub set: LabelSet,
 }
@@ -134,6 +136,11 @@ pub fn labels_for(labeler: &Labeler, lang: &str) -> Result<StetLabels, StringsEr
             .and_then(|e| Message::new(e.message.source()).format(&set.language, &[]).ok())
             .unwrap_or_else(|| doc_l10n::text("common_no_passage_text").to_string()),
         no_verse_note,
+        missing_note: labeler
+            .store()
+            .readable(&set.language, "common_verse_missing_note")
+            .and_then(|e| Message::new(e.message.source()).format(&set.language, &[]).ok())
+            .unwrap_or_else(|| doc_l10n::text("common_verse_missing_note").to_string()),
         set,
     })
 }

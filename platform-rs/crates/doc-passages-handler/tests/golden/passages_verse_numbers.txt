@@ -1,0 +1,219 @@
+=== product: C01-C15, English and Spanish
+  | [C01] John 3:16
+      [16]For God so loved the world that he gave his only Son.
+  || Juan 3:16
+      [16]Porque Dios amó tanto al mundo que dio a su Hijo único.
+  | [C02] John 3:16-17
+      [16]For God so loved the world that he gave his only Son.[17]God did not send his Son into the world to condemn it.
+  || Juan 3:16-17
+      [16]Porque Dios amó tanto al mundo que dio a su Hijo único.[17]Dios no envió a su Hijo al mundo para condenarlo.
+  | [C03] John 3:16,18
+      [16]For God so loved the world that he gave his only Son.[18]Whoever believes is not condemned.
+  || Juan 3:16,18
+      [16]Porque Dios amó tanto al mundo que dio a su Hijo único.[18]El que cree no es condenado.
+  | [C04a] John 5:5
+      [5-6]One man there had been an invalid for thirty-eight years. When Jesus saw him he spoke to him.
+      {Text of the bridge 5-6.}
+  || Juan 5:5
+      [5]Un hombre estaba enfermo desde hacía treinta y ocho años.
+  | [C04b] John 5:6
+      [5-6]One man there had been an invalid for thirty-eight years. When Jesus saw him he spoke to him.
+      {Text of the bridge 5-6.}
+  || Juan 5:6
+      [6]Jesús lo vio y le habló.
+  | [C04c] John 5:5-6
+      [5-6]One man there had been an invalid for thirty-eight years. When Jesus saw him he spoke to him.
+  || Juan 5:5-6
+      [5]Un hombre estaba enfermo desde hacía treinta y ocho años.[6]Jesús lo vio y le habló.
+  | [C05] John 6:4
+      [4a]The first part of verse four, and the Passover was near.[4b]The second part of verse four.
+  || Juan 6:4
+      [4]El versículo cuatro entero, y la Pascua estaba cerca.
+  | [C05b] John 6:3-5
+      [3]Verse three of chapter six.[4a]The first part of verse four, and the Passover was near.[4b]The second part of verse four.[5]Verse five of chapter six.
+  || Juan 6:3-5
+      [3]Versículo tres del capítulo seis.[4]El versículo cuatro entero, y la Pascua estaba cerca.[5]Versículo cinco del capítulo seis.
+  | [C06] John 8:7-10
+      [7]Verse seven of chapter eight.[8,9]A text that the translators wrote for the verses eight and nine together.[10]Verse ten of chapter eight.
+  || Juan 8:7-10
+      [7]Versículo siete del capítulo ocho.[8]Versículo ocho.[9]Versículo nueve.[10]Versículo diez del capítulo ocho.
+  | [C07] John 9:2-4
+      [2]The word of verse two.[3]The word of verse three, which the other language does not have.[4]The word of verse four.
+  || Juan 9:2-4
+      [2]La palabra del versículo dos.
+      [3]{ not in this Bible}
+      [4]La palabra del versículo cuatro.
+  | [C08] John 9:4-7
+      [4]The word of verse four.[5]The word of verse five, which the other language writes together with six.[6]The word of verse six.[7]The word of verse seven.
+  || Juan 9:4-7
+      [4]La palabra del versículo cuatro.[5-6]La palabra de los versículos cinco y seis, escrita junta.[7]La palabra del versículo siete.
+  | [C09] John 7:7
+      [7The]seventh verse has its number written together with the first word.
+  || Juan 7:7
+      [7]El versículo siete, con su número aparte.
+  | [C09h] John 7:7
+      [7The]seventh verse has its number written together with the first word.
+  || Juan 7:7
+      [7]El versículo siete, con su número aparte.
+  | [C10] John 7:8
+      [8"]Yahweh will save the tents of Judah first.
+  || Juan 7:8
+      [8]Yahvé salvará primero las tiendas de Judá.
+  | [C11] John 7:6-9
+      [6]Verse six of chapter seven.[7The]seventh verse has its number written together with the first word.[8"]Yahweh will save the tents of Judah first.[9]Verse nine of chapter seven.
+  || Juan 7:6-9
+      [6]Versículo seis del capítulo siete.[7]El versículo siete, con su número aparte.[8]Yahvé salvará primero las tiendas de Judá.[9]Versículo nueve del capítulo siete.
+  | [C12] Psalms 3:1-3
+      [1]Lord, how many are my foes, how many rise up against me.[2]Many are saying of me, there is no help for him.[3]But you, Lord, are a shield around me.
+  || Salmos 3:1-3
+      [1]Salmo de David, cuando huía de su hijo Absalón.[2]Señor, cuántos son mis adversarios, cuántos se levantan contra mí.[3]Muchos dicen de mí: no hay para él salvación.
+  | [C13] Malachi 4:1-2
+      [1]Surely the day is coming, burning like a furnace.[2]But for you who revere my name, the sun of righteousness will rise.
+  || Malaquías 4:1-2
+      (No text is available for this passage.)
+  | [C14] Malachi 3:19-20
+      (No text is available for this passage.)
+  || Malaquías 3:19-20
+      [19]Porque he aquí que viene el día, ardiente como un horno.[20]Mas a vosotros los que teméis mi nombre, nacerá el sol de justicia.
+  | [C15] John 3:35-4:2
+      [35]The Father loves the Son and has placed everything in his hands.[36]Whoever believes in the Son has eternal life.[4:1]Now Jesus learned that the Pharisees had heard about him.[2]It was not Jesus himself who baptized, but his disciples.
+  || Juan 3:35-4:2
+      [35]El Padre ama al Hijo y ha puesto todo en su mano.[36]El que cree en el Hijo tiene vida eterna.[4:1]Jesús supo que los fariseos habían oído de él.[2]Jesús mismo no bautizaba, sino sus discípulos.
+  finding verse_label_not_plain Info Some("[C05] John 6:4"): In the en text the verse number 4a is printed as the source writes it and is not a plain number: a letter, a list or a word is joined to the number. The whole label stands in the raised number.
+  finding verse_label_not_plain Info Some("[C05] John 6:4"): In the en text the verse number 4b is printed as the source writes it and is not a plain number: a letter, a list or a word is joined to the number. The whole label stands in the raised number.
+  finding verse_label_not_plain Info Some("[C05b] John 6:3-5"): In the en text the verse number 4a is printed as the source writes it and is not a plain number: a letter, a list or a word is joined to the number. The whole label stands in the raised number.
+  finding verse_label_not_plain Info Some("[C05b] John 6:3-5"): In the en text the verse number 4b is printed as the source writes it and is not a plain number: a letter, a list or a word is joined to the number. The whole label stands in the raised number.
+  finding verse_label_not_plain Info Some("[C06] John 8:7-10"): In the en text the verse number 8,9 is printed as the source writes it and is not a plain number: a letter, a list or a word is joined to the number. The whole label stands in the raised number.
+  finding verse_label_not_plain Info Some("[C06] John 8:7-10"): In the en text the verse number 8,9 is printed as the source writes it and is not a plain number: a letter, a list or a word is joined to the number. The whole label stands in the raised number.
+  finding verse_label_not_plain Info Some("[C09] John 7:7"): In the en text the verse number 7The is printed as the source writes it and is not a plain number: a letter, a list or a word is joined to the number. The whole label stands in the raised number.
+  finding verse_label_not_plain Info Some("[C09h] John 7:7"): In the en text the verse number 7The is printed as the source writes it and is not a plain number: a letter, a list or a word is joined to the number. The whole label stands in the raised number.
+  finding verse_label_not_plain Info Some("[C10] John 7:8"): In the en text the verse number 8" is printed as the source writes it and is not a plain number: a letter, a list or a word is joined to the number. The whole label stands in the raised number.
+  finding verse_label_not_plain Info Some("[C11] John 7:6-9"): In the en text the verse number 7The is printed as the source writes it and is not a plain number: a letter, a list or a word is joined to the number. The whole label stands in the raised number.
+  finding verse_label_not_plain Info Some("[C11] John 7:6-9"): In the en text the verse number 8" is printed as the source writes it and is not a plain number: a letter, a list or a word is joined to the number. The whole label stands in the raised number.
+
+=== product: R1-R5, Arabic and English (right to left)
+  | [R1] John 3:16-17
+      [16]لأنه هكذا أحب الله العالم حتى بذل ابنه الوحيد.[17]Yahweh لم يرسل ابنه إلى العالم ليدين العالم.
+  || John 3:16-17
+      [16]For God so loved the world that he gave his only Son.[17]God did not send his Son into the world to condemn it.
+  | [R2] John 5:5
+      [5-6]رجل كان هناك مريضا منذ ثمان وثلاثين سنة.
+      {Text of the bridge 5-6.}
+  || John 5:5
+      [5]One man there had been an invalid for thirty-eight years.
+  | [R3] John 5:4-7
+      [4]الآية الرابعة من الأصحاح الخامس.[5-6]رجل كان هناك مريضا منذ ثمان وثلاثين سنة.[7]أجابه المريض أنه ليس له أحد.
+  || John 5:4-7
+      [4]Verse four of chapter five.[5]One man there had been an invalid for thirty-eight years.[6]When Jesus saw him he spoke to him.[7]The sick man answered that he had no one to help him.
+  | [R4] John 6:4
+      [4a]الجزء الأول من الآية الرابعة.[4b]الجزء الثاني من الآية الرابعة.
+  || John 6:4
+      [4]The whole verse four.
+  | [R5] John 7:6-8
+      [6]الآية السادسة.[7كانت]الآية السابعة مكتوبة مع رقمها.[8]الآية الثامنة.
+  || John 7:6-8
+      [6]Verse six.[7]Verse seven.[8]Verse eight.
+  finding verse_label_not_plain Info Some("[R4] John 6:4"): In the ar text the verse number 4a is printed as the source writes it and is not a plain number: a letter, a list or a word is joined to the number. The whole label stands in the raised number.
+  finding verse_label_not_plain Info Some("[R4] John 6:4"): In the ar text the verse number 4b is printed as the source writes it and is not a plain number: a letter, a list or a word is joined to the number. The whole label stands in the raised number.
+  finding verse_label_not_plain Info Some("[R5] John 7:6-8"): In the ar text the verse number 7كانت is printed as the source writes it and is not a plain number: a letter, a list or a word is joined to the number. The whole label stands in the raised number.
+
+=== before: C01-C15, English and Spanish
+  | [C01] John 3:16
+      [16]For God so loved the world that he gave his only Son.
+  || Juan 3:16
+      [16]Porque Dios amó tanto al mundo que dio a su Hijo único.
+  | [C02] John 3:16-17
+      [16]For God so loved the world that he gave his only Son.[17]God did not send his Son into the world to condemn it.
+  || Juan 3:16-17
+      [16]Porque Dios amó tanto al mundo que dio a su Hijo único.[17]Dios no envió a su Hijo al mundo para condenarlo.
+  | [C03] John 3:16,18
+      [16]For God so loved the world that he gave his only Son.[18]Whoever believes is not condemned.
+  || Juan 3:16,18
+      [16]Porque Dios amó tanto al mundo que dio a su Hijo único.[18]El que cree no es condenado.
+  | [C04a] John 5:5
+      [5]One man there had been an invalid for thirty-eight years. When Jesus saw him he spoke to him.{ Text of the bridge 5-6.}
+  || Juan 5:5
+      [5]Un hombre estaba enfermo desde hacía treinta y ocho años.
+  | [C04b] John 5:6
+      [6]One man there had been an invalid for thirty-eight years. When Jesus saw him he spoke to him.{ Text of the bridge 5-6.}
+  || Juan 5:6
+      [6]Jesús lo vio y le habló.
+  | [C04c] John 5:5-6
+      [5]One man there had been an invalid for thirty-eight years. When Jesus saw him he spoke to him.{ Text of the bridge 5-6.}[6]One man there had been an invalid for thirty-eight years. When Jesus saw him he spoke to him.{ Text of the bridge 5-6.}
+  || Juan 5:5-6
+      [5]Un hombre estaba enfermo desde hacía treinta y ocho años.[6]Jesús lo vio y le habló.
+  | [C05] John 6:4
+      [4]b The second part of verse four.
+  || Juan 6:4
+      [4]El versículo cuatro entero, y la Pascua estaba cerca.
+  | [C05b] John 6:3-5
+      [3]Verse three of chapter six.[4]b The second part of verse four.[5]Verse five of chapter six.
+  || Juan 6:3-5
+      [3]Versículo tres del capítulo seis.[4]El versículo cuatro entero, y la Pascua estaba cerca.[5]Versículo cinco del capítulo seis.
+  | [C06] John 8:7-10
+      [7]Verse seven of chapter eight.[8],9 A text that the translators wrote for the verses eight and nine together.[9],9 A text that the translators wrote for the verses eight and nine together.{ Text of the bridge 8-9.}[10]Verse ten of chapter eight.
+  || Juan 8:7-10
+      [7]Versículo siete del capítulo ocho.[8]Versículo ocho.[9]Versículo nueve.[10]Versículo diez del capítulo ocho.
+  | [C07] John 9:2-4
+      [2]The word of verse two.[3]The word of verse three, which the other language does not have.[4]The word of verse four.
+  || Juan 9:2-4
+      [2]La palabra del versículo dos.[4]La palabra del versículo cuatro.
+  | [C08] John 9:4-7
+      [4]The word of verse four.[5]The word of verse five, which the other language writes together with six.[6]The word of verse six.[7]The word of verse seven.
+  || Juan 9:4-7
+      [4]La palabra del versículo cuatro.[5]La palabra de los versículos cinco y seis, escrita junta.{ Text of the bridge 5-6.}[6]La palabra de los versículos cinco y seis, escrita junta.{ Text of the bridge 5-6.}[7]La palabra del versículo siete.
+  | [C09] John 7:7
+      [7]The seventh verse has its number written together with the first word.
+  || Juan 7:7
+      [7]El versículo siete, con su número aparte.
+  | [C09h] John 7:7
+      [7]The seventh verse has its number written together with the first word.
+  || Juan 7:7
+      [7]El versículo siete, con su número aparte.
+  | [C10] John 7:8
+      [8]" Yahweh will save the tents of Judah first.
+  || Juan 7:8
+      [8]Yahvé salvará primero las tiendas de Judá.
+  | [C11] John 7:6-9
+      [6]Verse six of chapter seven.[7]The seventh verse has its number written together with the first word.[8]" Yahweh will save the tents of Judah first.[9]Verse nine of chapter seven.
+  || Juan 7:6-9
+      [6]Versículo seis del capítulo siete.[7]El versículo siete, con su número aparte.[8]Yahvé salvará primero las tiendas de Judá.[9]Versículo nueve del capítulo siete.
+  | [C12] Psalms 3:1-3
+      [1]Lord, how many are my foes, how many rise up against me.[2]Many are saying of me, there is no help for him.[3]But you, Lord, are a shield around me.
+  || Salmos 3:1-3
+      [1]Salmo de David, cuando huía de su hijo Absalón.[2]Señor, cuántos son mis adversarios, cuántos se levantan contra mí.[3]Muchos dicen de mí: no hay para él salvación.
+  | [C13] Malachi 4:1-2
+      [1]Surely the day is coming, burning like a furnace.[2]But for you who revere my name, the sun of righteousness will rise.
+  || Malaquías 4:1-2
+      (No text is available for this passage.)
+  | [C14] Malachi 3:19-20
+      (No text is available for this passage.)
+  || Malaquías 3:19-20
+      [19]Porque he aquí que viene el día, ardiente como un horno.[20]Mas a vosotros los que teméis mi nombre, nacerá el sol de justicia.
+  | [C15] John 3:35-4:2
+      [35]The Father loves the Son and has placed everything in his hands.[36]Whoever believes in the Son has eternal life.[1]Now Jesus learned that the Pharisees had heard about him.[2]It was not Jesus himself who baptized, but his disciples.
+  || Juan 3:35-4:2
+      [35]El Padre ama al Hijo y ha puesto todo en su mano.[36]El que cree en el Hijo tiene vida eterna.[1]Jesús supo que los fariseos habían oído de él.[2]Jesús mismo no bautizaba, sino sus discípulos.
+
+=== before: R1-R5, Arabic and English (right to left)
+  | [R1] John 3:16-17
+      [16]لأنه هكذا أحب الله العالم حتى بذل ابنه الوحيد.[17]Yahweh لم يرسل ابنه إلى العالم ليدين العالم.
+  || John 3:16-17
+      [16]For God so loved the world that he gave his only Son.[17]God did not send his Son into the world to condemn it.
+  | [R2] John 5:5
+      [5]رجل كان هناك مريضا منذ ثمان وثلاثين سنة.{ Text of the bridge 5-6.}
+  || John 5:5
+      [5]One man there had been an invalid for thirty-eight years.
+  | [R3] John 5:4-7
+      [4]الآية الرابعة من الأصحاح الخامس.[5]رجل كان هناك مريضا منذ ثمان وثلاثين سنة.{ Text of the bridge 5-6.}[6]رجل كان هناك مريضا منذ ثمان وثلاثين سنة.{ Text of the bridge 5-6.}[7]أجابه المريض أنه ليس له أحد.
+  || John 5:4-7
+      [4]Verse four of chapter five.[5]One man there had been an invalid for thirty-eight years.[6]When Jesus saw him he spoke to him.[7]The sick man answered that he had no one to help him.
+  | [R4] John 6:4
+      [4]b الجزء الثاني من الآية الرابعة.
+  || John 6:4
+      [4]The whole verse four.
+  | [R5] John 7:6-8
+      [6]الآية السادسة.[7]كانت الآية السابعة مكتوبة مع رقمها.[8]الآية الثامنة.
+  || John 7:6-8
+      [6]Verse six.[7]Verse seven.[8]Verse eight.
+

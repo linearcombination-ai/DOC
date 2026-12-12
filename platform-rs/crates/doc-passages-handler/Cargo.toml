@@ -36,5 +36,6 @@ doc-canon = { path = "../doc-canon", features = ["python-parity-oracle"] }
 doc-docx = { path = "../doc-docx" }
 flate2 = "1"
 roxmltree = "0.20"
+sha2 = { workspace = true }
 tempfile = "3"
 tokio = { workspace = true, features = ["macros", "rt"] }

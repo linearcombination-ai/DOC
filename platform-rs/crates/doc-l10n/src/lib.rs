@@ -193,6 +193,16 @@ pub fn no_passage_text_note(label_language: &str) -> String {
         .unwrap_or_else(|| text("common_no_passage_text").to_string())
 }
 
+/// The quiet note after the number of a verse the other language prints and this Bible does not have (`common_verse_missing_note`, "not in this Bible"; captain D4): the approved
+/// message of `label_language` when the catalog has one (none is yet; a draft is read only under the approval switch), else English. Read outside every label group, like
+/// [`no_passage_text_note`] (a language must not lose its approved labels for it).
+pub fn verse_missing_note(label_language: &str) -> String {
+    store()
+        .readable(label_language, "common_verse_missing_note")
+        .and_then(|e| Message::new(e.message.source()).format(label_language, &[]).ok())
+        .unwrap_or_else(|| text("common_verse_missing_note").to_string())
+}
+
 /// The sentence of the page that stands in for the Translation Words of a language the document does not print (`common_tw_link_out`), in the language of `label_language`:
 /// its approved message when the catalog has one (none yet), else, only under the approval switch `draft`, its machine draft; `None` when neither is readable (the caller then
 /// reads the English message with [`fmt`]). `shown` is [`language_shown`], `url` the address of the language's Translation Words. Read outside every label group, like

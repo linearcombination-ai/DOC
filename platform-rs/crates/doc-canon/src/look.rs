@@ -49,7 +49,7 @@ fn runs_html(runs: &[Run], tab_after_first_verse: bool, callers: &[String]) -> S
     for r in runs {
         match r {
             Run::Verse(l) => {
-                out.push_str(&format!("<sup class=\"vn\">{}</sup>", esc(l)));
+                out.push_str(&format!("<sup class=\"vn\">{}</sup>", esc(&doc_look::verse_number::text(l, None))));
                 if first && tab_after_first_verse {
                     out.push('\t');
                 }

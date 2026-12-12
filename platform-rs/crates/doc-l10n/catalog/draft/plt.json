@@ -9,6 +9,7 @@
   "common_source_note_verses_irregular": "Misy andininy amin'ity toko ity very, averina na tsy araka ny filaharana ao amin'ny lahatsoratra loharano.",
   "common_stet_no_verse_text": "Tsy misy lahatsoratry ny Baiboly ho an'ny {language} ao amin'ny katalaogy loharano, ka foana ny efitra andininy azy.",
   "common_tw_link_out": "Tsy voatonta ato amin'ity antontan-taratasy ity ny Teny momba ny fandikana ho an'ny {language}. Hita an-tserasera izy ireo: {url}",
+  "common_verse_missing_note": "tsy ao amin'ity Baiboly ity",
   "doc_chapter_label": "Toko {number}",
   "doc_generated_on": "Namoronina tamin'ny {timestamp}",
   "doc_page_footer": "Pejy {page} amin'ny {pages}",

@@ -144,6 +144,8 @@
   "common_finding_unpaired_title": "یک بخش فقط در یکی از دو زبان است",
   "common_finding_verse_bridge_explain": "در این متن کتاب مقدس دو آیه یا بیشتر به‌صورت یک آیهٔ پیوسته نوشته شده‌اند، بنابراین یکی از آن‌ها متن مخصوص خودش را ندارد.",
   "common_finding_verse_bridge_title": "یک آیه بخشی از گروهی آیهٔ پیوسته است",
+  "common_finding_verse_label_explain": "در متن، یک آیه با حرف، فهرست یا کلمه‌ای چسبیده به شمارهٔ آن شماره‌گذاری شده است، مانند 4a و 8,9 یا 7The. کل برچسب همان‌طور که منبع نوشته است در شمارهٔ بالانویس چاپ می‌شود.",
+  "common_finding_verse_label_title": "شمارهٔ آیه یک عدد ساده نیست",
   "common_finding_verse_number_glued_explain": "در مبدأ، شماره آیه چسبیده به کلمه اول نوشته شده است. DOC آن‌ها را جدا کرد؛ بررسی کنید آیه درست خوانده شود.",
   "common_finding_verse_number_glued_title": "شماره آیه به متن چسبیده است",
   "common_finding_verse_ref_explain": "هیچ آیه‌ای از ارجاع خوانده نشد، بنابراین خانه آن خالی می‌ماند.",

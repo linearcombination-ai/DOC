@@ -144,6 +144,8 @@
   "common_finding_unpaired_title": "Een tekstgedeelte staat maar in één van de twee talen",
   "common_finding_verse_bridge_explain": "In deze Bijbeltekst zijn twee of meer verzen als één samengevoegd vers geschreven, dus een ervan heeft geen eigen tekst.",
   "common_finding_verse_bridge_title": "Een vers is deel van een samengevoegde groep verzen",
+  "common_finding_verse_label_explain": "In de tekst is een vers genummerd met een letter, een lijst of een woord dat aan het nummer vastzit, bijvoorbeeld 4a, 8,9 of 7The. Het hele label wordt afgedrukt in het verhoogde nummer, zoals de bron het schrijft.",
+  "common_finding_verse_label_title": "Een versnummer is geen gewoon getal",
   "common_finding_verse_number_glued_explain": "In de bron staat een versnummer vast aan het eerste woord. DOC heeft ze gescheiden; controleer of het vers goed leest.",
   "common_finding_verse_number_glued_title": "Versnummer vastgeplakt aan tekst",
   "common_finding_verse_ref_explain": "Uit de verwijzing kon geen vers worden gelezen, dus de cel blijft leeg.",

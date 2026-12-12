@@ -7,7 +7,7 @@ use doc_verse::{BookVerses, ChapterVerses, Line, LineKind, VerseText};
 use serde_json::json;
 
 fn verse(label: &str, first: u16, last: u16, text: &str) -> VerseText {
-    VerseText { label: label.into(), first, last, glued: false, lines: vec![Line { kind: LineKind::Prose, marker: "p".into(), level: 0, text: text.into() }], headings: Vec::new() }
+    VerseText { label: label.into(), written: label.into(), first, last, glued: false, lines: vec![Line { kind: LineKind::Prose, marker: "p".into(), level: 0, text: text.into() }], bare_lines: None, headings: Vec::new() }
 }
 
 fn book(code: &str, verses: Vec<VerseText>) -> BookVerses {

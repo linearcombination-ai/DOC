@@ -144,6 +144,8 @@
   "common_finding_unpaired_title": "ایک حصہ دو زبانوں میں سے صرف ایک میں ہے",
   "common_finding_verse_bridge_explain": "اس بائبل متن میں دو یا زیادہ آیات ایک جڑی ہوئی آیت کی طرح لکھی ہیں، اس لیے ان میں سے ایک کا اپنا کوئی متن نہیں ہے۔",
   "common_finding_verse_bridge_title": "ایک آیت جڑی ہوئی آیات کے گروہ کا حصہ ہے",
+  "common_finding_verse_label_explain": "متن میں کسی آیت کے نمبر کے ساتھ حرف، فہرست یا لفظ جڑا ہوا ہے، جیسے 4a، 8,9 یا 7The۔ پورا لیبل، جیسا ماخذ میں لکھا ہے، اوپر اٹھے ہوئے نمبر میں چھاپا جاتا ہے۔",
+  "common_finding_verse_label_title": "آیت کا نمبر سادہ نمبر نہیں ہے",
   "common_finding_verse_number_glued_explain": "ماخذ میں آیت کا نمبر پہلے لفظ سے جوڑ کر لکھا گیا ہے۔ DOC نے انہیں الگ کر دیا؛ دیکھ لیں کہ آیت صحیح پڑھی جاتی ہے۔",
   "common_finding_verse_number_glued_title": "آیت کا نمبر متن سے جڑا ہوا",
   "common_finding_verse_ref_explain": "حوالے سے کوئی آیت نہیں پڑھی جا سکی، اس لیے اس کا خانہ خالی رہتا ہے۔",

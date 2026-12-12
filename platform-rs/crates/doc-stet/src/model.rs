@@ -28,6 +28,23 @@ pub struct WordEntryDto {
     pub bolded_phrases: Vec<String>,
 }
 
+/// One verse of a cell (`verse_numbers_shown`): the text of its number (the found verse's own label as the source wrote it), its paragraphs, and what the cell says about it.
+#[derive(Clone, Debug, Default, PartialEq, Eq, Serialize, Deserialize)]
+pub struct VerseCell {
+    /// The text of the verse's number. For a placeholder, the number that was asked for.
+    pub number: String,
+    pub paragraphs: Vec<String>,
+    /// The verse the other language's cell has and this Bible does not: the number and a quiet note, no text (`missing_verse_note`).
+    #[serde(default, skip_serializing_if = "std::ops::Not::not")]
+    pub missing: bool,
+    /// The label (`19-20`) of the bridge whose text this is: a note under the verse names it.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub bridge: Option<String>,
+    /// The verse that was found, `(key, written label)`: two cells with the same one are one verse found by two asked numbers (a bridge asked by each of its members).
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub found: Option<(String, String)>,
+}
+
 /// `PassageEntry`: a reference with its verse text in both languages and its occurrence badge.
 #[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize)]
 pub struct PassageEntry {
@@ -52,6 +69,12 @@ pub struct PassageEntry {
     pub source_bridges: Vec<String>,
     #[serde(default, skip_serializing_if = "Vec::is_empty")]
     pub target_bridges: Vec<String>,
+    /// The verses of the source cell, each with its number, when the document prints them (`verse_numbers_shown`; empty otherwise and for a marked-up reference, whose text is the file's own).
+    /// The writer prints a number in front of each. `source_paragraphs` stays the flat text of the same verses.
+    #[serde(default, skip_serializing_if = "Vec::is_empty")]
+    pub source_verses: Vec<VerseCell>,
+    #[serde(default, skip_serializing_if = "Vec::is_empty")]
+    pub target_verses: Vec<VerseCell>,
 }
 
 #[derive(Clone, Debug, Default, PartialEq, Eq, Serialize, Deserialize)]

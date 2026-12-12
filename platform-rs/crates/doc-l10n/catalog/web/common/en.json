@@ -144,6 +144,8 @@
   "common_finding_unpaired_title": "A passage is in only one of the two languages",
   "common_finding_verse_bridge_explain": "In this Bible text two or more verses are written as one joined verse, so one of them has no text of its own.",
   "common_finding_verse_bridge_title": "A verse is part of a joined group of verses",
+  "common_finding_verse_label_explain": "In the text, a verse is numbered with a letter, a list or a word joined to its number, for example 4a, 8,9 or 7The. The whole label is printed in the raised number, as the source writes it.",
+  "common_finding_verse_label_title": "A verse number is not a plain number",
   "common_finding_verse_number_glued_explain": "In the source, a verse number is written joined to the first word. DOC separated them; check that the verse reads correctly.",
   "common_finding_verse_number_glued_title": "Verse number run together with text",
   "common_finding_verse_ref_explain": "No verse could be read from the reference, so its cell stays empty.",

@@ -39,6 +39,7 @@ GROUP_IDS = (
     "common_bridge_note",
     "common_stet_no_verse_text",
     "common_no_passage_text",
+    "common_verse_missing_note",
     "common_tw_link_out",
     "common_source_note_general",
     "common_source_note_run_together",

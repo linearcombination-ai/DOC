@@ -104,7 +104,7 @@ fn the_checkbox_cell_is_vertically_centred_with_a_centred_ballot_box_and_the_tex
 
 #[test]
 fn runs_carry_bold_italic_colour_and_size_in_schema_order_and_an_explicit_not_bold_is_written() {
-    let props = RunProps { bold: Some(true), italic: true, color: Some("A9A9A9".into()), size_half_points: Some(20), forced_font: None, rtl: false };
+    let props = RunProps { style: None, bold: Some(true), italic: true, color: Some("A9A9A9".into()), size_half_points: Some(20), forced_font: None, rtl: false };
     let d = doc(vec![Block::Paragraph(para(vec![text("a & <b>\u{1}c", props), text("plain", RunProps::default()), text("off", RunProps { bold: Some(false), ..RunProps::default() }), text("", bold())])), Block::Table(table())]);
     let x = part(&write(&d).unwrap(), "word/document.xml");
     assert!(x.contains(r#"<w:r><w:rPr><w:b/><w:i/><w:color w:val="A9A9A9"/><w:sz w:val="20"/></w:rPr><w:t xml:space="preserve">a &amp; &lt;b&gt;c</w:t></w:r>"#), "{x}");

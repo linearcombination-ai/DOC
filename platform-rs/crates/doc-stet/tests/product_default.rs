@@ -20,7 +20,7 @@ fn line(text: &str) -> Line {
 }
 
 fn verse(n: u16, lines: &[&str], headings: &[&str]) -> VerseText {
-    VerseText { label: n.to_string(), first: n, last: n, glued: false, lines: lines.iter().map(|t| line(t)).collect(), headings: headings.iter().map(|h| (*h).to_string()).collect() }
+    VerseText { label: n.to_string(), written: n.to_string(), first: n, last: n, glued: false, lines: lines.iter().map(|t| line(t)).collect(), bare_lines: None, headings: headings.iter().map(|h| (*h).to_string()).collect() }
 }
 
 fn loaded(lang: &str) -> LoadedBook {

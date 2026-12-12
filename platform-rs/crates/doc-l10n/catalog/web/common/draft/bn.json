@@ -144,6 +144,8 @@
   "common_finding_unpaired_title": "একটি অংশ দুই ভাষার মধ্যে কেবল একটিতে আছে",
   "common_finding_verse_bridge_explain": "এই বাইবেলের পাঠে দুই বা তার বেশি পদ একটি যুক্ত পদ হিসেবে লেখা, তাই তাদের একটির নিজস্ব কোনো পাঠ নেই।",
   "common_finding_verse_bridge_title": "একটি পদ যুক্ত পদগুচ্ছের অংশ",
+  "common_finding_verse_label_explain": "পাঠ্যে একটি পদের সংখ্যার সঙ্গে অক্ষর, তালিকা বা শব্দ যুক্ত আছে, যেমন 4a, 8,9 বা 7The। উৎসে যেভাবে লেখা আছে, পুরো লেবেলটি সেভাবেই উপরে-তোলা সংখ্যায় ছাপা হয়।",
+  "common_finding_verse_label_title": "পদের সংখ্যা সাধারণ সংখ্যা নয়",
   "common_finding_verse_number_glued_explain": "উৎসে পদ নম্বর প্রথম শব্দের সঙ্গে জুড়ে লেখা আছে। DOC সেগুলো আলাদা করেছে; পদটি ঠিকভাবে পড়া যাচ্ছে কিনা দেখে নিন।",
   "common_finding_verse_number_glued_title": "পদ নম্বর পাঠের সঙ্গে লেগে আছে",
   "common_finding_verse_ref_explain": "উল্লেখ থেকে কোনো পদ পড়া যায়নি, তাই তার ঘর খালি থাকে।",

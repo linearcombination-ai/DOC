@@ -12,6 +12,7 @@ pub mod css;
 pub mod docx;
 pub mod html;
 pub mod table;
+pub mod verse_number;
 
 /// Python's `round()` (half to even), which the docx numbers (twips, half-points) are made with.
 pub fn round(x: f64) -> i64 {

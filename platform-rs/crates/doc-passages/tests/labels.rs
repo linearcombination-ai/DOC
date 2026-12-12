@@ -30,7 +30,7 @@ fn passage(text: &str) -> Passage {
         reference: BibleReference { lang_code: None, book_code: "jud".into(), book_name: "Jude".into(), start_chapter: 1, start_chapter_verse_ref: "3-4".into(), end_chapter: None, end_chapter_verse_ref: None },
         localized_reference: "Jude 1:3-4".into(),
         is_available: true,
-        verses: vec![PassageVerse { marker: "3".into(), paragraphs: vec![text.into()], bridge: Some((3, 4)) }],
+        verses: vec![PassageVerse::asked("3", vec![text.into()], Some((3, 4)))],
     }
 }
 
